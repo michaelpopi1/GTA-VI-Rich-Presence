@@ -6,18 +6,13 @@
 *Works with Discord, Equibop, and Vesktop on Windows, Linux, and SteamOS / Steam Deck.*
 
 <p>
-  <a href="https://github.com/michaelpopi1/GTA-VI-Rich-Presence/releases">
-    <img src="https://img.shields.io/github/downloads/michaelpopi1/GTA-VI-Rich-Presence/total?style=for-the-badge&color=ff66aa&label=Downloads" alt="Total Downloads" />
-  </a>
-  <a href="https://github.com/michaelpopi1/GTA-VI-Rich-Presence/releases/latest">
-    <img src="https://img.shields.io/github/v/release/michaelpopi1/GTA-VI-Rich-Presence?style=for-the-badge&color=9966ff&label=Latest%20Release" alt="Latest Release" />
-  </a>
-  <a href="LICENSE">
-    <img src="https://img.shields.io/github/license/michaelpopi1/GTA-VI-Rich-Presence?style=for-the-badge&color=55cc88" alt="MIT License" />
-  </a>
+  <a href="https://github.com/michaelpopi1/GTA-VI-Rich-Presence/releases"><img src="https://img.shields.io/github/downloads/michaelpopi1/GTA-VI-Rich-Presence/total?style=for-the-badge&color=ff66aa&label=Downloads" alt="Total Downloads" /></a>
+  <a href="https://github.com/michaelpopi1/GTA-VI-Rich-Presence/releases/latest"><img src="https://img.shields.io/github/v/release/michaelpopi1/GTA-VI-Rich-Presence?style=for-the-badge&color=9966ff&label=Latest%20Release" alt="Latest Release" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/michaelpopi1/GTA-VI-Rich-Presence?style=for-the-badge&color=55cc88" alt="MIT License" /></a>
 </p>
 
 <p>
+  <a href="https://github.com/letilav0/VISE"><img src="https://img.shields.io/badge/Requires-VISE%20(Recommended)-ff66aa?style=flat-square" alt="Requires VISE" /></a>
   <img src="https://img.shields.io/badge/OS-Windows%20%7C%20Linux%20%7C%20SteamOS-2b2d31?style=flat-square" alt="OS Support" />
   <img src="https://img.shields.io/badge/Clients-Discord%20%7C%20Equibop%20%7C%20Vesktop-5865F2?style=flat-square&logo=discord&logoColor=white" alt="Client Support" />
   <img src="https://img.shields.io/badge/Zero%20Game%20Edits-Read--Only-55cc88?style=flat-square" alt="Read Only" />
@@ -25,6 +20,7 @@
 
 <p>
   <a href="#preview">Preview</a> •
+  <a href="#prerequisites">Prerequisites</a> •
   <a href="#features">Features</a> •
   <a href="#quick-install">Quick Install</a> •
   <a href="#configuration">Configuration</a> •
@@ -91,8 +87,23 @@
 | **Game Runners** | LarpCity, CNF-Larp, VIctory, VODKA, native Linux `xmem` / Vesper |
 | **Script Loader** | **[VISE](https://github.com/letilav0/VISE)** (full live features) **or no VISE** (automatic fallback mode) |
 
+## Prerequisites
+
+> [!IMPORTANT]
+> **Install [VISE (VI Script Extender)](https://github.com/letilav0/VISE) first!**
+> This mod uses a VISE Luau script (`discord_rpc.luau`) to read live in-game data (your exact location, Jason/Lucia/duo state, wanted stars, pause/loading screens) and to show the in-game config menu.
+>
+> - **Windows:** install VISE into your runner folder (e.g. `Larp\bin\`) so you have a `scripts\` folder.
+> - **Linux / Proton (LarpCity):** place the Windows VISE bundle next to `larp.exe` (`Larp/bin/`) and add `WINEDLLOVERRIDES="xinput1_4=n,b"` to `~/.config/larp/linux.env` (or Steam Launch Options).
+> - **Native Linux runners (`xmem` / Vesper):** use VISE's native Linux bundle.
+
+You will also need:
+- **A supported GTA VI (`1.0.2.1`) runner:** LarpCity, CNF-Larp, VIctory, VODKA, or native Linux `xmem` / Vesper.
+- **Discord, Equibop, or Vesktop** *(on Equibop/Vesktop, enable **arRPC / Rich Presence** in settings)*.
+- **Python 3** on Linux/SteamOS *(preinstalled on almost all distros; Windows releases bundle a standalone `gta6_rpc.exe` so Windows users do **not** need Python)*.
+
 > [!NOTE]
-> **Works even without VISE!** If you don't use VISE, the bridge automatically falls back to reading your Larp save headers (latest story mission & completion `%`) and `play.log` (`Driving`, `Flying`, `Riding as Passenger`, `In a Cutscene`, `On Foot`) with full auto-detection and session timing.
+> **No-VISE fallback mode:** Don't want to install VISE? You can still run the bridge in fallback mode (just press **Enter** when the installer asks for your VISE `scripts/` folder). You'll still get auto-detection, live session timer, latest story mission &amp; `%` from Larp saves, and `Driving / Flying / Cutscene / On Foot` from `play.log` — just without live locations, character icons, or the in-game config menu.
 
 ---
 
