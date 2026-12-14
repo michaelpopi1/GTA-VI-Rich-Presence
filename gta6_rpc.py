@@ -763,16 +763,18 @@ def build_activity(
     together = bool(vise_live and vise_live.get("together")) if online and vise_live else False
     wanted = int(vise_live.get("wanted_level", 0) or 0) if online and vise_live else 0
 
-    # Combine VISE + play.log activity (play.log catches Cutscene / Passenger / AircraftPilot cleanly)
+    # Combine VISE + play.log activity (skip play.log override when a VISE Demo Preset is active)
+    is_demo = bool(vise_live and vise_live.get("demo"))
+    eff_log = None if is_demo else log_activity
     activity_label = ""
-    if log_activity == "In a Cutscene":
+    if eff_log == "In a Cutscene":
         activity_label = "In a Cutscene"
-    elif log_activity in ("Flying", "Riding as Passenger"):
-        activity_label = log_activity
+    elif eff_log in ("Flying", "Riding as Passenger"):
+        activity_label = eff_log
     elif online and vise_live and vise_live.get("activity"):
         activity_label = str(vise_live["activity"])
-    elif log_activity:
-        activity_label = log_activity
+    elif eff_log:
+        activity_label = eff_log
 
     save_mission = save_info.get("mission")
     completion_pct = save_info.get("completion_pct")
@@ -928,7 +930,7 @@ def build_activity(
     if assets:
         activity["assets"] = assets
 
-    if buttons_cfg:
+    if buttons_cfg and not (vise_live and vise_live.get("demo_hide_buttons")):
         btn_toggles = [
             bool(display_cfg.get("show_button_1", True)),
             bool(display_cfg.get("show_button_2", True)),

@@ -15,9 +15,16 @@
 Live, spoiler-free Discord Rich Presence for *Grand Theft Auto VI* (`1.0.2.1`) running on PC — works with **Discord**, **Equibop**, and **Vesktop** on **Windows**, **Linux**, and **SteamOS / Steam Deck**.
 
 <p align="center">
-  <img src="assets/preview-solo.png" alt="GTA VI Rich Presence - Precise Location & Jason Badge" width="290" />
+  <img src="assets/preview-jason.png" alt="At Jason's House as Jason" width="268" />
   &nbsp;&nbsp;
-  <img src="assets/preview-duo.png" alt="GTA VI Rich Presence - Mission & Jason and Lucia Together Badge" width="290" />
+  <img src="assets/preview-duo.png" alt="On a Mission as Jason & Lucia" width="268" />
+  &nbsp;&nbsp;
+  <img src="assets/preview-menu.png" alt="In Menu" width="268" />
+</p>
+<p align="center">
+  <img src="assets/preview-lucia.png" alt="Driving in Vice City as Lucia (No Buttons)" width="268" />
+  &nbsp;&nbsp;
+  <img src="assets/preview-loading.png" alt="Loading Screen" width="268" />
 </p>
 
 - **Zero game file modifications** — strictly read-only.

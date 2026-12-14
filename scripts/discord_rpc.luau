@@ -148,6 +148,154 @@ local uptime_s = 0.0
 local last_signature = ""
 local pending_save_cfg = false
 
+-- Demo presets for taking screenshots / testing RPC states (0 = real live game; never persisted)
+type DemoPreset = {
+    label: string,
+    short: string,
+    protagonist: string,
+    together: boolean,
+    in_mission: boolean,
+    paused: boolean,
+    loading: boolean,
+    in_vehicle: boolean,
+    activity: string,
+    region: string,
+    x: number,
+    y: number,
+    z: number,
+    wanted_level: number,
+    speed_mph: number,
+    speed_kph: number,
+    hide_buttons: boolean?,
+}
+
+local DEMO_PRESETS: { DemoPreset } = {
+    {
+        label = "Jason (At House)",
+        short = "Jason",
+        protagonist = "Jason",
+        together = false,
+        in_mission = false,
+        paused = false,
+        loading = false,
+        in_vehicle = false,
+        activity = "On Foot",
+        region = "Vice Keys",
+        x = -2351.7,
+        y = -5527.5,
+        z = 7.0,
+        wanted_level = 0,
+        speed_mph = 0,
+        speed_kph = 0,
+    },
+    {
+        label = "Lucia (No Buttons)",
+        short = "Lucia",
+        protagonist = "Lucia",
+        together = false,
+        in_mission = false,
+        paused = false,
+        loading = false,
+        in_vehicle = true,
+        activity = "Driving",
+        region = "Vice City",
+        x = -488.0,
+        y = 1252.0,
+        z = 6.5,
+        wanted_level = 3,
+        speed_mph = 74,
+        speed_kph = 119,
+        hide_buttons = true,
+    },
+    {
+        label = "Jason & Lucia (Mission)",
+        short = "Duo",
+        protagonist = "Jason",
+        together = true,
+        in_mission = true,
+        paused = false,
+        loading = false,
+        in_vehicle = true,
+        activity = "Driving",
+        region = "South Coast",
+        x = -3066.5,
+        y = -3686.2,
+        z = 3.0,
+        wanted_level = 0,
+        speed_mph = 58,
+        speed_kph = 93,
+    },
+    {
+        label = "In Menu (Paused)",
+        short = "Menu",
+        protagonist = "Jason",
+        together = false,
+        in_mission = false,
+        paused = true,
+        loading = false,
+        in_vehicle = false,
+        activity = "On Foot",
+        region = "Vice Keys",
+        x = -2351.7,
+        y = -5527.5,
+        z = 7.0,
+        wanted_level = 0,
+        speed_mph = 0,
+        speed_kph = 0,
+    },
+    {
+        label = "Loading Screen",
+        short = "Load",
+        protagonist = "Lucia",
+        together = false,
+        in_mission = false,
+        paused = false,
+        loading = true,
+        in_vehicle = false,
+        activity = "On Foot",
+        region = "Vice Beach",
+        x = 123.0,
+        y = -1632.0,
+        z = 15.0,
+        wanted_level = 0,
+        speed_mph = 0,
+        speed_kph = 0,
+    },
+}
+
+local demo_preset_index = 0 -- 0 = Live Game
+
+local function current_view()
+    if demo_preset_index >= 1 and demo_preset_index <= #DEMO_PRESETS then
+        local d = DEMO_PRESETS[demo_preset_index]
+        return {
+            active = live.active,
+            demo = true,
+            online = true,
+            protagonist = d.protagonist,
+            together = d.together,
+            together_in_vehicle = d.together and d.in_vehicle,
+            in_mission = d.in_mission,
+            in_vehicle = d.in_vehicle,
+            paused = d.paused,
+            loading = d.loading,
+            initial_loading = false,
+            activity = d.activity,
+            region = d.region,
+            landmark = d.region,
+            x = d.x,
+            y = d.y,
+            z = d.z,
+            wanted_level = d.wanted_level,
+            clock_h = 18,
+            clock_m = 45,
+            speed_mph = d.speed_mph,
+            speed_kph = d.speed_kph,
+        }
+    end
+    return live
+end
+
 -- ---------------------------------------------------------------------------
 -- 3. Pure helpers (zero native calls)
 -- ---------------------------------------------------------------------------
@@ -201,50 +349,51 @@ local function format_preview(): (string, string)
         return "(RPC Paused)", "Disabled in VISE menu"
     end
 
+    local v = current_view()
     local line1 = "Exploring Leonida"
     local is_menu_override = false
-    if cfg.show_menu_state and (not live.online or live.initial_loading) then
+    if cfg.show_menu_state and (not v.online or v.initial_loading) then
         line1 = "Main Menu / Loading"
         is_menu_override = true
-    elseif cfg.show_menu_state and live.loading then
+    elseif cfg.show_menu_state and v.loading then
         line1 = "Loading Screen"
         is_menu_override = true
-    elseif cfg.show_menu_state and live.paused then
+    elseif cfg.show_menu_state and v.paused then
         line1 = "In Menu"
         is_menu_override = true
     else
-        if cfg.show_mission and live.in_mission then
-            line1 = if cfg.show_location and live.region ~= "" then ("On a Mission in " .. live.region) else "On a Mission"
+        if cfg.show_mission and v.in_mission then
+            line1 = if cfg.show_location and v.region ~= "" then ("On a Mission in " .. v.region) else "On a Mission"
         elseif cfg.show_activity then
-            if cfg.show_location and live.region ~= "" then
-                if live.activity == "Flying" then
-                    line1 = "Flying over " .. live.region
-                elseif live.activity == "Driving" then
-                    line1 = "Driving in " .. live.region
+            if cfg.show_location and v.region ~= "" then
+                if v.activity == "Flying" then
+                    line1 = "Flying over " .. v.region
+                elseif v.activity == "Driving" then
+                    line1 = "Driving in " .. v.region
                 else
-                    line1 = "Exploring " .. live.region
+                    line1 = "Exploring " .. v.region
                 end
             else
-                line1 = if live.activity == "On Foot" then "Exploring Leonida" else live.activity
+                line1 = if v.activity == "On Foot" then "Exploring Leonida" else v.activity
             end
-        elseif cfg.show_location and live.region ~= "" then
-            line1 = "In " .. live.region
+        elseif cfg.show_location and v.region ~= "" then
+            line1 = "In " .. v.region
         end
-        if cfg.show_character and live.protagonist ~= "Unknown" then
-            line1 = line1 .. " as " .. (if live.together then "Jason & Lucia" else live.protagonist)
+        if cfg.show_character and v.protagonist ~= "Unknown" then
+            line1 = line1 .. " as " .. (if v.together then "Jason & Lucia" else v.protagonist)
         end
     end
-    if not is_menu_override and cfg.show_speed and cfg.show_activity and live.in_vehicle then
-        local spd = if cfg.use_mph then (tostring(live.speed_mph) .. " MPH") else (tostring(live.speed_kph) .. " KM/H")
+    if not is_menu_override and cfg.show_speed and cfg.show_activity and v.in_vehicle then
+        local spd = if cfg.use_mph then (tostring(v.speed_mph) .. " MPH") else (tostring(v.speed_kph) .. " KM/H")
         line1 = line1 .. " (" .. spd .. ")"
     end
 
     local bot_parts: { string } = {}
-    if not is_menu_override and cfg.show_wanted and live.wanted_level > 0 then
-        table.insert(bot_parts, string.rep("*", math.min(5, live.wanted_level)) .. " Wanted")
+    if not is_menu_override and cfg.show_wanted and v.wanted_level > 0 then
+        table.insert(bot_parts, string.rep("*", math.min(5, v.wanted_level)) .. " Wanted")
     end
     if cfg.show_clock then
-        table.insert(bot_parts, string.format("%02d:%02d", live.clock_h, live.clock_m))
+        table.insert(bot_parts, string.format("%02d:%02d", v.clock_h, v.clock_m))
     end
     local line2 = if #bot_parts > 0 then table.concat(bot_parts, " | ") else "Story Progress"
     return line1, line2
@@ -253,28 +402,31 @@ end
 local function write_live_snapshot()
     live.seq += 1
     live.uptime_s = math.floor(uptime_s)
+    local v = current_view()
     vise.storage.set("live", {
         active = live.active,
-        online = live.online,
-        protagonist = live.protagonist,
-        together = live.together,
-        together_in_vehicle = live.together_in_vehicle,
-        in_mission = live.in_mission,
-        in_vehicle = live.in_vehicle,
-        paused = live.paused,
-        loading = live.loading,
-        initial_loading = live.initial_loading,
-        activity = live.activity,
-        region = live.region,
-        landmark = live.landmark,
-        x = math.floor(live.x * 10.0 + 0.5) / 10.0,
-        y = math.floor(live.y * 10.0 + 0.5) / 10.0,
-        z = math.floor(live.z * 10.0 + 0.5) / 10.0,
-        wanted_level = live.wanted_level,
-        clock_h = live.clock_h,
-        clock_m = live.clock_m,
-        speed_mph = live.speed_mph,
-        speed_kph = live.speed_kph,
+        demo = demo_preset_index > 0,
+        demo_hide_buttons = demo_preset_index >= 1 and demo_preset_index <= #DEMO_PRESETS and DEMO_PRESETS[demo_preset_index].hide_buttons == true,
+        online = v.online,
+        protagonist = v.protagonist,
+        together = v.together,
+        together_in_vehicle = v.together_in_vehicle,
+        in_mission = v.in_mission,
+        in_vehicle = v.in_vehicle,
+        paused = v.paused,
+        loading = v.loading,
+        initial_loading = v.initial_loading,
+        activity = v.activity,
+        region = v.region,
+        landmark = v.landmark,
+        x = math.floor(v.x * 10.0 + 0.5) / 10.0,
+        y = math.floor(v.y * 10.0 + 0.5) / 10.0,
+        z = math.floor(v.z * 10.0 + 0.5) / 10.0,
+        wanted_level = v.wanted_level,
+        clock_h = v.clock_h,
+        clock_m = v.clock_m,
+        speed_mph = v.speed_mph,
+        speed_kph = v.speed_kph,
         seq = live.seq,
         uptime_s = live.uptime_s,
     })
@@ -293,6 +445,13 @@ local menu_page = bridge:add_menu(
 
 local ICON_LABELS: { string } = { "Full Logo", "VI Logo", "Cover Art" }
 
+local function demo_label(): string
+    if demo_preset_index >= 1 and demo_preset_index <= #DEMO_PRESETS then
+        return DEMO_PRESETS[demo_preset_index].label
+    end
+    return "Off (Live Game)"
+end
+
 local function sync_menu_bridge()
     menu_page:set_toggle("enabled", cfg.enabled)
     menu_page:set_toggle("show_mission", cfg.show_mission)
@@ -302,6 +461,7 @@ local function sync_menu_bridge()
     menu_page:set_toggle("show_character", cfg.show_character)
     menu_page:set_toggle("show_character_icon", cfg.show_character_icon)
     menu_page:set_label("cycle_icon", "GTA VI Icon: " .. (ICON_LABELS[cfg.icon_option] or ("Option " .. tostring(cfg.icon_option))) .. " (Cycle)")
+    menu_page:set_label("cycle_demo", "Demo / Test Mode: " .. demo_label())
     menu_page:set_toggle("show_activity", cfg.show_activity)
     menu_page:set_toggle("show_menu_state", cfg.show_menu_state)
     menu_page:set_toggle("show_button_1", cfg.show_button_1)
@@ -348,6 +508,16 @@ make_toggle("show_clock", "Show In-Game Clock", "Show current Leonida in-game ti
 make_toggle("show_speed", "Show Vehicle Speed", "Show live speed while in a vehicle.", "show_speed")
 make_toggle("show_elapsed", "Show Elapsed Timer", "Show live session elapsed time on Discord.", "show_elapsed")
 make_toggle("use_mph", "Speed Units: MPH (off = KM/H)", "Switch displayed vehicle speed between MPH and KM/H.", "use_mph")
+menu_page:add_action(
+    "cycle_demo",
+    "Demo / Test Mode: " .. demo_label(),
+    "Push sample RPC presets to Discord/Equibop for testing & screenshots (cycles back to Live Game).",
+    function()
+        demo_preset_index = (demo_preset_index + 1) % (#DEMO_PRESETS + 1)
+        pending_save_cfg = true
+        sync_menu_bridge()
+    end
+)
 
 -- Ensure initial config & live state exist on disk immediately at startup
 persist_config()
@@ -560,6 +730,31 @@ if vise.ui and vise.ui.on_menu then
                 if vise.ui.button(label) then
                     if cfg.icon_option ~= opt then
                         cfg.icon_option = opt
+                        pending_save_cfg = true
+                        sync_menu_bridge()
+                    end
+                end
+            end
+
+            vise.ui.separator()
+            vise.ui.text("Demo / Screenshot Presets: " .. demo_label())
+            local live_btn = if demo_preset_index == 0 then "[Live]" else "Live"
+            if vise.ui.button(live_btn) then
+                if demo_preset_index ~= 0 then
+                    demo_preset_index = 0
+                    pending_save_cfg = true
+                    sync_menu_bridge()
+                end
+            end
+            for i = 1, #DEMO_PRESETS do
+                if i ~= 3 then
+                    vise.ui.same_line()
+                end
+                local p = DEMO_PRESETS[i]
+                local lbl = if demo_preset_index == i then ("[" .. p.short .. "]") else p.short
+                if vise.ui.button(lbl) then
+                    if demo_preset_index ~= i then
+                        demo_preset_index = i
                         pending_save_cfg = true
                         sync_menu_bridge()
                     end
