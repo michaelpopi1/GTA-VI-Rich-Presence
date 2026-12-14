@@ -886,7 +886,8 @@ def build_activity(
         activity["timestamps"] = {"start": session_start}
 
     show_character_icon = bool(display_cfg.get("show_character_icon", True))
-    raw_opt = display_cfg.get("icon_option", 1)
+    demo_opt = vise_live.get("demo_icon_option") if (vise_live and vise_live.get("demo")) else None
+    raw_opt = demo_opt if isinstance(demo_opt, (int, float)) and 1 <= int(demo_opt) <= 3 else display_cfg.get("icon_option", 1)
     icon_option = int(raw_opt) if isinstance(raw_opt, (int, float)) and 1 <= int(raw_opt) <= 3 else 1
 
     assets: dict[str, str] = {}

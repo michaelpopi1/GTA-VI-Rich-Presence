@@ -45,8 +45,8 @@
       <sub><b>Precise Location &amp; Jason Badge</b></sub>
     </td>
     <td align="center">
-      <img src="assets/preview-mission.png" alt="On a Mission as Jason & Lucia" width="268" /><br />
-      <sub><b>Mission &amp; Jason &amp; Lucia Together</b></sub>
+      <img src="assets/preview-mission-cover.png" alt="On a Mission as Jason & Lucia" width="268" /><br />
+      <sub><b>Cover Art • Mission &amp; Jason &amp; Lucia Together</b></sub>
     </td>
     <td align="center">
       <img src="assets/preview-menu.png" alt="In Menu" width="268" /><br />
@@ -57,12 +57,12 @@
 <table>
   <tr>
     <td align="center">
-      <img src="assets/preview-lucia.png" alt="Driving in Vice City as Lucia (No Buttons)" width="268" /><br />
-      <sub><b>Lucia Badge, Wanted Stars &amp; Buttons Off</b></sub>
+      <img src="assets/preview-lucia-vi.png" alt="Driving in Vice City as Lucia (No Buttons)" width="268" /><br />
+      <sub><b>VI Logo • Lucia Badge, Wanted Stars &amp; Buttons Off</b></sub>
     </td>
     <td align="center">
-      <img src="assets/preview-loading.png" alt="Loading Screen" width="268" /><br />
-      <sub><b>Loading Screen Detection</b></sub>
+      <img src="assets/preview-loading-cover.png" alt="Loading Screen" width="268" /><br />
+      <sub><b>Cover Art • Loading Screen Detection</b></sub>
     </td>
   </tr>
 </table>

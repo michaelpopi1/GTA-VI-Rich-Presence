@@ -74,15 +74,50 @@ jobs:
     needs: [build-windows, package-linux]
     runs-on: ubuntu-latest
     steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
       - name: Download artifacts
         uses: actions/download-artifact@v4
         with:
           path: artifacts
 
+      - name: Build release changelog
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          python3 - "$TAG" <<'PY'
+          import pathlib, re, subprocess, sys
+          tag = sys.argv[1]
+          changelog = pathlib.Path("CHANGELOG.md")
+          body = ""
+          if changelog.is_file():
+              text = changelog.read_text(encoding="utf-8")
+              m = re.search(rf"^##\s+{re.escape(tag)}\b.*?\n(.*?)(?=^##\s+|\Z)", text, re.M | re.S)
+              if m:
+                  body = m.group(1).strip().rstrip("-").strip()
+          if not body:
+              # Fallback: list actual git commits since previous tag directly in the release body
+              prev = subprocess.run(
+                  ["git", "describe", "--tags", "--abbrev=0", f"{tag}^"],
+                  capture_output=True, text=True
+              ).stdout.strip()
+              rev_range = f"{prev}..{tag}" if prev else tag
+              commits = subprocess.run(
+                  ["git", "log", rev_range, "--pretty=format:- %s (%h)"],
+                  capture_output=True, text=True
+              ).stdout.strip()
+              body = f"### Changes\n{commits}" if commits else f"Release {tag}"
+          pathlib.Path("release_notes.md").write_text(body + "\n", encoding="utf-8")
+          print(body)
+          PY
+
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          generate_release_notes: true
+          body_path: release_notes.md
+          generate_release_notes: false
           files: |
             artifacts/windows-zip/gta6-discord-rpc-windows-x64.zip
             artifacts/linux-tarball/gta6-discord-rpc-linux.tar.gz

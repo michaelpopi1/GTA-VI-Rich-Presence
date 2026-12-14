@@ -166,12 +166,13 @@ type DemoPreset = {
     wanted_level: number,
     speed_mph: number,
     speed_kph: number,
+    icon_option: number?,
     hide_buttons: boolean?,
 }
 
 local DEMO_PRESETS: { DemoPreset } = {
     {
-        label = "Jason (At House)",
+        label = "Jason (Full Logo)",
         short = "Jason",
         protagonist = "Jason",
         together = false,
@@ -187,9 +188,10 @@ local DEMO_PRESETS: { DemoPreset } = {
         wanted_level = 0,
         speed_mph = 0,
         speed_kph = 0,
+        icon_option = 1,
     },
     {
-        label = "Lucia (No Buttons)",
+        label = "Lucia (VI Logo, No Buttons)",
         short = "Lucia",
         protagonist = "Lucia",
         together = false,
@@ -205,10 +207,11 @@ local DEMO_PRESETS: { DemoPreset } = {
         wanted_level = 3,
         speed_mph = 74,
         speed_kph = 119,
+        icon_option = 2,
         hide_buttons = true,
     },
     {
-        label = "Jason & Lucia (Mission)",
+        label = "Jason & Lucia (Cover Art)",
         short = "Duo",
         protagonist = "Jason",
         together = true,
@@ -224,9 +227,10 @@ local DEMO_PRESETS: { DemoPreset } = {
         wanted_level = 0,
         speed_mph = 58,
         speed_kph = 93,
+        icon_option = 3,
     },
     {
-        label = "In Menu (Paused)",
+        label = "In Menu (Full Logo)",
         short = "Menu",
         protagonist = "Jason",
         together = false,
@@ -242,9 +246,10 @@ local DEMO_PRESETS: { DemoPreset } = {
         wanted_level = 0,
         speed_mph = 0,
         speed_kph = 0,
+        icon_option = 1,
     },
     {
-        label = "Loading Screen",
+        label = "Loading Screen (Cover Art)",
         short = "Load",
         protagonist = "Lucia",
         together = false,
@@ -260,10 +265,12 @@ local DEMO_PRESETS: { DemoPreset } = {
         wanted_level = 0,
         speed_mph = 0,
         speed_kph = 0,
+        icon_option = 3,
     },
 }
 
 local demo_preset_index = 0 -- 0 = Live Game
+local demo_icon_override: number? = nil
 
 local function current_view()
     if demo_preset_index >= 1 and demo_preset_index <= #DEMO_PRESETS then
@@ -407,6 +414,7 @@ local function write_live_snapshot()
         active = live.active,
         demo = demo_preset_index > 0,
         demo_hide_buttons = demo_preset_index >= 1 and demo_preset_index <= #DEMO_PRESETS and DEMO_PRESETS[demo_preset_index].hide_buttons == true,
+        demo_icon_option = if demo_preset_index > 0 then (demo_icon_override or cfg.icon_option) else 0,
         online = v.online,
         protagonist = v.protagonist,
         together = v.together,
@@ -514,6 +522,11 @@ menu_page:add_action(
     "Push sample RPC presets to Discord/Equibop for testing & screenshots (cycles back to Live Game).",
     function()
         demo_preset_index = (demo_preset_index + 1) % (#DEMO_PRESETS + 1)
+        if demo_preset_index > 0 then
+            demo_icon_override = DEMO_PRESETS[demo_preset_index].icon_option or cfg.icon_option
+        else
+            demo_icon_override = nil
+        end
         pending_save_cfg = true
         sync_menu_bridge()
     end
@@ -720,15 +733,19 @@ if vise.ui and vise.ui.on_menu then
             end
 
             vise.ui.separator()
-            vise.ui.text("GTA VI Large Icon: " .. (ICON_LABELS[cfg.icon_option] or ("Option " .. tostring(cfg.icon_option))))
+            local shown_icon = if demo_preset_index > 0 and demo_icon_override ~= nil then demo_icon_override else cfg.icon_option
+            vise.ui.text("GTA VI Large Icon: " .. (ICON_LABELS[shown_icon] or ("Option " .. tostring(shown_icon))))
             for opt = 1, 3 do
                 if opt > 1 then
                     vise.ui.same_line()
                 end
                 local name = ICON_LABELS[opt] or ("Icon " .. tostring(opt))
-                local label = if cfg.icon_option == opt then ("[" .. name .. "]") else name
+                local label = if shown_icon == opt then ("[" .. name .. "]") else name
                 if vise.ui.button(label) then
-                    if cfg.icon_option ~= opt then
+                    if demo_preset_index > 0 then
+                        demo_icon_override = opt
+                    end
+                    if cfg.icon_option ~= opt or demo_preset_index > 0 then
                         cfg.icon_option = opt
                         pending_save_cfg = true
                         sync_menu_bridge()
@@ -742,6 +759,7 @@ if vise.ui and vise.ui.on_menu then
             if vise.ui.button(live_btn) then
                 if demo_preset_index ~= 0 then
                     demo_preset_index = 0
+                    demo_icon_override = nil
                     pending_save_cfg = true
                     sync_menu_bridge()
                 end
@@ -755,6 +773,7 @@ if vise.ui and vise.ui.on_menu then
                 if vise.ui.button(lbl) then
                     if demo_preset_index ~= i then
                         demo_preset_index = i
+                        demo_icon_override = p.icon_option or cfg.icon_option
                         pending_save_cfg = true
                         sync_menu_bridge()
                     end
