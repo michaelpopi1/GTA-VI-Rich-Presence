@@ -1,0 +1,35 @@
+name: Location / Place Name Fix
+description: Suggest a cleaner place name or missing Leonida landmark for Precise Location
+title: "[Location]: "
+labels: ["location"]
+body:
+  - type: markdown
+    attributes:
+      value: "**Please keep submissions spoiler-free!** No story/mission spoilers in titles or descriptions."
+
+  - type: input
+    id: current_name
+    attributes:
+      label: Current name shown (if any)
+      placeholder: e.g. "Jason's Keys House" or "Exploring Leonida"
+
+  - type: input
+    id: suggested_name
+    attributes:
+      label: Suggested name
+      placeholder: e.g. "Jason's House"
+    validations:
+      required: true
+
+  - type: input
+    id: coords
+    attributes:
+      label: In-game coordinates (optional)
+      description: Shown at the bottom of the VISE "Discord Rich Presence" overlay window (`Coords: (x, y, z)`).
+      placeholder: e.g. (-2351, -5527, 7)
+
+  - type: textarea
+    id: notes
+    attributes:
+      label: Extra notes (optional)
+      placeholder: Any region or phrasing details.

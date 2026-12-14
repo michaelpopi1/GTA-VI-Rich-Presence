@@ -1,0 +1,88 @@
+name: Build & Package Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install PyInstaller
+        run: python -m pip install --upgrade pip pyinstaller
+
+      - name: Build standalone gta6_rpc.exe
+        run: |
+          pyinstaller --onefile --clean --name gta6_rpc gta6_rpc.py
+
+      - name: Package Windows release zip
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist-win\scripts | Out-Null
+          Copy-Item dist\gta6_rpc.exe dist-win\
+          Copy-Item install.cmd, uninstall.cmd, config.json, places.json, README.md, LICENSE dist-win\
+          Copy-Item scripts\discord_rpc.luau dist-win\scripts\
+          Compress-Archive -Path dist-win\* -DestinationPath gta6-discord-rpc-windows-x64.zip -Force
+
+      - name: Upload Windows artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-zip
+          path: gta6-discord-rpc-windows-x64.zip
+
+  package-linux:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Syntax-check Python & shell scripts
+        run: |
+          python3 -m py_compile gta6_rpc.py
+          bash -n install.sh
+          bash -n uninstall.sh
+
+      - name: Package Linux / SteamOS release archive
+        run: |
+          mkdir -p dist-linux/scripts
+          cp gta6_rpc.py install.sh uninstall.sh config.json places.json README.md LICENSE dist-linux/
+          cp scripts/discord_rpc.luau dist-linux/scripts/
+          chmod +x dist-linux/gta6_rpc.py dist-linux/install.sh dist-linux/uninstall.sh
+          tar -czf gta6-discord-rpc-linux.tar.gz -C dist-linux .
+
+      - name: Upload Linux artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-tarball
+          path: gta6-discord-rpc-linux.tar.gz
+
+  publish-release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [build-windows, package-linux]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            artifacts/windows-zip/gta6-discord-rpc-windows-x64.zip
+            artifacts/linux-tarball/gta6-discord-rpc-linux.tar.gz

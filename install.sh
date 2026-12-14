@@ -1,0 +1,168 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# One-click installer for GTA VI Discord Rich Presence (Linux / SteamOS)
+# Usage: ./install.sh [--scripts-dir /path/to/VISE/scripts] [--no-vise] [--no-autostart]
+
+SRC_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
+INSTALL_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/gta6-discord-rpc"
+SCRIPTS_DIR=""
+NO_VISE=0
+NO_AUTOSTART=0
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --scripts-dir)
+      SCRIPTS_DIR="${2:-}"
+      shift 2
+      ;;
+    --no-vise)
+      NO_VISE=1
+      shift
+      ;;
+    --no-autostart)
+      NO_AUTOSTART=1
+      shift
+      ;;
+    -h|--help)
+      cat <<'EOF'
+Usage: ./install.sh [options]
+
+Options:
+  --scripts-dir <dir>   Path to your VISE scripts/ folder (e.g. Larp/bin/scripts)
+  --no-vise             Install bridge only (no-VISE fallback: saves + play.log)
+  --no-autostart        Do not install systemd --user background autostart
+  -h, --help            Show this help message
+EOF
+      exit 0
+      ;;
+    *)
+      printf 'Unknown argument: %s\n' "$1" >&2
+      exit 1
+      ;;
+  esac
+done
+
+if ! command -v python3 >/dev/null 2>&1; then
+  printf 'error: python3 is required.\n' >&2
+  exit 1
+fi
+
+printf '\n=== GTA VI Discord Rich Presence Installer (Linux / SteamOS) ===\n\n'
+
+# Resolve Luau source file
+LUAU_SRC=""
+if [[ -f "$SRC_DIR/scripts/discord_rpc.luau" ]]; then
+  LUAU_SRC="$SRC_DIR/scripts/discord_rpc.luau"
+elif [[ -f "$SRC_DIR/../bin/scripts/discord_rpc.luau" ]]; then
+  LUAU_SRC="$SRC_DIR/../bin/scripts/discord_rpc.luau"
+fi
+
+# Auto-detect VISE scripts/ folder if not specified
+if [[ "$NO_VISE" -eq 0 && -z "$SCRIPTS_DIR" ]]; then
+  CANDIDATES=()
+  for p in \
+    "$SRC_DIR/../bin/scripts" \
+    "$HOME/Games"/*/Larp/bin/scripts \
+    "$HOME/Games"/*/*/Larp/bin/scripts \
+    "$HOME/Games"/*/VIctory/bin/scripts \
+    "$HOME/Games"/*/bin/scripts; do
+    if [[ -d "$p" && ( -f "$p/../vise_core.dll" || -f "$p/../libvise_core.so" || -d "$p/lib" ) ]]; then
+      CANDIDATES+=("$(cd "$p" && pwd -P)")
+    fi
+  done
+
+  if [[ "${#CANDIDATES[@]}" -gt 0 ]]; then
+    DETECTED="${CANDIDATES[0]}"
+    printf 'Detected VISE scripts folder:\n  %s\n' "$DETECTED"
+    read -r -p 'Use this folder? [Y/n] (or type another path, or "none" for no-VISE mode): ' ans || ans=""
+    case "${ans,,}" in
+      ""|y|yes)
+        SCRIPTS_DIR="$DETECTED"
+        ;;
+      none|no-vise)
+        NO_VISE=1
+        ;;
+      n|no)
+        read -r -p 'Enter path to your VISE scripts/ folder (leave blank for no-VISE mode): ' custom || custom=""
+        custom="${custom%\"}"
+        custom="${custom#\"}"
+        custom="${custom%\'}"
+        custom="${custom#\'}"
+        if [[ -n "$custom" ]]; then
+          SCRIPTS_DIR="$custom"
+        else
+          NO_VISE=1
+        fi
+        ;;
+      *)
+        ans="${ans%\"}"
+        ans="${ans#\"}"
+        ans="${ans%\'}"
+        ans="${ans#\'}"
+        SCRIPTS_DIR="$ans"
+        ;;
+    esac
+  else
+    printf 'Could not auto-detect a VISE scripts/ folder.\n'
+    read -r -p 'Paste path to your VISE scripts/ folder (or press Enter for no-VISE fallback mode): ' custom || custom=""
+    custom="${custom%\"}"
+    custom="${custom#\"}"
+    custom="${custom%\'}"
+    custom="${custom#\'}"
+    if [[ -n "$custom" ]]; then
+      SCRIPTS_DIR="$custom"
+    else
+      NO_VISE=1
+    fi
+  fi
+fi
+
+# Install bridge files into persistent user data dir so deleting Downloads won't break autostart
+mkdir -p "$INSTALL_DIR"
+cp "$SRC_DIR/gta6_rpc.py" "$INSTALL_DIR/gta6_rpc.py"
+chmod +x "$INSTALL_DIR/gta6_rpc.py"
+if [[ -f "$SRC_DIR/places.json" ]]; then
+  cp "$SRC_DIR/places.json" "$INSTALL_DIR/places.json"
+fi
+if [[ ! -f "$INSTALL_DIR/config.json" ]]; then
+  cp "$SRC_DIR/config.json" "$INSTALL_DIR/config.json"
+else
+  printf 'Keeping existing %s/config.json\n' "$INSTALL_DIR"
+fi
+
+# Install Luau script if VISE is used
+VISE_JSON_PATH="auto"
+if [[ "$NO_VISE" -eq 0 && -n "$SCRIPTS_DIR" ]]; then
+  if [[ ! -d "$SCRIPTS_DIR" ]]; then
+    mkdir -p "$SCRIPTS_DIR"
+  fi
+  SCRIPTS_ABS="$(cd "$SCRIPTS_DIR" && pwd -P)"
+  if [[ -n "$LUAU_SRC" ]]; then
+    cp "$LUAU_SRC" "$SCRIPTS_ABS/discord_rpc.luau"
+    printf '[ok] Installed VISE script -> %s/discord_rpc.luau\n' "$SCRIPTS_ABS"
+  fi
+  VISE_JSON_PATH="$SCRIPTS_ABS/.data/discord_rpc.json"
+fi
+
+# Persist resolved vise_json path into installed config.json
+python3 - "$INSTALL_DIR/config.json" "$VISE_JSON_PATH" <<'PY'
+import json, pathlib, sys
+cfg_path = pathlib.Path(sys.argv[1])
+vise_json = sys.argv[2]
+data = json.loads(cfg_path.read_text(encoding="utf-8"))
+data.setdefault("paths", {})["vise_json"] = vise_json
+cfg_path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+PY
+
+printf '[ok] Installed bridge -> %s\n' "$INSTALL_DIR"
+
+if [[ "$NO_AUTOSTART" -eq 0 ]]; then
+  python3 "$INSTALL_DIR/gta6_rpc.py" --install-autostart --config-file "$INSTALL_DIR/config.json"
+fi
+
+printf '\nDone! Notes:\n'
+printf '  - Using Equibop or Vesktop? Make sure arRPC / Rich Presence is enabled in settings.\n'
+printf '  - Configure options anytime: python3 "%s/gta6_rpc.py" --config\n' "$INSTALL_DIR"
+printf '  - Send a 15s test right now: python3 "%s/gta6_rpc.py" --test\n' "$INSTALL_DIR"
+printf '  - Uninstall anytime:         ./uninstall.sh\n\n'

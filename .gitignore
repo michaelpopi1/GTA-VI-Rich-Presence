@@ -1,0 +1,10 @@
+__pycache__/
+*.py[cod]
+*.tmp
+build/
+dist/
+dist-win/
+dist-linux/
+*.spec
+*.zip
+*.tar.gz

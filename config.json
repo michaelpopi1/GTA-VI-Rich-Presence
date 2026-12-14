@@ -1,0 +1,65 @@
+{
+  "application_id": "1581823566062686361",
+  "poll_interval_sec": 2.5,
+  "process_names": [
+    "game_scarlett_master.exe",
+    "larp.exe",
+    "cnf-larp.exe",
+    "victory.exe",
+    "vodka.exe",
+    "xmem",
+    "vesper"
+  ],
+  "paths": {
+    "vise_json": "auto",
+    "larp_data_dir": "auto",
+    "play_log": "auto",
+    "ipc_socket": "auto"
+  },
+  "assets": {
+    "large_image_1": "gtavi_1",
+    "large_label_1": "Full Logo",
+    "large_image_2": "gtavi_2",
+    "large_label_2": "VI Logo",
+    "large_image_3": "gtavi_3",
+    "large_label_3": "Cover Art",
+    "large_text": "Grand Theft Auto VI",
+    "character_images": {
+      "jason": "jason",
+      "lucia": "lucia",
+      "together": "together"
+    },
+    "fallback_small_image": "",
+    "fallback_small_text": ""
+  },
+  "buttons": [
+    {
+      "label": "Get GTA VI RPC Mod",
+      "url": "https://github.com/michaelpopi1/GTA-VI-Rich-Presence"
+    },
+    {
+      "label": "VISE Script Extender",
+      "url": "https://github.com/letilav0/VISE"
+    }
+  ],
+  "display": {
+    "enabled": true,
+    "show_mission": true,
+    "show_progress": true,
+    "show_location": true,
+    "show_precise_location": true,
+    "show_character": true,
+    "show_character_icon": true,
+    "icon_option": 1,
+    "show_activity": true,
+    "show_menu_state": true,
+    "show_button_1": true,
+    "show_button_2": true,
+    "show_wanted": true,
+    "show_clock": false,
+    "show_speed": false,
+    "show_elapsed": true,
+    "use_mph": true
+  },
+  "prefer_ingame_menu_toggles": true
+}
