@@ -13,7 +13,7 @@
   <a href="https://github.com/michaelpopi1/GTA-VI-Rich-Presence/releases"><img src="https://img.shields.io/github/downloads/michaelpopi1/GTA-VI-Rich-Presence/total?style=for-the-badge&color=ff66aa&label=Downloads" alt="Total Downloads" /></a>
   <a href="https://github.com/michaelpopi1/GTA-VI-Rich-Presence/releases/latest"><img src="https://img.shields.io/github/v/release/michaelpopi1/GTA-VI-Rich-Presence?style=for-the-badge&color=9966ff&label=Latest%20Release" alt="Latest Release" /></a>
   <a href="https://portwatch-vi.xyz/mods/#gta-vi-rich-presence"><img src="https://img.shields.io/badge/Listed%20on-PortWatch-7c5cff?style=for-the-badge" alt="Listed on PortWatch" /></a>
-  <a href="LICENSE"><img src="https://img.shields.io/github/license/michaelpopi1/GTA-VI-Rich-Presence?style=for-the-badge&color=55cc88" alt="GPL-3.0 License" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPL--3.0-55cc88?style=for-the-badge" alt="GPL-3.0 License" /></a>
 </p>
 
 <p>
