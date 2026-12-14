@@ -10,17 +10,17 @@
 *Works with Discord, Equibop, and Vesktop on Windows, Linux, and SteamOS / Steam Deck.*
 
 <p>
-  <a href="https://github.com/michaelpopi1/GTA-VI-Rich-Presence/releases"><img src="https://img.shields.io/github/downloads/michaelpopi1/GTA-VI-Rich-Presence/total?style=for-the-badge&color=ff66aa&label=Downloads" alt="Total Downloads" /></a>
-  <a href="https://github.com/michaelpopi1/GTA-VI-Rich-Presence/releases/latest"><img src="https://img.shields.io/github/v/release/michaelpopi1/GTA-VI-Rich-Presence?style=for-the-badge&color=9966ff&label=Latest%20Release" alt="Latest Release" /></a>
-  <a href="https://portwatch-vi.xyz/mods/#gta-vi-rich-presence"><img src="https://img.shields.io/badge/Listed%20on-PortWatch-7c5cff?style=for-the-badge" alt="Listed on PortWatch" /></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPL--3.0-55cc88?style=for-the-badge" alt="GPL-3.0 License" /></a>
+  <a href="https://github.com/michaelpopi1/GTA-VI-Rich-Presence/releases"><img src="https://img.shields.io/github/downloads/michaelpopi1/GTA-VI-Rich-Presence/total?style=for-the-badge&label=Downloads&labelColor=1c1430&color=ff5fa2&logo=github&logoColor=white" alt="Total Downloads" /></a>
+  <a href="https://github.com/michaelpopi1/GTA-VI-Rich-Presence/releases/latest"><img src="https://img.shields.io/github/v/release/michaelpopi1/GTA-VI-Rich-Presence?style=for-the-badge&label=Latest%20Release&labelColor=1c1430&color=9b5cff&logo=git&logoColor=white" alt="Latest Release" /></a>
+  <a href="https://portwatch-vi.xyz/mods/#gta-vi-rich-presence"><img src="https://img.shields.io/badge/Listed%20on-PortWatch-ff7b54?style=for-the-badge&labelColor=1c1430" alt="Listed on PortWatch" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPL--3.0-2eb886?style=for-the-badge&labelColor=1c1430&logo=gnu&logoColor=white" alt="GPL-3.0 License" /></a>
 </p>
 
 <p>
-  <a href="https://github.com/letilav0/VISE"><img src="https://img.shields.io/badge/Requires-VISE%20(Recommended)-ff66aa?style=flat-square" alt="Requires VISE" /></a>
-  <img src="https://img.shields.io/badge/OS-Windows%20%7C%20Linux%20%7C%20SteamOS-2b2d31?style=flat-square" alt="OS Support" />
-  <img src="https://img.shields.io/badge/Clients-Discord%20%7C%20Equibop%20%7C%20Vesktop-5865F2?style=flat-square&logo=discord&logoColor=white" alt="Client Support" />
-  <img src="https://img.shields.io/badge/Zero%20Game%20Edits-Read--Only-55cc88?style=flat-square" alt="Read Only" />
+  <a href="https://github.com/letilav0/VISE"><img src="https://img.shields.io/badge/Requires-VISE%20(Recommended)-e84d95?style=flat-square&labelColor=1c1430&logo=lua&logoColor=white" alt="Requires VISE" /></a>
+  <img src="https://img.shields.io/badge/OS-Windows%20%E2%80%A2%20Linux%20%E2%80%A2%20SteamOS-352654?style=flat-square&labelColor=1c1430&logo=steam&logoColor=white" alt="OS Support" />
+  <img src="https://img.shields.io/badge/Clients-Discord%20%E2%80%A2%20Equibop%20%E2%80%A2%20Vesktop-5865F2?style=flat-square&labelColor=1c1430&logo=discord&logoColor=white" alt="Client Support" />
+  <img src="https://img.shields.io/badge/Game%20Files-Zero%20Edits%20(Read--Only)-249b76?style=flat-square&labelColor=1c1430&logo=adguard&logoColor=white" alt="Read Only" />
 </p>
 
 <p>
