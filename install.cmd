@@ -48,13 +48,38 @@ if exist "%SRC_DIR%\..\bin\scripts" (
     set /p "SCRIPTS_DIR=VISE scripts folder: "
 )
 
-if defined SCRIPTS_DIR set "SCRIPTS_DIR=%SCRIPTS_DIR:"=%"
+if defined SCRIPTS_DIR (
+    set "SCRIPTS_DIR=!SCRIPTS_DIR:"=!"
+    if "!SCRIPTS_DIR:~-1!"=="\" set "SCRIPTS_DIR=!SCRIPTS_DIR:~0,-1!"
+    if exist "!SCRIPTS_DIR!\bin\scripts" (
+        set "SCRIPTS_DIR=!SCRIPTS_DIR!\bin\scripts"
+    ) else if exist "!SCRIPTS_DIR!\scripts" (
+        if /i not "!SCRIPTS_DIR:~-8!"=="\scripts" set "SCRIPTS_DIR=!SCRIPTS_DIR!\scripts"
+    )
+)
+
+echo.
+echo Stopping any running GTA VI Discord RPC instance...
+taskkill /f /im gta6_rpc.exe >nul 2>&1
+powershell -NoProfile -ExecutionPolicy Bypass -Command ^
+  "Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object { ($_.Name -eq 'pythonw.exe' -or $_.Name -eq 'python.exe') -and $_.CommandLine -like '*gta6_rpc.py*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }" >nul 2>&1
+timeout /t 1 /nobreak >nul
 
 if not exist "%INSTALL_DIR%" mkdir "%INSTALL_DIR%"
 if "%USE_EXE%"=="1" (
     copy /y "%SRC_DIR%\gta6_rpc.exe" "%INSTALL_DIR%\gta6_rpc.exe" >nul
+    if errorlevel 1 (
+        echo [error] Failed to copy gta6_rpc.exe ^(is another copy still running or locked by antivirus?^).
+        pause
+        exit /b 1
+    )
 ) else (
     copy /y "%SRC_DIR%\gta6_rpc.py" "%INSTALL_DIR%\gta6_rpc.py" >nul
+    if errorlevel 1 (
+        echo [error] Failed to copy gta6_rpc.py.
+        pause
+        exit /b 1
+    )
 )
 if exist "%SRC_DIR%\places.json" copy /y "%SRC_DIR%\places.json" "%INSTALL_DIR%\places.json" >nul
 if not exist "%INSTALL_DIR%\config.json" (
@@ -65,16 +90,19 @@ if not exist "%INSTALL_DIR%\config.json" (
 
 set "VISE_JSON=auto"
 if defined SCRIPTS_DIR (
-    if not exist "%SCRIPTS_DIR%" mkdir "%SCRIPTS_DIR%"
+    if not exist "!SCRIPTS_DIR!" mkdir "!SCRIPTS_DIR!"
     if exist "%SRC_DIR%\scripts\discord_rpc.luau" (
-        copy /y "%SRC_DIR%\scripts\discord_rpc.luau" "%SCRIPTS_DIR%\discord_rpc.luau" >nul
-        echo [ok] Installed VISE script -^> %SCRIPTS_DIR%\discord_rpc.luau
+        copy /y "%SRC_DIR%\scripts\discord_rpc.luau" "!SCRIPTS_DIR!\discord_rpc.luau" >nul
+        echo [ok] Installed VISE script -^> !SCRIPTS_DIR!\discord_rpc.luau
     )
-    set "VISE_JSON=%SCRIPTS_DIR%\.data\discord_rpc.json"
+    set "VISE_JSON=!SCRIPTS_DIR!\.data\discord_rpc.json"
 )
 
 powershell -NoProfile -ExecutionPolicy Bypass -Command ^
-  "$p = '%INSTALL_DIR%\config.json'; $j = Get-Content -Raw $p | ConvertFrom-Json; $j.paths.vise_json = '%VISE_JSON%'; $j | ConvertTo-Json -Depth 6 | Set-Content -Encoding UTF8 $p"
+  "$p = Join-Path $env:INSTALL_DIR 'config.json'; $j = Get-Content -Raw -Encoding UTF8 $p | ConvertFrom-Json; $j.paths.vise_json = $env:VISE_JSON; $json = ($j | ConvertTo-Json -Depth 6) + [Environment]::NewLine; [IO.File]::WriteAllText($p, $json, (New-Object Text.UTF8Encoding $false))"
+if errorlevel 1 (
+    echo [warn] Could not update vise_json in %INSTALL_DIR%\config.json automatically.
+)
 
 if "%USE_EXE%"=="1" (
     > "%STARTUP_VBS%" (
@@ -94,11 +122,13 @@ echo [ok] Added silent Windows Startup launcher -^> %STARTUP_VBS%
 wscript.exe "%STARTUP_VBS%"
 echo [ok] Started GTA VI Discord RPC in the background!
 echo.
-echo Done! Configure anytime by running:
+echo Done! Useful commands:
 if "%USE_EXE%"=="1" (
-    echo   "%INSTALL_DIR%\gta6_rpc.exe" --config
+    echo   Configure : "%INSTALL_DIR%\gta6_rpc.exe" --config
+    echo   Diagnose  : "%INSTALL_DIR%\gta6_rpc.exe" --status
 ) else (
-    echo   python "%INSTALL_DIR%\gta6_rpc.py" --config
+    echo   Configure : python "%INSTALL_DIR%\gta6_rpc.py" --config
+    echo   Diagnose  : python "%INSTALL_DIR%\gta6_rpc.py" --status
 )
 echo.
 pause

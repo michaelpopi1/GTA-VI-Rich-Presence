@@ -173,6 +173,15 @@ Everything can be toggled live in **three** ways:
 <summary><b>Common fixes &amp; diagnostic commands</b></summary>
 
 - **Nothing appears on Equibop / Vesktop:** Open Equibop/Vesktop Settings → enable **arRPC / Rich Presence**, then restart the client. Native Linux packages are more reliable than Flatpak for local IPC sockets.
+- **Run a full diagnostic check (paths, VISE JSON, saves & IPC):**
+  ```bash
+  # Linux / SteamOS
+  python3 ~/.local/share/gta6-discord-rpc/gta6_rpc.py --status
+  # Windows
+  "%LOCALAPPDATA%\GTA6-Discord-RPC\gta6_rpc.exe" --status
+  ```
+- **Stuck on `Main Menu / Loading` on Windows (v1.0.0–v1.0.3)?** Upgrade to **`v1.0.4+`** and re-run `install.cmd` — older Windows installers saved `config.json` with a UTF-8 BOM that caused the VISE path to be ignored.
+- **Using OptiScaler (`dxgi.dll`) alongside VISE?** If OptiScaler's menu (`End`) conflicts with `vise-menu.asi`, moving `vise-menu.asi` to `plugins\disabled` lets **both OptiScaler and live Discord Rich Presence work together**! Since the in-game VISE menu is disabled in that setup, configure RPC via `gta6_rpc.exe --config` (toggle **`[M]` Prefer in-game VISE menu toggles** to **OFF**) or edit `config.json` directly.
 - **Check for updates manually:**
   ```bash
   python3 ~/.local/share/gta6-discord-rpc/gta6_rpc.py --check-update

@@ -35,7 +35,7 @@ import uuid
 from pathlib import Path
 from typing import Any, Optional
 
-APP_VERSION = "1.0.3"
+APP_VERSION = "1.0.4"
 GITHUB_REPO = "michaelpopi1/GTA-VI-Rich-Presence"
 RELEASES_API_URL = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
 RELEASES_PAGE_URL = f"https://github.com/{GITHUB_REPO}/releases/latest"
@@ -138,7 +138,7 @@ def load_config(path: Path) -> dict[str, Any]:
         save_config(path, DEFAULT_CONFIG)
         return json.loads(json.dumps(DEFAULT_CONFIG))
     try:
-        raw = json.loads(path.read_text(encoding="utf-8"))
+        raw = json.loads(path.read_text(encoding="utf-8-sig"))
         if isinstance(raw, dict):
             return deep_merge(DEFAULT_CONFIG, raw)
     except Exception as exc:
@@ -158,17 +158,26 @@ def save_config(path: Path, cfg: dict[str, Any]) -> None:
 # ---------------------------------------------------------------------------
 
 
-def detect_vise_json(cfg_val: str) -> Optional[Path]:
+def detect_vise_json(cfg_val: str, runner_dirs: Optional[list[Path]] = None) -> Optional[Path]:
     if cfg_val and cfg_val != "auto":
         return Path(cfg_val).expanduser()
-    candidates = [
+    candidates: list[Path] = []
+    if runner_dirs:
+        for rd in runner_dirs:
+            candidates.append(rd / "scripts" / ".data" / "discord_rpc.json")
+            candidates.append(rd / "bin" / "scripts" / ".data" / "discord_rpc.json")
+            candidates.append(rd.parent / "scripts" / ".data" / "discord_rpc.json")
+    candidates.extend([
         SCRIPT_DIR.parent / "bin" / "scripts" / ".data" / "discord_rpc.json",
         SCRIPT_DIR / "scripts" / ".data" / "discord_rpc.json",
         SCRIPT_DIR.parent / "scripts" / ".data" / "discord_rpc.json",
-    ]
+    ])
     for c in candidates:
-        if c.exists():
-            return c
+        try:
+            if c.is_file():
+                return c
+        except OSError:
+            continue
     # Default expected path even before first game run
     return candidates[0]
 
@@ -257,22 +266,102 @@ def _linux_proc_start_epoch(pid_dir: Path, boot_time: Optional[float]) -> Option
         return None
 
 
-def find_running_game(process_names: list[str]) -> tuple[bool, Optional[int]]:
-    """Returns (is_running, process_start_epoch_or_None)."""
+def _win_find_running_game(targets: list[str]) -> tuple[bool, Optional[int], list[Path]]:
+    """
+    Zero-subprocess Windows process scan using Kernel32 Toolhelp32Snapshot +
+    QueryFullProcessImageNameW. Avoids spawning tasklist every 2.5s (no console
+    flash / CPU overhead) and also discovers the runner folder for VISE auto-detection.
+    """
+    import ctypes
+    from ctypes import wintypes
+
+    TH32CS_SNAPPROCESS = 0x00000002
+    PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
+    INVALID_HANDLE_VALUE = ctypes.c_void_p(-1).value
+
+    class PROCESSENTRY32W(ctypes.Structure):
+        _fields_ = [
+            ("dwSize", wintypes.DWORD),
+            ("cntUsage", wintypes.DWORD),
+            ("th32ProcessID", wintypes.DWORD),
+            ("th32DefaultHeapID", ctypes.c_void_p),
+            ("th32ModuleID", wintypes.DWORD),
+            ("cntThreads", wintypes.DWORD),
+            ("th32ParentProcessID", wintypes.DWORD),
+            ("pcPriClassBase", wintypes.LONG),
+            ("dwFlags", wintypes.DWORD),
+            ("szExeFile", wintypes.WCHAR * 260),
+        ]
+
+    kernel32 = ctypes.windll.kernel32
+    kernel32.CreateToolhelp32Snapshot.restype = wintypes.HANDLE
+    kernel32.CreateToolhelp32Snapshot.argtypes = [wintypes.DWORD, wintypes.DWORD]
+    kernel32.Process32FirstW.argtypes = [wintypes.HANDLE, ctypes.POINTER(PROCESSENTRY32W)]
+    kernel32.Process32NextW.argtypes = [wintypes.HANDLE, ctypes.POINTER(PROCESSENTRY32W)]
+    kernel32.OpenProcess.restype = wintypes.HANDLE
+    kernel32.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+    kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+    kernel32.QueryFullProcessImageNameW.argtypes = [
+        wintypes.HANDLE,
+        wintypes.DWORD,
+        wintypes.LPWSTR,
+        ctypes.POINTER(wintypes.DWORD),
+    ]
+
+    snap = kernel32.CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0)
+    if not snap or snap == INVALID_HANDLE_VALUE:
+        raise OSError("CreateToolhelp32Snapshot failed")
+
+    found = False
+    runner_dirs: list[Path] = []
+    seen_dirs: set[str] = set()
+    try:
+        pe = PROCESSENTRY32W()
+        pe.dwSize = ctypes.sizeof(PROCESSENTRY32W)
+        ok = kernel32.Process32FirstW(snap, ctypes.byref(pe))
+        while ok:
+            exe_name = pe.szExeFile.lower()
+            if exe_name and "gta6_rpc" not in exe_name and any(t in exe_name for t in targets):
+                found = True
+                hproc = kernel32.OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, False, pe.th32ProcessID)
+                if hproc:
+                    try:
+                        buf = ctypes.create_unicode_buffer(1024)
+                        size = wintypes.DWORD(len(buf))
+                        if kernel32.QueryFullProcessImageNameW(hproc, 0, buf, ctypes.byref(size)):
+                            pdir = Path(buf.value).parent
+                            key = str(pdir).lower()
+                            if key not in seen_dirs:
+                                seen_dirs.add(key)
+                                runner_dirs.append(pdir)
+                    finally:
+                        kernel32.CloseHandle(hproc)
+            ok = kernel32.Process32NextW(snap, ctypes.byref(pe))
+    finally:
+        kernel32.CloseHandle(snap)
+    return found, None, runner_dirs
+
+
+def find_running_game(process_names: list[str]) -> tuple[bool, Optional[int], list[Path]]:
+    """Returns (is_running, process_start_epoch_or_None, detected_runner_dirs)."""
     targets = [n.lower() for n in process_names if n]
     if not targets:
-        return False, None
+        return False, None, []
 
     if sys.platform.startswith("linux"):
         proc = Path("/proc")
         boot_time = _linux_boot_time()
         earliest_start: Optional[int] = None
         found = False
+        runner_dirs: list[Path] = []
+        seen_dirs: set[str] = set()
         for entry in proc.iterdir():
             if not entry.name.isdigit():
                 continue
             try:
-                cmd = (entry / "cmdline").read_bytes().replace(b"\x00", b" ").decode("utf-8", "ignore").lower()
+                raw_parts = (entry / "cmdline").read_bytes().split(b"\x00")
+                parts = [p.decode("utf-8", "ignore") for p in raw_parts if p]
+                cmd = " ".join(parts).lower()
                 if not cmd or "gta6_rpc.py" in cmd:
                     continue
                 if any(t in cmd for t in targets):
@@ -280,23 +369,37 @@ def find_running_game(process_names: list[str]) -> tuple[bool, Optional[int]]:
                     st = _linux_proc_start_epoch(entry, boot_time)
                     if st is not None and (earliest_start is None or st < earliest_start):
                         earliest_start = st
+                    for arg in parts:
+                        al = arg.lower()
+                        if any(t in al for t in targets) and ("/" in arg or "\\" in arg):
+                            cand = Path(arg).parent
+                            if cand.is_dir():
+                                k = str(cand)
+                                if k not in seen_dirs:
+                                    seen_dirs.add(k)
+                                    runner_dirs.append(cand)
             except OSError:
                 continue
-        return found, earliest_start
+        return found, earliest_start, runner_dirs
 
     if sys.platform == "win32":
         try:
-            out = subprocess.check_output(
-                ["tasklist", "/FO", "CSV", "/NH"],
-                stderr=subprocess.DEVNULL,
-                text=True,
-                timeout=3,
-            ).lower()
-            return any(t in out for t in targets), None
+            return _win_find_running_game(targets)
         except Exception:
-            return False, None
+            try:
+                creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+                out = subprocess.check_output(
+                    ["tasklist", "/FO", "CSV", "/NH"],
+                    stderr=subprocess.DEVNULL,
+                    text=True,
+                    timeout=3,
+                    creationflags=creationflags,
+                ).lower()
+                return any(t in out for t in targets), None, []
+            except Exception:
+                return False, None, []
 
-    return False, None
+    return False, None, []
 
 
 # ---------------------------------------------------------------------------
@@ -309,7 +412,7 @@ def read_vise_state(path: Optional[Path]) -> tuple[Optional[dict[str, Any]], dic
     if not path or not path.is_file():
         return None, {}
     try:
-        raw = json.loads(path.read_text(encoding="utf-8"))
+        raw = json.loads(path.read_text(encoding="utf-8-sig"))
         if not isinstance(raw, dict):
             return None, {}
     except Exception:
@@ -676,7 +779,7 @@ def load_places(path: Path) -> list[tuple[str, int, float, float, float]]:
     if not path.is_file():
         return []
     try:
-        raw = json.loads(path.read_text(encoding="utf-8"))
+        raw = json.loads(path.read_text(encoding="utf-8-sig"))
         if not isinstance(raw, list):
             return []
         out: list[tuple[str, int, float, float, float]] = []
@@ -792,7 +895,9 @@ def build_activity(
     completion_pct = save_info.get("completion_pct")
 
     # --- Top line (details): In Menu / Loading OR natural "Exploring Vice Keys as Jason" ---
-    in_main_or_boot = (vise_live is None and log_activity is None) or (vise_live is not None and (not online or initial_loading))
+    # Only show "Main Menu / Loading" when VISE explicitly reports not-in-world or initial loading;
+    # never trap no-VISE / unconfigured setups on "Main Menu / Loading" forever.
+    in_main_or_boot = vise_live is not None and (not online or initial_loading)
     in_menu_override = show_menu_state and (in_main_or_boot or loading or paused)
     char_label = ("Jason & Lucia" if together else protagonist) if (
         show_character and protagonist and protagonist not in ("Unknown", "None", "Offline")
@@ -1080,7 +1185,7 @@ def parse_version(ver: str) -> tuple[int, ...]:
 def _read_update_state() -> dict[str, Any]:
     try:
         if UPDATE_STATE_PATH.exists():
-            data = json.loads(UPDATE_STATE_PATH.read_text(encoding="utf-8"))
+            data = json.loads(UPDATE_STATE_PATH.read_text(encoding="utf-8-sig"))
             if isinstance(data, dict):
                 return data
     except Exception:
@@ -1251,6 +1356,52 @@ def uninstall_autostart() -> None:
     print("Removed gta6-discord-rpc.service")
 
 
+def run_status_diagnostics(config_path: Path) -> int:
+    print(f"=== GTA VI Discord Rich Presence v{APP_VERSION} Diagnostics ===")
+    print(f"Platform    : {platform.platform()}")
+    print(f"Config path : {config_path} (exists={config_path.is_file()})")
+    if config_path.is_file():
+        try:
+            raw_bytes = config_path.read_bytes()
+            has_bom = raw_bytes.startswith(b"\xef\xbb\xbf")
+            json.loads(raw_bytes.decode("utf-8-sig"))
+            print(f"Config JSON : OK (utf8_bom={has_bom})")
+        except Exception as exc:
+            print(f"Config JSON : ERROR ({exc})")
+    cfg = load_config(config_path)
+    game_up, proc_start, runner_dirs = find_running_game(cfg.get("process_names", DEFAULT_CONFIG["process_names"]))
+    print(f"Game running: {game_up} (start_epoch={proc_start}, runner_dirs={[str(d) for d in runner_dirs]})")
+    vise_path = detect_vise_json(cfg["paths"].get("vise_json", "auto"), runner_dirs)
+    print(f"VISE JSON   : {vise_path} (exists={bool(vise_path and vise_path.is_file())})")
+    if vise_path and vise_path.is_file():
+        age = time.time() - vise_path.stat().st_mtime
+        vise_live, vise_overrides = read_vise_state(vise_path)
+        print(f"  file age  : {age:.1f}s (stale if >30s)")
+        print(f"  live state: {vise_live}")
+        print(f"  overrides : {len(vise_overrides)} keys (prefer_ingame={cfg.get('prefer_ingame_menu_toggles', True)})")
+    else:
+        vise_live, vise_overrides = None, {}
+    save_dir = detect_larp_data_dir(cfg["paths"].get("larp_data_dir", "auto"), vise_path)
+    save_info = read_latest_save_info(save_dir)
+    print(f"Save dir    : {save_dir} (mission={save_info.get('mission')}, pct={save_info.get('completion_pct')})")
+    play_log = detect_play_log(cfg["paths"].get("play_log", "auto"), vise_path)
+    print(f"play.log    : {play_log} (exists={bool(play_log and play_log.is_file())})")
+    app_id = str(cfg.get("application_id", "")).strip()
+    ipc = DiscordIPC(app_id, cfg["paths"].get("ipc_socket", "auto"))
+    if ipc.connect():
+        print(f"Discord IPC : CONNECTED ({ipc.connected_path})")
+        ipc.close()
+    else:
+        print("Discord IPC : NOT CONNECTED (is Discord/Equibop/Vesktop open with arRPC enabled?)")
+    places = load_places(SCRIPT_DIR / "places.json")
+    display_cfg = dict(cfg["display"])
+    if cfg.get("prefer_ingame_menu_toggles", True) and vise_overrides:
+        display_cfg.update(vise_overrides)
+    act = build_activity(display_cfg, cfg["assets"], vise_live, save_info, None, int(time.time()), places, cfg.get("buttons"))
+    print(f"Preview RPC : {json.dumps(act)}")
+    return 0
+
+
 # ---------------------------------------------------------------------------
 # Main watcher loop
 # ---------------------------------------------------------------------------
@@ -1260,6 +1411,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="GTA VI Discord Rich Presence Bridge (VISE + LarpCity)")
     parser.add_argument("--version", action="store_true", help="Print installed version and exit")
     parser.add_argument("--check-update", action="store_true", help="Check GitHub for a newer release and exit")
+    parser.add_argument("--status", action="store_true", help="Print full diagnostic status (paths, VISE JSON, IPC) and exit")
     parser.add_argument("--config", action="store_true", help="Open interactive config menu")
     parser.add_argument("--config-file", type=Path, default=DEFAULT_CONFIG_PATH, help="Path to config.json")
     parser.add_argument("--test", action="store_true", help="Send a live test presence to Equibop/Discord for 15s")
@@ -1273,6 +1425,8 @@ def main() -> int:
         return 0
     if args.check_update:
         return run_update_check_cli()
+    if args.status:
+        return run_status_diagnostics(args.config_file)
     if args.config:
         run_config_menu(args.config_file)
         return 0
@@ -1385,7 +1539,7 @@ def main() -> int:
                 pass
 
             poll_sec = max(1.0, float(cfg.get("poll_interval_sec", 2.5)))
-            game_up, proc_start = find_running_game(cfg.get("process_names", DEFAULT_CONFIG["process_names"]))
+            game_up, proc_start, runner_dirs = find_running_game(cfg.get("process_names", DEFAULT_CONFIG["process_names"]))
 
             if not game_up:
                 if session_start is not None:
@@ -1399,7 +1553,7 @@ def main() -> int:
                 time.sleep(poll_sec)
                 continue
 
-            vise_path = detect_vise_json(cfg["paths"].get("vise_json", "auto"))
+            vise_path = detect_vise_json(cfg["paths"].get("vise_json", "auto"), runner_dirs)
             vise_live, vise_overrides = read_vise_state(vise_path)
 
             if session_start is None:

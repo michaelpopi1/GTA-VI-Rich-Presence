@@ -3,6 +3,24 @@
 All notable changes to **GTA VI Rich Presence** are documented here.
 GitHub Releases automatically publish the matching version section below as the release description.
 
+## v1.0.4
+
+### Fixed
+- **Windows "stuck on Main Menu / Loading" & ignored VISE path bug:** `install.cmd` previously wrote `config.json` using Windows PowerShell 5.1's `Set-Content -Encoding UTF8`, which prepends a UTF-8 BOM that caused `gta6_rpc.exe` to fail parsing `config.json` and fall back to defaults (`paths.vise_json = "auto"`).
+  - `install.cmd` now writes BOM-less UTF-8 via `[IO.File]::WriteAllText(..., New-Object Text.UTF8Encoding $false)` and safely passes paths through environment variables.
+  - `gta6_rpc.py` now reads all JSON files with `utf-8-sig`, so even existing BOM-encoded configs work immediately.
+  - Fixed fallback logic so no-VISE / initializing sessions no longer get stuck displaying `Main Menu / Loading`.
+- **Windows reinstall/upgrade file lock bug:** `install.cmd` and `uninstall.cmd` now stop any running `gta6_rpc.exe` / `gta6_rpc.py` process before copying or removing files (and verify `copy` succeeded).
+- **Windows smart folder detection & zero-subprocess process polling:**
+  - `install.cmd` automatically resolves `\bin\scripts` or `\scripts` if you drag your runner root folder instead of `scripts\`.
+  - Replaced repeated `tasklist` polling on Windows with direct Kernel32 Toolhelp32 API calls (`ctypes`), eliminating background subprocess overhead and auto-discovering your running runner's VISE `scripts\.data\discord_rpc.json` folder even when `paths.vise_json` is set to `"auto"`.
+
+### Added
+- **`--status` diagnostic command** (`gta6_rpc.exe --status` / `python3 gta6_rpc.py --status`) to inspect config health, detected runner paths, VISE JSON state, saves, Discord IPC connection, and live RPC preview in one shot.
+- Documented the **OptiScaler + `vise-menu.asi`** workaround in Troubleshooting.
+
+---
+
 ## v1.0.3
 
 ### Added
