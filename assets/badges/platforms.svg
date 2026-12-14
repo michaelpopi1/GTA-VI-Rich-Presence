@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="302" height="56" viewBox="0 0 302 56" role="img" aria-label="SUPPORTED ON: Windows • Linux • SteamOS">
+  <defs>
+    <linearGradient id="bg_platforms" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#22173a"/>
+      <stop offset="100%" stop-color="#140e24"/>
+    </linearGradient>
+    <linearGradient id="border_platforms" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#42dcff" stop-opacity="0.82"/>
+      <stop offset="100%" stop-color="#42dcff" stop-opacity="0.32"/>
+    </linearGradient>
+  </defs>
+  <rect x="1" y="1" width="300" height="54" rx="12" fill="url(#bg_platforms)" stroke="url(#border_platforms)" stroke-width="1.5"/>
+  <rect x="9" y="9" width="38" height="38" rx="9" fill="#152b42" stroke="#42dcff" stroke-opacity="0.32" stroke-width="1"/>
+  <g transform="translate(16, 16)">
+    <rect x="2.5" y="4" width="19" height="12.5" rx="2.2" fill="none" stroke="#42dcff" stroke-width="2"/><path fill="none" stroke="#42dcff" stroke-width="2" stroke-linecap="round" d="M8.5 20h7M12 16.5V20"/>
+  </g>
+  <text x="58" y="23" fill="#42dcff" font-family="'Segoe UI', Inter, -apple-system, BlinkMacSystemFont, Roboto, Helvetica, Arial, sans-serif" font-size="10.2" font-weight="700" letter-spacing="0.9">SUPPORTED ON</text>
+  <text x="58" y="42" fill="#f7f5ff" font-family="'Segoe UI', Inter, -apple-system, BlinkMacSystemFont, Roboto, Helvetica, Arial, sans-serif" font-size="15.5" font-weight="800" letter-spacing="0.1">Windows • Linux • SteamOS</text>
+</svg>

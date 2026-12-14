@@ -10,16 +10,20 @@
 *Works with Discord, Equibop, and Vesktop on Windows, Linux, and SteamOS / Steam Deck.*
 
 <p>
-  <a href="https://github.com/michaelpopi1/GTA-VI-Rich-Presence/releases"><img src="https://img.shields.io/github/downloads/michaelpopi1/GTA-VI-Rich-Presence/total?style=for-the-badge&label=Downloads&labelColor=1c1430&color=ff5fa2&logo=github&logoColor=white" alt="Total Downloads" /></a>
-  <a href="https://github.com/michaelpopi1/GTA-VI-Rich-Presence/releases/latest"><img src="https://img.shields.io/github/v/release/michaelpopi1/GTA-VI-Rich-Presence?style=for-the-badge&label=Latest%20Release&labelColor=1c1430&color=9b5cff&logo=git&logoColor=white" alt="Latest Release" /></a>
-  <a href="https://portwatch-vi.xyz/mods/#gta-vi-rich-presence"><img src="https://img.shields.io/badge/Listed%20on-PortWatch-ff7b54?style=for-the-badge&labelColor=1c1430" alt="Listed on PortWatch" /></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPL--3.0-2eb886?style=for-the-badge&labelColor=1c1430&logo=gnu&logoColor=white" alt="GPL-3.0 License" /></a>
+  <a href="https://github.com/michaelpopi1/GTA-VI-Rich-Presence/releases/latest"><img src="assets/badges/github-releases.svg" alt="Download on GitHub Releases" height="52" /></a>
+  <a href="https://portwatch-vi.xyz/mods/#gta-vi-rich-presence"><img src="assets/badges/portwatch.svg" alt="Available on PortWatch" height="52" /></a>
+  <a href="https://github.com/letilav0/VISE"><img src="assets/badges/requires-vise.svg" alt="Requires VISE Script Extender" height="52" /></a>
 </p>
 
 <p>
-  <a href="https://github.com/letilav0/VISE"><img src="https://img.shields.io/badge/Requires-VISE%20(Recommended)-e84d95?style=flat-square&labelColor=1c1430&logo=lua&logoColor=white" alt="Requires VISE" /></a>
-  <img src="https://img.shields.io/badge/OS-Windows%20%E2%80%A2%20Linux%20%E2%80%A2%20SteamOS-352654?style=flat-square&labelColor=1c1430&logo=steam&logoColor=white" alt="OS Support" />
-  <img src="https://img.shields.io/badge/Clients-Discord%20%E2%80%A2%20Equibop%20%E2%80%A2%20Vesktop-5865F2?style=flat-square&labelColor=1c1430&logo=discord&logoColor=white" alt="Client Support" />
+  <img src="assets/badges/clients.svg" alt="Works with Discord, Equibop, and Vesktop" height="52" />
+  <img src="assets/badges/platforms.svg" alt="Supported on Windows, Linux, and SteamOS" height="52" />
+  <a href="LICENSE"><img src="assets/badges/license-gpl3.svg" alt="Licensed under GPL-3.0" height="52" /></a>
+</p>
+
+<p>
+  <a href="https://github.com/michaelpopi1/GTA-VI-Rich-Presence/releases"><img src="https://img.shields.io/github/downloads/michaelpopi1/GTA-VI-Rich-Presence/total?style=flat-square&label=Downloads&labelColor=1c1430&color=ff5fa2&logo=github&logoColor=white" alt="Total Downloads" /></a>
+  <a href="https://github.com/michaelpopi1/GTA-VI-Rich-Presence/releases/latest"><img src="https://img.shields.io/github/v/release/michaelpopi1/GTA-VI-Rich-Presence?style=flat-square&label=Latest%20Release&labelColor=1c1430&color=9b5cff&logo=git&logoColor=white" alt="Latest Release" /></a>
   <img src="https://img.shields.io/badge/Game%20Files-Zero%20Edits%20(Read--Only)-249b76?style=flat-square&labelColor=1c1430&logo=adguard&logoColor=white" alt="Read Only" />
 </p>
 
@@ -220,6 +224,14 @@ Everything can be toggled live in **three** ways:
 - **Missing or awkward location name?** Open a **[Location / Place Name Fix](https://github.com/michaelpopi1/GTA-VI-Rich-Presence/issues/new?template=location_suggestion.yml)** issue with the coordinates shown in VISE's overlay!
 
 </details>
+
+---
+
+## Star History
+
+<div align="center">
+  <a href="https://www.star-history.com/#michaelpopi1/GTA-VI-Rich-Presence&Date"><picture><source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=michaelpopi1/GTA-VI-Rich-Presence&type=Date&theme=dark" /><source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=michaelpopi1/GTA-VI-Rich-Presence&type=Date" /><img alt="Star History Chart" src="https://api.star-history.com/svg?repos=michaelpopi1/GTA-VI-Rich-Presence&type=Date" width="680" /></picture></a>
+</div>
 
 ---
 
