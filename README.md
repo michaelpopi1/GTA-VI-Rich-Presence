@@ -1,5 +1,9 @@
 <div align="center">
 
+<p>
+  <img src="assets/portwatch/banner.png" alt="GTA VI Rich Presence" width="840" />
+</p>
+
 # GTA VI Rich Presence
 
 **Live, spoiler-free Discord Rich Presence for *Grand Theft Auto VI* (`1.0.2.1`) on PC**
@@ -34,34 +38,12 @@
 ## Preview
 
 <div align="center">
-<table>
-  <tr>
-    <td align="center">
-      <img src="assets/preview-jason.png" alt="At Jason's House as Jason" width="268" /><br />
-      <sub><b>Precise Location &amp; Jason Badge</b></sub>
-    </td>
-    <td align="center">
-      <img src="assets/preview-mission-cover.png" alt="On a Mission as Jason & Lucia" width="268" /><br />
-      <sub><b>Cover Art • Mission &amp; Jason &amp; Lucia Together</b></sub>
-    </td>
-    <td align="center">
-      <img src="assets/preview-menu.png" alt="In Menu" width="268" /><br />
-      <sub><b>Pause Menu Detection</b></sub>
-    </td>
-  </tr>
-</table>
-<table>
-  <tr>
-    <td align="center">
-      <img src="assets/preview-lucia-vi.png" alt="Driving in Vice City as Lucia (No Buttons)" width="268" /><br />
-      <sub><b>VI Logo • Lucia Badge, Wanted Stars &amp; Buttons Off</b></sub>
-    </td>
-    <td align="center">
-      <img src="assets/preview-loading-cover.png" alt="Loading Screen" width="268" /><br />
-      <sub><b>Cover Art • Loading Screen Detection</b></sub>
-    </td>
-  </tr>
-</table>
+  <p>
+    <img src="assets/portwatch/gallery-1-showcase.png" alt="Live Locations, Characters & Switchable Logos" width="840" />
+  </p>
+  <p>
+    <img src="assets/portwatch/gallery-2-states.png" alt="Smart Pause, Loading & Crash-Proof Session Timer" width="840" />
+  </p>
 </div>
 
 ---
