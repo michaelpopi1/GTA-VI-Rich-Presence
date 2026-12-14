@@ -61,5 +61,6 @@
     "show_elapsed": true,
     "use_mph": true
   },
-  "prefer_ingame_menu_toggles": true
+  "prefer_ingame_menu_toggles": true,
+  "check_updates": true
 }

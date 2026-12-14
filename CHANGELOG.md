@@ -3,6 +3,19 @@
 All notable changes to **GTA VI Rich Presence** are documented here.
 GitHub Releases automatically publish the matching version section below as the release description.
 
+## v1.0.3
+
+### Added
+- **Automatic Update Checker:** checks GitHub Releases quietly in the background (at most once every 12 hours, zero startup delay, opt-outable via `check_updates` in `config.json` or `[W]` in `--config`).
+  - Sends a one-time quiet desktop notification on Linux/SteamOS (`notify-send`) when a new version drops, and shows an update banner inside `--config`.
+  - Added `--check-update` and `--version` CLI flags for manual update checks.
+
+### Improved
+- Refreshed GitHub page with a new official GTA VI / Vice Beach hero banner and 16:9 showcase gallery slides.
+- Made **VISE** prerequisites crystal clear in `README.md` and fixed badge link spacing.
+
+---
+
 ## v1.0.2
 
 ### Added

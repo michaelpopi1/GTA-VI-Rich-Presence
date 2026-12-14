@@ -158,6 +158,7 @@ Everything can be toggled live in **three** ways:
 | `show_elapsed` | `true` | Live play session elapsed timer |
 | `show_clock` | `false` | Current in-game Leonida clock (`HH:MM`) |
 | `show_speed` | `false` | Live vehicle speed (`use_mph`: `true` = MPH, `false` = KM/H) |
+| `check_updates` | `true` | Quietly check GitHub Releases once every 12 hours for new versions |
 
 *Note: Discord only allows other users viewing your profile to click your own RPC buttons.*
 
@@ -171,6 +172,10 @@ Everything can be toggled live in **three** ways:
 <summary><b>Common fixes &amp; diagnostic commands</b></summary>
 
 - **Nothing appears on Equibop / Vesktop:** Open Equibop/Vesktop Settings → enable **arRPC / Rich Presence**, then restart the client. Native Linux packages are more reliable than Flatpak for local IPC sockets.
+- **Check for updates manually:**
+  ```bash
+  python3 ~/.local/share/gta6-discord-rpc/gta6_rpc.py --check-update
+  ```
 - **Test RPC without opening GTA VI:**
   ```bash
   python3 ~/.local/share/gta6-discord-rpc/gta6_rpc.py --test

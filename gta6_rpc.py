@@ -21,21 +21,32 @@ import os
 import platform
 import re
 import select
+import shutil
 import signal
 import socket
 import struct
 import subprocess
 import sys
+import threading
 import time
+import urllib.error
+import urllib.request
 import uuid
 from pathlib import Path
 from typing import Any, Optional
+
+APP_VERSION = "1.0.3"
+GITHUB_REPO = "michaelpopi1/GTA-VI-Rich-Presence"
+RELEASES_API_URL = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
+RELEASES_PAGE_URL = f"https://github.com/{GITHUB_REPO}/releases/latest"
+UPDATE_CHECK_INTERVAL_SEC = 12 * 3600
 
 if getattr(sys, "frozen", False):
     SCRIPT_DIR = Path(sys.executable).resolve().parent
 else:
     SCRIPT_DIR = Path(__file__).resolve().parent
 DEFAULT_CONFIG_PATH = SCRIPT_DIR / "config.json"
+UPDATE_STATE_PATH = SCRIPT_DIR / ".update_state.json"
 
 DEFAULT_CONFIG: dict[str, Any] = {
     "application_id": "1581823566062686361",
@@ -101,6 +112,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
         "use_mph": True,
     },
     "prefer_ingame_menu_toggles": True,
+    "check_updates": True,
 }
 
 ANSI_RE = re.compile(r"\x1b\[[0-9;]*m")
@@ -999,6 +1011,11 @@ def run_config_menu(config_path: Path) -> None:
         print(f"  [U] Button 1                 : {b1.get('label') or '(none)'} -> {b1.get('url') or '(off)'}")
         print(f"  [V] Button 2                 : {b2.get('label') or '(none)'} -> {b2.get('url') or '(off)'}")
         print(f"  [M] Prefer in-game VISE menu toggles: {'ON' if cfg.get('prefer_ingame_menu_toggles', True) else 'OFF'}")
+        print(f"  [W] Auto-check for updates   : {'ON' if cfg.get('check_updates', True) else 'OFF'}  (current: v{APP_VERSION})")
+        cached_upd = read_cached_update()
+        if cached_upd and cached_upd.get("update_available"):
+            print(f"\n  *** Update available: v{cached_upd['latest']} (you have v{APP_VERSION}) ***")
+            print(f"      Download: {cached_upd.get('url', RELEASES_PAGE_URL)}")
         print()
         for idx, (key, label) in enumerate(toggles, 1):
             val = "ON " if cfg["display"].get(key, False) else "OFF"
@@ -1040,11 +1057,155 @@ def run_config_menu(config_path: Path) -> None:
             btns[idx_b] = {"label": lbl, "url": url}
         elif choice == "m":
             cfg["prefer_ingame_menu_toggles"] = not cfg.get("prefer_ingame_menu_toggles", True)
+        elif choice == "w":
+            cfg["check_updates"] = not cfg.get("check_updates", True)
         elif choice.isdigit():
             n = int(choice)
             if 1 <= n <= len(toggles):
                 key, _ = toggles[n - 1]
                 cfg["display"][key] = not cfg["display"].get(key, False)
+
+
+# ---------------------------------------------------------------------------
+# Automatic update checker (pure stdlib, opt-outable, non-blocking)
+# ---------------------------------------------------------------------------
+
+
+def parse_version(ver: str) -> tuple[int, ...]:
+    cleaned = ver.strip().lstrip("vV")
+    nums = re.findall(r"\d+", cleaned)
+    return tuple(int(n) for n in nums[:4]) if nums else (0,)
+
+
+def _read_update_state() -> dict[str, Any]:
+    try:
+        if UPDATE_STATE_PATH.exists():
+            data = json.loads(UPDATE_STATE_PATH.read_text(encoding="utf-8"))
+            if isinstance(data, dict):
+                return data
+    except Exception:
+        pass
+    return {}
+
+
+def _write_update_state(state: dict[str, Any]) -> None:
+    try:
+        tmp = UPDATE_STATE_PATH.with_suffix(".json.tmp")
+        tmp.write_text(json.dumps(state, indent=2) + "\n", encoding="utf-8")
+        tmp.replace(UPDATE_STATE_PATH)
+    except OSError:
+        pass
+
+
+def read_cached_update() -> Optional[dict[str, Any]]:
+    st = _read_update_state()
+    latest = str(st.get("latest", "")).strip()
+    if not latest:
+        return None
+    avail = parse_version(latest) > parse_version(APP_VERSION)
+    return {
+        "current": APP_VERSION,
+        "latest": latest,
+        "url": str(st.get("url") or RELEASES_PAGE_URL),
+        "update_available": avail,
+    }
+
+
+def check_for_updates(timeout: float = 5.0) -> Optional[dict[str, Any]]:
+    """Query GitHub's latest release API (returns None silently when offline)."""
+    req = urllib.request.Request(
+        RELEASES_API_URL,
+        headers={
+            "Accept": "application/vnd.github+json",
+            "User-Agent": f"GTA-VI-Rich-Presence/{APP_VERSION}",
+        },
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            raw = resp.read().decode("utf-8", errors="replace")
+        data = json.loads(raw)
+        if not isinstance(data, dict):
+            return None
+        tag = str(data.get("tag_name") or "").strip()
+        if not tag:
+            return None
+        latest = tag.lstrip("vV")
+        url = str(data.get("html_url") or RELEASES_PAGE_URL).strip()
+        avail = parse_version(latest) > parse_version(APP_VERSION)
+        st = _read_update_state()
+        st["checked_at"] = int(time.time())
+        st["latest"] = latest
+        st["url"] = url
+        _write_update_state(st)
+        return {
+            "current": APP_VERSION,
+            "latest": latest,
+            "tag": tag,
+            "url": url,
+            "update_available": avail,
+        }
+    except (urllib.error.URLError, TimeoutError, OSError, json.JSONDecodeError, ValueError):
+        return None
+
+
+def _send_desktop_update_notice(latest: str, url: str) -> None:
+    """Send a single quiet native desktop notification on Linux/SteamOS when available."""
+    if sys.platform.startswith("linux") and shutil.which("notify-send"):
+        try:
+            subprocess.Popen(
+                [
+                    "notify-send",
+                    "--app-name=GTA VI Rich Presence",
+                    "GTA VI Rich Presence Update Available",
+                    f"v{latest} is out (you have v{APP_VERSION}).\nDownload: {url}",
+                ],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+        except OSError:
+            pass
+
+
+def start_background_update_check(cfg: dict[str, Any], verbose: bool = False) -> None:
+    if not cfg.get("check_updates", True):
+        return
+
+    def _worker() -> None:
+        st = _read_update_state()
+        now = int(time.time())
+        last_checked = int(st.get("checked_at", 0) or 0)
+        if (now - last_checked) < UPDATE_CHECK_INTERVAL_SEC:
+            info = read_cached_update()
+        else:
+            info = check_for_updates(timeout=5.0)
+        if not info or not info.get("update_available"):
+            return
+        latest = str(info["latest"])
+        url = str(info.get("url") or RELEASES_PAGE_URL)
+        print(f"[update] New version v{latest} available (current: v{APP_VERSION}) -> {url}")
+        st2 = _read_update_state()
+        if str(st2.get("notified_version", "")) != latest:
+            _send_desktop_update_notice(latest, url)
+            st2["notified_version"] = latest
+            _write_update_state(st2)
+
+    threading.Thread(target=_worker, name="gta6-rpc-update-check", daemon=True).start()
+
+
+def run_update_check_cli() -> int:
+    print(f"GTA VI Discord Rich Presence v{APP_VERSION}")
+    print("Checking GitHub for the latest release...")
+    info = check_for_updates(timeout=8.0)
+    if info is None:
+        print("[error] Could not reach GitHub (offline or rate-limited).", file=sys.stderr)
+        return 1
+    if info["update_available"]:
+        print(f"[update] New version available: v{info['latest']} (you have v{info['current']})")
+        print(f"         Download: {info['url']}")
+        print("         Tip: Re-run ./install.sh (Linux) or install.cmd (Windows) to upgrade while keeping your config.json.")
+    else:
+        print(f"[ok] You are up to date! (latest: v{info['latest']})")
+    return 0
 
 
 # ---------------------------------------------------------------------------
@@ -1097,6 +1258,8 @@ def uninstall_autostart() -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="GTA VI Discord Rich Presence Bridge (VISE + LarpCity)")
+    parser.add_argument("--version", action="store_true", help="Print installed version and exit")
+    parser.add_argument("--check-update", action="store_true", help="Check GitHub for a newer release and exit")
     parser.add_argument("--config", action="store_true", help="Open interactive config menu")
     parser.add_argument("--config-file", type=Path, default=DEFAULT_CONFIG_PATH, help="Path to config.json")
     parser.add_argument("--test", action="store_true", help="Send a live test presence to Equibop/Discord for 15s")
@@ -1105,6 +1268,11 @@ def main() -> int:
     parser.add_argument("--uninstall-autostart", action="store_true", help="Remove Linux systemd user background service")
     args = parser.parse_args()
 
+    if args.version:
+        print(f"GTA VI Discord Rich Presence v{APP_VERSION}")
+        return 0
+    if args.check_update:
+        return run_update_check_cli()
     if args.config:
         run_config_menu(args.config_file)
         return 0
@@ -1186,6 +1354,7 @@ def main() -> int:
     places = load_places(SCRIPT_DIR / "places.json")
     init_vise = detect_vise_json(cfg["paths"].get("vise_json", "auto"))
     play_log_tailer = PlayLogTailer(detect_play_log(cfg["paths"].get("play_log", "auto"), init_vise))
+    start_background_update_check(cfg, verbose=args.verbose)
     session_start: Optional[int] = None
     last_payload_json: Optional[str] = None
     last_sent_at: float = 0.0
