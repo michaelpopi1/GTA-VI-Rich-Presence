@@ -22,9 +22,9 @@
 </p>
 
 <p>
-  <a href="https://github.com/michaelpopi1/GTA-VI-Rich-Presence/releases"><img src="https://img.shields.io/github/downloads/michaelpopi1/GTA-VI-Rich-Presence/total?style=flat-square&label=Downloads&labelColor=1c1430&color=ff5fa2&logo=github&logoColor=white" alt="Total Downloads" /></a>
-  <a href="https://github.com/michaelpopi1/GTA-VI-Rich-Presence/releases/latest"><img src="https://img.shields.io/github/v/release/michaelpopi1/GTA-VI-Rich-Presence?style=flat-square&label=Latest%20Release&labelColor=1c1430&color=9b5cff&logo=git&logoColor=white" alt="Latest Release" /></a>
-  <img src="https://img.shields.io/badge/Game%20Files-Zero%20Edits%20(Read--Only)-249b76?style=flat-square&labelColor=1c1430&logo=adguard&logoColor=white" alt="Read Only" />
+  <a href="https://github.com/michaelpopi1/GTA-VI-Rich-Presence/releases"><img src="https://img.shields.io/github/downloads/michaelpopi1/GTA-VI-Rich-Presence/total?style=flat&label=Downloads&labelColor=1c1430&color=ff5fa2&logo=github&logoColor=white" alt="Total Downloads" /></a>
+  <a href="https://github.com/michaelpopi1/GTA-VI-Rich-Presence/releases/latest"><img src="https://img.shields.io/github/v/release/michaelpopi1/GTA-VI-Rich-Presence?style=flat&label=Latest%20Release&labelColor=1c1430&color=9b5cff&logo=git&logoColor=white" alt="Latest Release" /></a>
+  <img src="https://img.shields.io/badge/Game%20Files-Zero%20Edits%20(Read--Only)-249b76?style=flat&labelColor=1c1430&logo=adguard&logoColor=white" alt="Read Only" />
 </p>
 
 <p>
