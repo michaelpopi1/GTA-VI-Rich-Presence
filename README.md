@@ -17,7 +17,7 @@ Live, spoiler-free Discord Rich Presence for *Grand Theft Auto VI* (`1.0.2.1`) r
 <p align="center">
   <img src="assets/preview-jason.png" alt="At Jason's House as Jason" width="268" />
   &nbsp;&nbsp;
-  <img src="assets/preview-duo.png" alt="On a Mission as Jason & Lucia" width="268" />
+  <img src="assets/preview-mission.png" alt="On a Mission as Jason & Lucia" width="268" />
   &nbsp;&nbsp;
   <img src="assets/preview-menu.png" alt="In Menu" width="268" />
 </p>
