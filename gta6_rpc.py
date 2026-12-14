@@ -38,7 +38,7 @@ import uuid
 from pathlib import Path
 from typing import Any, Optional
 
-APP_VERSION = "1.0.4"
+APP_VERSION = "1.0.5"
 GITHUB_REPO = "michaelpopi1/GTA-VI-Rich-Presence"
 RELEASES_API_URL = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
 RELEASES_PAGE_URL = f"https://github.com/{GITHUB_REPO}/releases/latest"
@@ -198,30 +198,71 @@ def _runner_roots_from_vise(vise_json: Optional[Path]) -> list[Path]:
     return roots
 
 
-def detect_larp_data_dir(cfg_val: str, vise_json: Optional[Path] = None) -> Optional[Path]:
+def detect_larp_data_dirs(
+    cfg_val: str,
+    vise_json: Optional[Path] = None,
+    runner_dirs: Optional[list[Path]] = None,
+) -> list[Path]:
+    """Returns all existing candidate save data directories (Larp, Vodka, runner roots)."""
     if cfg_val and cfg_val != "auto":
-        return Path(cfg_val).expanduser()
+        p = Path(cfg_val).expanduser()
+        return [p] if p.is_dir() else []
     xdg_data = Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local" / "share"))
+    xdg_cfg = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config"))
     larp_home = os.environ.get("LARP_HOME")
     candidates: list[Path] = []
     if larp_home:
         candidates.append(Path(larp_home).expanduser() / "data")
     if sys.platform == "win32":
-        for env_key in ("LOCALAPPDATA", "APPDATA"):
+        for env_key in ("APPDATA", "LOCALAPPDATA"):
             base = os.environ.get(env_key)
             if base:
-                candidates.append(Path(base) / "larp" / "data")
+                bp = Path(base)
+                candidates.append(bp / "larp" / "data")
+                candidates.append(bp / "app.skuza.vodka" / "data")
     candidates.append(xdg_data / "larp" / "data")
+    candidates.append(xdg_data / "app.skuza.vodka" / "data")
+    candidates.append(xdg_cfg / "app.skuza.vodka" / "data")
+    if runner_dirs:
+        for rd in runner_dirs:
+            candidates.append(rd / "data")
+            candidates.append(rd.parent / "data")
     for root in _runner_roots_from_vise(vise_json):
         candidates.append(root / "data")
     candidates.append(SCRIPT_DIR.parent / "data")
+    existing: list[Path] = []
+    seen: set[str] = set()
     for c in candidates:
-        if c.is_dir():
-            return c
-    return candidates[0]
+        try:
+            if c.is_dir():
+                k = str(c.resolve()).lower()
+                if k not in seen:
+                    seen.add(k)
+                    existing.append(c)
+        except OSError:
+            continue
+    return existing
 
 
-def detect_play_log(cfg_val: str, vise_json: Optional[Path] = None) -> Optional[Path]:
+def detect_larp_data_dir(
+    cfg_val: str,
+    vise_json: Optional[Path] = None,
+    runner_dirs: Optional[list[Path]] = None,
+) -> Optional[Path]:
+    dirs = detect_larp_data_dirs(cfg_val, vise_json, runner_dirs)
+    if dirs:
+        return dirs[0]
+    if cfg_val and cfg_val != "auto":
+        return Path(cfg_val).expanduser()
+    xdg_data = Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local" / "share"))
+    return xdg_data / "larp" / "data"
+
+
+def detect_play_log(
+    cfg_val: str,
+    vise_json: Optional[Path] = None,
+    runner_dirs: Optional[list[Path]] = None,
+) -> Optional[Path]:
     if cfg_val and cfg_val != "auto":
         return Path(cfg_val).expanduser()
     xdg_data = Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local" / "share"))
@@ -229,14 +270,31 @@ def detect_play_log(cfg_val: str, vise_json: Optional[Path] = None) -> Optional[
     candidates: list[Path] = []
     if larp_home:
         candidates.append(Path(larp_home).expanduser() / "play.log")
+    if sys.platform == "win32":
+        for env_key in ("APPDATA", "LOCALAPPDATA"):
+            base = os.environ.get(env_key)
+            if base:
+                bp = Path(base)
+                candidates.append(bp / "larp" / "play.log")
+                candidates.append(bp / "app.skuza.vodka" / "play.log")
+                candidates.append(bp / "app.skuza.vodka" / "logs" / "play.log")
     candidates.append(xdg_data / "larp" / "play.log")
+    if runner_dirs:
+        for rd in runner_dirs:
+            candidates.append(rd / "logs" / "play.log")
+            candidates.append(rd / "play.log")
+            candidates.append(rd.parent / "logs" / "play.log")
+            candidates.append(rd.parent / "play.log")
     for root in _runner_roots_from_vise(vise_json):
         candidates.append(root / "logs" / "play.log")
         candidates.append(root / "play.log")
     candidates.append(SCRIPT_DIR.parent / "logs" / "play.log")
     for c in candidates:
-        if c.is_file():
-            return c
+        try:
+            if c.is_file():
+                return c
+        except OSError:
+            continue
     return candidates[0]
 
 
@@ -269,11 +327,20 @@ def _linux_proc_start_epoch(pid_dir: Path, boot_time: Optional[float]) -> Option
         return None
 
 
-def _win_find_running_game(targets: list[str]) -> tuple[bool, Optional[int], list[Path]]:
+def _extract_basename(token: str) -> str:
+    """Extract lowercase executable basename across both POSIX '/' and Windows '\\' separators."""
+    s = token.strip().strip('"').strip("'")
+    if not s:
+        return ""
+    s = s.replace("\\", "/")
+    return s.rsplit("/", 1)[-1].lower()
+
+
+def _win_find_running_game(target_set: set[str]) -> tuple[bool, Optional[int], list[Path]]:
     """
     Zero-subprocess Windows process scan using Kernel32 Toolhelp32Snapshot +
-    QueryFullProcessImageNameW. Avoids spawning tasklist every 2.5s (no console
-    flash / CPU overhead) and also discovers the runner folder for VISE auto-detection.
+    QueryFullProcessImageNameW with exact basename matching. Avoids spawning tasklist
+    every 2.5s and also discovers the runner folder for VISE/save auto-detection.
     """
     import ctypes
     from ctypes import wintypes
@@ -324,7 +391,7 @@ def _win_find_running_game(targets: list[str]) -> tuple[bool, Optional[int], lis
         ok = kernel32.Process32FirstW(snap, ctypes.byref(pe))
         while ok:
             exe_name = pe.szExeFile.lower()
-            if exe_name and "gta6_rpc" not in exe_name and any(t in exe_name for t in targets):
+            if exe_name in target_set:
                 found = True
                 hproc = kernel32.OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, False, pe.th32ProcessID)
                 if hproc:
@@ -345,10 +412,14 @@ def _win_find_running_game(targets: list[str]) -> tuple[bool, Optional[int], lis
     return found, None, runner_dirs
 
 
-def find_running_game(process_names: list[str]) -> tuple[bool, Optional[int], list[Path]]:
-    """Returns (is_running, process_start_epoch_or_None, detected_runner_dirs)."""
-    targets = [n.lower() for n in process_names if n]
-    if not targets:
+def find_running_game(process_names: list[str]) -> tuple[Optional[bool], Optional[int], list[Path]]:
+    """
+    Returns (is_running_or_None_on_error, process_start_epoch_or_None, detected_runner_dirs).
+    Uses exact executable basename matching so e.g. 'larp.exe' does not match 'cnf-larp.exe'.
+    """
+    target_set = {_extract_basename(n) for n in process_names if n and n.strip()}
+    target_set.discard("")
+    if not target_set:
         return False, None, []
 
     if sys.platform.startswith("linux"):
@@ -358,49 +429,66 @@ def find_running_game(process_names: list[str]) -> tuple[bool, Optional[int], li
         found = False
         runner_dirs: list[Path] = []
         seen_dirs: set[str] = set()
-        for entry in proc.iterdir():
+        try:
+            entries = list(proc.iterdir())
+        except OSError:
+            return None, None, []
+        for entry in entries:
             if not entry.name.isdigit():
                 continue
             try:
                 raw_parts = (entry / "cmdline").read_bytes().split(b"\x00")
                 parts = [p.decode("utf-8", "ignore") for p in raw_parts if p]
-                cmd = " ".join(parts).lower()
-                if not cmd or "gta6_rpc.py" in cmd:
+                if not parts:
                     continue
-                if any(t in cmd for t in targets):
-                    found = True
-                    st = _linux_proc_start_epoch(entry, boot_time)
-                    if st is not None and (earliest_start is None or st < earliest_start):
-                        earliest_start = st
-                    for arg in parts:
-                        al = arg.lower()
-                        if any(t in al for t in targets) and ("/" in arg or "\\" in arg):
+                if any("gta6_rpc.py" in p.lower() for p in parts):
+                    continue
+                matched = False
+                for arg in parts:
+                    base = _extract_basename(arg)
+                    if base in target_set:
+                        matched = True
+                        if "/" in arg:
                             cand = Path(arg).parent
                             if cand.is_dir():
                                 k = str(cand)
                                 if k not in seen_dirs:
                                     seen_dirs.add(k)
                                     runner_dirs.append(cand)
+                if not matched:
+                    comm = (entry / "comm").read_text(encoding="utf-8", errors="ignore").strip().lower()
+                    if comm in target_set:
+                        matched = True
+                if matched:
+                    found = True
+                    st = _linux_proc_start_epoch(entry, boot_time)
+                    if st is not None and (earliest_start is None or st < earliest_start):
+                        earliest_start = st
             except OSError:
                 continue
         return found, earliest_start, runner_dirs
 
     if sys.platform == "win32":
         try:
-            return _win_find_running_game(targets)
+            return _win_find_running_game(target_set)
         except Exception:
             try:
+                import csv
                 creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
                 out = subprocess.check_output(
                     ["tasklist", "/FO", "CSV", "/NH"],
                     stderr=subprocess.DEVNULL,
                     text=True,
-                    timeout=3,
+                    timeout=5,
                     creationflags=creationflags,
-                ).lower()
-                return any(t in out for t in targets), None, []
-            except Exception:
+                )
+                for row in csv.reader(out.splitlines()):
+                    if row and row[0].strip().lower() in target_set:
+                        return True, None, []
                 return False, None, []
+            except Exception:
+                # Transient scan failure: return None so caller does not drop presence/reset timer
+                return None, None, []
 
     return False, None, []
 
@@ -468,25 +556,30 @@ def read_vise_state(path: Optional[Path]) -> tuple[Optional[dict[str, Any]], dic
     return live, overrides
 
 
-def read_latest_save_info(data_dir: Optional[Path]) -> dict[str, Any]:
-    """Reads the newest ASAV save header strictly read-only for mission name & completion %."""
-    if not data_dir or not data_dir.is_dir():
+def read_latest_save_info(data_dirs: Optional[Any]) -> dict[str, Any]:
+    """Reads the newest ASAV save header strictly read-only across one or more runner data dirs."""
+    if not data_dirs:
+        return {}
+    dirs: list[Path] = [data_dirs] if isinstance(data_dirs, Path) else list(data_dirs)
+    dirs = [d for d in dirs if isinstance(d, Path) and d.is_dir()]
+    if not dirs:
         return {}
 
     newest_mtime = -1.0
     newest_path: Optional[Path] = None
 
     # Layout: <data_dir>/<title_id>/saves/<user>/<container>/SARC*/v*/0
-    pattern = str(data_dir / "*" / "saves" / "*" / "*" / "SARC*" / "v*" / "0")
-    for match in glob.glob(pattern):
-        p = Path(match)
-        try:
-            st = p.stat()
-            if st.st_size >= 0x160 and st.st_mtime > newest_mtime:
-                newest_mtime = st.st_mtime
-                newest_path = p
-        except OSError:
-            continue
+    for data_dir in dirs:
+        pattern = str(data_dir / "*" / "saves" / "*" / "*" / "SARC*" / "v*" / "0")
+        for match in glob.glob(pattern):
+            p = Path(match)
+            try:
+                st = p.stat()
+                if st.st_size >= 0x160 and st.st_mtime > newest_mtime:
+                    newest_mtime = st.st_mtime
+                    newest_path = p
+            except OSError:
+                continue
 
     if not newest_path:
         return {}
@@ -1359,6 +1452,73 @@ def uninstall_autostart() -> None:
     print("Removed gta6-discord-rpc.service")
 
 
+# ---------------------------------------------------------------------------
+# Single-instance guard (prevents two bridges fighting over Discord RPC)
+# ---------------------------------------------------------------------------
+
+
+class SingleInstanceLock:
+    """OS-enforced single-instance lock (Windows named mutex / Linux flock)."""
+
+    def __init__(self) -> None:
+        self._handle: Any = None
+
+    def acquire(self) -> bool:
+        if sys.platform == "win32":
+            try:
+                import ctypes
+                from ctypes import wintypes
+
+                ERROR_ALREADY_EXISTS = 183
+                kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+                kernel32.CreateMutexW.restype = wintypes.HANDLE
+                kernel32.CreateMutexW.argtypes = [ctypes.c_void_p, wintypes.BOOL, wintypes.LPCWSTR]
+                handle = kernel32.CreateMutexW(None, False, "Local\\GTA6_Discord_RPC_SingleInstance")
+                if not handle:
+                    return True  # fail-open if OS refuses mutex
+                if ctypes.get_last_error() == ERROR_ALREADY_EXISTS:
+                    kernel32.CloseHandle(handle)
+                    return False
+                self._handle = handle
+                return True
+            except Exception:
+                return True
+        if sys.platform.startswith("linux"):
+            try:
+                import fcntl
+
+                base = Path(os.environ.get("XDG_RUNTIME_DIR") or "/tmp")
+                lock_path = base / f"gta6-discord-rpc-{os.getuid()}.lock"
+                fp = lock_path.open("a+", encoding="utf-8")
+                try:
+                    fcntl.flock(fp.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+                except BlockingIOError:
+                    fp.close()
+                    return False
+                fp.seek(0)
+                fp.truncate()
+                fp.write(f"{os.getpid()}\n")
+                fp.flush()
+                self._handle = fp
+                return True
+            except Exception:
+                return True
+        return True
+
+    def release(self) -> None:
+        if self._handle is None:
+            return
+        try:
+            if sys.platform == "win32":
+                import ctypes
+                ctypes.windll.kernel32.CloseHandle(self._handle)
+            else:
+                self._handle.close()
+        except Exception:
+            pass
+        self._handle = None
+
+
 def run_status_diagnostics(config_path: Path) -> int:
     print(f"=== GTA VI Discord Rich Presence v{APP_VERSION} Diagnostics ===")
     print(f"Platform    : {platform.platform()}")
@@ -1384,10 +1544,10 @@ def run_status_diagnostics(config_path: Path) -> int:
         print(f"  overrides : {len(vise_overrides)} keys (prefer_ingame={cfg.get('prefer_ingame_menu_toggles', True)})")
     else:
         vise_live, vise_overrides = None, {}
-    save_dir = detect_larp_data_dir(cfg["paths"].get("larp_data_dir", "auto"), vise_path)
-    save_info = read_latest_save_info(save_dir)
-    print(f"Save dir    : {save_dir} (mission={save_info.get('mission')}, pct={save_info.get('completion_pct')})")
-    play_log = detect_play_log(cfg["paths"].get("play_log", "auto"), vise_path)
+    save_dirs = detect_larp_data_dirs(cfg["paths"].get("larp_data_dir", "auto"), vise_path, runner_dirs)
+    save_info = read_latest_save_info(save_dirs)
+    print(f"Save dirs   : {[str(d) for d in save_dirs]} (mission={save_info.get('mission')}, pct={save_info.get('completion_pct')})")
+    play_log = detect_play_log(cfg["paths"].get("play_log", "auto"), vise_path, runner_dirs)
     print(f"play.log    : {play_log} (exists={bool(play_log and play_log.is_file())})")
     app_id = str(cfg.get("application_id", "")).strip()
     ipc = DiscordIPC(app_id, cfg["paths"].get("ipc_socket", "auto"))
@@ -1459,7 +1619,7 @@ def main() -> int:
             return 1
         print(f"[ok] Connected to {ipc.connected_path}")
         vise_path = detect_vise_json(cfg["paths"].get("vise_json", "auto"))
-        save_info = read_latest_save_info(detect_larp_data_dir(cfg["paths"].get("larp_data_dir", "auto"), vise_path))
+        save_info = read_latest_save_info(detect_larp_data_dirs(cfg["paths"].get("larp_data_dir", "auto"), vise_path))
         places = load_places(SCRIPT_DIR / "places.json")
         sample_live = {
             "online": True,
@@ -1499,6 +1659,11 @@ def main() -> int:
         ipc.close()
         return 0
 
+    instance_lock = SingleInstanceLock()
+    if not instance_lock.acquire():
+        print("[info] Another GTA VI Discord RPC instance is already running; exiting.")
+        return 0
+
     running = True
 
     def _stop(_sig: int, _frame: Any) -> None:
@@ -1515,12 +1680,14 @@ def main() -> int:
     session_start: Optional[int] = None
     last_payload_json: Optional[str] = None
     last_sent_at: float = 0.0
+    missed_game_polls: int = 0
+    CLOSE_GRACE_POLLS = 3
     config_mtime = args.config_file.stat().st_mtime if args.config_file.exists() else 0.0
 
     if args.verbose:
         print(f"[info] Watching for GTA VI processes: {cfg['process_names']}")
         print(f"[info] VISE JSON : {init_vise}")
-        print(f"[info] Save dir  : {detect_larp_data_dir(cfg['paths'].get('larp_data_dir', 'auto'), init_vise)}")
+        print(f"[info] Save dirs : {[str(d) for d in detect_larp_data_dirs(cfg['paths'].get('larp_data_dir', 'auto'), init_vise)]}")
         print(f"[info] play.log  : {detect_play_log(cfg['paths'].get('play_log', 'auto'), init_vise)}")
 
     try:
@@ -1544,8 +1711,17 @@ def main() -> int:
             poll_sec = max(1.0, float(cfg.get("poll_interval_sec", 2.5)))
             game_up, proc_start, runner_dirs = find_running_game(cfg.get("process_names", DEFAULT_CONFIG["process_names"]))
 
+            if game_up is None:
+                # Transient process scan failure; keep existing presence & timer intact
+                time.sleep(poll_sec)
+                continue
+
             if not game_up:
                 if session_start is not None:
+                    missed_game_polls += 1
+                    if missed_game_polls < CLOSE_GRACE_POLLS:
+                        time.sleep(poll_sec)
+                        continue
                     if args.verbose:
                         print("[info] GTA VI closed; clearing Rich Presence")
                     if ipc.connected:
@@ -1553,9 +1729,11 @@ def main() -> int:
                         ipc.close()
                     session_start = None
                     last_payload_json = None
+                    missed_game_polls = 0
                 time.sleep(poll_sec)
                 continue
 
+            missed_game_polls = 0
             vise_path = detect_vise_json(cfg["paths"].get("vise_json", "auto"), runner_dirs)
             vise_live, vise_overrides = read_vise_state(vise_path)
 
@@ -1566,7 +1744,7 @@ def main() -> int:
                     session_start = int(time.time() - float(vise_live["uptime_s"]))
                 else:
                     session_start = int(time.time())
-                play_log_tailer = PlayLogTailer(detect_play_log(cfg["paths"].get("play_log", "auto"), vise_path))
+                play_log_tailer = PlayLogTailer(detect_play_log(cfg["paths"].get("play_log", "auto"), vise_path, runner_dirs))
                 if args.verbose:
                     print(f"[info] GTA VI detected! Session start epoch={session_start}")
 
@@ -1574,7 +1752,7 @@ def main() -> int:
             if cfg.get("prefer_ingame_menu_toggles", True) and vise_overrides:
                 display_cfg.update(vise_overrides)
 
-            save_info = read_latest_save_info(detect_larp_data_dir(cfg["paths"].get("larp_data_dir", "auto"), vise_path))
+            save_info = read_latest_save_info(detect_larp_data_dirs(cfg["paths"].get("larp_data_dir", "auto"), vise_path, runner_dirs))
             log_activity = play_log_tailer.poll()
             activity = build_activity(
                 display_cfg,
@@ -1626,6 +1804,7 @@ def main() -> int:
         if ipc.connected:
             ipc.set_activity(None)
             ipc.close()
+        instance_lock.release()
 
     return 0
 

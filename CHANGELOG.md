@@ -3,6 +3,19 @@
 All notable changes to **GTA VI Rich Presence** are documented here.
 GitHub Releases automatically publish the matching version section below as the release description.
 
+## v1.0.5
+
+### Fixed
+- **Vodka save detection (`%APPDATA%\app.skuza.vodka\data`):** automatically discovers Vodka saves (and picks the newest `ASAV` save across all detected Larp / Vodka / runner save folders so mission name & completion `%` show up properly on Vodka and dual-runner setups).
+- **Presence drop / timer reset protection:** transient process-scan failures no longer count as "game closed", and the bridge now requires 3 consecutive missed polls (~7.5s grace period) before clearing Rich Presence or resetting the elapsed timer.
+- **Exact process-name matching:** switched from substring matching to exact executable basename matching (so `larp.exe` no longer loosely matches `cnf-larp.exe` or unrelated processes).
+- **Single-instance guard:** prevents two bridge processes from running simultaneously and fighting over Discord Rich Presence (Kernel32 named mutex on Windows, `flock` lock on Linux).
+
+### Changed
+- **License updated to GNU General Public License v3.0 (GPL-3.0)** across the repository and release packages.
+
+---
+
 ## v1.0.4
 
 ### Fixed
