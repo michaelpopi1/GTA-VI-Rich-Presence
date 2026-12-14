@@ -1,5 +1,7 @@
 --!strict
 -- GTA VI Discord Rich Presence Exporter & Live Config Menu for VISE (1.0.2.1)
+-- Copyright (C) 2026 michaelpopi1
+-- SPDX-License-Identifier: GPL-3.0-only
 --
 -- Writes live game telemetry + user display toggles atomically to:
 --   <Larp/bin/scripts>/.data/discord_rpc.json

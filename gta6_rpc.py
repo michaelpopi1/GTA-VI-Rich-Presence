@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 """
-GTA VI Discord Rich Presence Bridge for VISE + LarpCity
+GTA VI Discord Rich Presence Bridge for VISE + Multi-Runner Setups
+Copyright (C) 2026 michaelpopi1
+SPDX-License-Identifier: GPL-3.0-only
+
 Zero-dependency Python 3 bridge supporting Equibop, Vesktop, and Discord
 on Linux (native, Flatpak, Snap) and Windows (named pipes).
 
