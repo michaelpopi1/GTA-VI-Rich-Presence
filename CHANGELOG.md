@@ -3,6 +3,21 @@
 All notable changes to **GTA VI Rich Presence** are documented here.
 GitHub Releases automatically publish the matching version section below as the release description.
 
+## v1.0.6
+
+### Added
+- **In-game VISE toggle for Auto-Check for Updates:** toggle `Auto-Check for Updates` directly inside VISE's `vise-menu` (`F4` → Extensions → Discord Rich Presence) or ImGui overlay (in addition to `[W]` in `--config` and `check_updates` in `config.json`).
+- **`--update` CLI command:** checks GitHub Releases and opens the latest release download page in your browser if a newer version is available.
+- **Seamless one-press upgrades:** `install.cmd` and `install.sh` now remember your previously configured VISE `scripts/` folder from `config.json` so upgrading is just *extract → run installer → press Enter*.
+- Added a dedicated **How to Update** section to `README.md`.
+
+### Fixed
+- **Instant Windows Discord/Equibop crash recovery:** added Windows `PeekNamedPipe` monitoring in `DiscordIPC.check_connection()` so closed/crashed Discord pipes are detected immediately (instead of waiting for the 30s heartbeat).
+- **Eliminated 1-poll Windows flicker on VISE saves:** `read_vise_state()` now retries once after 50ms if Windows hits a momentary file-write lock while VISE saves `discord_rpc.json`.
+- **Late-appearing `play.log`:** the bridge now lazily attaches to `play.log` if the runner creates it after initial game launch.
+
+---
+
 ## v1.0.5
 
 ### Fixed

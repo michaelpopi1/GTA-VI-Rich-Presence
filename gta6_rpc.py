@@ -35,10 +35,11 @@ import time
 import urllib.error
 import urllib.request
 import uuid
+import webbrowser
 from pathlib import Path
 from typing import Any, Optional
 
-APP_VERSION = "1.0.5"
+APP_VERSION = "1.0.6"
 GITHUB_REPO = "michaelpopi1/GTA-VI-Rich-Presence"
 RELEASES_API_URL = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
 RELEASES_PAGE_URL = f"https://github.com/{GITHUB_REPO}/releases/latest"
@@ -499,14 +500,22 @@ def find_running_game(process_names: list[str]) -> tuple[Optional[bool], Optiona
 
 
 def read_vise_state(path: Optional[Path]) -> tuple[Optional[dict[str, Any]], dict[str, Any]]:
-    """Returns (live_dict_or_None, cfg_overrides_dict)."""
+    """Returns (live_dict_or_None, cfg_overrides_dict). Retries once after 50ms on transient Windows write lock."""
     if not path or not path.is_file():
         return None, {}
-    try:
-        raw = json.loads(path.read_text(encoding="utf-8-sig"))
-        if not isinstance(raw, dict):
+    raw: Any = None
+    for attempt in range(2):
+        try:
+            raw = json.loads(path.read_text(encoding="utf-8-sig"))
+            if isinstance(raw, dict):
+                break
             return None, {}
-    except Exception:
+        except (OSError, json.JSONDecodeError, ValueError):
+            if attempt == 0:
+                time.sleep(0.05)
+                continue
+            return None, {}
+    if not isinstance(raw, dict):
         return None, {}
 
     # VISE storage stores values either directly at top-level or under "values"/"entries"
@@ -537,6 +546,7 @@ def read_vise_state(path: Optional[Path]) -> tuple[Optional[dict[str, Any]], dic
         "cfg_show_speed": "show_speed",
         "cfg_show_elapsed": "show_elapsed",
         "cfg_use_mph": "use_mph",
+        "cfg_check_updates": "check_updates",
     }
     overrides: dict[str, Any] = {}
     for k_src, k_dst in cfg_map.items():
@@ -767,6 +777,40 @@ class DiscordIPC:
                     if not peek:
                         self.close()
                         return False
+                    op, _ = self._recv()
+                    if op == self.OP_CLOSE:
+                        self.close()
+                        return False
+                    if op == self.OP_PING:
+                        self._send(self.OP_PONG, {})
+            except Exception:
+                self.close()
+                return False
+        if self._pipe is not None and sys.platform == "win32":
+            try:
+                import ctypes
+                import msvcrt
+                from ctypes import wintypes
+
+                handle = msvcrt.get_osfhandle(self._pipe.fileno())
+                avail = wintypes.DWORD(0)
+                kernel32 = ctypes.windll.kernel32
+                kernel32.PeekNamedPipe.argtypes = [
+                    wintypes.HANDLE,
+                    ctypes.c_void_p,
+                    wintypes.DWORD,
+                    ctypes.c_void_p,
+                    ctypes.POINTER(wintypes.DWORD),
+                    ctypes.c_void_p,
+                ]
+                kernel32.PeekNamedPipe.restype = wintypes.BOOL
+                while True:
+                    ok = kernel32.PeekNamedPipe(handle, None, 0, None, ctypes.byref(avail), None)
+                    if not ok:
+                        self.close()
+                        return False
+                    if avail.value == 0:
+                        return True
                     op, _ = self._recv()
                     if op == self.OP_CLOSE:
                         self.close()
@@ -1367,8 +1411,15 @@ def _send_desktop_update_notice(latest: str, url: str) -> None:
             pass
 
 
-def start_background_update_check(cfg: dict[str, Any], verbose: bool = False) -> None:
-    if not cfg.get("check_updates", True):
+def start_background_update_check(
+    cfg: dict[str, Any],
+    verbose: bool = False,
+    vise_overrides: Optional[dict[str, Any]] = None,
+) -> None:
+    enabled = bool(cfg.get("check_updates", True))
+    if cfg.get("prefer_ingame_menu_toggles", True) and vise_overrides and "check_updates" in vise_overrides:
+        enabled = bool(vise_overrides["check_updates"])
+    if not enabled:
         return
 
     def _worker() -> None:
@@ -1393,19 +1444,28 @@ def start_background_update_check(cfg: dict[str, Any], verbose: bool = False) ->
     threading.Thread(target=_worker, name="gta6-rpc-update-check", daemon=True).start()
 
 
-def run_update_check_cli() -> int:
+def run_update_check_cli(open_browser: bool = False) -> int:
     print(f"GTA VI Discord Rich Presence v{APP_VERSION}")
     print("Checking GitHub for the latest release...")
     info = check_for_updates(timeout=8.0)
     if info is None:
         print("[error] Could not reach GitHub (offline or rate-limited).", file=sys.stderr)
+        if open_browser:
+            print(f"Opening releases page anyway: {RELEASES_PAGE_URL}")
+            webbrowser.open(RELEASES_PAGE_URL)
         return 1
     if info["update_available"]:
         print(f"[update] New version available: v{info['latest']} (you have v{info['current']})")
         print(f"         Download: {info['url']}")
-        print("         Tip: Re-run ./install.sh (Linux) or install.cmd (Windows) to upgrade while keeping your config.json.")
+        print("         How to update: download the release for your OS, extract it, and run install.cmd (Windows) or ./install.sh (Linux).")
+        print("         Your config.json and VISE scripts folder are preserved automatically!")
+        if open_browser:
+            print("Opening release download page in your browser...")
+            webbrowser.open(info["url"])
     else:
         print(f"[ok] You are up to date! (latest: v{info['latest']})")
+        if open_browser:
+            print(f"Releases page: {info['url']}")
     return 0
 
 
@@ -1574,6 +1634,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="GTA VI Discord Rich Presence Bridge (VISE + LarpCity)")
     parser.add_argument("--version", action="store_true", help="Print installed version and exit")
     parser.add_argument("--check-update", action="store_true", help="Check GitHub for a newer release and exit")
+    parser.add_argument("--update", action="store_true", help="Check for updates and open the download page if a newer version is out")
     parser.add_argument("--status", action="store_true", help="Print full diagnostic status (paths, VISE JSON, IPC) and exit")
     parser.add_argument("--config", action="store_true", help="Open interactive config menu")
     parser.add_argument("--config-file", type=Path, default=DEFAULT_CONFIG_PATH, help="Path to config.json")
@@ -1587,7 +1648,9 @@ def main() -> int:
         print(f"GTA VI Discord Rich Presence v{APP_VERSION}")
         return 0
     if args.check_update:
-        return run_update_check_cli()
+        return run_update_check_cli(open_browser=False)
+    if args.update:
+        return run_update_check_cli(open_browser=True)
     if args.status:
         return run_status_diagnostics(args.config_file)
     if args.config:
@@ -1675,8 +1738,9 @@ def main() -> int:
 
     places = load_places(SCRIPT_DIR / "places.json")
     init_vise = detect_vise_json(cfg["paths"].get("vise_json", "auto"))
+    _, init_vise_overrides = read_vise_state(init_vise)
     play_log_tailer = PlayLogTailer(detect_play_log(cfg["paths"].get("play_log", "auto"), init_vise))
-    start_background_update_check(cfg, verbose=args.verbose)
+    start_background_update_check(cfg, verbose=args.verbose, vise_overrides=init_vise_overrides)
     session_start: Optional[int] = None
     last_payload_json: Optional[str] = None
     last_sent_at: float = 0.0
@@ -1753,6 +1817,10 @@ def main() -> int:
                 display_cfg.update(vise_overrides)
 
             save_info = read_latest_save_info(detect_larp_data_dirs(cfg["paths"].get("larp_data_dir", "auto"), vise_path, runner_dirs))
+            if not play_log_tailer.path or not play_log_tailer.path.is_file():
+                found_log = detect_play_log(cfg["paths"].get("play_log", "auto"), vise_path, runner_dirs)
+                if found_log and found_log.is_file():
+                    play_log_tailer = PlayLogTailer(found_log)
             log_activity = play_log_tailer.poll()
             activity = build_activity(
                 display_cfg,

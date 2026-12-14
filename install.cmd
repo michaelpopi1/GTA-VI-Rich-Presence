@@ -27,8 +27,14 @@ if "%USE_EXE%"=="0" (
 )
 
 set "SCRIPTS_DIR="
-if exist "%SRC_DIR%\..\bin\scripts" (
+set "DETECTED="
+if exist "%INSTALL_DIR%\config.json" (
+    for /f "usebackq delims=" %%D in (`powershell -NoProfile -ExecutionPolicy Bypass -Command "$p = Join-Path $env:INSTALL_DIR 'config.json'; try { $j = Get-Content -Raw -Encoding UTF8 $p | ConvertFrom-Json; $vj = $j.paths.vise_json; if ($vj -and $vj -ne 'auto') { $sd = Split-Path (Split-Path $vj -Parent) -Parent; if ($sd -and (Test-Path $sd)) { Write-Output $sd } } } catch {}"`) do set "DETECTED=%%D"
+)
+if not defined DETECTED if exist "%SRC_DIR%\..\bin\scripts" (
     for %%I in ("%SRC_DIR%\..\bin\scripts") do set "DETECTED=%%~fI"
+)
+if defined DETECTED (
     echo Detected VISE scripts folder:
     echo   !DETECTED!
     set /p "ANS=Use this folder? [Y/n] (or drag-and-drop another folder, or type 'none' for no-VISE mode): "
@@ -125,9 +131,11 @@ echo.
 echo Done! Useful commands:
 if "%USE_EXE%"=="1" (
     echo   Configure : "%INSTALL_DIR%\gta6_rpc.exe" --config
+    echo   Update    : "%INSTALL_DIR%\gta6_rpc.exe" --update
     echo   Diagnose  : "%INSTALL_DIR%\gta6_rpc.exe" --status
 ) else (
     echo   Configure : python "%INSTALL_DIR%\gta6_rpc.py" --config
+    echo   Update    : python "%INSTALL_DIR%\gta6_rpc.py" --update
     echo   Diagnose  : python "%INSTALL_DIR%\gta6_rpc.py" --status
 )
 echo.

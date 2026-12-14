@@ -92,6 +92,7 @@ local cfg = {
     show_speed = load_bool("cfg_show_speed", false),
     show_elapsed = load_bool("cfg_show_elapsed", true),
     use_mph = load_bool("cfg_use_mph", true),
+    check_updates = load_bool("cfg_check_updates", true),
 }
 
 local function persist_config()
@@ -112,6 +113,7 @@ local function persist_config()
     vise.storage.set("cfg_show_speed", cfg.show_speed)
     vise.storage.set("cfg_show_elapsed", cfg.show_elapsed)
     vise.storage.set("cfg_use_mph", cfg.use_mph)
+    vise.storage.set("cfg_check_updates", cfg.check_updates)
 end
 
 -- ---------------------------------------------------------------------------
@@ -481,6 +483,7 @@ local function sync_menu_bridge()
     menu_page:set_toggle("show_speed", cfg.show_speed)
     menu_page:set_toggle("show_elapsed", cfg.show_elapsed)
     menu_page:set_toggle("use_mph", cfg.use_mph)
+    menu_page:set_toggle("check_updates", cfg.check_updates)
     bridge:sync(false)
 end
 
@@ -518,6 +521,7 @@ make_toggle("show_clock", "Show In-Game Clock", "Show current Leonida in-game ti
 make_toggle("show_speed", "Show Vehicle Speed", "Show live speed while in a vehicle.", "show_speed")
 make_toggle("show_elapsed", "Show Elapsed Timer", "Show live session elapsed time on Discord.", "show_elapsed")
 make_toggle("use_mph", "Speed Units: MPH (off = KM/H)", "Switch displayed vehicle speed between MPH and KM/H.", "use_mph")
+make_toggle("check_updates", "Auto-Check for Updates", "Quietly check GitHub Releases for new mod updates every 12 hours.", "check_updates")
 menu_page:add_action(
     "cycle_demo",
     "Demo / Test Mode: " .. demo_label(),
@@ -733,6 +737,7 @@ if vise.ui and vise.ui.on_menu then
             if cfg.show_speed then
                 ui_toggle("Use MPH (unchecked = KM/H)", "use_mph")
             end
+            ui_toggle("Auto-Check for Updates (GitHub)", "check_updates")
 
             vise.ui.separator()
             local shown_icon = if demo_preset_index > 0 and demo_icon_override ~= nil then demo_icon_override else cfg.icon_option

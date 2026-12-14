@@ -28,6 +28,7 @@
   <a href="#prerequisites">Prerequisites</a> •
   <a href="#features">Features</a> •
   <a href="#quick-install">Quick Install</a> •
+  <a href="#how-to-update">How to Update</a> •
   <a href="#configuration">Configuration</a> •
   <a href="#troubleshooting">Troubleshooting</a>
 </p>
@@ -128,6 +129,27 @@ Grab the latest archive for your OS from the **[Releases](https://github.com/mic
 5. Run manually (`python3 gta6_rpc.py --verbose`) or enable Linux background autostart (`python3 gta6_rpc.py --install-autostart`).
 
 </details>
+
+---
+
+## How to Update
+
+Updating keeps all of your settings in `config.json` and automatically remembers your VISE `scripts/` folder:
+
+1. Download the latest archive for your OS from the **[Releases](https://github.com/michaelpopi1/GTA-VI-Rich-Presence/releases/latest)** page *(or run `--update` below to open it directly in your browser)*.
+2. **Windows:** extract `gta6-discord-rpc-windows-x64.zip`, double-click **`install.cmd`**, and press **Enter** — it automatically stops the old `gta6_rpc.exe`, replaces the files + VISE script, keeps your `config.json`, and restarts in the background.
+3. **Linux / SteamOS:** extract `gta6-discord-rpc-linux.tar.gz`, run **`./install.sh`**, and press **Enter** — it updates the files + VISE script, keeps your `config.json`, and restarts `gta6-discord-rpc.service`.
+
+**Manual update check / open download page:**
+```bash
+# Linux / SteamOS
+python3 ~/.local/share/gta6-discord-rpc/gta6_rpc.py --update
+# Windows
+"%LOCALAPPDATA%\GTA6-Discord-RPC\gta6_rpc.exe" --update
+```
+
+> [!TIP]
+> **Want to turn off automatic update checks?** Toggle **Auto-Check for Updates** off inside the in-game **VISE menu** (`F4` → **Extensions → Discord Rich Presence**), press **`[W]`** in `--config`, or set `"check_updates": false` in `config.json`.
 
 ---
 

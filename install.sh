@@ -58,9 +58,27 @@ elif [[ -f "$SRC_DIR/../bin/scripts/discord_rpc.luau" ]]; then
   LUAU_SRC="$SRC_DIR/../bin/scripts/discord_rpc.luau"
 fi
 
-# Auto-detect VISE scripts/ folder if not specified
+# Auto-detect VISE scripts/ folder if not specified (check existing config.json first for seamless upgrades)
 if [[ "$NO_VISE" -eq 0 && -z "$SCRIPTS_DIR" ]]; then
   CANDIDATES=()
+  if [[ -f "$INSTALL_DIR/config.json" ]]; then
+    PREV_SCRIPTS="$(python3 - "$INSTALL_DIR/config.json" <<'PY' || true
+import json, pathlib, sys
+try:
+    d = json.loads(pathlib.Path(sys.argv[1]).read_text(encoding="utf-8-sig"))
+    vj = str(d.get("paths", {}).get("vise_json", "")).strip()
+    if vj and vj != "auto":
+        sd = pathlib.Path(vj).expanduser().parent.parent
+        if sd.is_dir():
+            print(sd.resolve())
+except Exception:
+    pass
+PY
+)"
+    if [[ -n "$PREV_SCRIPTS" && -d "$PREV_SCRIPTS" ]]; then
+      CANDIDATES+=("$PREV_SCRIPTS")
+    fi
+  fi
   for p in \
     "$SRC_DIR/../bin/scripts" \
     "$HOME/Games"/*/Larp/bin/scripts \
@@ -134,6 +152,12 @@ fi
 # Install Luau script if VISE is used
 VISE_JSON_PATH="auto"
 if [[ "$NO_VISE" -eq 0 && -n "$SCRIPTS_DIR" ]]; then
+  SCRIPTS_DIR="${SCRIPTS_DIR%/}"
+  if [[ -d "$SCRIPTS_DIR/bin/scripts" ]]; then
+    SCRIPTS_DIR="$SCRIPTS_DIR/bin/scripts"
+  elif [[ -d "$SCRIPTS_DIR/scripts" && "${SCRIPTS_DIR##*/}" != "scripts" ]]; then
+    SCRIPTS_DIR="$SCRIPTS_DIR/scripts"
+  fi
   if [[ ! -d "$SCRIPTS_DIR" ]]; then
     mkdir -p "$SCRIPTS_DIR"
   fi
@@ -150,7 +174,7 @@ python3 - "$INSTALL_DIR/config.json" "$VISE_JSON_PATH" <<'PY'
 import json, pathlib, sys
 cfg_path = pathlib.Path(sys.argv[1])
 vise_json = sys.argv[2]
-data = json.loads(cfg_path.read_text(encoding="utf-8"))
+data = json.loads(cfg_path.read_text(encoding="utf-8-sig"))
 data.setdefault("paths", {})["vise_json"] = vise_json
 cfg_path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
 PY
