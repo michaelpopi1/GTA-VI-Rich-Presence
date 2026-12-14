@@ -797,6 +797,10 @@ def build_activity(
             except (TypeError, ValueError):
                 precise_place = None
 
+    # Keep Line 1 under ~33 chars so Discord's compact profile card never cuts off "as Ja..."
+    MAX_COMPACT_LINE = 33
+    char_moved_to_state = False
+
     if show_menu_state and in_main_or_boot:
         details = "Main Menu / Loading"
     elif show_menu_state and loading:
@@ -806,15 +810,18 @@ def build_activity(
     elif show_activity and activity_label == "In a Cutscene":
         details = "In a Cutscene"
     else:
+        short_place_details: Optional[str] = None
         if show_mission and online and in_mission:
             if show_location and precise_place:
                 details = f"On a Mission at {format_precise_place(precise_place, region)}"
+                short_place_details = f"On a Mission at {PLACE_NAME_ALIASES.get(precise_place, precise_place)}"
             elif show_location and region:
                 details = f"On a Mission in {region}"
             else:
                 details = "On a Mission"
         elif precise_place:
             details = f"At {format_precise_place(precise_place, region)}"
+            short_place_details = f"At {PLACE_NAME_ALIASES.get(precise_place, precise_place)}"
         elif show_activity and activity_label:
             if show_location and region:
                 if activity_label == "Flying":
@@ -833,15 +840,23 @@ def build_activity(
             details = "Exploring Leonida"
 
         if char_label:
-            details = f"{details} as {char_label}"
+            with_char = f"{details} as {char_label}"
+            if len(with_char) <= MAX_COMPACT_LINE:
+                details = with_char
+            elif short_place_details and len(f"{short_place_details} as {char_label}") <= MAX_COMPACT_LINE:
+                details = f"{short_place_details} as {char_label}"
+            else:
+                char_moved_to_state = True
 
     if not in_menu_override and show_speed and show_activity and online and vise_live and vise_live.get("in_vehicle"):
         spd = vise_live.get("speed_mph", 0) if use_mph else vise_live.get("speed_kph", 0)
         unit = "MPH" if use_mph else "KM/H"
         details = f"{details} ({spd} {unit})"
 
-    # --- Bottom line (state): ultra-clean story progress (+ optional wanted stars / clock) ---
+    # --- Bottom line (state): ultra-clean story progress (+ overflow character / wanted / clock) ---
     bot_parts: list[str] = []
+    if char_moved_to_state and char_label:
+        bot_parts.append(char_label)
     if show_mission and save_mission and show_progress and completion_pct is not None:
         bot_parts.append(f"{save_mission} ({completion_pct:.1f}%)")
     elif show_mission and save_mission:

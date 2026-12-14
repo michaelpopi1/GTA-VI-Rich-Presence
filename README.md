@@ -1,6 +1,24 @@
 # GTA VI Discord Rich Presence (VISE + Multi-Runner)
 
+<p align="center">
+  <a href="https://github.com/michaelpopi1/GTA-VI-Rich-Presence/releases">
+    <img src="https://img.shields.io/github/downloads/michaelpopi1/GTA-VI-Rich-Presence/total?style=for-the-badge&color=ff66aa&label=Downloads" alt="Total Downloads" />
+  </a>
+  <a href="https://github.com/michaelpopi1/GTA-VI-Rich-Presence/releases/latest">
+    <img src="https://img.shields.io/github/v/release/michaelpopi1/GTA-VI-Rich-Presence?style=for-the-badge&color=9966ff&label=Latest%20Release" alt="Latest Release" />
+  </a>
+  <a href="LICENSE">
+    <img src="https://img.shields.io/github/license/michaelpopi1/GTA-VI-Rich-Presence?style=for-the-badge&color=55cc88" alt="MIT License" />
+  </a>
+</p>
+
 Live, spoiler-free Discord Rich Presence for *Grand Theft Auto VI* (`1.0.2.1`) running on PC — works with **Discord**, **Equibop**, and **Vesktop** on **Windows**, **Linux**, and **SteamOS / Steam Deck**.
+
+<p align="center">
+  <img src="assets/preview-solo.png" alt="GTA VI Rich Presence - Precise Location & Jason Badge" width="290" />
+  &nbsp;&nbsp;
+  <img src="assets/preview-duo.png" alt="GTA VI Rich Presence - Mission & Jason and Lucia Together Badge" width="290" />
+</p>
 
 - **Zero game file modifications** — strictly read-only.
 - **Zero external Python dependencies** (pure Python 3 stdlib on Linux; standalone `gta6_rpc.exe` built automatically on Windows Releases).
