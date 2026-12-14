@@ -1,6 +1,11 @@
-# GTA VI Discord Rich Presence (VISE + Multi-Runner)
+<div align="center">
 
-<p align="center">
+# GTA VI Rich Presence
+
+**Live, spoiler-free Discord Rich Presence for *Grand Theft Auto VI* (`1.0.2.1`) on PC**
+*Works with Discord, Equibop, and Vesktop on Windows, Linux, and SteamOS / Steam Deck.*
+
+<p>
   <a href="https://github.com/michaelpopi1/GTA-VI-Rich-Presence/releases">
     <img src="https://img.shields.io/github/downloads/michaelpopi1/GTA-VI-Rich-Presence/total?style=for-the-badge&color=ff66aa&label=Downloads" alt="Total Downloads" />
   </a>
@@ -12,117 +17,182 @@
   </a>
 </p>
 
-Live, spoiler-free Discord Rich Presence for *Grand Theft Auto VI* (`1.0.2.1`) running on PC — works with **Discord**, **Equibop**, and **Vesktop** on **Windows**, **Linux**, and **SteamOS / Steam Deck**.
-
-<p align="center">
-  <img src="assets/preview-jason.png" alt="At Jason's House as Jason" width="268" />
-  &nbsp;&nbsp;
-  <img src="assets/preview-mission.png" alt="On a Mission as Jason & Lucia" width="268" />
-  &nbsp;&nbsp;
-  <img src="assets/preview-menu.png" alt="In Menu" width="268" />
-</p>
-<p align="center">
-  <img src="assets/preview-lucia.png" alt="Driving in Vice City as Lucia (No Buttons)" width="268" />
-  &nbsp;&nbsp;
-  <img src="assets/preview-loading.png" alt="Loading Screen" width="268" />
+<p>
+  <img src="https://img.shields.io/badge/OS-Windows%20%7C%20Linux%20%7C%20SteamOS-2b2d31?style=flat-square" alt="OS Support" />
+  <img src="https://img.shields.io/badge/Clients-Discord%20%7C%20Equibop%20%7C%20Vesktop-5865F2?style=flat-square&logo=discord&logoColor=white" alt="Client Support" />
+  <img src="https://img.shields.io/badge/Zero%20Game%20Edits-Read--Only-55cc88?style=flat-square" alt="Read Only" />
 </p>
 
-- **Zero game file modifications** — strictly read-only.
-- **Zero external Python dependencies** (pure Python 3 stdlib on Linux; standalone `gta6_rpc.exe` built automatically on Windows Releases).
-- **Multi-runner compatible:** auto-detects **LarpCity**, **CNF-Larp**, **VIctory**, **VODKA**, and native Linux **`xmem` / Vesper**.
+<p>
+  <a href="#preview">Preview</a> •
+  <a href="#features">Features</a> •
+  <a href="#quick-install">Quick Install</a> •
+  <a href="#configuration">Configuration</a> •
+  <a href="#troubleshooting">Troubleshooting</a>
+</p>
+
+</div>
+
+---
+
+## Preview
+
+<div align="center">
+<table>
+  <tr>
+    <td align="center">
+      <img src="assets/preview-jason.png" alt="At Jason's House as Jason" width="268" /><br />
+      <sub><b>Precise Location &amp; Jason Badge</b></sub>
+    </td>
+    <td align="center">
+      <img src="assets/preview-mission.png" alt="On a Mission as Jason & Lucia" width="268" /><br />
+      <sub><b>Mission &amp; Jason &amp; Lucia Together</b></sub>
+    </td>
+    <td align="center">
+      <img src="assets/preview-menu.png" alt="In Menu" width="268" /><br />
+      <sub><b>Pause Menu Detection</b></sub>
+    </td>
+  </tr>
+</table>
+<table>
+  <tr>
+    <td align="center">
+      <img src="assets/preview-lucia.png" alt="Driving in Vice City as Lucia (No Buttons)" width="268" /><br />
+      <sub><b>Lucia Badge, Wanted Stars &amp; Buttons Off</b></sub>
+    </td>
+    <td align="center">
+      <img src="assets/preview-loading.png" alt="Loading Screen" width="268" /><br />
+      <sub><b>Loading Screen Detection</b></sub>
+    </td>
+  </tr>
+</table>
+</div>
 
 ---
 
 ## Features
 
-- **Natural live presence:**
-  - `Exploring Vice Keys as Jason` / `Feng Shui (10.9%)`
-  - `At Jason's House in Vice Keys as Jason` *(Precise Location — 2,407 spoiler-free Leonida safehouses, shops, gyms, bars & landmarks)*
-  - `Driving in Vice Beach as Jason & Lucia` *(auto-detects when Jason & Lucia are riding or walking together!)*
-  - `On a Mission in Vice City as Lucia`
-  - `In Menu` / `Loading Screen` / `Main Menu / Loading`
-- **Dynamic small character icon badge:** automatically swaps between **Jason**, **Lucia**, and **Jason & Lucia together**.
-- **3 switchable GTA VI large icons** live in-game: **Full Logo**, **VI Logo**, and **Cover Art**.
-- **Live in-game config menu:** toggle every single field (location, precise location, character text/icon, icons 1/2/3, activity, paused/loading state, wanted stars, speed, in-game clock, elapsed timer, profile buttons) live inside **VISE** (`F4` → **Extensions → Discord Rich Presence**, or VISE's ImGui overlay) or via `--config` / `config.json`.
-- **Crash-proof session timer:** if Discord / Equibop crashes or closes while you're playing, the bridge automatically reconnects when you reopen it and **recovers your original play session elapsed time**.
-- **Optional clickable profile buttons** (enabled by default, toggleable in-game or in `config.json`).
+- **Real-time World & Precise Locations** — tracks your Leonida region (`Vice City`, `Vice Beach`, `Vice Keys`, `Grassrivers`, `South Coast`, `Port Gellhorn`, `Mount Kalaga`, etc.) plus **2,407 spoiler-free safehouses, shops, gyms, bars, marinas, and landmarks** (e.g. *At Jason's House as Jason*).
+- **Dynamic Character & Duo Detection** — automatically detects **Jason**, **Lucia**, and when **Jason & Lucia are traveling together** (same vehicle or within 45m on foot), swapping both the text and small corner portrait badge.
+- **3 Switchable GTA VI Icons** — switch live in-game between **Full Logo**, **VI Logo**, and **Cover Art** (no restart needed).
+- **Live In-Game Config Menu** — toggle every single field live inside **VISE** (`F4` → **Extensions → Discord Rich Presence**, or VISE's ImGui overlay), including **Demo / Screenshot Presets** and independent toggles for **Button 1** and **Button 2**.
+- **Pause & Loading Detection** — automatically shows `In Menu`, `Loading Screen`, and `Main Menu / Loading`.
+- **Crash-Proof Session Timer** — if Discord or Equibop closes/crashes mid-session, reopening it automatically reconnects and **recovers your original play session timer**.
+- **Zero Dependencies & Zero Game File Edits** — pure Python 3 stdlib on Linux, standalone `gta6_rpc.exe` on Windows, strictly read-only.
 
 ---
 
-## Works With or Without VISE
+## Compatibility
 
-- **With [VISE](https://github.com/letilav0/VISE) (Recommended):** unlocks live location & precise safehouses/shops, Jason/Lucia/together detection, live mission flag, wanted stars, pause/loading detection, speed, in-game clock, and the **in-game config menu**.
-- **Without VISE (Fallback Mode):** still works automatically! Even if you don't use VISE, the bridge detects when GTA VI opens/closes, tracks your live session timer, reads your latest story mission & completion `%` from Larp save headers, and reads live `Driving` / `Flying` / `Riding as Passenger` / `In a Cutscene` / `On Foot` states from `play.log`.
+| Category | Supported |
+| :--- | :--- |
+| **Operating Systems** | Windows 10/11, Linux (Desktop), SteamOS / Steam Deck |
+| **Discord Clients** | Official Discord, Equibop (native & Flatpak), Vesktop (native & Flatpak) |
+| **Game Runners** | LarpCity, CNF-Larp, VIctory, VODKA, native Linux `xmem` / Vesper |
+| **Script Loader** | **[VISE](https://github.com/letilav0/VISE)** (full live features) **or no VISE** (automatic fallback mode) |
+
+> [!NOTE]
+> **Works even without VISE!** If you don't use VISE, the bridge automatically falls back to reading your Larp save headers (latest story mission & completion `%`) and `play.log` (`Driving`, `Flying`, `Riding as Passenger`, `In a Cutscene`, `On Foot`) with full auto-detection and session timing.
 
 ---
 
-## Quick Install (One-Click)
+## Quick Install
+
+Grab the latest archive for your OS from the **[Releases](https://github.com/michaelpopi1/GTA-VI-Rich-Presence/releases/latest)** page:
 
 ### Linux / SteamOS / Steam Deck
-1. Download and extract `gta6-discord-rpc-linux.tar.gz` from Releases (or clone this repo).
+1. Extract `gta6-discord-rpc-linux.tar.gz`.
 2. Run the one-click installer:
    ```bash
    ./install.sh
    ```
-   - Auto-detects your VISE `scripts/` folder (or press Enter for **no-VISE fallback mode**).
+   - Auto-detects your VISE `scripts/` folder (or press **Enter** for no-VISE fallback mode).
    - Copies the bridge to `~/.local/share/gta6-discord-rpc/` so you can safely delete your Downloads folder.
-   - Automatically installs and starts a lightweight `systemd --user` background service (`gta6-discord-rpc.service`).
-3. **Equibop / Vesktop users:** make sure **Rich Presence / arRPC** is enabled in Equibop/Vesktop Settings.
-
-To uninstall anytime:
-```bash
-./uninstall.sh
-```
+   - Automatically enables and starts the background `systemd --user` service (`gta6-discord-rpc.service`).
+3. To uninstall anytime: `./uninstall.sh`
 
 ### Windows
-1. Download and extract `gta6-discord-rpc-windows-x64.zip` from Releases *(includes standalone `gta6_rpc.exe` — no Python needed!)*.
+1. Extract `gta6-discord-rpc-windows-x64.zip` *(ships with standalone `gta6_rpc.exe` — no Python needed)*.
 2. Double-click **`install.cmd`**.
-   - Auto-detects or asks you to drag-and-drop your VISE `scripts` folder (or press Enter for **no-VISE fallback mode**).
-   - Installs to `%LOCALAPPDATA%\GTA6-Discord-RPC\`, adds a silent Windows Startup launcher, and starts running immediately in the background.
+   - Auto-detects or lets you drag-and-drop your VISE `scripts` folder (or press **Enter** for no-VISE fallback mode).
+   - Installs to `%LOCALAPPDATA%\GTA6-Discord-RPC\`, registers a silent Startup launcher, and starts running immediately in the background.
+3. To uninstall anytime: double-click **`uninstall.cmd`**.
 
-To uninstall anytime, double-click **`uninstall.cmd`**.
+> [!TIP]
+> **Equibop & Vesktop users:** make sure **Rich Presence / arRPC** is enabled in your Equibop/Vesktop settings (and restart the client once after enabling it).
 
----
-
-## Manual Installation (Optional)
-
-If you prefer not to use the one-click installers:
+<details>
+<summary><b>Manual Installation (optional)</b></summary>
 
 1. *(With VISE)* Copy `scripts/discord_rpc.luau` into your VISE `scripts/` folder (e.g. `Larp/bin/scripts/discord_rpc.luau`).
 2. Keep `gta6_rpc.py` (or `gta6_rpc.exe`), `config.json`, and `places.json` in the same folder.
-3. *(Optional)* Set `paths.vise_json` in `config.json` to your `.../scripts/.data/discord_rpc.json` path (if not placed beside `bin/`).
-4. Test with Discord / Equibop open (no need to launch the game):
+3. *(Optional)* Set `paths.vise_json` in `config.json` to your `.../scripts/.data/discord_rpc.json` path if not located beside `bin/`.
+4. Test without launching the game:
    ```bash
    python3 gta6_rpc.py --test
    ```
-5. Run manually (`python3 gta6_rpc.py --verbose`) or install Linux autostart (`python3 gta6_rpc.py --install-autostart`).
+5. Run manually (`python3 gta6_rpc.py --verbose`) or enable Linux background autostart (`python3 gta6_rpc.py --install-autostart`).
+
+</details>
 
 ---
 
 ## Configuration
 
-You can configure everything in **three** ways:
-1. **In-game (with VISE):** Press `F4` → **Extensions → Discord Rich Presence** (or use VISE's ImGui overlay). Changes apply live within ~2 seconds.
-2. **Interactive terminal menu:**
-   ```bash
-   python3 gta6_rpc.py --config
-   ```
-3. **Edit `config.json` directly:**
-   - **Custom icons:** uses the bundled Discord Application ID + all 6 art assets (`gtavi_1`, `gtavi_2`, `gtavi_3`, `jason`, `lucia`, `together`) out of the box, or you can point `application_id` to your own Discord Developer Portal app / direct `https://` image URLs.
-   - **Profile buttons:** up to 2 clickable buttons under `"buttons"`, each with its own toggle (`show_button_1` / `show_button_2` in `config.json`, `--config`, or VISE's in-game menu). *(Note: Discord only allows other people viewing your profile to click your own RPC buttons.)*
+Everything can be toggled live in **three** ways:
+1. **In-game with VISE:** Press `F4` → **Extensions → Discord Rich Presence** (or use VISE's ImGui overlay).
+2. **Terminal menu:** `python3 gta6_rpc.py --config` *(or `gta6_rpc.exe --config` on Windows)*.
+3. **Config file:** Edit `config.json` directly (hot-reloads automatically while running).
+
+<details>
+<summary><b>All Configurable Options &amp; Defaults</b></summary>
+
+| Option | Default | Description |
+| :--- | :---: | :--- |
+| `enabled` | `true` | Master on/off switch for Rich Presence |
+| `show_mission` | `true` | Active mission status &amp; latest story mission name |
+| `show_progress` | `true` | Story completion percentage (e.g. `10.9%`) |
+| `show_location` | `true` | Broad Leonida region (`Vice City`, `Vice Keys`, etc.) |
+| `show_precise_location` | `true` | Exact nearby safehouses, shops, gyms &amp; landmarks |
+| `show_character` | `true` | Character name in text (`Jason`, `Lucia`, `Jason & Lucia`) |
+| `show_character_icon` | `true` | Dynamic small corner portrait badge (`jason` / `lucia` / `together`) |
+| `icon_option` | `1` | Large icon style: `1` Full Logo, `2` VI Logo, `3` Cover Art |
+| `show_activity` | `true` | `Exploring`, `Driving`, `Flying`, `Riding`, `In a Cutscene` |
+| `show_menu_state` | `true` | `In Menu`, `Loading Screen`, `Main Menu / Loading` |
+| `show_button_1` | `true` | Toggle clickable Profile Button 1 |
+| `show_button_2` | `true` | Toggle clickable Profile Button 2 |
+| `show_wanted` | `true` | Active police wanted stars (`★★★ Wanted`) |
+| `show_elapsed` | `true` | Live play session elapsed timer |
+| `show_clock` | `false` | Current in-game Leonida clock (`HH:MM`) |
+| `show_speed` | `false` | Live vehicle speed (`use_mph`: `true` = MPH, `false` = KM/H) |
+
+*Note: Discord only allows other users viewing your profile to click your own RPC buttons.*
+
+</details>
 
 ---
 
 ## Troubleshooting
 
-- **Equibop / Vesktop doesn't show anything:** Open Equibop/Vesktop Settings → enable **arRPC / Rich Presence** and restart the client. On Flatpak Equibop/Vesktop, the bridge auto-checks Flatpak socket paths, though native packages are most reliable.
-- **Test without launching GTA VI:** run `python3 gta6_rpc.py --test` (or `gta6_rpc.exe --test`).
-- **Linux service status / logs:**
+<details>
+<summary><b>Common fixes &amp; diagnostic commands</b></summary>
+
+- **Nothing appears on Equibop / Vesktop:** Open Equibop/Vesktop Settings → enable **arRPC / Rich Presence**, then restart the client. Native Linux packages are more reliable than Flatpak for local IPC sockets.
+- **Test RPC without opening GTA VI:**
+  ```bash
+  python3 ~/.local/share/gta6-discord-rpc/gta6_rpc.py --test
+  ```
+- **Check Linux background service status / logs:**
   ```bash
   systemctl --user status gta6-discord-rpc.service
   journalctl --user -u gta6-discord-rpc.service -n 30
   ```
+- **Missing or awkward location name?** Open a **[Location / Place Name Fix](https://github.com/michaelpopi1/GTA-VI-Rich-Presence/issues/new?template=location_suggestion.yml)** issue with the coordinates shown in VISE's overlay!
 
-## License
+</details>
 
-MIT — see [LICENSE](LICENSE).
+---
+
+<div align="center">
+  <sub>Released under the <a href="LICENSE">MIT License</a> • Built for the GTA VI PC / VISE community</sub>
+</div>
