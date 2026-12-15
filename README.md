@@ -1,4 +1,7 @@
-🎉🎉🎉 THANK YOU SO MUCH FOR 1K DOWNLOADS!! 🎉🎉🎉
+<div align="center">
+
+**🎉🎉🎉 THANK YOU SO MUCH FOR 1K DOWNLOADS!! 🎉🎉🎉**
+
 It's really fun working on this, and I hope you guys like it! I'm currently working on the next update which I hope improves it a lot. You can leave any ideas or bug reports in the issues tab if you'd like. Thank you! :)
 
 <div align="center">
