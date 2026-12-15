@@ -1,0 +1,100 @@
+name: Update Exact Downloads Badge
+
+on:
+  schedule:
+    - cron: "0 * * * *"
+  release:
+    types: [published, edited, deleted]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-downloads-badge
+  cancel-in-progress: true
+
+jobs:
+  update-badge:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fetch exact total release downloads
+        id: count
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          python3 - <<'PY'
+          import json, os, urllib.request
+
+          repo = os.environ["REPO"]
+          token = os.environ["GH_TOKEN"]
+          total = 0
+          page = 1
+          while True:
+              url = f"https://api.github.com/repos/{repo}/releases?per_page=100&page={page}"
+              req = urllib.request.Request(
+                  url,
+                  headers={
+                      "Accept": "application/vnd.github+json",
+                      "Authorization": f"Bearer {token}",
+                      "User-Agent": "GTA-VI-Rich-Presence-Badge-Updater",
+                  },
+              )
+              with urllib.request.urlopen(req, timeout=15) as resp:
+                  batch = json.loads(resp.read().decode("utf-8"))
+              if not batch:
+                  break
+              for rel in batch:
+                  for asset in rel.get("assets") or []:
+                      total += int(asset.get("download_count") or 0)
+              if len(batch) < 100:
+                  break
+              page += 1
+
+          formatted = f"{total:,}"
+          badge = {
+              "schemaVersion": 1,
+              "label": "Downloads",
+              "message": formatted,
+              "color": "ff5fa2",
+              "cacheSeconds": 300,
+          }
+          with open("downloads.json", "w", encoding="utf-8") as f:
+              json.dump(badge, f, indent=2)
+              f.write("\n")
+          print(f"Exact total downloads: {formatted}")
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
+              out.write(f"total={formatted}\n")
+          PY
+
+      - name: Update badges branch if count changed
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          TOTAL: ${{ steps.count.outputs.total }}
+        run: |
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          REMOTE="https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git"
+          rm -rf badges_repo
+          if git clone --depth 1 --branch badges "${REMOTE}" badges_repo 2>/dev/null; then
+            if cmp -s downloads.json badges_repo/downloads.json; then
+              echo "Download count unchanged (${TOTAL}); skipping push."
+              exit 0
+            fi
+            cp downloads.json badges_repo/downloads.json
+            cd badges_repo
+            git add downloads.json
+            git commit --amend -m "chore: update exact downloads badge (${TOTAL})"
+            git push --force origin badges
+          else
+            mkdir badges_repo
+            cd badges_repo
+            git init -b badges
+            cp ../downloads.json downloads.json
+            git add downloads.json
+            git commit -m "chore: update exact downloads badge (${TOTAL})"
+            git push --force "${REMOTE}" badges
+          fi
