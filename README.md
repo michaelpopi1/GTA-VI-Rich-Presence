@@ -1,5 +1,11 @@
 <div align="center">
 
+# **🎉🎉🎉 THANK YOU SO MUCH FOR 1K DOWNLOADS!! 🎉🎉🎉**
+
+It's been really fun working on this, and I hope you guys like it! I'm currently working on the next update which I hope improves it a lot. You can leave any ideas or bug reports in the issues tab if you'd like. Thank you! :)
+
+<div align="center">
+
 <p>
   <img src="assets/banner.png" alt="GTA VI Rich Presence" width="840" />
 </p>
