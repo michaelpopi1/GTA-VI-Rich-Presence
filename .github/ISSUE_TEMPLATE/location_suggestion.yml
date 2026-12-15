@@ -1,35 +1,62 @@
-name: Location / Place Name Fix
-description: Suggest a cleaner place name or missing Leonida landmark for Precise Location
+name: Add / Fix a Location or Area
+description: Request a missing Leonida region, ocean area, shipwreck, landmark, or cleaner place name
 title: "[Location]: "
 labels: ["location"]
 body:
   - type: markdown
     attributes:
-      value: "**Please keep submissions spoiler-free!** No story/mission spoilers in titles or descriptions."
+      value: |
+        ### How to get an area or landmark added
+        **Please keep all submissions 100% spoiler-free!** No story/mission spoilers in titles or descriptions.
 
-  - type: input
-    id: current_name
-    attributes:
-      label: Current name shown (if any)
-      placeholder: e.g. "Jason's Keys House" or "Exploring Leonida"
+        Stand (or swim/boat) at the location in-game and grab your exact `(x, y, z)` coordinates using **either** method:
+        1. **VISE Overlay:** Look at the bottom of the **Discord Rich Presence** overlay window (`Coords: (x, y, z)`).
+        2. **Diagnostic Command (works even without the overlay):** While at the spot in-game, run:
+           - **Windows:** `"%LOCALAPPDATA%\GTA6-Discord-RPC\gta6_rpc.exe" --status`
+           - **Linux / SteamOS:** `python3 ~/.local/share/gta6-discord-rpc/gta6_rpc.py --status`
+           and copy the `x`, `y`, `z` numbers from the `live state:` line.
 
-  - type: input
-    id: suggested_name
+        *(For large regions/oceans like **Leonida Straits**, feel free to share 2–4 points around the edges or describe roughly how wide the area is!)*
+
+  - type: dropdown
+    id: kind
     attributes:
-      label: Suggested name
-      placeholder: e.g. "Jason's House"
+      label: Location type
+      options:
+        - Broad Region / District / Ocean Area (e.g. Leonida Straits, Ambrosia)
+        - Precise Location / Safehouse / Shop / Landmark
+        - Underwater / Shipwreck / Dive Site
+        - Rename or Fix an Existing Place Name
     validations:
       required: true
 
   - type: input
+    id: suggested_name
+    attributes:
+      label: Area / place name to display
+      placeholder: e.g. "Leonida Straits" or "Jason's House"
+    validations:
+      required: true
+
+  - type: input
+    id: current_name
+    attributes:
+      label: What does the RPC show there right now? (optional)
+      placeholder: e.g. "Vice Keys" or "Exploring Leonida"
+
+  - type: textarea
     id: coords
     attributes:
-      label: In-game coordinates (optional)
-      description: Shown at the bottom of the VISE "Discord Rich Presence" overlay window (`Coords: (x, y, z)`).
-      placeholder: e.g. (-2351, -5527, 7)
+      label: In-game coordinates (x, y, z)
+      description: Paste one coordinate for a specific landmark/shipwreck, or 2–4 points if it's a broad region.
+      placeholder: |
+        Center: (-2542, -7667, 1)
+        (Optional extra edge points for large areas)
+    validations:
+      required: true
 
   - type: textarea
     id: notes
     attributes:
       label: Extra notes (optional)
-      placeholder: Any region or phrasing details.
+      placeholder: Approximate size/radius, nearby landmarks, or phrasing preference (e.g. "in", "at", "near").
