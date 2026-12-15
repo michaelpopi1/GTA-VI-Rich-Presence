@@ -1,7 +1,7 @@
 <div align="center">
 
 <p>
-  <img src="assets/portwatch/banner.png" alt="GTA VI Rich Presence" width="840" />
+  <img src="assets/banner.png" alt="GTA VI Rich Presence" width="840" />
 </p>
 
 # GTA VI Rich Presence
@@ -25,6 +25,7 @@
   <a href="https://github.com/michaelpopi1/GTA-VI-Rich-Presence/releases"><img src="https://img.shields.io/github/downloads/michaelpopi1/GTA-VI-Rich-Presence/total?style=flat&label=Downloads&labelColor=1c1430&color=ff5fa2&logo=github&logoColor=white" alt="Total Downloads" /></a>
   <a href="https://github.com/michaelpopi1/GTA-VI-Rich-Presence/releases/latest"><img src="https://img.shields.io/github/v/release/michaelpopi1/GTA-VI-Rich-Presence?style=flat&label=Latest%20Release&labelColor=1c1430&color=9b5cff&logo=git&logoColor=white" alt="Latest Release" /></a>
   <img src="https://img.shields.io/badge/Game%20Files-Zero%20Edits%20(Read--Only)-249b76?style=flat&labelColor=1c1430&logo=adguard&logoColor=white" alt="Read Only" />
+  <a href="https://ko-fi.com/michaelpopi1"><img src="https://img.shields.io/badge/Ko--fi-Support%20(Optional)-ff5e5b?style=flat&labelColor=1c1430&logo=ko-fi&logoColor=white" alt="Support on Ko-fi (Optional)" /></a>
 </p>
 
 <p>
@@ -45,10 +46,10 @@
 
 <div align="center">
   <p>
-    <img src="assets/portwatch/gallery-1-showcase.png" alt="Live Locations, Characters & Switchable Logos" width="840" />
+    <img src="assets/gallery-1-showcase.png" alt="Live Locations, Characters & Switchable Logos" width="840" />
   </p>
   <p>
-    <img src="assets/portwatch/gallery-2-states.png" alt="Smart Pause, Loading & Crash-Proof Session Timer" width="840" />
+    <img src="assets/gallery-2-states.png" alt="Smart Pause, Loading & Crash-Proof Session Timer" width="840" />
   </p>
 </div>
 
@@ -235,6 +236,19 @@ Everything can be toggled live in **three** ways:
 
 ---
 
+## Support & Transparency
+
+> [!NOTE]
+> **AI-Assisted Development:** This project is **100% free and open-source** under GPL-3.0. Most of the code was written with AI assistance, while the features, live in-game testing, bug triage, assets, and ongoing maintenance are handled by me (`michaelpopi1`).
+
+If you enjoy the mod and want to support ongoing updates and maintenance, optional tips are always appreciated (never expected):
+
+<p>
+  <a href="https://ko-fi.com/michaelpopi1"><img src="https://img.shields.io/badge/Support%20on%20Ko--fi-Optional%20Tip%20Jar-ff5e5b?style=flat&labelColor=1c1430&logo=ko-fi&logoColor=white" alt="Support on Ko-fi" /></a>
+</p>
+
+---
+
 <div align="center">
-  <sub>Released under the <a href="LICENSE">GNU General Public License v3.0 (GPL-3.0)</a> • Built for the GTA VI PC / VISE community</sub>
+  <sub>Released under the <a href="LICENSE">GNU General Public License v3.0 (GPL-3.0)</a> • AI-assisted &amp; maintained for the GTA VI PC / VISE community</sub>
 </div>
