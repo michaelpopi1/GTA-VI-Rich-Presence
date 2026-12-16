@@ -2,7 +2,10 @@ name: Update Exact Downloads Badge
 
 on:
   schedule:
-    - cron: "0 * * * *"
+    - cron: "17,47 * * * *"
+  workflow_run:
+    workflows: ["Build & Package Release"]
+    types: [completed]
   release:
     types: [published, edited, deleted]
   workflow_dispatch:
