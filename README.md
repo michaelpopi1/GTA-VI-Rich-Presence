@@ -2,9 +2,7 @@
 
 # **🎉🎉🎉 THANK YOU SO MUCH FOR 1K DOWNLOADS!! 🎉🎉🎉**
 
-It's been really fun working on this, and I hope you guys like it! I'm currently working on the next update which I hope improves it a lot. You can leave any ideas or bug reports in the issues tab if you'd like. Thank you! :)
-
-<div align="center">
+It's been really fun working on this, and I hope you guys like it! You can leave any ideas or bug reports in the issues tab if you'd like. Thank you! :)
 
 <p>
   <img src="assets/banner.png" alt="GTA VI Rich Presence" width="840" />
@@ -31,7 +29,12 @@ It's been really fun working on this, and I hope you guys like it! I'm currently
   <a href="https://github.com/michaelpopi1/GTA-VI-Rich-Presence/releases"><img src="https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/badges/downloads.json&style=flat&labelColor=1c1430&logo=github&logoColor=white" alt="Total Downloads" /></a>
   <a href="https://github.com/michaelpopi1/GTA-VI-Rich-Presence/releases/latest"><img src="https://img.shields.io/github/v/release/michaelpopi1/GTA-VI-Rich-Presence?style=flat&label=Latest%20Release&labelColor=1c1430&color=9b5cff&logo=git&logoColor=white" alt="Latest Release" /></a>
   <img src="https://img.shields.io/badge/Game%20Files-Zero%20Edits%20(Read--Only)-249b76?style=flat&labelColor=1c1430&logo=adguard&logoColor=white" alt="Read Only" />
+</p>
+
+<p>
   <a href="https://ko-fi.com/michaelpopi1"><img src="https://img.shields.io/badge/Ko--fi-Support%20(Optional)-ff5e5b?style=flat&labelColor=1c1430&logo=ko-fi&logoColor=white" alt="Support on Ko-fi (Optional)" /></a>
+  <a href="https://x.com/michaelpopi1"><img src="https://img.shields.io/badge/Twitter%20%2F%20X-@michaelpopi1-1da1f2?style=flat&labelColor=1c1430&logo=x&logoColor=white" alt="Twitter / X @michaelpopi1" /></a>
+  <a href="https://www.reddit.com/user/michaelpopi1"><img src="https://img.shields.io/badge/Reddit-u%2Fmichaelpopi1-ff4500?style=flat&labelColor=1c1430&logo=reddit&logoColor=white" alt="Reddit u/michaelpopi1" /></a>
 </p>
 
 <p>
