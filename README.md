@@ -256,7 +256,6 @@ Everything can be toggled live in **three** ways:
 - **[VISE (VI Script Extender)](https://github.com/letilav0/VISE)** by **letilav0** — powers all live in-game telemetry and the in-game configuration menus.
 - **[ragetools/vi-data](https://github.com/ragetools/vi-data)** — GTA VI (`1.0.2.1`) data catalog behind our 160 polygon map regions, 323 vehicle names, 167 weather hashes, radio track list, interiors/locations, and interactive scenarios.
 - **[LarpCity](https://git.larpcity.xyz/larpcity/larp/releases)**, **[VODKA](https://github.com/skuza-oss/vodka)**, **[vodka-rdna](https://github.com/VGLALALA/vodka-rdna)**, and **[Project ReVIve](https://github.com/VictoryX-dev/Revive)** — community GTA VI PC runners &amp; runner artwork/support.
-- **generic4#6033** (Fluxer) — extensive Windows/Linux bug reports, save-path feedback, and testing across `v1.0.4–v1.0.6`.
 - **Rockstar Games** — Grand Theft Auto VI, character artwork, Leonida postcards, and radio station artwork are property of Rockstar Games / Take-Two Interactive. This is an unofficial, fan-made, free open-source community mod.
 
 ---
