@@ -33,7 +33,7 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force dist-win\scripts | Out-Null
           Copy-Item dist\gta6_rpc.exe dist-win\
-          Copy-Item install.cmd, uninstall.cmd, config.json, places.json, README.md, LICENSE dist-win\
+          Copy-Item install.cmd, uninstall.cmd, config.json, places.json, radio_tracks.json, vehicles.json, map_regions.json, README.md, LICENSE dist-win\
           Copy-Item scripts\discord_rpc.luau dist-win\scripts\
           Compress-Archive -Path dist-win\* -DestinationPath gta6-discord-rpc-windows-x64.zip -Force
 
@@ -58,7 +58,7 @@ jobs:
       - name: Package Linux / SteamOS release archive
         run: |
           mkdir -p dist-linux/scripts
-          cp gta6_rpc.py install.sh uninstall.sh config.json places.json README.md LICENSE dist-linux/
+          cp gta6_rpc.py install.sh uninstall.sh config.json places.json radio_tracks.json vehicles.json map_regions.json README.md LICENSE dist-linux/
           cp scripts/discord_rpc.luau dist-linux/scripts/
           chmod +x dist-linux/gta6_rpc.py dist-linux/install.sh dist-linux/uninstall.sh
           tar -czf gta6-discord-rpc-linux.tar.gz -C dist-linux .

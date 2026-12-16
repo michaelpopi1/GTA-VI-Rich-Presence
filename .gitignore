@@ -9,3 +9,4 @@ dist-linux/
 *.zip
 *.tar.gz
 .update_state.json
+discord-assets/

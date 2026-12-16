@@ -42,10 +42,13 @@ if defined DETECTED (
     if /i "!ANS!"=="y" set "SCRIPTS_DIR=!DETECTED!"
     if /i "!ANS!"=="yes" set "SCRIPTS_DIR=!DETECTED!"
     if /i "!ANS!"=="none" set "SCRIPTS_DIR="
-    if /i "!ANS!"=="n" (
+    set "ASK_CUSTOM=0"
+    if /i "!ANS!"=="n" set "ASK_CUSTOM=1"
+    if /i "!ANS!"=="no" set "ASK_CUSTOM=1"
+    if "!ASK_CUSTOM!"=="1" (
         set /p "SCRIPTS_DIR=Drag-and-drop your VISE scripts folder (or press Enter for no-VISE mode): "
     )
-    if not defined SCRIPTS_DIR if /i not "!ANS!"=="none" if /i not "!ANS!"=="n" if /i not "!ANS!"=="no" (
+    if not defined SCRIPTS_DIR if /i not "!ANS!"=="none" if "!ASK_CUSTOM!"=="0" (
         set "SCRIPTS_DIR=!ANS!"
     )
 ) else (
@@ -88,6 +91,9 @@ if "%USE_EXE%"=="1" (
     )
 )
 if exist "%SRC_DIR%\places.json" copy /y "%SRC_DIR%\places.json" "%INSTALL_DIR%\places.json" >nul
+if exist "%SRC_DIR%\radio_tracks.json" copy /y "%SRC_DIR%\radio_tracks.json" "%INSTALL_DIR%\radio_tracks.json" >nul
+if exist "%SRC_DIR%\vehicles.json" copy /y "%SRC_DIR%\vehicles.json" "%INSTALL_DIR%\vehicles.json" >nul
+if exist "%SRC_DIR%\map_regions.json" copy /y "%SRC_DIR%\map_regions.json" "%INSTALL_DIR%\map_regions.json" >nul
 if not exist "%INSTALL_DIR%\config.json" (
     copy /y "%SRC_DIR%\config.json" "%INSTALL_DIR%\config.json" >nul
 ) else (
@@ -105,7 +111,7 @@ if defined SCRIPTS_DIR (
 )
 
 powershell -NoProfile -ExecutionPolicy Bypass -Command ^
-  "$p = Join-Path $env:INSTALL_DIR 'config.json'; $j = Get-Content -Raw -Encoding UTF8 $p | ConvertFrom-Json; $j.paths.vise_json = $env:VISE_JSON; $json = ($j | ConvertTo-Json -Depth 6) + [Environment]::NewLine; [IO.File]::WriteAllText($p, $json, (New-Object Text.UTF8Encoding $false))"
+  "$p = Join-Path $env:INSTALL_DIR 'config.json'; $j = Get-Content -Raw -Encoding UTF8 $p | ConvertFrom-Json; if (-not $j.paths) { $j | Add-Member -NotePropertyName paths -NotePropertyValue ([pscustomobject]@{}) }; $j.paths | Add-Member -Force -NotePropertyName vise_json -NotePropertyValue $env:VISE_JSON; $json = ($j | ConvertTo-Json -Depth 6) + [Environment]::NewLine; [IO.File]::WriteAllText($p, $json, (New-Object Text.UTF8Encoding $false))"
 if errorlevel 1 (
     echo [warn] Could not update vise_json in %INSTALL_DIR%\config.json automatically.
 )

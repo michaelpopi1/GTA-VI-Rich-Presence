@@ -1,0 +1,45 @@
+name: Mod / Runner Compatibility Request
+description: Request support for another GTA VI runner, runner logo/link, or compatibility with another VISE mod.
+title: "[Compatibility] "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Want your GTA VI runner detected (with its logo & button link), or ran into a conflict / integration idea with another mod? Fill in the details below!
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Request Type
+      options:
+        - Game Runner support (process detection, saves, logo & button link)
+        - Compatibility / integration with another VISE or GTA VI mod
+        - Conflict / bug alongside another mod or overlay
+    validations:
+      required: true
+  - type: input
+    id: name
+    attributes:
+      label: Mod or Runner Name
+      placeholder: e.g. VODKA, Project ReVIve, OptiScaler, Custom Radio Mod
+    validations:
+      required: true
+  - type: input
+    id: link
+    attributes:
+      label: Official Link (GitHub / Releases / PortWatch)
+      placeholder: https://github.com/...
+  - type: input
+    id: process_name
+    attributes:
+      label: Executable / Process Name (for Runners)
+      description: Exact `.exe` or Linux binary name while GTA VI is running (if applicable).
+      placeholder: e.g. vodka.exe, victory-runtime.exe
+  - type: textarea
+    id: details
+    attributes:
+      label: Details / Expected Behavior
+      description: Explain what you'd like supported (save path, logo asset, button link, conflict details, etc.).
+      placeholder: e.g. Saves are stored in %APPDATA%\...\data, or conflicts with F4 menu when...
+    validations:
+      required: true

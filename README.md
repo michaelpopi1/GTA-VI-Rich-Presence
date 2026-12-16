@@ -52,10 +52,10 @@ It's been really fun working on this, and I hope you guys like it! I'm currently
 
 <div align="center">
   <p>
-    <img src="assets/gallery-1-showcase.png" alt="Live Locations, Characters & Switchable Logos" width="840" />
+    <img src="assets/gallery-1-showcase.png" alt="Live Radio Listening, Postcards & Vehicles" width="840" />
   </p>
   <p>
-    <img src="assets/gallery-2-states.png" alt="Smart Pause, Loading & Crash-Proof Session Timer" width="840" />
+    <img src="assets/gallery-2-states.png" alt="JoySystem, Minigames & Runner Branding" width="840" />
   </p>
 </div>
 
@@ -63,13 +63,13 @@ It's been really fun working on this, and I hope you guys like it! I'm currently
 
 ## Features
 
-- **Real-time World & Precise Locations** — tracks your Leonida region (`Vice City`, `Vice Beach`, `Vice Keys`, `Grassrivers`, `South Coast`, `Port Gellhorn`, `Mount Kalaga`, etc.) plus **2,407 spoiler-free safehouses, shops, gyms, bars, marinas, and landmarks** (e.g. *At Jason's House as Jason*).
-- **Dynamic Character & Duo Detection** — automatically detects **Jason**, **Lucia**, and when **Jason & Lucia are traveling together** (same vehicle or within 45m on foot), swapping both the text and small corner portrait badge.
-- **3 Switchable GTA VI Icons** — switch live in-game between **Full Logo**, **VI Logo**, and **Cover Art** (no restart needed).
-- **Live In-Game Config Menu** — toggle every single field live inside **VISE** (`F4` → **Extensions → Discord Rich Presence**, or VISE's ImGui overlay), including **Demo / Screenshot Presets** and independent toggles for **Button 1** and **Button 2**.
-- **Pause & Loading Detection** — automatically shows `In Menu`, `Loading Screen`, and `Main Menu / Loading`.
-- **Crash-Proof Session Timer** — if Discord or Equibop closes/crashes mid-session, reopening it automatically reconnects and **recovers your original play session timer**.
-- **Zero Dependencies & Zero Game File Edits** — pure Python 3 stdlib on Linux, standalone `gta6_rpc.exe` on Windows, strictly read-only.
+- **Discord "Listening to..." Radio Mode & 25 Station Logos** — switches your status to **Listening to Grand Theft Auto VI** with the live song title, artist, station name, progress bar, and transparent radio station logo while tuned in (car radio or personal headphones; stops cleanly when radio is off).
+- **160 Official Map Regions, Dynamic Postcards & 2,051 Precise Places** — exact point-in-polygon detection across Leonida (`Key Lento`, `Bayside`, `Ocean Beach`, `Downtown Vice City`, `Leonida Straits`, `Port Gellhorn`, `Ambrosia`, `Mount Kalaga`, etc.), 6 **Dynamic Region Postcards**, and spoiler-free safehouses, shops, gyms, bars & landmarks.
+- **323 Exact Vehicle Names** — shows what you're driving, riding, boating, or flying (e.g. *Driving a Banshee*, *Boating in an Airboat 09*, *Flying a Maverick*) with optional live **MPH / KM/H** speed.
+- **JoySystem Games (with Cover Art!), Minigames & Live Activities** — detects **JoySystem** games (*Tenebrae Lux*, *Street Trash III*, *Time Jackers: Rewind* with cover art), **Basketball**, **Working Out**, **Fishing**, **Golf**, **Tennis**, **Watching TV**, **Phone Calls**, **Shootouts**, **Melee Fights**, **Wasted / Busted**, **Diving / Skydiving**, and optional **Live Leonida Weather** (167 weather types).
+- **Dynamic Character, Duo & Runner Branding** — detects **Jason**, **Lucia**, and **Jason & Lucia together** (portrait badge + optional text), plus **auto-detected runner branding** (LarpCity logo & dynamic runner links for LarpCity, VODKA, vodka-rdna, and Project ReVIve).
+- **Organized In-Game Config Menu & 4 Presets** — configure everything live in **VISE** (`F4` → **Extensions → Discord Rich Presence**, or the `Insert` overlay) with **Default / Minimal / Max / Streamer** presets, 5 switchable icon styles, 11 **Demo / Screenshot Presets**, and accident-proof factory reset.
+- **Crash-Proof Session Timer & Zero Game File Edits** — automatically reconnects and recovers your session timer if Discord/Equibop restarts; pure Python 3 stdlib on Linux, standalone `gta6_rpc.exe` on Windows, strictly read-only.
 
 ---
 
@@ -79,7 +79,7 @@ It's been really fun working on this, and I hope you guys like it! I'm currently
 | :--- | :--- |
 | **Operating Systems** | Windows 10/11, Linux (Desktop), SteamOS / Steam Deck |
 | **Discord Clients** | Official Discord, Equibop (native & Flatpak), Vesktop (native & Flatpak) |
-| **Game Runners** | LarpCity, CNF-Larp, VIctory, VODKA, native Linux `xmem` / Vesper |
+| **Game Runners** | LarpCity, VODKA, vodka-rdna, Project ReVIve (VIctory), CNF-Larp, native Linux `xmem` / Vesper |
 | **Script Loader** | **[VISE](https://github.com/letilav0/VISE)** (full live features) **or no VISE** (automatic fallback mode) |
 
 ## Prerequisites
@@ -93,7 +93,7 @@ It's been really fun working on this, and I hope you guys like it! I'm currently
 > - **Native Linux runners (`xmem` / Vesper):** use VISE's native Linux bundle.
 
 You will also need:
-- **A supported GTA VI (`1.0.2.1`) runner:** LarpCity, CNF-Larp, VIctory, VODKA, or native Linux `xmem` / Vesper.
+- **A supported GTA VI (`1.0.2.1`) runner:** LarpCity, VODKA, vodka-rdna, Project ReVIve (VIctory), CNF-Larp, or native Linux `xmem` / Vesper.
 - **Discord, Equibop, or Vesktop** *(on Equibop/Vesktop, enable **arRPC / Rich Presence** in settings)*.
 - **Python 3** on Linux/SteamOS *(preinstalled on almost all distros; Windows releases bundle a standalone `gta6_rpc.exe` so Windows users do **not** need Python)*.
 
@@ -131,7 +131,7 @@ Grab the latest archive for your OS from the **[Releases](https://github.com/mic
 <summary><b>Manual Installation (optional)</b></summary>
 
 1. *(With VISE)* Copy `scripts/discord_rpc.luau` into your VISE `scripts/` folder (e.g. `Larp/bin/scripts/discord_rpc.luau`).
-2. Keep `gta6_rpc.py` (or `gta6_rpc.exe`), `config.json`, and `places.json` in the same folder.
+2. Keep `gta6_rpc.py` (or `gta6_rpc.exe`), `config.json`, `places.json`, `map_regions.json`, `vehicles.json`, and `radio_tracks.json` in the same folder.
 3. *(Optional)* Set `paths.vise_json` in `config.json` to your `.../scripts/.data/discord_rpc.json` path if not located beside `bin/`.
 4. Test without launching the game:
    ```bash
@@ -177,22 +177,28 @@ Everything can be toggled live in **three** ways:
 | Option | Default | Description |
 | :--- | :---: | :--- |
 | `enabled` | `true` | Master on/off switch for Rich Presence |
-| `show_mission` | `true` | Active mission status &amp; latest story mission name |
-| `show_progress` | `true` | Story completion percentage (e.g. `10.9%`) |
-| `show_location` | `true` | Broad Leonida region (`Vice City`, `Vice Keys`, etc.) |
-| `show_precise_location` | `true` | Exact nearby safehouses, shops, gyms &amp; landmarks |
-| `show_character` | `true` | Character name in text (`Jason`, `Lucia`, `Jason & Lucia`) |
-| `show_character_icon` | `true` | Dynamic small corner portrait badge (`jason` / `lucia` / `together`) |
-| `icon_option` | `1` | Large icon style: `1` Full Logo, `2` VI Logo, `3` Cover Art |
-| `show_activity` | `true` | `Exploring`, `Driving`, `Flying`, `Riding`, `In a Cutscene` |
-| `show_menu_state` | `true` | `In Menu`, `Loading Screen`, `Main Menu / Loading` |
-| `show_button_1` | `true` | Toggle clickable Profile Button 1 |
-| `show_button_2` | `true` | Toggle clickable Profile Button 2 |
-| `show_wanted` | `true` | Active police wanted stars (`★★★ Wanted`) |
-| `show_elapsed` | `true` | Live play session elapsed timer |
-| `show_clock` | `false` | Current in-game Leonida clock (`HH:MM`) |
-| `show_speed` | `false` | Live vehicle speed (`use_mph`: `true` = MPH, `false` = KM/H) |
 | `check_updates` | `true` | Quietly check GitHub Releases once every 12 hours for new versions |
+| `show_mission` | `true` | Active mission status &amp; latest story mission name |
+| `show_progress` | `false` | Story completion percentage (e.g. `14.8%`) |
+| `show_location` | `true` | Exact Leonida neighborhood / waterway (160 official regions) |
+| `show_precise_location` | `true` | Exact nearby safehouses, shops, gyms &amp; landmarks (on foot) |
+| `show_character` | `false` | Character name in text (`Jason`, `Lucia`, `Jason & Lucia`) |
+| `show_character_icon` | `true` | Dynamic small corner portrait badge (`jason` / `lucia` / `together`) |
+| `show_activity` | `true` | Activities, combat, sports, workouts, JoySystem &amp; minigames |
+| `show_vehicle` | `true` | Exact vehicle name (`Driving a Banshee`, `Boating in an Airboat 09`) |
+| `show_menu_state` | `true` | `In Menu`, `Loading Screen`, `Main Menu / Loading` |
+| `icon_option` | `1` | Large icon: `1` Full Logo, `2` VI Logo, `3` Cover Art, `4` Mono VI, `5` Dynamic Postcards |
+| `show_runner_logo` | `false` | Use detected runner's logo as the main Discord image (if available) |
+| `show_button_1` | `true` | Toggle clickable Profile Button 1 (Mod Link) |
+| `show_button_2` | `false` | Toggle clickable Profile Button 2 (`button_2_use_runner`: `true` = Runner, `false` = VISE) |
+| `show_wanted` | `true` | Active police wanted stars (`★★★ Wanted`) |
+| `show_radio` | `true` | Active Leonida radio station name when playing |
+| `radio_listening_mode` | `true` | Switch to Discord `Listening to...` mode with song, artist &amp; progress bar |
+| `radio_station_icon` | `true` | Show the active radio station logo (25 stations) as the big icon while listening |
+| `show_elapsed` | `true` | Live play session elapsed timer |
+| `show_clock` | `false` | Current in-game Leonida clock (`use_12h_clock`: `true` = 12h, `false` = 24h) |
+| `show_weather` | `false` | Live Leonida weather (`Clear`, `Sunny`, `Rain`, `Thunderstorm`, etc.) |
+| `show_speed` | `false` | Live vehicle speed (`use_mph`: `true` = MPH, `false` = KM/H) |
 
 *Note: Discord only allows other users viewing your profile to click your own RPC buttons.*
 
@@ -242,15 +248,27 @@ Everything can be toggled live in **three** ways:
 
 ---
 
-## Support & Transparency
+## Credits
+
+- **[VISE (VI Script Extender)](https://github.com/letilav0/VISE)** by **letilav0** — powers all live in-game telemetry and the in-game configuration menus.
+- **[ragetools/vi-data](https://github.com/ragetools/vi-data)** — GTA VI (`1.0.2.1`) data catalog behind our 160 polygon map regions, 323 vehicle names, 167 weather hashes, radio track list, interiors/locations, and interactive scenarios.
+- **[LarpCity](https://git.larpcity.xyz/larpcity/larp/releases)**, **[VODKA](https://github.com/skuza-oss/vodka)**, **[vodka-rdna](https://github.com/VGLALALA/vodka-rdna)**, and **[Project ReVIve](https://github.com/VictoryX-dev/Revive)** — community GTA VI PC runners &amp; runner artwork/support.
+- **generic4#6033** (Fluxer) — extensive Windows/Linux bug reports, save-path feedback, and testing across `v1.0.4–v1.0.6`.
+- **Rockstar Games** — Grand Theft Auto VI, character artwork, Leonida postcards, and radio station artwork are property of Rockstar Games / Take-Two Interactive. This is an unofficial, fan-made, free open-source community mod.
+
+---
+
+## Support & Links
 
 > [!NOTE]
 > **AI-Assisted Development:** This project is **100% free and open-source** under GPL-3.0. Most of the code was written with AI assistance, while the features, live in-game testing, bug triage, assets, and ongoing maintenance are handled by me (`michaelpopi1`).
 
-If you enjoy the mod and want to support ongoing updates and maintenance, optional tips are always appreciated (never expected):
+If you enjoy the mod and want to follow updates or support ongoing maintenance, feel free to check out my links below:
 
 <p>
   <a href="https://ko-fi.com/michaelpopi1"><img src="https://img.shields.io/badge/Support%20on%20Ko--fi-Optional%20Tip%20Jar-ff5e5b?style=flat&labelColor=1c1430&logo=ko-fi&logoColor=white" alt="Support on Ko-fi" /></a>
+  <a href="https://x.com/michaelpopi1"><img src="https://img.shields.io/badge/Twitter%20%2F%20X-@michaelpopi1-1da1f2?style=flat&labelColor=1c1430&logo=x&logoColor=white" alt="Twitter / X @michaelpopi1" /></a>
+  <a href="https://www.reddit.com/user/michaelpopi1"><img src="https://img.shields.io/badge/Reddit-u%2Fmichaelpopi1-ff4500?style=flat&labelColor=1c1430&logo=reddit&logoColor=white" alt="Reddit u/michaelpopi1" /></a>
 </p>
 
 ---

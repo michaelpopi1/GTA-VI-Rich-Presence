@@ -19,7 +19,7 @@ if [[ -f "$INSTALL_DIR/config.json" ]] && command -v python3 >/dev/null 2>&1; th
   LUAU_INSTALLED="$(python3 - "$INSTALL_DIR/config.json" <<'PY' || true
 import json, pathlib, sys
 try:
-    d = json.loads(pathlib.Path(sys.argv[1]).read_text(encoding="utf-8"))
+    d = json.loads(pathlib.Path(sys.argv[1]).read_text(encoding="utf-8-sig"))
     vj = d.get("paths", {}).get("vise_json", "")
     if vj and vj != "auto":
         p = pathlib.Path(vj).parent.parent / "discord_rpc.luau"

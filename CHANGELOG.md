@@ -3,6 +3,56 @@
 All notable changes to **GTA VI Rich Presence** are documented here.
 GitHub Releases automatically publish the matching version section below as the release description.
 
+## v1.1.0
+
+### Added
+- **Discord "Listening to..." Radio Mode + 25 Transparent Radio Station Logos:**
+  - Automatically switches your Discord status to **`Listening to Grand Theft Auto VI`** with the live **song title**, **artist**, **station name**, **song progress bar**, and the active **radio station logo** as the big icon when music plays on your car radio or personal headphones (ignores background/ambient world radios and stops cleanly when you turn the radio off).
+  - Includes a bundled `radio_tracks.json` catalog and all **25 Leonida radio station logos** (`AfroBank FM`, `Flash FM`, `V-Rock`, `Vice City FM`, `Emotion 98.3`, `WKTT`, and more).
+- **160 Official Polygon Map Regions (`map_regions.json`) + Dynamic Region Postcards:**
+  - Exact point-in-polygon neighborhood & waterway matching across Leonida (`Key Lento`, `Bayside`, `Ocean Beach`, `Downtown Vice City`, `Leonida Straits`, `Port Gellhorn`, `Ambrosia`, `Grassrivers`, `Mount Kalaga`, and 150+ more).
+  - Added **Icon Option 4 (`Mono VI`)** and **Icon Option 5 (`Dynamic Region Postcards`)**, automatically swapping between 6 Leonida postcards (`Vice City`, `Leonida Keys`, `Grassrivers`, `Port Gellhorn`, `Ambrosia`, `Mount Kalaga`) as you travel.
+- **323 Exact Vehicle Names (`vehicles.json`):**
+  - Displays the exact vehicle you're driving, riding, boating, or flying using GTA VI's 64-bit `mm3_64` model hashes (e.g. `Driving a Banshee`, `Boating in an Airboat 09`, `Flying a Maverick`).
+- **JoySystem Games (with Cover Art!), Minigames, Sports, Workouts & Watching TV:**
+  - Detects **JoySystem** console games (`Playing Tenebrae Lux (JoySystem)` with automatic game cover art!), **Playing Basketball** (with 15-second rebound grace window), **Working Out** (27 gym & backyard workout scenarios), **Fishing**, **Golf**, **Tennis**, **Volleyball**, **Football**, **Frisbee**, **Yoga**, **Meditation**, and **Watching TV** (only when seated watching TV).
+- **Live Activities, Combat & Weather:**
+  - Added live detection for **On the Phone / On a Phone Call**, **In a Shootout** (excluding sports equipment!), **In a Fight** (melee combat), **Wasted**, **Busted**, **Switching Characters**, **Diving / Swimming**, **Skydiving / Parachuting**, and optional **Live Leonida Weather** (167 weather types, off by default).
+- **Auto-Detected Runner Branding & Dynamic Button 2:**
+  - Added support for **LarpCity** (with official `runner_larp` logo + releases link), **VODKA**, **vodka-rdna** (`vodka-rdna.exe`), and **Project ReVIve** (`victory-runtime.exe` / `victory.exe`).
+  - Independent **`Use Runner Logo as Big Icon (If Available)`** toggle and **`Button 2: Link to Runner`** toggle (cleanly falling back to your GTA VI icon and VISE link when unavailable).
+- **4 Settings Presets + Accident-Proof Factory Reset:**
+  - Switch between **`Default`** (editable), **`Minimal`**, **`Max`**, and **`Streamer`** without ever overwriting your custom Default settings.
+  - Locked presets hide individual display toggles in both `F4` (`vise-menu`) and the `Insert` overlay; **`Restore Factory Defaults...`** sits at the bottom with a 2-step confirmation.
+- **11 Curated Demo / Screenshot Presets** showcasing every icon style, postcard, radio listening card, LarpCity runner branding, JoySystem cover art, sports, weather, and wanted stars.
+- **New GitHub Issue Templates:** added **Location / Place Name Fix** and **Mod / Runner Compatibility Request**.
+
+### Improved & Changed
+- **Refreshed Factory Defaults:** Radio station, Listening Mode, Radio Station Icon, Precise Location, Vehicle Names, and **MPH** are now enabled by default; Story Progress `%`, Character Text, and Button 2 default to off for a cleaner card out of the box.
+- **Organized In-Game Menus:** grouped both **`F4` → Extensions → Discord Rich Presence** and the **`Insert` overlay** into clean sections (`Core Display`, `Icons & Buttons`, `Radio & Extras`, `Demo & Reset`).
+- **Smarter Precise Location Phrasing & Anti-Truncation:**
+  - On-foot activities (`On the Phone`, `Working Out`, `Playing Basketball`, `In a Shootout`, `Wasted`, `Busted`) now show exact nearby venues (e.g. `Playing Basketball at Jason's House`).
+  - Automatically shifts region names to Line 2 when vehicle speed or character text would truncate Line 1 on Discord's compact profile card.
+  - Cleaned **373** non-venue markers out of `places.json` (`2,424` → `2,051`: removed pool-table markers, mission blips, EV chargers, drive-thru speakers, car-mod labels, and placeholder coordinate dumps) and restricted precise buildings to on-foot only.
+- **12-Hour / 24-Hour Clock Toggle:** added `use_12h_clock` (defaults to 12-hour format, e.g. `6:45 PM`).
+- **Exact Live Downloads Badge** on GitHub updated hourly via automated workflow.
+
+### Fixed
+- **Stuck Discord / Equibop RPC Updates:** replaced rapid-fire retries with a strict **15-second client-side rate-limit queue** matching Discord's official SDK, preventing Discord rate-limit drops and Equibop/arRPC duplicate suppression when switching activities quickly.
+- **Duplicate RPC Cards on Pause & Duplicate Station Name:** added explicit `type: 0` on Playing cards, clean `set_activity(None)` transitions between Playing (`type: 0`) and Listening (`type: 2`), and removed redundant station text from Line 2 of Listening cards.
+- **Radio-Off Still Showing Songs:** gated in-vehicle radio detection on `AUDIO::DOES_PLAYER_VEH_HAVE_RADIO`, `AUDIO::_GET_ENTITY_RADIO_IS_ON`, and `AUDIO::_GET_ENTITY_RADIO_STATION`.
+- **64-bit Entity Model Hash Mismatch:** switched `ENTITY::GET_ENTITY_MODEL` calls from `"h->u32"` to `"h->u64"` + `vise.mm3_64(...)`, fixing all 323 vehicle names and carried sports prop detection.
+- **Luau Forward-Reference Bug:** fixed `pending_save_cfg` / `reset_confirm_s` declaration order so in-game menu toggles always persist immediately to `discord_rpc.json`.
+- **Basketball Triggering `"In a Shootout"`:** excluded sports equipment (`WEAPON_SPORTS_BASKETBALL`, etc.) from `PED::IS_PED_SHOOTING`.
+- **Tenebrae Lux Exit Fade-Out Glitch:** prevented the brief 1–2s off-map fade-out from flashing `On a Mission in Gulf of Leonida`.
+- **Installer & Service Fixes:** bundled `vehicles.json`, `map_regions.json`, and `radio_tracks.json` in all release packages and installers; fixed `install.sh` (`systemctl --user restart`), `install.cmd` (`no` handling & safe JSON paths), and `uninstall.sh` (`utf-8-sig`).
+
+### Performance
+- **Zero Startup & Loading Screen Interference:** skipped all gameplay, ped, vehicle, and audio native calls while `initial_loading` / `loading` screens are active, eliminated the 28-write startup config burst, and ensured 100% pure read-only native calls (no global script iterator mutations).
+- **Zero-Overhead Disabled Toggles:** disabled features (`show_weather`, `show_clock`, `show_wanted`, `show_vehicle`, `show_radio`) skip their native queries completely; save directory scanning is cached for 15 seconds (~0.01% CPU usage).
+
+---
+
 ## v1.0.6
 
 ### Added

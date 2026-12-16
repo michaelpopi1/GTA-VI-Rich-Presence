@@ -143,6 +143,15 @@ chmod +x "$INSTALL_DIR/gta6_rpc.py"
 if [[ -f "$SRC_DIR/places.json" ]]; then
   cp "$SRC_DIR/places.json" "$INSTALL_DIR/places.json"
 fi
+if [[ -f "$SRC_DIR/radio_tracks.json" ]]; then
+  cp "$SRC_DIR/radio_tracks.json" "$INSTALL_DIR/radio_tracks.json"
+fi
+if [[ -f "$SRC_DIR/vehicles.json" ]]; then
+  cp "$SRC_DIR/vehicles.json" "$INSTALL_DIR/vehicles.json"
+fi
+if [[ -f "$SRC_DIR/map_regions.json" ]]; then
+  cp "$SRC_DIR/map_regions.json" "$INSTALL_DIR/map_regions.json"
+fi
 if [[ ! -f "$INSTALL_DIR/config.json" ]]; then
   cp "$SRC_DIR/config.json" "$INSTALL_DIR/config.json"
 else
