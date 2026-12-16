@@ -151,19 +151,19 @@ DEFAULT_CONFIG: dict[str, Any] = {
         },
         "vodka": {
             "name": "VODKA",
-            "image": "",
+            "image": "runner_vodka",
             "button_label": "VODKA Runner",
             "button_url": "https://github.com/skuza-oss/vodka",
         },
         "vodka_rdna": {
             "name": "vodka-rdna",
-            "image": "",
+            "image": "runner_vodka",
             "button_label": "vodka-rdna Runner",
             "button_url": "https://github.com/VGLALALA/vodka-rdna",
         },
         "revive": {
             "name": "Project ReVIve",
-            "image": "",
+            "image": "runner_revive",
             "button_label": "Project ReVIve",
             "button_url": "https://github.com/VictoryX-dev/Revive",
         },

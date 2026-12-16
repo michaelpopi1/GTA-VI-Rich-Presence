@@ -19,7 +19,7 @@ GitHub Releases automatically publish the matching version section below as the 
 - **Live Activities, Combat & Weather:**
   - Added live detection for **On the Phone / On a Phone Call**, **In a Shootout** (excluding sports equipment!), **In a Fight** (melee combat), **Wasted**, **Busted**, **Switching Characters**, **Diving / Swimming**, **Skydiving / Parachuting**, and optional **Live Leonida Weather** (167 weather types, off by default).
 - **Auto-Detected Runner Branding & Dynamic Button 2:**
-  - Added support for **LarpCity** (with official `runner_larp` logo + releases link), **VODKA**, **vodka-rdna** (`vodka-rdna.exe`), and **Project ReVIve** (`victory-runtime.exe` / `victory.exe`).
+  - Added support & runner logos for **LarpCity** (`runner_larp`), **VODKA** (`runner_vodka`), **vodka-rdna** (`vodka-rdna.exe`), and **Project ReVIve** (`runner_revive`, `victory-runtime.exe` / `victory.exe`).
   - Independent **`Use Runner Logo as Big Icon (If Available)`** toggle and **`Button 2: Link to Runner`** toggle (cleanly falling back to your GTA VI icon and VISE link when unavailable).
 - **4 Settings Presets + Accident-Proof Factory Reset:**
   - Switch between **`Default`** (editable), **`Minimal`**, **`Max`**, and **`Streamer`** without ever overwriting your custom Default settings.
