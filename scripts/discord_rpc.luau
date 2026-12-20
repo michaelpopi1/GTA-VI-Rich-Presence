@@ -124,7 +124,8 @@ local SCENARIO_ACTIVITY_BY_HASH: { [number]: string } = {
     [0xA3C2DB8B] = "Working Out",
     [0x0F6B742E] = "Working Out",
     [0x01273D3F] = "Working Out",
-    -- Bench press, weights, pull-up bars, squat rack, treadmill, exercise bike, calisthenics
+    -- Bench press, weights, pull-up bars, squat rack, treadmill, exercise bike, gym machines, calisthenics
+    [0xEC7A3741] = "Working Out", -- megascenarios Workout
     [0x5536868D] = "Working Out", -- prop_benchpress_lift
     [0x81BDCA66] = "Working Out", -- buddy_prop_benchpress_lift
     [0x39A613EC] = "Working Out", -- prop_workoutbench_flat_dumbbellfly
@@ -138,6 +139,11 @@ local SCENARIO_ACTIVITY_BY_HASH: { [number]: string } = {
     [0x77702E02] = "Working Out", -- buddy_prop_treadmill
     [0xE8E1BA72] = "Working Out", -- prop_exercisebike
     [0x6327F410] = "Working Out", -- buddy_prop_exercisebike
+    [0xF3D744AD] = "Working Out", -- prop_dipbar_dips
+    [0x50185161] = "Working Out", -- prop_latpulldown
+    [0x5D9AAF26] = "Working Out", -- prop_legpress
+    [0xEE1E4403] = "Working Out", -- prop_pectoralfly
+    [0x16B31DDD] = "Working Out", -- prop_cablecrossovers
     [0xCE5D1B62] = "Working Out", -- sit_bench_curls_rightarm
     [0xAE721438] = "Working Out", -- sit_bench_curls_leftarm
     [0x1C1FF1BA] = "Working Out", -- stand_curls_botharmsalternating
@@ -145,9 +151,17 @@ local SCENARIO_ACTIVITY_BY_HASH: { [number]: string } = {
     [0x66013227] = "Working Out", -- stand_dumbbell_frontraises
     [0xF923C1BB] = "Working Out", -- stand_barbell_deadlift
     [0x21DB11A2] = "Working Out", -- stand_dumbbell_shrug
+    [0x71B2E70E] = "Working Out", -- stand_lateralraises
     [0x72CD03E6] = "Working Out", -- stand_squats
+    [0x281E9F1E] = "Working Out", -- stand_burpee
+    [0x65591ABB] = "Working Out", -- stand_stretch
+    [0xD9FB3C93] = "Working Out", -- stand_stretch_arms
+    [0xB16F0A09] = "Working Out", -- lean_railing_stretch
     [0x3C488CD6] = "Working Out", -- kneel_pushups_ground
+    [0x79245B1C] = "Working Out", -- lying_plank
     [0x30CF8238] = "Working Out", -- lying_ground_situps
+    [0x3E3AA593] = "Working Out", -- lying_ground_hipthrusts
+    [0xCA0D442A] = "Working Out", -- lying_ground_bicyclecrunches
     -- Yoga, meditation & fishing scenarios
     [0xEF7C9ECA] = "Doing Yoga",  -- sit_ground_yoga
     [0x49A7A885] = "Meditating",  -- sit_ground_meditate
@@ -192,6 +206,256 @@ local CARRIED_SPORT_MODEL_BY_HASH: { [string]: string } = {
     [string.upper(vise.mm3_64("prop_am_flying_disc_01a"))] = "Playing Frisbee",   -- prop_am_flying_disc_01a
 }
 
+-- Verified GTA VI 1.0.2.1 gym & home workout prop models (ragetools/vi-data objects.json: recreational/am_gym)
+-- Only matched when held in the player's hands, carried, or attached to the player ped (never from walking past).
+local WORKOUT_PROP_MODEL_BY_HASH: { [string]: boolean } = {}
+do
+    local workout_models: { string } = {
+        "prop_am_barbell_01a",
+        "prop_am_barbell_01b",
+        "prop_am_barbell_01c",
+        "prop_am_barbell_03a",
+        "prop_am_barbell_04a_anim",
+        "prop_am_barbell_benchpress_castiron_01a",
+        "prop_am_barbell_benchpress_urethane_01a",
+        "prop_am_barbell_deadlift_castiron_01a",
+        "prop_am_barbell_deadlift_urethane_01a",
+        "prop_am_barbell_hipthrust_01a",
+        "prop_am_barbell_hipthrust_urethane_01a",
+        "prop_am_barbell_squat_castiron_01a",
+        "prop_am_barbell_squat_urethane_01a",
+        "prop_am_curl_bar_01a",
+        "prop_am_dumbbell_01a",
+        "prop_am_dumbbell_01b",
+        "prop_am_dumbbell_01c",
+        "prop_am_dumbbell_01d",
+        "prop_am_dumbbell_01e",
+        "prop_am_dumbbell_01f",
+        "prop_am_dumbbell_01g",
+        "prop_am_dumbbell_01h",
+        "prop_am_dumbbell_01i",
+        "prop_am_dumbbell_01j",
+        "prop_am_dumbbell_01k",
+        "prop_am_dumbbell_01l",
+        "prop_am_dumbbell_01m",
+        "prop_am_dumbbell_01n",
+        "prop_am_weight_bell_01a",
+        "prop_am_weight_bell_01b",
+        "prop_am_weight_bell_01c",
+        "prop_am_weight_bell_01d",
+        "prop_am_weight_bell_01e",
+        "prop_am_weight_bell_01f",
+        "prop_am_weight_bench_01a",
+        "prop_am_weight_bench_01b",
+        "prop_am_weight_bench_01d",
+        "prop_am_weight_bench_02a",
+        "prop_am_incline_weight_bench_01a",
+        "prop_am_upright_bench_01a",
+        "prop_am_pullup_bar_02a",
+        "prop_am_gym_treadmill_01a",
+        "prop_am_exercise_bike_01a",
+        "prop_am_lat_pulldown_01a",
+        "prop_am_leg_press_01",
+        "prop_am_stand_dips_01a",
+        "prop_am_stand_squat_01a",
+        "prop_am_gym_cable_machine_01a",
+        "prop_am_gym_fly_machine_01a",
+        "prop_am_leg_extension_01a",
+        "prop_am_cross_trainer_01",
+        "prop_am_gym_rack_power_01a",
+        "prop_am_gym_rack_power_02a",
+        "prop_am_weight_squat_01a",
+        "prop_am_punching_bag_01a",
+        "prop_am_punching_bag_01c",
+        "prop_am_punching_bag_yardsale_01a",
+    }
+    for _, model_name in ipairs(workout_models) do
+        WORKOUT_PROP_MODEL_BY_HASH[string.upper(vise.mm3_64(model_name))] = true
+    end
+end
+
+type AnimDictEntry = {
+    dict: number,
+    clips: { number },
+}
+
+type LabeledAnimEntry = {
+    label: string,
+    dict: number,
+    clips: { number },
+}
+
+local function hash_list(items: { any }): { number }
+    local out: { number } = {}
+    for _, v in ipairs(items) do
+        if type(v) == "number" then
+            table.insert(out, v)
+        else
+            table.insert(out, vise.joaat(v :: string))
+        end
+    end
+    return out
+end
+
+local function build_anim_entries(groups: { { any } }): { AnimDictEntry }
+    local out: { AnimDictEntry } = {}
+    for _, grp in ipairs(groups) do
+        local dlist = grp[1] :: { any }
+        local chashes = hash_list(grp[2] :: { any })
+        for _, dv in ipairs(dlist) do
+            local dh = if type(dv) == "number" then (dv :: number) else vise.joaat(dv :: string)
+            table.insert(out, { dict = dh, clips = chashes })
+        end
+    end
+    return out
+end
+
+-- Verified GTA VI 1.0.2.1 playable gym & home workout animation dicts + ped clips (ragetools/vi-data)
+-- Includes approach, base, idle variations, and exit clips; gated by HAS_ANIM_DICT_LOADED (~0ms when away).
+local GYM_WORKOUT_ANIMS: { AnimDictEntry } = build_anim_entries({
+    { { "gameplay@sports@gym@treadmill@base" }, { "fast_ped", "fast_tired_ped", "fast_walk_ped", "fast_walk_tired_ped", "medium_ped", "medium_tired_ped", "slow_ped", "slow_tired_ped", "walk_ped", "walk_tired_ped" } },
+    { { "scripted@activities@gym@bench_press@approach" }, { "enter_back_lf", "enter_back_rf", "enter_front_lf", "enter_front_rf", "enter_left_lf", "enter_left_rf", "enter_right_lf", "enter_right_rf", "walk_enter_-00l", "walk_enter_-00r", "walk_enter_-135l", "walk_enter_-135r", "walk_enter_-180l", "walk_enter_-180r", "walk_enter_-45l", "walk_enter_-45r", "walk_enter_-90l", "walk_enter_-90r", "walk_enter_00l", "walk_enter_00r", "walk_enter_135l", "walk_enter_135r", "walk_enter_180l", "walk_enter_180r", "walk_enter_45l", "walk_enter_45r", "walk_enter_90l", "walk_enter_90r" } },
+    { { "scripted@activities@gym@bench_press@base" }, { "add_high_effort_end_left_ped", "add_high_effort_end_ped", "add_high_effort_end_right_ped", "add_high_effort_start_ped", "add_low_effort_end_left_ped", "add_low_effort_end_ped", "add_low_effort_end_right_ped", "add_low_effort_start_ped", "add_tired_end_ped", "add_tired_start_ped", "exit_ped", "interrupt_lying_ped", "interrupt_work_ped", "lying_idle_ped", "lying_to_exit_ped", "lying_to_ready_top_ped", "ready_top_to_lying_ped", "stamina_low_to_lying_ped", "stamina_low_to_lying_top_ped", "stand_to_sit_ped", "work_end_rep_high_ped", "work_end_rep_left_ped", "work_end_rep_low_ped", "work_end_rep_right_ped", "work_left_ped", "work_ped", "work_quick_drop_ped", "work_right_ped", "work_tired_ped" } },
+    { { "scripted@activities@gym@cable_crossover@base" }, { "add_work_end_ped", "add_work_start_ped", "add_work_tired_end_ped", "add_work_tired_start_ped", "enter_idle_ped", "enter_ped", "exit_ped", "quick_exit_ped", "tired_exit_ped", "work_difficult_ped", "work_end_rep_difficult_ped", "work_end_rep_high_difficult_ped", "work_end_rep_high_tired_ped", "work_end_rep_tired_ped", "work_ped", "work_quick_drop_ped", "work_tired_ped" } },
+    { { "scripted@activities@gym@curl_bar@base" }, { "add_work_difficult_end_ped", "add_work_difficult_start_ped", "add_work_end_ped", "add_work_start_ped", "add_work_tired_end_ped", "add_work_tired_start_ped", "enter_idle_ped", "enter_ped", "exit_high_ped", "exit_low_ped", "exit_tired_ped", "work_difficult_ped", "work_end_rep_low_ped", "work_end_rep_low_tired_ped", "work_ped", "work_tired_ped" } },
+    { { "scripted@activities@gym@dead_lift@base" }, { "add_work_difficult_end_ped", "add_work_difficult_start_ped", "add_work_end_ped", "add_work_start_ped", "add_work_tired_end_ped", "add_work_tired_start_ped", "enter_idle_exit_ped", "enter_idle_ped", "enter_ped", "enter_to_ready_ped", "exit_interrupt_ped", "exit_work_end_ped", "exit_work_mid_ped", "exit_work_start_ped", "work_difficult_ped", "work_ped", "work_quick_drop_ped", "work_tired_ped" } },
+    { { "scripted@activities@gym@dips@approach" }, { "bb_enter_00l_ped", "bb_enter_00r_ped", "stand_enter_-135l_ped", "stand_enter_-135r_ped", "stand_enter_-45l_ped", "stand_enter_-45r_ped", "stand_enter_-90l_ped", "stand_enter_-90r_ped", "stand_enter_00l_ped", "stand_enter_00r_ped", "stand_enter_135l_ped", "stand_enter_135r_ped", "stand_enter_45l_ped", "stand_enter_45r_ped", "stand_enter_90l_ped", "stand_enter_90r_ped" } },
+    { { "scripted@activities@gym@dips@base" }, { "add_work_end_ped", "add_work_start_ped", "add_work_tired_end_ped", "add_work_tired_start_ped", "enter_162_ped", "enter_202_ped", "enter_idle_ped", "enter_ped", "exit_162_ped", "exit_202_ped", "exit_idle_ped", "exit_low_ped", "exit_ped", "mid_quick_exit_ped", "quick_exit_ped", "work_difficult_ped", "work_end_rep_low_ped", "work_ped", "work_tired_ped" } },
+    { { "scripted@activities@gym@dips@idle_variations" }, { "idle_var_01_ped", "idle_var_02_ped", "idle_var_03_ped", "idle_var_04_ped", "idle_var_05_ped", "idle_var_06_ped", "idle_var_07_ped" } },
+    { { "scripted@activities@gym@dumbbell@arm_curls@stand@base" }, { "add_high_effort_end_both_ped", "add_high_effort_end_l_ped", "add_high_effort_end_r_ped", "add_high_effort_start_ped", "add_low_effort_end_both_ped", "add_low_effort_end_l_ped", "add_low_effort_end_r_ped", "add_low_effort_start_ped", "add_tired_end_both_ped", "add_tired_end_l_ped", "add_tired_end_r_ped", "add_tired_start_ped", "exit_ped", "quick_exit_ped", "ready_ped", "stand_idle_dumbbells_ped", "tired_ped", "work_both_ped", "work_l_ped", "work_left_to_right_ped", "work_r_ped", "work_right_to_left_ped" } },
+    { { "scripted@activities@gym@dumbbell@general@stand@approach" }, { "enter_idle_ped", "enter_idle_short_ped", "exit_from_idle_carousel_ped", "exit_idle_ped", "stand_enter_high_0_rf_ped", "stand_enter_low_0_rf_ped", "stand_enter_mid_0_rf_ped", "stand_exit_high_0_rf_ped", "stand_exit_low_0_rf_ped", "stand_exit_mid_0_rf_ped" } },
+    { { "scripted@activities@gym@dumbbell@general@stand@idle" }, { "idle_grip_hold_ped", "idle_ped" } },
+    { { "scripted@activities@gym@dumbbell@general@stand@idle_variations" }, { "enter_rack_idle_dumbbells_a_ped", "enter_rack_idle_dumbbells_b_ped", "enter_rack_idle_dumbbells_c_ped", "enter_rack_idle_dumbbells_d_ped", "enter_rack_idle_dumbbells_e_ped", "enter_rack_idle_dumbbells_f_ped" } },
+    { { "scripted@activities@gym@dumbbell@shoulder_press@standing@base" }, { "add_difficult_end_l_ped", "add_difficult_end_ped", "add_difficult_end_r_ped", "add_difficult_start_l_ped", "add_difficult_start_ped", "add_difficult_start_r_ped", "add_easy_end_l_ped", "add_easy_end_ped", "add_easy_end_r_ped", "add_easy_start_l_ped", "add_easy_start_ped", "add_easy_start_r_ped", "add_tired_end_l_ped", "add_tired_end_ped", "add_tired_end_r_ped", "add_tired_start_l_ped", "add_tired_start_ped", "add_tired_start_r_ped", "idle_ped", "idle_to_ready_ped", "idle_to_standing_ped", "interrupt_ped", "ready_ped", "ready_tired_ped", "ready_to_idle_ped", "standing_idle_enter_ped", "standing_to_idle_ped", "work_l_ped", "work_l_to_r_ped", "work_ped", "work_r_ped", "work_r_to_l_ped" } },
+    { { "scripted@activities@gym@exercise_bike@approach" }, { "left_lf_45_enter_bwd_ped", "left_lf_45_enter_fwd_ped", "left_lf_enter_bwd_ped", "left_lf_enter_fwd_ped", "left_rf_45_enter_bwd_ped", "left_rf_45_enter_fwd_ped", "left_rf_enter_bwd_ped", "left_rf_enter_fwd_ped", "right_lf_45_enter_bwd_ped", "right_lf_45_enter_fwd_ped", "right_lf_enter_bwd_ped", "right_lf_enter_fwd_ped", "right_rf_45_enter_bwd_ped", "right_rf_45_enter_fwd_ped", "right_rf_enter_bwd_ped", "right_rf_enter_fwd_ped", "stand_enter_-00l_ped", "stand_enter_-00r_ped", "stand_enter_-135l_ped", "stand_enter_-135r_ped", "stand_enter_-180l_ped", "stand_enter_-180r_ped", "stand_enter_-45l_ped", "stand_enter_-45r_ped", "stand_enter_-90l_ped", "stand_enter_-90r_ped", "stand_enter_00l_ped", "stand_enter_00r_ped", "stand_enter_135l_ped", "stand_enter_135r_ped", "stand_enter_180l_ped", "stand_enter_180r_ped", "stand_enter_45l_ped", "stand_enter_45r_ped", "stand_enter_90l_ped", "stand_enter_90r_ped", "walk_enter_-00l_ped", "walk_enter_-00r_ped", "walk_enter_-135l_ped", "walk_enter_-135r_ped", "walk_enter_-180l_ped", "walk_enter_-180r_ped", "walk_enter_-45l_ped", "walk_enter_-45r_ped", "walk_enter_-90l_ped", "walk_enter_-90r_ped", "walk_enter_00l_ped", "walk_enter_00r_ped", "walk_enter_135l_ped", "walk_enter_135r_ped", "walk_enter_180l_ped", "walk_enter_180r_ped", "walk_enter_45l_ped", "walk_enter_45r_ped", "walk_enter_90l_ped", "walk_enter_90r_ped" } },
+    { { "scripted@activities@gym@exercise_bike@base" }, { "adjust_resistance_ped", "enter_ped", "exit_ped", "exit_right_ped", "exit_tired_ped", "exit_tired_right_ped", "interrupt_ped", "pedal_high_effort_ped", "pedal_normal_add_ped", "pedal_normal_ped", "pedal_tired_add_ped", "pedal_tired_ped", "ready_idle_ped", "ready_intro_ped", "ready_tired_idle_ped", "stand_pedal_enter_ped", "stand_pedal_exit_ped", "stand_pedal_ped" } },
+    { { "scripted@activities@gym@fly_machine@base" }, { "add_work_end_ped", "add_work_start_ped", "add_work_tired_end_ped", "add_work_tired_start_ped", "enter_idle_ped", "enter_ped", "exit_ped", "tired_exit_ped", "work_difficult_ped", "work_ped", "work_tired_ped" } },
+    { { "scripted@activities@gym@hip_thrusters@base" }, { "add_work_difficult_end_ped", "add_work_difficult_start_ped", "add_work_end_ped", "add_work_start_ped", "add_work_tired_end_ped", "add_work_tired_start_ped", "enter_idle_ped", "enter_idle_to_ready_ped", "enter_ped", "exit_from_enter_idle_ped", "ready_idle_to_enter_idle_ped", "tired_exit_ped", "work_difficult_ped", "work_end_rep_high_ped", "work_end_rep_low_ped", "work_ped", "work_quick_drop_ped", "work_tired_ped" } },
+    { { "scripted@activities@gym@hip_thrusters@idle_var" }, { "idle_var01_ped" } },
+    { { "scripted@activities@gym@kettle_bell@swings@approach" }, { "enter_lf_ped", "enter_rf_ped" } },
+    { { "scripted@activities@gym@kettle_bell@swings@base" }, { "enter_heavy_ped", "enter_idle_heavy_ped", "enter_idle_ped", "enter_idle_to_work_heavy_ped", "enter_idle_to_work_ped", "enter_ped", "exit_heavy_ped", "exit_ped", "exit_tired_heavy_ped", "exit_tired_ped", "pre_enter_ped", "ready_idle_heavy_ped", "ready_idle_ped", "ready_idle_to_enter_idle_heavy_ped", "ready_idle_to_enter_idle_ped", "ready_idle_to_work_heavy_ped", "ready_idle_to_work_ped", "work_difficult_high_heavy_ped", "work_difficult_high_ped", "work_difficult_low_heavy_ped", "work_difficult_low_ped", "work_difficult_mid_heavy_ped", "work_difficult_mid_ped", "work_high_heavy_ped", "work_high_ped", "work_high_to_enter_idle_heavy_ped", "work_high_to_enter_idle_ped", "work_high_to_enter_idle_tired_heavy_ped", "work_high_to_enter_idle_tired_ped", "work_low_heavy_ped", "work_low_ped", "work_low_to_enter_idle_heavy_ped", "work_low_to_enter_idle_ped", "work_low_to_enter_idle_tired_heavy_ped", "work_low_to_enter_idle_tired_ped", "work_mid_heavy_ped", "work_mid_ped", "work_mid_to_enter_idle_heavy_ped", "work_mid_to_enter_idle_ped", "work_mid_to_enter_idle_tired_heavy_ped", "work_mid_to_enter_idle_tired_ped", "work_swing_up_high_heavy_ped", "work_swing_up_high_ped", "work_swing_up_low_heavy_ped", "work_swing_up_low_ped", "work_swing_up_mid_heavy_ped", "work_swing_up_mid_ped", "work_tired_high_heavy_ped", "work_tired_high_ped", "work_tired_low_heavy_ped", "work_tired_low_ped", "work_tired_mid_heavy_ped", "work_tired_mid_ped", "work_to_enter_idle_heavy_ped", "work_to_enter_idle_ped", "work_to_enter_idle_tired_ped", "work_to_ready_idle_heavy_ped", "work_to_ready_idle_ped", "work_to_ready_idle_quick_heavy_ped", "work_to_ready_idle_quick_ped" } },
+    { { "scripted@activities@gym@lat_pulldown@base" }, { "add_work_end_ped", "add_work_start_ped", "add_work_tired_end_ped", "add_work_tired_start_ped", "enter_idle_ped", "enter_ped", "exit_ped", "tired_exit_ped", "work_difficult_ped", "work_end_rep_low_ped", "work_ped", "work_quick_drop_ped", "work_tired_ped" } },
+    { { "scripted@activities@gym@leg_extension@base" }, { "add_work_difficult_end_ped", "add_work_difficult_start_ped", "add_work_end_ped", "add_work_start_ped", "add_work_tired_end_ped", "add_work_tired_start_ped", "enter_idle_ped", "enter_ped", "exit_ped", "tired_exit_ped", "work_difficult_ped", "work_ped", "work_quick_drop_ped", "work_tired_ped" } },
+    { { "scripted@activities@gym@leg_extension@idle_var" }, { "idle_var01_ped", "idle_var02_ped" } },
+    { { "scripted@activities@gym@leg_press@approach" }, { "enter_left_lf_ped", "enter_left_ped", "enter_left_rf_ped", "enter_right_lf_ped", "enter_right_ped", "enter_right_rf_ped" } },
+    { { "scripted@activities@gym@leg_press@base" }, { "add_work_difficult_end_ped", "add_work_difficult_start_ped", "add_work_end_ped", "add_work_start_ped", "add_work_tired_end_ped", "add_work_tired_start_ped", "enter_idle_ped", "enter_ped", "exit_from_enter_idle_ped", "exit_from_enter_idle_right_ped", "exit_from_enter_idle_tired_ped", "exit_from_enter_idle_tired_right_ped", "idle_to_ready_ped", "ready_idle_to_enter_idle_ped", "work_difficult_ped", "work_ped", "work_quick_drop_ped", "work_tired_ped" } },
+    { { "scripted@activities@gym@pullups@approach" }, { "stand_enter_-45l_ped", "stand_enter_-45r_ped", "stand_enter_00l_ped", "stand_enter_00r_ped", "stand_enter_45l_ped", "stand_enter_45r_ped", "stand_enter_near_-45l_ped", "stand_enter_near_-45r_ped", "stand_enter_near_00l_ped", "stand_enter_near_00r_ped", "stand_enter_near_45l_ped", "stand_enter_near_45r_ped" } },
+    { { "scripted@activities@gym@pullups@male@base" }, { "add_work_end_ped", "add_work_start_ped", "add_work_tired_end_ped", "add_work_tired_start_ped", "enter_162_high_bar_ped", "enter_162_mid_bar_ped", "enter_202_high_bar_ped", "enter_202_mid_bar_ped", "enter_ped", "exit_162_high_bar_ped", "exit_162_mid_bar_ped", "exit_202_high_bar_ped", "exit_202_mid_bar_ped", "exit_ped", "from_top_exit_162_high_bar_ped", "from_top_exit_162_mid_bar_ped", "from_top_exit_202_high_bar_ped", "from_top_exit_202_mid_bar_ped", "mid_quick_exit_ped", "quick_exit_ped", "work_difficult_ped", "work_ped", "work_tired_ped" } },
+    { { "scripted@activities@gym@squat@base" }, { "add_work_difficult_end_ped", "add_work_difficult_start_ped", "add_work_end_ped", "add_work_start_ped", "add_work_tired_end_ped", "add_work_tired_start_ped", "enter_idle_ped", "enter_ped", "enter_to_ready_ped", "exit_from_rack_ped", "exit_ped", "exit_tired_ped", "qucik_exit_ped", "work_difficult_ped", "work_end_rep_high_ped", "work_end_rep_low_ped", "work_ped", "work_quick_drop_ped", "work_tired_ped" } },
+    { { "scripted@activities@gym@treadmill@base" }, { "button_press_to_ready_ped", "exit_run_fast_ped", "exit_run_slow_ped", "exit_walk_fast_ped", "exit_walk_slow_ped", "fast_difficult_ped", "fast_exit_ped", "fast_exit_to_walk_ped", "fast_fail_rhythm_ped", "fast_ped", "fast_tired_ped", "interrupt_work_fast_ped", "interrupt_work_ped", "interrupt_work_to_walk_ped", "jog_press_button_ped", "medium_difficult_ped", "medium_fail_rhythm_ped", "medium_ped", "medium_tired_ped", "ready_difficult_ped", "ready_enter_ped", "ready_exit_ped", "ready_idle_button_press_ped", "ready_idle_ped", "ready_idle_to_exit_ped", "ready_ped", "ready_press_button_ped", "ready_tired_ped", "run_ready_enter_ped", "slow_difficult_ped", "slow_fail_rhythm_ped", "slow_ped", "slow_tired_ped", "sprint_press_button_ped", "walk_fail_rhythm_ped", "walk_press_button_ped", "walk_slow_fail_rhythm_ped" } },
+    { { "scripted@activities@gym@tyre_lift@base" }, { "left_add_idle_end", "left_add_idle_start", "left_add_tired_end", "left_add_tired_start", "left_enter", "left_exit_high_no_push_over", "left_exit_high_reset", "left_exit_high_with_push_over", "left_exit_low", "left_exit_mid", "left_exit_mid_reset", "left_ready_idle", "left_work", "left_work_difficult", "left_work_tired", "right_add_idle_end", "right_add_idle_start", "right_add_tired_end", "right_add_tired_start", "right_enter", "right_exit_high_no_push_over", "right_exit_high_reset", "right_exit_high_with_push_over", "right_exit_low", "right_exit_mid", "right_exit_mid_reset", "right_ready_idle", "right_work", "right_work_difficult", "right_work_tired", "walk_fast_left_to_right", "walk_fast_right_to_left" } },
+    { { 0xC63D87E1 }, { 0x06BCB3FE, 0xEED62018, 0xCA4502BA, 0xD66540EA, 0x0194EB10, 0x1C23EB59, 0xF0D71DC4, 0xD5305B6F, 0xF6669538, 0x7AB81C9E, 0x5616B96E, 0xE420EB45, 0xCDFE06D5, 0x390101C3, 0xC3A300A9, 0x0439A80D, 0xE794C9FC, 0x67E89CB0, 0xA5AB0B29, 0xA28B7561, 0x48CCDF16, 0x36D3DE62, 0x71AE1EE1, 0xAE218277, 0xA824B2D1, 0xCF37B023, 0x94790E48, 0x20C89296, 0x4CEE7972, 0x8DE399D0, 0x7ABECD86, 0x96652A4E, 0x37FD4CEA } }, -- home workout
+    { { 0x24D4E43D }, { 0xBC264A82, 0x24ED08D8, 0xAF9BB880, 0xEF0416AD, 0x54473C76, 0x9D3710B2, 0x3A3F6260 } }, -- home workout
+    { { 0x3254B6B4 }, { 0xFA84C3FC, 0xBC264A82, 0x24ED08D8 } }, -- home workout
+    { { 0xAF9CC418 }, { 0xF580D42F, 0x692085F3, 0xA3EED520, 0xCAB6F877, 0x3E6A72B9, 0x349FFB5E, 0x0C84ACC8, 0x4DFE9D39, 0x39CBF242, 0x7DEC5335, 0xEA73C7BC, 0x510341EF, 0x6049629F, 0xAC5B1029, 0xA0653F9D } }, -- home workout
+})
+
+-- Verified GTA VI 1.0.2.1 punching bag melee dicts (polled at 4 Hz so brief jabs count as Working Out)
+local PUNCHING_BAG_ANIMS: { AnimDictEntry } = build_anim_entries({
+    { { "gameplay@melee@unarmed@chr_base_female@vs_punching_bag" }, { "gym_bag_att_ra_frontkick_v1", "gym_bag_att_ra_hook_v1", "gym_bag_att_ra_hookbody_v1", "gym_bag_att_ra_jab_v1", "gym_bag_att_ra_jab_v1_followup_a", "gym_bag_att_ra_jab_v1_followup_b", "gym_bag_att_ra_jab_v1_followup_c", "gym_bag_att_ra_sidekick_v1", "gym_bag_att_ra_sidekick_v1_followup_a", "gym_bag_att_ra_straight_v1", "gym_bag_att_rb_hook_v1", "gym_bag_att_rb_hookbody_v1" } },
+    { { "gameplay@melee@unarmed@chr_base_male@vs_punching_bag" }, { "att_combo_d1_ra_hook_hook_mid_v1", "att_combo_d2_rb_jab_jab_high_v1", "att_combo_d2_rb_jab_straight_high_v1", "att_combo_d2_rb_jab_straight_high_v2", "att_d1_ra_elbow_high_v1", "att_d1_ra_hook_high_v1", "att_d1_ra_uppercut_high_v1", "att_d1_ra_uppercut_mid_v1", "att_d2_heavy_ra_hook_mid_v1", "att_d2_ra_hook_high_v1", "att_d2_ra_hook_mid_v1", "att_d2_ra_jumppunch_high_v1", "att_d2_ra_straight_high_v1", "att_d2_rb_combo_high_v1", "att_d2_rb_hook_high_v1", "att_d2_rb_hook_high_v2", "att_d2_rb_jab_high_v1", "att_d2_rb_jab_high_v2", "att_d2_rb_jab_high_v3", "att_d2_rb_uppercut_high_v1", "att_strafe_d2_left_hook_high_v1", "att_strafe_d2_left_hook_mid_v1", "att_strafe_d2_right_hook_high_v1", "att_strafe_d2_right_hook_mid_v1" } },
+})
+
+-- Verified GTA VI 1.0.2.1 shop, grooming, wardrobe, gun locker, stash, and refueling animations
+local INTERACTION_ANIMS: { LabeledAnimEntry } = {}
+do
+    local raw_interactions: { { any } } = {
+        { "Getting a Tattoo", { "scripted@businesses@store@generic@tattoos@ho_par_tattoo_ig1_partner_switch" }, { "jason_enter_jason", "jason_enter_lucia", "jason_left_enter_jason", "jason_left_enter_lucia", "lucia_enter_jason", "lucia_enter_lucia", "lucia_right_enter_jason", "lucia_right_enter_lucia" } },
+        { "Getting a Tattoo", { "scripted@businesses@store@generic@tattoos@shp_ts_ig1_tattoo_sequence@jason" }, { "jason_idle_jason", "jason_idle_transition_jason", "jason_left_enter_jason", "jason_left_exit_jason", "jason_right_enter_jason", "jason_right_exit_jason" } },
+        { "Getting a Tattoo", { "scripted@businesses@store@generic@tattoos@shp_ts_ig1_tattoo_sequence@jason@arms" }, { "jason_left_arm_hand_transition_jason", "jason_left_arm_inner_transition_jason", "jason_left_arm_outer_transition_jason", "jason_right_arm_hand_transition_jason", "jason_right_arm_inner_transition_jason", "jason_right_arm_outer_transition_jason", "left_arm_hand_idle_jason", "left_arm_hand_jason", "left_arm_inner_idle_jason", "left_arm_inner_jason", "left_arm_outer_idle_jason", "left_arm_outer_jason", "left_arm_upper_idle_jason", "left_arm_upper_jason", "left_idle_to_upperarm_outer_jason", "right_arm_hand_idle_jason", "right_arm_hand_jason", "right_arm_inner_idle_jason", "right_arm_inner_jason", "right_arm_outer_idle_jason", "right_arm_outer_jason", "right_arm_upper_idle_jason", "right_arm_upper_jason", "right_idle_to_upperarm_outer_jason" } },
+        { "Getting a Tattoo", { "scripted@businesses@store@generic@tattoos@shp_ts_ig1_tattoo_sequence@jason@legs" }, { "jason_left_leg_inner_idle_jason", "jason_left_leg_inner_transition_jason", "jason_left_leg_outer_idle_jason", "jason_left_leg_outer_transition_jason", "jason_legs_down_transition_lucia", "jason_legs_up_idle_jason", "jason_legs_up_transition_jason", "jason_right_leg_inner_idle_jason", "jason_right_leg_inner_transition_jason", "jason_right_leg_outer_idle_jason", "jason_right_leg_outer_transition_jason", "jason_sits_up_transition_lucia", "left_leg_inner_jason", "left_leg_outer_jason", "legs_down_transition_f_jason", "legs_down_transition_f_lucia", "legs_down_transition_m_jason", "right_leg_inner_jason", "right_leg_outer_jason", "sits_up_transition_f_jason", "sits_up_transition_f_lucia", "sits_up_transition_m_jason" } },
+        { "Getting a Tattoo", { "scripted@businesses@store@generic@tattoos@shp_ts_ig1_tattoo_sequence@jason@torso" }, { "jason_back_idle_jason", "jason_back_transition_jason", "jason_left_side_idle_jason", "jason_left_side_transition_jason", "jason_lying_front_transition_jason", "jason_lying_idle_jason", "jason_right_side_idle_jason", "jason_right_side_transition_jason", "jason_torso_-90_jason", "jason_torso_90_jason", "jason_torso_jason" } },
+        { "Getting a Tattoo", { "scripted@businesses@store@generic@tattoos@shp_ts_ig1_tattoo_sequence@lucia" }, { "lucia_idle_lucia", "lucia_idle_transition_lucia", "lucia_left_enter_lucia", "lucia_left_exit_lucia", "lucia_right_enter_lucia", "lucia_right_exit_lucia" } },
+        { "Getting a Tattoo", { "scripted@businesses@store@generic@tattoos@shp_ts_ig1_tattoo_sequence@lucia@arms" }, { "left_arm_hand_idle_lucia", "left_arm_hand_lucia", "left_arm_inner_idle_lucia", "left_arm_inner_lucia", "left_arm_outer_idle_lucia", "left_arm_outer_lucia", "left_arm_upper_idle_lucia", "left_arm_upper_lucia", "lucia_left_arm_inner_to_forearm_outer_lucia", "lucia_left_arm_inner_to_upperarm_outer_lucia", "lucia_left_forearm_outer_to_arm_inner_lucia", "lucia_left_forearm_outer_to_upperarm_outer_lucia", "lucia_left_idle_to_arm_hand_lucia", "lucia_left_idle_to_arm_inner_lucia", "lucia_left_idle_to_forearm_outer_lucia", "lucia_left_idle_to_upperarm_outer_lucia", "lucia_left_upperarm_outer_to_arm_inner_lucia", "lucia_left_upperarm_outer_to_forearm_outer_lucia", "lucia_right_arm_inner_to_forearm_outer_lucia", "lucia_right_arm_inner_to_upperarm_outer_lucia", "lucia_right_forearm_outer_to_arm_inner_lucia", "lucia_right_forearm_outer_to_upperarm_outer_lucia", "lucia_right_idle_to_arm_hand_lucia", "lucia_right_idle_to_arm_inner_lucia", "lucia_right_idle_to_forearm_outer_lucia", "lucia_right_idle_to_upperarm_outer_lucia", "lucia_right_upperarm_outer_to_arm_inner_lucia", "lucia_right_upperarm_outer_to_forearm_outer_lucia", "right_arm_hand_idle_lucia", "right_arm_hand_lucia", "right_arm_inner_idle_lucia", "right_arm_inner_lucia", "right_arm_outer_idle_lucia", "right_arm_outer_lucia", "right_arm_upper_idle_lucia", "right_arm_upper_lucia" } },
+        { "Getting a Tattoo", { "scripted@businesses@store@generic@tattoos@shp_ts_ig1_tattoo_sequence@lucia@legs" }, { "left_inner_and_right_outer_lucia", "legs_down_transition_f_lucia", "legs_down_transition_m_lucia", "lucia_idle_lucia", "lucia_left_leg_inner_and_right_leg_outer_idle_lucia", "lucia_left_leg_inner_and_right_leg_outer_transition_lucia", "lucia_legs_down_transition_lucia", "lucia_legs_up_idle_lucia", "lucia_legs_up_transition_lucia", "lucia_right_leg_inne_and_left_leg_outer_transition_lucia", "lucia_right_leg_inner_and_left_leg_outer_idle_lucia", "lucia_right_leg_inner_and_left_leg_outer_transition_lucia", "lucia_sits_up_transition_lucia", "right_inner_and_left_outer_lucia", "sits_up_transition_f_lucia", "sits_up_transition_m_lucia" } },
+        { "Getting a Tattoo", { "scripted@businesses@store@generic@tattoos@shp_ts_ig1_tattoo_sequence@lucia@torso" }, { "back_transition_lucia", "front_transition_lucia", "left_side_transition_lucia", "lucia_back_idle_lucia", "lucia_idle_lucia", "lucia_left_side_idle_lucia", "lucia_lying_front_idle_lucia", "lucia_right_side_idle_lucia", "lucia_torso_-90_lucia", "lucia_torso_90_lucia", "lucia_torso_lucia", "right_side_transition_lucia" } },
+        { "Getting a Haircut", { "scripted@businesses@store@generic@hairdresser" }, { "jason_admiring_idle_jason", "jason_base_idle_jason", "jason_left_enter_jason", "jason_left_exit_jason", "jason_right_enter_jason", "jason_right_exit_jason", "lucia_admiring_idle_lucia", "lucia_base_idle_lucia", "lucia_left_enter_lucia", "lucia_left_exit_lucia", "lucia_right_enter_lucia", "lucia_right_exit_lucia" } },
+        { "Getting a Haircut", { "scripted@businesses@store@generic@hairdresser@inspect" }, { "jason_left_lower_to_right_upper_jason", "jason_right_lower_to_left_upper_jason", "lucia_left_lower_to_right_upper_lucia", "lucia_right_lower_to_left_upper_lucia" } },
+        { "Getting Nails Done", { "scripted@businesses@store@generic@nail" }, { "idle_lucia", "left_enter_lucia", "left_exit_lucia", "left_hand_down_lucia", "left_hand_left_to_right_lucia", "left_hand_turn_down_lucia", "left_hand_turn_up_lucia", "left_hand_up_lucia", "left_hand_up_to_down_lucia", "left_inspect_idle_lucia", "right_enter_lucia", "right_exit_lucia" } },
+        { "Getting Nails Done", { "scripted@businesses@store@generic@nail@prototype" }, { "nail_enter_lucia", "nail_exit_lucia", "nail_loop1_lucia", "nail_loop2_lucia" } },
+        { "Shopping for Clothes", { "scripted@businesses@shop@clothing_interaction@story000@jason@stand@lhand", "scripted@businesses@shop@clothing_interaction@story000@jason@stand@lhand_rf", "scripted@businesses@shop@clothing_interaction@story000@jason@stand@rhand", "scripted@businesses@shop@clothing_interaction@story000@jason@stand@rhand_lf", "scripted@businesses@shop@clothing_interaction@story000@lucia@stand@lhand", "scripted@businesses@shop@clothing_interaction@story000@lucia@stand@lhand_rf", "scripted@businesses@shop@clothing_interaction@story000@lucia@stand@rhand", "scripted@businesses@shop@clothing_interaction@story000@lucia@stand@rhand_lf" }, { "sweep", "sweep_high", "sweep_low" } },
+        { "Shopping for Clothes", { "scripted@businesses@shop@clothing_interaction@story000@jason@stand@back", "scripted@businesses@shop@clothing_interaction@story000@lucia@stand@back" }, { "sweep" } },
+        { "Shopping for Clothes", { "scripted@businesses@shop@clothing_interaction@story000@jason@stand@bl", "scripted@businesses@shop@clothing_interaction@story000@lucia@stand@bl" }, { "bl_to_br", "bl_to_fl", "bl_to_head", "bl_to_idle", "bl_to_larm", "bl_to_rarm", "bl_to_rfoot", "sweep" } },
+        { "Shopping for Clothes", { "scripted@businesses@shop@clothing_interaction@story000@jason@stand@fl", "scripted@businesses@shop@clothing_interaction@story000@lucia@stand@fl" }, { "fl_to_bl", "fl_to_fr", "fl_to_head", "fl_to_idle", "fl_to_larm", "fl_to_rarm", "fl_to_rfoot", "idle_to_fl", "sweep" } },
+        { "Shopping for Clothes", { "scripted@businesses@shop@clothing_interaction@story000@jason@stand@head", "scripted@businesses@shop@clothing_interaction@story000@lucia@stand@head" }, { "head_to_fr", "head_to_idle", "head_to_rfoot", "idle_to_head", "sweep", "sweep_high", "sweep_low" } },
+        { "Shopping for Clothes", { "scripted@businesses@shop@clothing_interaction@story000@jason@stand@idle", "scripted@businesses@shop@clothing_interaction@story000@lucia@stand@idle" }, { "idle" } },
+        { "Shopping for Clothes", { "scripted@businesses@shop@clothing_interaction@story000@jason@stand@larm_rf", "scripted@businesses@shop@clothing_interaction@story000@lucia@stand@larm_rf" }, { "larm_rf_to_idle", "larm_rf_to_larm", "larm_rf_to_rarm", "sweep", "sweep_high", "sweep_low" } },
+        { "Shopping for Clothes", { "scripted@businesses@shop@clothing_interaction@story000@jason@stand@rarm", "scripted@businesses@shop@clothing_interaction@story000@lucia@stand@rarm" }, { "idle_to_rarm", "rarm_to_fl", "rarm_to_fr", "rarm_to_idle", "rarm_to_larm_rf", "rarm_to_rfoot", "sweep", "sweep_high", "sweep_low" } },
+        { "Shopping for Clothes", { "scripted@businesses@shop@clothing_interaction@story000@jason@stand@rarm_lf", "scripted@businesses@shop@clothing_interaction@story000@lucia@stand@rarm_lf" }, { "rarm_lf_to_idle", "rarm_lf_to_larm", "rarm_lf_to_rarm", "sweep", "sweep_high", "sweep_low" } },
+        { "Shopping for Clothes", { "scripted@businesses@shop@clothing_interaction@story000@jason@stand@rfoot", "scripted@businesses@shop@clothing_interaction@story000@lucia@stand@rfoot" }, { "idle_to_rfoot", "rfoot_idle", "rfoot_idle_to_sweep", "rfoot_sweep_to_rfoot_idle", "rfoot_to_fl", "rfoot_to_fr", "rfoot_to_head", "rfoot_to_idle", "rfoot_to_larm", "rfoot_to_rarm", "sweep", "sweep_high", "sweep_low" } },
+        { "Shopping for Clothes", { "scripted@businesses@shop@clothing_interaction@story000@lucia@stand@rfoot_hh", "scripted@businesses@shop@clothing_interaction@story000@lucia@stand@rfoot_mh" }, { "rfoot_idle_to_sweep", "rfoot_sweep_to_rfoot_idle", "sweep" } },
+        { "Shopping for Clothes", { "scripted@businesses@shop@clothing_interaction@jason" }, { "base", "belt_jason", "enter_center_jason", "enter_left_jason", "enter_right_jason", "feet_left_back_jason", "feet_left_side_jason", "feet_right_back_jason", "feet_right_enter_jason", "feet_right_idle_jason", "feet_right_side_jason", "feet_right_sweep_jason", "fullbody_inspect_-180_back_jason", "fullbody_inspect_-90_back_jason", "fullbody_inspect_-90_front_jason", "fullbody_inspect_-90_jason", "fullbody_inspect_180_back_full_jason", "fullbody_inspect_180_back_jason", "fullbody_inspect_180_partial_jason", "fullbody_inspect_90_back_jason", "fullbody_inspect_90_front_jason", "fullbody_inspect_90_jason", "fullbody_inspect_enter_left_back_-45_jason", "fullbody_inspect_enter_left_back_-45_look_left_jason", "fullbody_inspect_enter_left_back_-45_look_right_jason", "fullbody_inspect_enter_left_back_-90_jason", "fullbody_inspect_enter_left_back_-90_look_left_jason", "fullbody_inspect_enter_left_back_-90_look_right_jason", "fullbody_inspect_enter_left_front_-45_jason", "fullbody_inspect_enter_left_front_-90_jason", "fullbody_inspect_enter_right_back_45_jason", "fullbody_inspect_enter_right_back_45_look_left_jason", "fullbody_inspect_enter_right_back_45_look_right_jason", "fullbody_inspect_enter_right_back_90_jason", "fullbody_inspect_enter_right_back_90_look_left_jason", "fullbody_inspect_enter_right_back_90_look_right_jason", "fullbody_inspect_enter_right_front_45_jason", "fullbody_inspect_enter_right_front_90_jason", "fullbody_inspect_exit_left_back_-45_jason", "fullbody_inspect_exit_left_back_-90_jason", "fullbody_inspect_exit_left_front_-45_jason", "fullbody_inspect_exit_left_front_-90_jason", "fullbody_inspect_exit_right_back_45_jason", "fullbody_inspect_exit_right_back_90_jason", "fullbody_inspect_exit_right_front_45_jason", "fullbody_inspect_exit_right_front_90_jason", "fullbody_inspect_idle_back_jason", "fullbody_inspect_idle_back_look_left_jason", "fullbody_inspect_idle_back_look_neutral_jason", "fullbody_inspect_idle_back_look_right_jason", "fullbody_inspect_idle_front_jason", "fullbody_inspect_idle_left_back_-45_jason", "fullbody_inspect_idle_left_back_-90_jason", "fullbody_inspect_idle_left_front_-45_jason", "fullbody_inspect_idle_left_front_-90_jason", "fullbody_inspect_idle_right_back_45_jason", "fullbody_inspect_idle_right_back_90_jason", "fullbody_inspect_idle_right_front_45_jason", "fullbody_inspect_idle_right_front_90_jason", "fullbody_inspect_intro_-180_jason", "fullbody_inspect_intro_-90_jason", "fullbody_inspect_intro_180_back_jason", "fullbody_inspect_intro_90_back_jason", "fullbody_inspect_shift_to_-0_front_jason", "fullbody_inspect_shift_to_-180_back_jason", "fullbody_inspect_shift_to_-90_back_jason", "fullbody_inspect_shift_to_-90_front_jason", "fullbody_inspect_shift_to_0_front_jason", "fullbody_inspect_shift_to_180_back_jason", "fullbody_inspect_shift_to_90_back_jason", "fullbody_inspect_shift_to_90_front_jason", "fullbody_inspect_turn_180_back_jason", "fullbody_inspect_turn_180_front_jason", "fullbody_inspect_turn_180_front_look_left_jason", "fullbody_inspect_turn_180_front_look_right_jason", "fullbody_inspect_turn_full_back_look_left_jason", "fullbody_inspect_turn_full_back_look_right_jason", "fullbody_inspect_turn_full_front_jason", "hat_jason", "head_down_left_jason", "head_down_right_jason", "head_up_left_jason", "head_up_right_jason", "idle_jason", "necklace_jason", "pant_jason", "phone_jason", "ring_lefthand_jason", "ring_righthand_jason", "shirt_jason", "shoes_jason", "watch_enter_lefthand_jason", "watch_enter_righthand_jason", "watch_exit_back_lefthand_jason", "watch_exit_back_righthand_jason", "watch_exit_front_lefthand_jason", "watch_exit_front_righthand_jason", "watch_idle_01_lefthand_jason", "watch_idle_01_righthand_jason", "watch_idle_02_lefthand_jason", "watch_idle_02_righthand_jason", "watch_idle_03_lefthand_jason", "watch_idle_03_righthand_jason", "watch_lefthand_jason", "watch_righthand_jason", "watch_turn_back_lefthand_jason", "watch_turn_back_righthand_jason", "watch_turn_front_lefthand_jason", "watch_turn_front_righthand_jason", "watch_turn_lefthand_jason", "watch_turn_righthand_jason" } },
+        { "Shopping for Clothes", { "scripted@businesses@shop@clothing_interaction@lucia" }, { "base", "belt_lucia", "earring_lucia", "enter_center_lucia", "enter_left_lucia", "enter_right_lucia", "feet_left_back_lucia", "feet_left_side_lucia", "feet_right_back_lucia", "feet_right_enter_lucia", "feet_right_idle_lucia", "feet_right_side_lucia", "feet_right_sweep_lucia", "fullbody_inspect_enter_left_back_-45_lucia", "fullbody_inspect_enter_left_back_-90_lucia", "fullbody_inspect_enter_left_front_-45_lucia", "fullbody_inspect_enter_left_front_-90_lucia", "fullbody_inspect_enter_right_back_45_lucia", "fullbody_inspect_enter_right_back_90_lucia", "fullbody_inspect_enter_right_front_45_lucia", "fullbody_inspect_enter_right_front_90_lucia", "fullbody_inspect_exit_left_back_-45_lucia", "fullbody_inspect_exit_left_back_-90_lucia", "fullbody_inspect_exit_left_front_-45_lucia", "fullbody_inspect_exit_left_front_-90_lucia", "fullbody_inspect_exit_right_back_45_lucia", "fullbody_inspect_exit_right_back_90_lucia", "fullbody_inspect_exit_right_front_45_lucia", "fullbody_inspect_exit_right_front_90_lucia", "fullbody_inspect_idle_back_look_left_lucia", "fullbody_inspect_idle_back_look_right_lucia", "fullbody_inspect_idle_back_lucia", "fullbody_inspect_idle_front_lucia", "fullbody_inspect_idle_left_back_-45_lucia", "fullbody_inspect_idle_left_back_-90_lucia", "fullbody_inspect_idle_left_front_-45_lucia", "fullbody_inspect_idle_left_front_-90_lucia", "fullbody_inspect_idle_right_back_45_lucia", "fullbody_inspect_idle_right_back_90_lucia", "fullbody_inspect_idle_right_front_45_lucia", "fullbody_inspect_idle_right_front_90_lucia", "fullbody_inspect_turn_180_back_lucia", "fullbody_inspect_turn_180_front_look_left_lucia", "fullbody_inspect_turn_180_front_look_right_lucia", "fullbody_inspect_turn_180_front_lucia", "fullbody_inspect_turn_full_back_look_left_lucia", "fullbody_inspect_turn_full_back_look_right_lucia", "fullbody_inspect_turn_full_front_lucia", "hat_lucia", "head_down_left_lucia", "head_down_right_lucia", "head_up_left_lucia", "head_up_right_lucia", "idle_lucia", "necklace_lucia", "pant_lucia", "phone_lucia", "ring_lefthand_lucia", "ring_righthand_lucia", "shirt_lucia", "shoes_lucia", "watch_enter_lefthand_lucia", "watch_enter_righthand_lucia", "watch_exit_back_lefthand_lucia", "watch_exit_back_righthand_lucia", "watch_exit_front_lefthand_lucia", "watch_exit_front_righthand_lucia", "watch_idle_01_lefthand_lucia", "watch_idle_01_righthand_lucia", "watch_idle_02_lefthand_lucia", "watch_idle_02_righthand_lucia", "watch_idle_03_leftthand_lucia", "watch_idle_03_righthand_lucia", "watch_lefthand_lucia", "watch_righthand_lucia", "watch_turn_back_lefthand_lucia", "watch_turn_back_righthand_lucia", "watch_turn_front_lefthand_lucia", "watch_turn_front_righthand_lucia", "watch_turn_lefthand_lucia", "watch_turn_lefthand_lucia_lucia", "watch_turn_righthand_lucia", "watch_turn_righthand_lucia_lucia" } },
+        { "Shopping for Clothes", { "scripted@businesses@shop@clothing_interaction@story000@jason@stand@br" }, { "base", "br_to_bl", "br_to_fr", "br_to_head", "br_to_idle", "br_to_larm", "br_to_rarm", "br_to_rfoot", "sweep", "turn_ccw", "turn_cw" } },
+        { "Shopping for Clothes", { "scripted@businesses@shop@clothing_interaction@story000@jason@stand@f" }, { "base", "idle", "idle_to_fl", "idle_to_fr", "turn_ccw", "turn_cw", "turn_f_to_fr" } },
+        { "Shopping for Clothes", { "scripted@businesses@shop@clothing_interaction@story000@jason@stand@fr" }, { "fr_to_br", "fr_to_fl", "fr_to_head", "fr_to_idle", "fr_to_larm", "fr_to_rarm", "fr_to_rfoot", "idle_to_fr", "sweep" } },
+        { "Shopping for Clothes", { "scripted@businesses@shop@clothing_interaction@story000@jason@stand@larm" }, { "idle_to_larm", "larm_to_fl", "larm_to_fr", "larm_to_idle", "larm_to_rarm_lf", "larm_to_rfoot", "sweep", "sweep_high", "sweep_low" } },
+        { "Shopping for Clothes", { "scripted@businesses@shop@clothing_interaction@story000@lucia@stand@br" }, { "br_to_bl", "br_to_fr", "br_to_head", "br_to_idle", "br_to_larm", "br_to_rarm", "br_to_rfoot", "sweep" } },
+        { "Shopping for Clothes", { "scripted@businesses@shop@clothing_interaction@story000@lucia@stand@fr" }, { "action_01", "action_02", "action_03", "big_action_01", "big_action_02", "big_action_03", "big_action_04", "fr_to_br", "fr_to_fl", "fr_to_head", "fr_to_idle", "fr_to_larm", "fr_to_rarm", "fr_to_rfoot", "idle_to_fr", "sweep" } },
+        { "Shopping for Clothes", { "scripted@businesses@shop@clothing_interaction@story000@lucia@stand@larm" }, { "idle_to_larm", "larm_to_fl", "larm_to_idle", "larm_to_rarm_lf", "larm_to_rfoot", "sweep", "sweep_high", "sweep_low" } },
+        { "Changing Clothes", { "gameplay@interaction_prop@ambient@outfit_swap@gym_locker_01@door_lft@lh", "gameplay@interaction_prop@ambient@outfit_swap@gym_locker_01@door_rht@rh", "gameplay@interaction_prop@ambient@outfit_swap@gym_locker_01@partner@door_lft@lh", "gameplay@interaction_prop@ambient@outfit_swap@gym_locker_01@partner@door_rht@rh", "gameplay@interaction_prop@ambient@outfit_swap@scuba@ground@rh", "gameplay@interaction_prop@ambient@outfit_swap@scuba@low@rh", "gameplay@interaction_prop@ambient@outfit_swap@scuba@mid@rh", "gameplay@interaction_prop@ambient@outfit_swap@swimbag", "gameplay@interaction_prop@veh_storage@car_sedan@outfit_swap@default@stand@2h@mid", "gameplay@interaction_prop@veh_storage@car_sedan@outfit_swap@default@stand@lh@mid", "gameplay@interaction_prop@veh_storage@car_sedan@outfit_swap@default@stand@rh@mid", "gameplay@interaction_prop@veh_storage@pickup_classic@item@tailgate_down@outfit_swap@default@stand@2h@mid", "gameplay@interaction_prop@veh_storage@pickup_classic@item@tailgate_down@outfit_swap@default@stand@lh@mid", "gameplay@interaction_prop@veh_storage@pickup_classic@item@tailgate_down@outfit_swap@default@stand@rh@mid", "gameplay@interaction_prop@veh_storage@pickup_classic@item@tailgate_up@outfit_swap@default@stand@2h@mid", "gameplay@interaction_prop@veh_storage@pickup_classic@item@tailgate_up@outfit_swap@default@stand@lh@mid", "gameplay@interaction_prop@veh_storage@pickup_classic@item@tailgate_up@outfit_swap@default@stand@rh@mid", "gameplay@interaction_prop@veh_storage@storage@no_tg_60cm@outfit_swap@crouch@2h", "gameplay@interaction_prop@veh_storage@storage@no_tg_60cm@outfit_swap@crouch@lh", "gameplay@interaction_prop@veh_storage@storage@no_tg_60cm@outfit_swap@crouch@rh", "gameplay@interaction_prop@veh_storage@storage@no_tg_60cm@outfit_swap@crouch_rw@lh", "gameplay@interaction_prop@veh_storage@storage@no_tg_60cm@outfit_swap@crouch_rw@rh", "gameplay@interaction_prop@veh_storage@storage@tg_down_90cm@outfit_swap@crouch@2h", "gameplay@interaction_prop@veh_storage@storage@tg_down_90cm@outfit_swap@crouch@lh", "gameplay@interaction_prop@veh_storage@storage@tg_down_90cm@outfit_swap@crouch@rh", "gameplay@interaction_prop@veh_storage@storage@tg_down_90cm@outfit_swap@crouch_rw@lh", "gameplay@interaction_prop@veh_storage@storage@tg_down_90cm@outfit_swap@crouch_rw@rh", "gameplay@interaction_prop@veh_storage@storage@tg_down_90cm@outfit_swap@stand@2h", "gameplay@interaction_prop@veh_storage@storage@tg_down_90cm@outfit_swap@stand@lh", "gameplay@interaction_prop@veh_storage@storage@tg_down_90cm@outfit_swap@stand@rh", "gameplay@interaction_prop@veh_storage@storage@tg_up_60cm@outfit_swap@crouch@2h", "gameplay@interaction_prop@veh_storage@storage@tg_up_60cm@outfit_swap@crouch@lh", "gameplay@interaction_prop@veh_storage@storage@tg_up_60cm@outfit_swap@crouch@rh", "gameplay@interaction_prop@veh_storage@storage@tg_up_60cm@outfit_swap@crouch_rw@lh", "gameplay@interaction_prop@veh_storage@storage@tg_up_60cm@outfit_swap@crouch_rw@rh" }, { "lf_base", "lf_enter", "rf_base", "rf_enter" } },
+        { "Changing Clothes", { "gameplay@interaction_prop@ambient@outfit_swap@gym_locker_01@partner@buddy" }, { "outfit_swap" } },
+        { "Changing Clothes", { "gameplay@interaction_prop@ambient@outfit_swap@scuba@partial_body" }, { "equip" } },
+        { "Changing Clothes", { "scripted@safehouse@wardrobe@prototype" }, { "adjust_jason", "adjust_lucia", "checkout_boot_left_jason", "checkout_boot_left_lucia", "checkout_boot_right_jason", "checkout_boot_right_lucia", "checkout_gloves_both_jason", "checkout_gloves_both_lucia", "checkout_hat_jason", "checkout_hat_lucia", "checkout_pants_v1_jason", "checkout_pants_v1_lucia", "checkout_pants_v2_jason", "checkout_pants_v2_lucia", "checkout_right_glove_jason", "checkout_right_glove_lucia", "checkout_side_jason", "checkout_side_lucia", "checkout_v1_jason", "checkout_v1_lucia", "checkout_v2_jason", "checkout_v2_lucia", "checkout_v3_jason", "checkout_v3_lucia", "different_fit_jason", "different_fit_lucia", "handout_linger_long_jason", "handout_linger_long_lucia", "idle_0_jason", "idle_0_lucia", "idle_180_jason", "idle_180_lucia", "idle_270_jason", "idle_270_lucia", "idle_90_jason", "idle_90_lucia", "idle_v1_jason", "idle_v1_lucia", "idle_v2_jason", "idle_v2_lucia", "new_look_jason", "new_look_lucia", "new_look_v1_jason", "new_look_v1_lucia", "shoulder_roll_double_jason", "shoulder_roll_double_lucia", "shoulder_roll_jason", "shoulder_roll_lucia" } },
+        { "In the Gun Locker", { "gameplay@interaction_prop@veh_storage@loadout@car_sedan@wep_handgun@polymer", "gameplay@interaction_prop@veh_storage@loadout@car_sedan@wep_heavy@rpg", "gameplay@interaction_prop@veh_storage@loadout@car_sedan@wep_longarm@carbine", "gameplay@interaction_prop@veh_storage@loadout@car_sedan@wep_longarm@pump" }, { "remove_01", "swap_01" } },
+        { "In the Gun Locker", { "gameplay@interaction_prop@veh_storage@loadout@car_sedan@wep_handgun@base", "gameplay@interaction_prop@veh_storage@loadout@car_sedan@wep_heavy@base" }, { "exit", "exit_close", "lf_enter", "lf_open_base", "lf_open_enter", "rf_enter", "rf_open_base", "rf_open_enter" } },
+        { "In the Gun Locker", { "gameplay@interaction_prop@ambient@weapon_drawer@drawers_unit_01e" }, { "enter_lf", "enter_rf", "exit", "idle", "pistol_holster", "pistol_holster_exit" } },
+        { "In the Gun Locker", { "gameplay@interaction_prop@veh_storage@loadout@car_sedan@action" }, { "exit", "exit_close", "idle", "lf_enter", "lf_open_base", "lf_open_enter", "remove_handgun", "remove_longarm", "remove_rpg", "rf_enter", "rf_open_base", "rf_open_enter" } },
+        { "In the Gun Locker", { "gameplay@interaction_prop@veh_storage@loadout@car_sedan@base" }, { "exit", "exit_close", "idle", "lf_enter", "lf_open_base", "lf_open_enter", "rf_enter", "rf_open_base", "rf_open_enter" } },
+        { "In the Gun Locker", { "gameplay@interaction_prop@veh_storage@loadout@car_sedan@wep_handgun@action@rh" }, { "exit", "exit_close", "idle", "lf_enter", "lf_open_base", "lf_open_enter", "remove_longarm", "remove_rpg", "rf_enter", "rf_open_base", "rf_open_enter", "stow", "swap_handgun", "swap_longarm" } },
+        { "In the Gun Locker", { "gameplay@interaction_prop@veh_storage@loadout@car_sedan@wep_heavy@action@rh" }, { "exit", "exit_close", "idle", "lf_enter", "lf_open_base", "lf_open_enter", "remove_handgun", "remove_longarm", "rf_enter", "rf_open_base", "rf_open_enter", "stow", "swap_handgun", "swap_heavy", "swap_longarm" } },
+        { "In the Gun Locker", { "gameplay@interaction_prop@veh_storage@loadout@car_sedan@wep_longarm@action@rh" }, { "exit", "exit_close", "idle", "lf_enter", "lf_open_base", "lf_open_enter", "remove_handgun", "remove_heavy", "rf_enter", "rf_open_base", "rf_open_enter", "stow", "swap_handgun", "swap_longarm" } },
+        { "In the Gun Locker", { "gameplay@interaction_prop@veh_storage@loadout@car_sedan@wep_longarm@base" }, { "exit", "exit_close", "lf_enter", "lf_open_enter", "open_base", "rf_enter", "rf_open_enter" } },
+        { "Refueling", { "scripted@businesses@shop@gas_refuel@jason" }, { "enter_jason", "enter_jason_02_jason", "exit_jason", "exit_jason_02_jason", "idle_bike_jason", "idle_bike_l_jason", "idle_bike_r_jason", "idle_sedan_jason", "idle_sedan_l_jason", "idle_sedan_r_jason", "idle_suv_jason", "idle_suv_l_jason", "idle_suv_r_jason", "put_nozzle_bike_jason", "put_nozzle_bike_l_jason", "put_nozzle_bike_r_jason", "put_nozzle_sedan_jason", "put_nozzle_sedan_l_jason", "put_nozzle_sedan_r_jason", "put_nozzle_suv_jason", "put_nozzle_suv_l_jason", "put_nozzle_suv_r_jason" } },
+        { "Refueling", { "scripted@businesses@shop@gas_refuel@lucia" }, { "enter_lucia", "enter_lucia_02_lucia", "exit_lucia", "exit_lucia_02_lucia", "idle_bike_l_lucia", "idle_bike_lucia", "idle_bike_r_lucia", "idle_sedan_l_lucia", "idle_sedan_left_lucia", "idle_sedan_lucia", "idle_sedan_r_lucia", "idle_suv_l_lucia", "idle_suv_lucia", "idle_suv_r_lucia", "put_nozzle_bike_l_lucia", "put_nozzle_bike_lucia", "put_nozzle_bike_r_lucia", "put_nozzle_sedan_l_lucia", "put_nozzle_sedan_left_lucia", "put_nozzle_sedan_lucia", "put_nozzle_sedan_r_lucia", "put_nozzle_suv_l_lucia", "put_nozzle_suv_lucia", "put_nozzle_suv_r_lucia" } },
+        { "Refueling", { "scripted@businesses@shop@gas_refuel@vintagepumps" }, { "jasongrabsnozzlevintage01aleft_jason", "jasongrabsnozzlevintage01aright_jason", "jasongrabsnozzlevintage02aleft_jason", "jasongrabsnozzlevintage02aright_jason", "jasonreplacesnozzlevintage01aleft_jason", "jasonreplacesnozzlevintage01aright_jason", "jasonreplacesnozzlevintage02aleft_jason", "jasonreplacesnozzlevintage02aright_jason", "luciagrabsnozzlevintage01aleft_lucia", "luciagrabsnozzlevintage01aright_lucia", "luciagrabsnozzlevintage02aleft_lucia", "luciagrabsnozzlevintage02aright_lucia", "luciareplacesnozzlevintage01aleft_lucia", "luciareplacesnozzlevintage01aright_lucia", "luciareplacesnozzlevintage02aleft_lucia", "luciareplacesnozzlevintage02aright_lucia" } },
+        { "At the Stash", { 0xF88F482A }, { 0x0D21A8B4, 0x3361119A, 0x7D4C3DCE, 0x7377BFD6, 0x0512D563, 0xA661B90B, 0x20278FFE, 0x3CA0211C, 0x478883AC, 0x52615F2E, 0x5F27063A, 0xEB500F7A, 0x0E3A8D40, 0x1621A690, 0x5B594F4A, 0x89A9C8E8, 0xC9BC7589, 0xF7388FD6, 0xB7B3468E, 0x961AFF61, 0x5346A4AC, 0xD477217F, 0x411BDE94, 0x4FD0BACC, 0xCE328DB0, 0x012A751E, 0x18B105DE, 0x4D0D7274, 0x32412542, 0xBF60E2D7 } },
+        { "At the Stash", { 0x26FC9585 }, { 0xD9DD195A, 0x70393E7C, 0xF8C4D2A3, 0x50E74461, 0xB6F31CBD, 0x7EC14F2F, 0x227072CC, 0xD5C84B4D, 0x1375122F, 0xEEB378B9, 0x2A2EEF93, 0x6A391791, 0x740DAB42, 0x19E5AC54, 0xC3B42A1F, 0x4C964F76, 0xD155403C, 0x090C0487, 0xE33019E2, 0x2759131F } },
+        { "At the Stash", { 0x472C6BC8 }, { 0x74764DAE, 0xAEF7F14F, 0x1D9C0FE8, 0x9E31E3BF, 0x192B5F36, 0xBABEF8A5, 0x1F247C43, 0x1867F35D, 0x363E27CC, 0x8221108B, 0xD93E51B4, 0x8296CC1A, 0x0C0D3F8D, 0xDAB73ADA, 0x10E863D2, 0x459DE027, 0x27E016B1 } },
+        { "At the Stash", { 0xC4732101 }, { 0xF8F01152, 0x74764DAE, 0x9E31E3BF, 0xEA9E8C6C, 0xC4B16A48, 0x536E29F7, 0x8221108B, 0xD93E51B4, 0xDAB73ADA, 0x10E863D2, 0x282AA2B5, 0xA8A782A2, 0x4D7DA0B8, 0x8E188FB0, 0xF3193B4E } },
+        { "At the Stash", { 0x3D7E7D76 }, { 0xA1C2482C, 0x92C879A3, 0x6440B8D6, 0xAB77B1E4, 0x9E31E3BF, 0x94CAFCAE, 0xAF34CEFF, 0x8221108B, 0xD93E51B4, 0x084495DF, 0x7790031B, 0xDAB73ADA, 0x459DE027, 0x27E016B1 } },
+    }
+    for _, grp in ipairs(raw_interactions) do
+        local lbl = grp[1] :: string
+        local dlist = grp[2] :: { any }
+        local chashes = hash_list(grp[3] :: { any })
+        for _, dv in ipairs(dlist) do
+            local dh = if type(dv) == "number" then (dv :: number) else vise.joaat(dv :: string)
+            table.insert(INTERACTION_ANIMS, { label = lbl, dict = dh, clips = chashes })
+        end
+    end
+end
+
+local function is_playing_anim_group(ped: any, entries: { AnimDictEntry }): boolean
+    for _, entry in ipairs(entries) do
+        local ok_dl, loaded = pcall(vise.native.call, "STREAMING::HAS_ANIM_DICT_LOADED", "u32->b", entry.dict)
+        if ok_dl and loaded == true then
+            for _, clip_hash in ipairs(entry.clips) do
+                local ok_pa, playing = pcall(vise.native.call, "ENTITY::IS_ENTITY_PLAYING_ANIM", "h,u32,u32,i32->b", ped, entry.dict, clip_hash, 3)
+                if ok_pa and playing == true then
+                    return true
+                end
+            end
+        end
+    end
+    return false
+end
+
+local function find_playing_interaction(ped: any): string?
+    for _, entry in ipairs(INTERACTION_ANIMS) do
+        local ok_dl, loaded = pcall(vise.native.call, "STREAMING::HAS_ANIM_DICT_LOADED", "u32->b", entry.dict)
+        if ok_dl and loaded == true then
+            for _, clip_hash in ipairs(entry.clips) do
+                local ok_pa, playing = pcall(vise.native.call, "ENTITY::IS_ENTITY_PLAYING_ANIM", "h,u32,u32,i32->b", ped, entry.dict, clip_hash, 3)
+                if ok_pa and playing == true then
+                    return entry.label
+                end
+            end
+        end
+    end
+    return nil
+end
+
 -- Verified GTA VI 1.0.2.1 playable minigame/arcade character ped models (64-bit mm3_64)
 local MINIGAME_PED_MODEL_BY_HASH: { [string]: string } = {
     ["0X7FF67E392D62AF11"] = "Playing Tenebrae Lux (JoySystem)", -- vise-validate: model-hash
@@ -220,6 +484,17 @@ local function load_icon_option(): number
     return 1
 end
 
+local function load_song_service(): number
+    local v = vise.storage.get("cfg_song_button_service")
+    if type(v) == "number" then
+        local n = math.floor(v)
+        if n >= 1 and n <= 5 then
+            return n
+        end
+    end
+    return 1
+end
+
 local cfg = {
     enabled = load_bool("cfg_enabled", true),
     show_mission = load_bool("cfg_show_mission", true),
@@ -229,6 +504,7 @@ local cfg = {
     show_character = load_bool("cfg_show_character", false),
     show_character_icon = load_bool("cfg_show_character_icon", true),
     icon_option = load_icon_option(),
+    use_official_app_id = load_bool("cfg_use_official_app_id", false),
     show_runner_logo = load_bool("cfg_show_runner_logo", false),
     show_activity = load_bool("cfg_show_activity", true),
     show_vehicle = load_bool("cfg_show_vehicle", true),
@@ -240,9 +516,13 @@ local cfg = {
     show_radio = load_bool("cfg_show_radio", true),
     radio_listening_mode = load_bool("cfg_radio_listening_mode", true),
     radio_station_icon = load_bool("cfg_radio_station_icon", true),
+    show_song_cover_art = load_bool("cfg_show_song_cover_art", false),
+    show_song_button = load_bool("cfg_show_song_button", false),
+    song_button_service = load_song_service(),
     show_clock = load_bool("cfg_show_clock", false),
     use_12h_clock = load_bool("cfg_use_12h_clock", true),
     show_weather = load_bool("cfg_show_weather", false),
+    show_money = load_bool("cfg_show_money", false),
     show_speed = load_bool("cfg_show_speed", false),
     show_elapsed = load_bool("cfg_show_elapsed", true),
     use_mph = load_bool("cfg_use_mph", true),
@@ -257,6 +537,7 @@ local PRESET_FIELDS: { string } = {
     "show_character",
     "show_character_icon",
     "icon_option",
+    "use_official_app_id",
     "show_runner_logo",
     "show_activity",
     "show_vehicle",
@@ -268,9 +549,13 @@ local PRESET_FIELDS: { string } = {
     "show_radio",
     "radio_listening_mode",
     "radio_station_icon",
+    "show_song_cover_art",
+    "show_song_button",
+    "song_button_service",
     "show_clock",
     "use_12h_clock",
     "show_weather",
+    "show_money",
     "show_speed",
     "show_elapsed",
     "use_mph",
@@ -285,6 +570,7 @@ local SETTINGS_PRESETS: { [string]: { [string]: any } } = {
         show_character = false,
         show_character_icon = true,
         icon_option = 1,
+        use_official_app_id = false,
         show_runner_logo = false,
         show_activity = true,
         show_vehicle = true,
@@ -296,9 +582,13 @@ local SETTINGS_PRESETS: { [string]: { [string]: any } } = {
         show_radio = true,
         radio_listening_mode = true,
         radio_station_icon = true,
+        show_song_cover_art = false,
+        show_song_button = false,
+        song_button_service = 1,
         show_clock = false,
         use_12h_clock = true,
         show_weather = false,
+        show_money = false,
         show_speed = false,
         show_elapsed = true,
         use_mph = true,
@@ -311,6 +601,7 @@ local SETTINGS_PRESETS: { [string]: { [string]: any } } = {
         show_character = false,
         show_character_icon = false,
         icon_option = 1,
+        use_official_app_id = false,
         show_runner_logo = false,
         show_activity = true,
         show_vehicle = false,
@@ -322,9 +613,13 @@ local SETTINGS_PRESETS: { [string]: { [string]: any } } = {
         show_radio = false,
         radio_listening_mode = false,
         radio_station_icon = false,
+        show_song_cover_art = false,
+        show_song_button = false,
+        song_button_service = 1,
         show_clock = false,
         use_12h_clock = true,
         show_weather = false,
+        show_money = false,
         show_speed = false,
         show_elapsed = true,
         use_mph = true,
@@ -337,6 +632,7 @@ local SETTINGS_PRESETS: { [string]: { [string]: any } } = {
         show_character = true,
         show_character_icon = true,
         icon_option = 5,
+        use_official_app_id = false,
         show_runner_logo = false,
         show_activity = true,
         show_vehicle = true,
@@ -348,9 +644,13 @@ local SETTINGS_PRESETS: { [string]: { [string]: any } } = {
         show_radio = true,
         radio_listening_mode = true,
         radio_station_icon = true,
+        show_song_cover_art = true,
+        show_song_button = true,
+        song_button_service = 1,
         show_clock = true,
         use_12h_clock = true,
         show_weather = true,
+        show_money = true,
         show_speed = true,
         show_elapsed = true,
         use_mph = true,
@@ -363,6 +663,7 @@ local SETTINGS_PRESETS: { [string]: { [string]: any } } = {
         show_character = false,
         show_character_icon = true,
         icon_option = 1,
+        use_official_app_id = false,
         show_runner_logo = false,
         show_activity = true,
         show_vehicle = true,
@@ -374,9 +675,13 @@ local SETTINGS_PRESETS: { [string]: { [string]: any } } = {
         show_radio = false,
         radio_listening_mode = false,
         radio_station_icon = false,
+        show_song_cover_art = false,
+        show_song_button = false,
+        song_button_service = 1,
         show_clock = false,
         use_12h_clock = true,
         show_weather = false,
+        show_money = false,
         show_speed = false,
         show_elapsed = true,
         use_mph = true,
@@ -493,6 +798,7 @@ local function persist_config()
     vise.storage.set("cfg_show_character", cfg.show_character)
     vise.storage.set("cfg_show_character_icon", cfg.show_character_icon)
     vise.storage.set("cfg_icon_option", cfg.icon_option)
+    vise.storage.set("cfg_use_official_app_id", cfg.use_official_app_id)
     vise.storage.set("cfg_show_runner_logo", cfg.show_runner_logo)
     vise.storage.set("cfg_show_activity", cfg.show_activity)
     vise.storage.set("cfg_show_vehicle", cfg.show_vehicle)
@@ -504,9 +810,13 @@ local function persist_config()
     vise.storage.set("cfg_show_radio", cfg.show_radio)
     vise.storage.set("cfg_radio_listening_mode", cfg.radio_listening_mode)
     vise.storage.set("cfg_radio_station_icon", cfg.radio_station_icon)
+    vise.storage.set("cfg_show_song_cover_art", cfg.show_song_cover_art)
+    vise.storage.set("cfg_show_song_button", cfg.show_song_button)
+    vise.storage.set("cfg_song_button_service", cfg.song_button_service)
     vise.storage.set("cfg_show_clock", cfg.show_clock)
     vise.storage.set("cfg_use_12h_clock", cfg.use_12h_clock)
     vise.storage.set("cfg_show_weather", cfg.show_weather)
+    vise.storage.set("cfg_show_money", cfg.show_money)
     vise.storage.set("cfg_show_speed", cfg.show_speed)
     vise.storage.set("cfg_show_elapsed", cfg.show_elapsed)
     vise.storage.set("cfg_use_mph", cfg.use_mph)
@@ -547,10 +857,12 @@ local live = {
     activity = "Exploring",
     region = "Leonida",
     landmark = "Leonida",
+    interior_id = 0,
     x = 0.0,
     y = 0.0,
     z = 0.0,
     wanted_level = 0,
+    money = -1,
     clock_h = 0,
     clock_m = 0,
     speed_mph = 0,
@@ -564,6 +876,12 @@ local heartbeat_accum_s = 0.0
 local shoot_check_accum_s = 0.0
 local shootout_timer_s = 0.0
 local basketball_timer_s = 0.0
+local workout_timer_s = 0.0
+local interaction_timer_s = 0.0
+local last_interaction_label = ""
+local last_interaction_x = 0.0
+local last_interaction_y = 0.0
+local call_state_stale = false
 local cached_ped: any = nil
 local uptime_s = 0.0
 local last_signature = ""
@@ -933,10 +1251,12 @@ local function current_view()
             activity = d.activity,
             region = d.region,
             landmark = d.region,
+            interior_id = 0,
             x = d.x,
             y = d.y,
             z = d.z,
             wanted_level = d.wanted_level,
+            money = -1,
             clock_h = d.clock_h or 18,
             clock_m = d.clock_m or 45,
             speed_mph = d.speed_mph,
@@ -1125,6 +1445,9 @@ local function format_preview(): (string, string)
     if not is_menu_override and eff_weather and v.weather_hash ~= 0 then
         table.insert(bot_parts, "Weather")
     end
+    if not is_menu_override and cfg.show_money and type(v.money) == "number" and v.money >= 0 then
+        table.insert(bot_parts, "$" .. tostring(math.floor(v.money)))
+    end
     local line2 = if #bot_parts > 0 then table.concat(bot_parts, " | ") else "Story Progress"
     return line1, line2
 end
@@ -1177,10 +1500,12 @@ local function write_live_snapshot()
         activity = v.activity,
         region = v.region,
         landmark = v.landmark,
+        interior_id = v.interior_id,
         x = math.floor(v.x * 10.0 + 0.5) / 10.0,
         y = math.floor(v.y * 10.0 + 0.5) / 10.0,
         z = math.floor(v.z * 10.0 + 0.5) / 10.0,
         wanted_level = v.wanted_level,
+        money = v.money,
         clock_h = v.clock_h,
         clock_m = v.clock_m,
         speed_mph = v.speed_mph,
@@ -1202,6 +1527,7 @@ local menu_page = bridge:add_menu(
 )
 
 local ICON_LABELS: { string } = { "Full Logo", "VI Logo", "Cover Art", "Mono VI", "Postcard" }
+local SONG_SERVICE_LABELS: { string } = { "Spotify", "YouTube Music", "Apple Music", "YouTube", "SoundCloud" }
 
 local function demo_label(): string
     if demo_preset_index >= 1 and demo_preset_index <= #DEMO_PRESETS then
@@ -1222,6 +1548,7 @@ local function sync_menu_bridge()
     menu_page:set_toggle("show_precise_location", cfg.show_precise_location)
     menu_page:set_toggle("show_character", cfg.show_character)
     menu_page:set_toggle("show_character_icon", cfg.show_character_icon)
+    menu_page:set_toggle("use_official_app_id", cfg.use_official_app_id)
     menu_page:set_toggle("show_runner_logo", cfg.show_runner_logo)
     menu_page:set_label("cycle_preset", "Settings Preset: " .. active_preset_label() .. " (Cycle)")
     menu_page:set_label("preset_locked_notice", "[Locked: " .. active_preset_label() .. " — Switch to Default to edit]")
@@ -1241,9 +1568,13 @@ local function sync_menu_bridge()
     menu_page:set_toggle("show_radio", cfg.show_radio)
     menu_page:set_toggle("radio_listening_mode", cfg.radio_listening_mode)
     menu_page:set_toggle("radio_station_icon", cfg.radio_station_icon)
+    menu_page:set_toggle("show_song_cover_art", cfg.show_song_cover_art)
+    menu_page:set_toggle("show_song_button", cfg.show_song_button)
+    menu_page:set_label("cycle_song_service", "Song Button Service: " .. (SONG_SERVICE_LABELS[cfg.song_button_service] or "Spotify") .. " (Cycle)")
     menu_page:set_toggle("show_clock", cfg.show_clock)
     menu_page:set_toggle("use_12h_clock", cfg.use_12h_clock)
     menu_page:set_toggle("show_weather", cfg.show_weather)
+    menu_page:set_toggle("show_money", cfg.show_money)
     menu_page:set_toggle("show_speed", cfg.show_speed)
     menu_page:set_toggle("show_elapsed", cfg.show_elapsed)
     menu_page:set_toggle("use_mph", cfg.use_mph)
@@ -1320,7 +1651,8 @@ menu_page:add_action(
         sync_menu_bridge()
     end
 )
-make_toggle("show_runner_logo", "Use Runner Logo as Big Icon (If Available)", "Show the detected runner's logo (LarpCity, VODKA, Project ReVIve) as the main Discord image when available; otherwise uses your GTA VI icon.", "show_runner_logo")
+make_toggle("use_official_app_id", "Official Discord GTA VI Entry", "Use Discord's official Grand Theft Auto VI game entry (for Recent Activity & Library; hides custom icons/portraits, keeps all live text & Song Cover Art).", "use_official_app_id")
+make_toggle("show_runner_logo", "Use Runner Logo as Big Icon (If Available)", "Show the detected runner's logo (LarpCity, VODKA, Project ReVIve, PengVIn) as the main Discord image when available; otherwise uses your GTA VI icon.", "show_runner_logo")
 make_toggle("show_button_1", "Show Button 1 (Mod Link)", "Show the first clickable profile button on your Discord card.", "show_button_1")
 make_toggle("show_button_2", "Show Button 2 (Runner / VISE)", "Show the second clickable profile button on your Discord card.", "show_button_2")
 make_toggle("button_2_use_runner", "Button 2: Link to Runner", "Automatically link Button 2 to the detected runner (falls back to VISE when off or unknown).", "button_2_use_runner")
@@ -1330,10 +1662,26 @@ make_toggle("show_wanted", "Show Wanted Stars", "Show active wanted level stars 
 make_toggle("show_radio", "Show Radio Station", "Show the currently playing Leonida radio station when tuned in.", "show_radio")
 make_toggle("radio_listening_mode", "Listening To Radio Song", "Switch Discord status to 'Listening to <Song>' with a progress bar when music plays on the radio.", "radio_listening_mode")
 make_toggle("radio_station_icon", "Radio Station as Big Icon", "Show the active radio station logo as the big Discord image while listening (falls back to your GTA VI icon if not uploaded).", "radio_station_icon")
+make_toggle("show_song_cover_art", "Song Cover Art as Big Icon", "Look up and display the playing radio song's album cover art on Discord (default off; falls back to radio station logo).", "show_song_cover_art")
+make_toggle("show_song_button", "Show Song Link Button (Radio)", "Show a clickable search button on Discord while a radio song is playing (separate from Button 2; default off).", "show_song_button")
+menu_page:add_action(
+    "cycle_song_service",
+    "Song Button Service: " .. (SONG_SERVICE_LABELS[cfg.song_button_service] or "Spotify") .. " (Cycle)",
+    "Choose which music platform the Song Link Button opens: Spotify, YouTube Music, Apple Music, YouTube, or SoundCloud.",
+    function()
+        if active_preset ~= "default" then
+            return
+        end
+        cfg.song_button_service = (cfg.song_button_service % #SONG_SERVICE_LABELS) + 1
+        on_manual_cfg_change()
+        sync_menu_bridge()
+    end
+)
 make_toggle("show_elapsed", "Show Elapsed Timer", "Show live session elapsed time on Discord.", "show_elapsed")
 make_toggle("show_clock", "Show In-Game Clock", "Show current Leonida in-game time.", "show_clock")
 make_toggle("use_12h_clock", "Clock Format: 12h (off = 24h)", "Switch displayed in-game clock between 12-hour (6:45 PM) and 24-hour (18:45).", "use_12h_clock")
 make_toggle("show_weather", "Show Leonida Weather", "Show current in-game weather (e.g. Clear, Rain, Thunderstorm).", "show_weather")
+make_toggle("show_money", "Show Cash / Money", "Show your current cash balance (wallet + bank) on Discord (default off).", "show_money")
 make_toggle("show_speed", "Show Vehicle Speed", "Show live speed while in a vehicle.", "show_speed")
 make_toggle("use_mph", "Speed Units: MPH (off = KM/H)", "Switch displayed vehicle speed between MPH and KM/H.", "use_mph")
 
@@ -1425,12 +1773,17 @@ local function sample_state()
         cached_ped = nil
         shootout_timer_s = 0.0
         basketball_timer_s = 0.0
+        workout_timer_s = 0.0
+        interaction_timer_s = 0.0
+        last_interaction_label = ""
+        call_state_stale = false
         if live.initial_loading then
             live.online = false
             live.activity = "Main Menu / Loading"
         else
             live.activity = "Loading Screen"
         end
+        live.interior_id = 0
         live.in_vehicle = false
         live.vehicle_model = ""
         live.in_shootout = false
@@ -1449,7 +1802,12 @@ local function sample_state()
         cached_ped = nil
         shootout_timer_s = 0.0
         basketball_timer_s = 0.0
+        workout_timer_s = 0.0
+        interaction_timer_s = 0.0
+        last_interaction_label = ""
+        call_state_stale = false
         live.online = false
+        live.interior_id = 0
         live.in_vehicle = false
         live.vehicle_model = ""
         live.in_shootout = false
@@ -1468,12 +1826,14 @@ local function sample_state()
         live.protagonist = resolve_protagonist(char_hash)
     end
 
-    -- Coordinates & Leonida region
+    -- Coordinates, interior ID & Leonida region
     local ok_pos, x, y, z = ViseHelpers.entity_coords(ped, true)
     if ok_pos then
         live.x, live.y, live.z = x, y, z
         live.region, live.landmark = resolve_region(x, y, z)
     end
+    local ok_int, int_id = pcall(vise.native.call, "INTERIOR::GET_INTERIOR_FROM_ENTITY", "h->i32", ped)
+    live.interior_id = if ok_int and type(int_id) == "number" and int_id > 0 then int_id else 0
 
     -- Vehicle, water & air activity detection (binary-verified single-handle 1.0.2.1 natives)
     local veh = ViseHelpers.current_vehicle(ped)
@@ -1570,6 +1930,39 @@ local function sample_state()
         end
     end
 
+    -- Optional Cash / Money balance (wallet + BuckMe bank in whole dollars; only queried when enabled)
+    if cfg.show_money and not live.paused and not live.loading and not live.initial_loading then
+        local wallet: number? = nil
+        local bank: number? = nil
+        local inv_id = ViseHelpers.get_inventory_id_from_ped(ped)
+        if inv_id ~= nil then
+            local ok_w, w_val = ViseHelpers.get_currency_balance(inv_id, ViseHelpers.CURRENCY_HASHES.PATHSET_PLAYER_CURRENCY)
+            if ok_w and type(w_val) == "number" and w_val >= 0 then
+                wallet = math.floor(w_val)
+            end
+        end
+        if wallet == nil then
+            local ok_aw, aw_val = pcall(vise.native.call, "VISE::_ADD_CASH", "u32,i64->i64", ViseHelpers.CURRENCY_HASHES.PATHSET_PLAYER_CURRENCY, 0)
+            if ok_aw and type(aw_val) == "number" and aw_val >= 0 then
+                wallet = math.floor(aw_val)
+            end
+        end
+        local ok_bb, bb_val = pcall(vise.native.call, "VISE::_GET_BANK_BALANCE", "u32->i64", 0)
+        if ok_bb and type(bb_val) == "number" and bb_val >= 0 then
+            bank = math.floor(bb_val)
+        elseif inv_id ~= nil then
+            local ok_b, b_val = ViseHelpers.get_currency_balance(inv_id, ViseHelpers.CURRENCY_HASHES.PATHSET_PLAYER_CURRENCY_BANK)
+            if ok_b and type(b_val) == "number" and b_val >= 0 then
+                bank = math.floor(b_val)
+            end
+        end
+        if wallet ~= nil or bank ~= nil then
+            live.money = (wallet or 0) + (bank or 0)
+        end
+    elseif not cfg.show_money then
+        live.money = -1
+    end
+
     -- Live weather hash (only query when enabled; off by default)
     if cfg.show_weather then
         local ok_wh, w_hash = pcall(vise.native.call, "MISC::GET_PREV_WEATHER_TYPE_HASH_NAME", "->u32")
@@ -1578,8 +1971,18 @@ local function sample_state()
         live.weather_hash = 0
     end
 
-    -- Live mission flag from VISE GameUI bridge
-    if vise.gameui and vise.gameui.mission_flag then
+    -- Live mission status: prefer VISE 0.6.0+ verified story-flow check (`vise.story.is_mission_active()`),
+    -- falling back cleanly to `vise.gameui.mission_flag()` on older VISE builds or before Story Flow binds.
+    local mission_resolved = false
+    local story_api = (vise :: any).story
+    if type(story_api) == "table" and type(story_api.is_mission_active) == "function" then
+        local ok_sm, sm_active = pcall(story_api.is_mission_active)
+        if ok_sm and type(sm_active) == "boolean" then
+            live.in_mission = sm_active
+            mission_resolved = true
+        end
+    end
+    if not mission_resolved and vise.gameui and vise.gameui.mission_flag then
         local ok_m, mflag = pcall(vise.gameui.mission_flag)
         if ok_m and type(mflag) == "boolean" then
             live.in_mission = mflag
@@ -1587,8 +1990,40 @@ local function sample_state()
     end
 
     -- In-game phone open, active phone call, and character switching
+    -- Guard against VISE's UiCallScreen hook staying stale when a call is cancelled before connecting
+    -- (Issue #2): cross-check the game's live ped mobile phone state/task, which resets to -1/false
+    -- immediately when the phone is put away.
     live.phone_open = false
     live.on_call = false
+    local ped_phone_active = false
+    local ped_phone_checked = false
+    do
+        local ok_ps, p_state = pcall(vise.native.call, "MOBILE::_GET_MOBILE_PHONE_STATE_FOR_PED", "h->i32", ped)
+        if ok_ps and type(p_state) == "number" then
+            ped_phone_checked = true
+            if p_state >= 0 then
+                ped_phone_active = true
+            end
+        end
+        if not ped_phone_active then
+            local ok_pa, p_act = pcall(vise.native.call, "MOBILE::_IS_PED_MOBILE_PHONE_ACTIVE", "h->b", ped)
+            if ok_pa and type(p_act) == "boolean" then
+                ped_phone_checked = true
+                if p_act == true then
+                    ped_phone_active = true
+                end
+            end
+        end
+        if not ped_phone_active then
+            local ok_pt, p_task = pcall(vise.native.call, "PED::IS_PED_RUNNING_MOBILE_PHONE_TASK", "h,b->b", ped, false)
+            if ok_pt and type(p_task) == "boolean" then
+                ped_phone_checked = true
+                if p_task == true then
+                    ped_phone_active = true
+                end
+            end
+        end
+    end
     if vise.gameui and vise.gameui.phone then
         if type(vise.gameui.phone.is_open) == "function" then
             local ok_ph, ph_open = pcall(vise.gameui.phone.is_open)
@@ -1598,12 +2033,51 @@ local function sample_state()
         end
         if type(vise.gameui.phone.call_state) == "function" then
             local ok_cs, cs = pcall(vise.gameui.phone.call_state)
-            if ok_cs and type(cs) == "table" and (cs :: any).is_on_call == true then
+            local raw_on_call = ok_cs and type(cs) == "table" and (cs :: any).is_on_call == true and (cs :: any).screen_registered ~= false
+            if not raw_on_call then
+                call_state_stale = false
+            elseif ped_phone_checked and not ped_phone_active and not live.phone_open then
+                -- Phone was closed while VISE's cached call_state stayed true (cancelled pre-connect call).
+                call_state_stale = true
+            elseif call_state_stale then
+                -- If VISE's call_state stayed stuck true across a later real call, re-enable once the ped is actively conversing on the phone.
+                if ped_phone_active then
+                    local ok_cv, in_cv = pcall(vise.native.call, "AUDIO::_IS_PED_IN_ANY_CONVERSATION", "h,b->b", ped, false)
+                    if ok_cv and in_cv == true then
+                        call_state_stale = false
+                        live.on_call = true
+                    end
+                end
+            else
                 live.on_call = true
             end
         end
     end
-    live.switching_char = ViseHelpers.is_player_switch_in_progress()
+    -- Real character-switch detection: RAGE also sets IS_PLAYER_SWITCH_IN_PROGRESS during short camera/repair/garage
+    -- transitions (e.g. Pay 'n' Spray car repair). Filter by switch type (1=long, 2=multi, 4=inter-char, 5=handoff,
+    -- or 3=short only when Jason & Lucia are together) and ignore active animscene cutscenes.
+    local sw_active = ViseHelpers.is_player_switch_in_progress()
+    if sw_active then
+        local ok_cs, in_cs = pcall(vise.native.call, "ANIMSCENE::_IS_CUTSCENE_PLAYING", "->b")
+        if ok_cs and in_cs == true then
+            live.switching_char = false
+        else
+            local ok_st, sw_type = pcall(vise.native.call, "STREAMING::GET_PLAYER_SWITCH_TYPE", "->i32")
+            if ok_st and type(sw_type) == "number" then
+                if sw_type == 1 or sw_type == 2 or sw_type == 4 or sw_type == 5 then
+                    live.switching_char = true
+                elseif sw_type == 3 and live.together then
+                    live.switching_char = true
+                else
+                    live.switching_char = false
+                end
+            else
+                live.switching_char = true
+            end
+        end
+    else
+        live.switching_char = false
+    end
 
     -- Wasted / Busted detection (binary-verified 1.0.2.1 natives)
     local ok_ed, ent_dead = pcall(vise.native.call, "ENTITY::IS_ENTITY_DEAD", "h->b", ped)
@@ -1616,10 +2090,12 @@ local function sample_state()
         live.busted = ok_ar and is_arr == true
     end
 
-    -- Minigame, JoySystem, sports & interactive scenario detection (read-only; never mutates global script iterators)
-    -- Skipped when paused/loading/wasted/busted or when Show Activity is off
-    live.minigame = ""
-    if cfg.show_activity and not live.paused and not live.loading and not live.initial_loading and not live.wasted and not live.busted then
+    -- Minigame, JoySystem, sports, workouts, grooming & shop interaction detection (read-only; never mutates global script iterators)
+    -- Preserves grace timers across brief pauses so pausing/alt-tabbing never cancels a workout or basketball safe window.
+    if live.paused then
+        live.minigame = ""
+    elseif cfg.show_activity and not live.loading and not live.initial_loading and not live.wasted and not live.busted then
+        live.minigame = ""
         -- Detect playable JoySystem/arcade minigames via swapped player ped model
         if veh == nil then
             local ok_pm, ped_model = pcall(vise.native.call, "ENTITY::GET_ENTITY_MODEL", "h->u64", ped)
@@ -1644,33 +2120,66 @@ local function sample_state()
                 end
             end
         end
+        local function check_prop_entity(ent: any)
+            if live.minigame ~= "" or ent == nil or not ViseHelpers.entity_exists(ent) then
+                return
+            end
+            local ok_m, m_hash = pcall(vise.native.call, "ENTITY::GET_ENTITY_MODEL", "h->u64", ent)
+            if ok_m and type(m_hash) == "string" then
+                local up = string.upper(m_hash)
+                local sp_lbl = CARRIED_SPORT_MODEL_BY_HASH[up]
+                if sp_lbl ~= nil then
+                    live.minigame = sp_lbl
+                elseif WORKOUT_PROP_MODEL_BY_HASH[up] then
+                    live.minigame = "Working Out"
+                end
+            end
+        end
         if live.minigame == "" and veh == nil then
             local ok_we, we_ent = pcall(vise.native.call, "WEAPON::GET_CURRENT_PED_WEAPON_ENTITY_INDEX", "h,i32->h", ped, 0)
-            if ok_we and we_ent ~= nil and ViseHelpers.entity_exists(we_ent) then
-                local ok_wm, we_hash = pcall(vise.native.call, "ENTITY::GET_ENTITY_MODEL", "h->u64", we_ent)
-                if ok_wm and type(we_hash) == "string" then
-                    local wm_lbl = CARRIED_SPORT_MODEL_BY_HASH[string.upper(we_hash)]
-                    if wm_lbl ~= nil then
-                        live.minigame = wm_lbl
-                    end
-                end
+            if ok_we then
+                check_prop_entity(we_ent)
             end
         end
         if live.minigame == "" and veh == nil then
             local ok_ce, carried = pcall(vise.native.call, "PED::_GET_FIRST_ENTITY_PED_IS_CARRYING", "h->h", ped)
-            if ok_ce and carried ~= nil and ViseHelpers.entity_exists(carried) then
-                local ok_cm, cm_hash = pcall(vise.native.call, "ENTITY::GET_ENTITY_MODEL", "h->u64", carried)
-                if ok_cm and type(cm_hash) == "string" then
-                    local cm_lbl = CARRIED_SPORT_MODEL_BY_HASH[string.upper(cm_hash)]
-                    if cm_lbl ~= nil then
-                        live.minigame = cm_lbl
-                    end
+            if ok_ce then
+                check_prop_entity(carried)
+            end
+        end
+        if live.minigame == "" and veh == nil then
+            local ok_lh, lh_ent = pcall(vise.native.call, "ENTITY::_GET_ENTITY_ATTACHED_TO_PED_LEFT_HAND", "h->h", ped)
+            if ok_lh then
+                check_prop_entity(lh_ent)
+            end
+        end
+        if live.minigame == "" and veh == nil then
+            local ok_rh, rh_ent = pcall(vise.native.call, "ENTITY::_GET_ENTITY_ATTACHED_TO_PED_RIGHT_HAND", "h->h", ped)
+            if ok_rh then
+                check_prop_entity(rh_ent)
+            end
+        end
+        if live.minigame == "" and veh == nil then
+            local ok_at, is_att = pcall(vise.native.call, "ENTITY::IS_ENTITY_ATTACHED", "h->b", ped)
+            if ok_at and is_att == true then
+                local ok_ae, att_ent = pcall(vise.native.call, "ENTITY::GET_ENTITY_ATTACHED_TO", "h->h", ped)
+                if ok_ae then
+                    check_prop_entity(att_ent)
                 end
             end
         end
         if live.minigame == "" and veh == nil then
-            local ok_sc, using_sc = pcall(vise.native.call, "PED::IS_PED_USING_ANY_SCENARIO", "h->b", ped)
-            if ok_sc and using_sc == true then
+            local ok_sc, using_sc = pcall(vise.native.call, "PED::IS_PED_USING_ANY_SCENARIO", "h,b->b", ped, false)
+            local in_sc = ok_sc and using_sc == true
+            if not in_sc then
+                local ok_as, act_sc = pcall(vise.native.call, "TASK::IS_PED_ACTIVE_IN_SCENARIO", "h,b->b", ped, false)
+                in_sc = ok_as and act_sc == true
+            end
+            if not in_sc then
+                local ok_ts, has_sc = pcall(vise.native.call, "TASK::PED_HAS_USE_SCENARIO_TASK", "h->b", ped)
+                in_sc = ok_ts and has_sc == true
+            end
+            if in_sc then
                 local ok_st, sc_hash = pcall(vise.native.call, "TASK::_GET_SCENARIO_TYPE_OF_POINT_PED_IS_USING", "h->u32", ped)
                 if ok_st and type(sc_hash) == "number" then
                     local sc_lbl = SCENARIO_ACTIVITY_BY_HASH[sc_hash]
@@ -1680,19 +2189,66 @@ local function sample_state()
                 end
             end
         end
+        if live.minigame == "" and veh == nil and live.activity == "On Foot" then
+            -- Playable gym, home workout & punching bag animations (~0ms when away thanks to HAS_ANIM_DICT_LOADED)
+            if is_playing_anim_group(ped, GYM_WORKOUT_ANIMS) or is_playing_anim_group(ped, PUNCHING_BAG_ANIMS) then
+                live.minigame = "Working Out"
+            end
+        end
+        local matched_interaction: string? = nil
+        if live.minigame == "" and veh == nil and live.activity == "On Foot" and shootout_timer_s <= 0.0 and not live.in_melee then
+            matched_interaction = find_playing_interaction(ped)
+            if matched_interaction ~= nil then
+                live.minigame = matched_interaction
+            end
+        end
         if live.minigame == "Playing Basketball" then
             basketball_timer_s = 15.0
+            workout_timer_s = 0.0
+            interaction_timer_s = 0.0
+        elseif live.minigame == "Working Out" then
+            workout_timer_s = 20.0
+            basketball_timer_s = 0.0
+            interaction_timer_s = 0.0
+        elseif matched_interaction ~= nil then
+            last_interaction_label = matched_interaction
+            interaction_timer_s = 4.0
+            last_interaction_x = live.x
+            last_interaction_y = live.y
+            basketball_timer_s = 0.0
+            workout_timer_s = 0.0
         elseif live.minigame ~= "" or veh ~= nil or live.phone_open or live.on_call or shootout_timer_s > 0.0 then
             basketball_timer_s = 0.0
+            workout_timer_s = 0.0
+            interaction_timer_s = 0.0
+            last_interaction_label = ""
         elseif basketball_timer_s > 0.0 then
             live.minigame = "Playing Basketball"
+        elseif workout_timer_s > 0.0 then
+            live.minigame = "Working Out"
+        elseif interaction_timer_s > 0.0 and last_interaction_label ~= "" then
+            local dx_i = live.x - last_interaction_x
+            local dy_i = live.y - last_interaction_y
+            if (dx_i * dx_i + dy_i * dy_i) <= 36.0 then
+                live.minigame = last_interaction_label
+            else
+                interaction_timer_s = 0.0
+                last_interaction_label = ""
+            end
         end
     else
+        live.minigame = ""
         basketball_timer_s = 0.0
+        workout_timer_s = 0.0
+        interaction_timer_s = 0.0
+        last_interaction_label = ""
     end
 
     -- Combat / Shootout / Melee detection (lightweight 0.25s shooting timer + 2s melee check)
-    if live.paused or live.loading or live.initial_loading or live.wasted or live.busted or live.minigame ~= "" then
+    if live.paused then
+        live.in_shootout = false
+        live.in_melee = false
+    elseif live.loading or live.initial_loading or live.wasted or live.busted or live.minigame ~= "" then
         shootout_timer_s = 0.0
         live.in_shootout = false
         live.in_melee = false
@@ -1706,23 +2262,24 @@ local function sample_state()
         end
     end
 
-    -- Radio station & currently playing track detection (only query when radio display or listening mode is enabled)
+    -- Radio station & currently playing track detection (query when radio display, listening mode, cover art, or song button is enabled)
     live.radio_station = ""
     live.radio_hash = 0
     live.radio_track_hash = 0
     live.radio_song_text_hash = 0
     live.radio_track_time = 0.0
     live.radio_track_duration = 0.0
-    if not cfg.show_radio and not cfg.radio_listening_mode then
+    if not cfg.show_radio and not cfg.radio_listening_mode and not cfg.show_song_cover_art and not cfg.show_song_button then
         return
     end
     local active_station_hash = 0
+    local radio_ent: any = veh
     if veh ~= nil then
         -- Check whether the vehicle's radio is actually ON (or personal headphones on a radio-less bike/boat).
         -- When the player switches the car radio OFF, GET_PLAYER_RADIO_STATION_INDEX / HASH can still retain
         -- the last tuned station, so gate on _GET_ENTITY_RADIO_IS_ON / _GET_LOCAL_PLAYER_RADIO_IS_ON first.
         local ok_vr, has_veh_radio = pcall(vise.native.call, "AUDIO::DOES_PLAYER_VEH_HAVE_RADIO", "->b")
-        local ok_eon, ent_radio_on = pcall(vise.native.call, "AUDIO::_GET_ENTITY_RADIO_IS_ON", "h->b", veh)
+        local ok_eon, ent_radio_on = pcall(vise.native.call, "AUDIO::_GET_ENTITY_RADIO_IS_ON", "h,b->b", veh, false)
         local ok_lon, loc_radio_on = pcall(vise.native.call, "AUDIO::_GET_LOCAL_PLAYER_RADIO_IS_ON", "->b")
         local veh_radio_active = false
         if ok_vr and has_veh_radio == false then
@@ -1751,8 +2308,8 @@ local function sample_state()
             end
         end
     else
-        -- On foot: only activate for personal radio (headphones) turned on by the player,
-        -- never ambient/world radios (which do not set local player radio index 0..23).
+        -- On foot: activate for personal radio (headphones) OR a picked-up / carried portable radio turned on by the player,
+        -- never ambient/world radios sitting nearby.
         local ok_ron, radio_on = pcall(vise.native.call, "AUDIO::_GET_LOCAL_PLAYER_RADIO_IS_ON", "->b")
         local ok_ri, r_idx = pcall(vise.native.call, "AUDIO::GET_PLAYER_RADIO_STATION_INDEX", "->i32")
         local valid_personal_idx = ok_ri and type(r_idx) == "number" and r_idx >= 0 and r_idx <= 24
@@ -1769,6 +2326,53 @@ local function sample_state()
                     if ok_rh and type(r_hash) == "number" then
                         active_station_hash = r_hash
                     end
+                end
+            end
+        end
+        if live.radio_station == "" then
+            local function check_held_radio(ent: any)
+                if live.radio_station ~= "" or ent == nil or not ViseHelpers.entity_exists(ent) then
+                    return
+                end
+                local ok_on, is_on = pcall(vise.native.call, "AUDIO::_GET_ENTITY_RADIO_IS_ON", "h,b->b", ent, false)
+                if not ok_on or is_on ~= true then
+                    return
+                end
+                local ok_st, st_hash = pcall(vise.native.call, "AUDIO::_GET_ENTITY_RADIO_STATION", "h->u32", ent)
+                local r_hash = if ok_st and type(st_hash) == "number" then st_hash else 0
+                if r_hash == 0 or RADIO_STATION_BY_HASH[r_hash] == nil then
+                    local ok_tu, tu_hash = pcall(vise.native.call, "AUDIO::_GET_ENTITY_TUNED_RADIO_STATION", "h->u32", ent)
+                    if ok_tu and type(tu_hash) == "number" and tu_hash ~= 0 then
+                        r_hash = tu_hash
+                    end
+                end
+                local st_name = if r_hash ~= 0 then RADIO_STATION_BY_HASH[r_hash] else nil
+                if st_name ~= nil then
+                    live.radio_station = st_name
+                    active_station_hash = r_hash
+                    radio_ent = ent
+                end
+            end
+            local ok_ce, carried = pcall(vise.native.call, "PED::_GET_FIRST_ENTITY_PED_IS_CARRYING", "h->h", ped)
+            if ok_ce then
+                check_held_radio(carried)
+            end
+            if live.radio_station == "" then
+                local ok_lh, lh_ent = pcall(vise.native.call, "ENTITY::_GET_ENTITY_ATTACHED_TO_PED_LEFT_HAND", "h->h", ped)
+                if ok_lh then
+                    check_held_radio(lh_ent)
+                end
+            end
+            if live.radio_station == "" then
+                local ok_rh, rh_ent = pcall(vise.native.call, "ENTITY::_GET_ENTITY_ATTACHED_TO_PED_RIGHT_HAND", "h->h", ped)
+                if ok_rh then
+                    check_held_radio(rh_ent)
+                end
+            end
+            if live.radio_station == "" then
+                local ok_we, we_ent = pcall(vise.native.call, "WEAPON::GET_CURRENT_PED_WEAPON_ENTITY_INDEX", "h,i32->h", ped, 0)
+                if ok_we then
+                    check_held_radio(we_ent)
                 end
             end
         end
@@ -1791,8 +2395,8 @@ local function sample_state()
                 live.radio_track_duration = tr_dur
             end
         end
-        if veh ~= nil then
-            local ok_st, st_hash = pcall(vise.native.call, "AUDIO::_FIND_ENTITY_RADIO_SONG_TEXT", "h->u32", veh)
+        if radio_ent ~= nil then
+            local ok_st, st_hash = pcall(vise.native.call, "AUDIO::_FIND_ENTITY_RADIO_SONG_TEXT", "h->u32", radio_ent)
             if ok_st and type(st_hash) == "number" and st_hash ~= 0 then
                 live.radio_song_text_hash = st_hash
             end
@@ -1805,11 +2409,20 @@ vise.on_tick(function(dt: number)
     uptime_s += safe_dt
     poll_accum_s += safe_dt
     heartbeat_accum_s += safe_dt
-    if shootout_timer_s > 0.0 then
-        shootout_timer_s = math.max(0.0, shootout_timer_s - safe_dt)
-    end
-    if basketball_timer_s > 0.0 then
-        basketball_timer_s = math.max(0.0, basketball_timer_s - safe_dt)
+    -- Freeze activity grace timers while paused so pausing/alt-tabbing never expires a safe window
+    if not live.paused then
+        if shootout_timer_s > 0.0 then
+            shootout_timer_s = math.max(0.0, shootout_timer_s - safe_dt)
+        end
+        if basketball_timer_s > 0.0 then
+            basketball_timer_s = math.max(0.0, basketball_timer_s - safe_dt)
+        end
+        if workout_timer_s > 0.0 then
+            workout_timer_s = math.max(0.0, workout_timer_s - safe_dt)
+        end
+        if interaction_timer_s > 0.0 then
+            interaction_timer_s = math.max(0.0, interaction_timer_s - safe_dt)
+        end
     end
     if reset_confirm_s > 0.0 then
         reset_confirm_s = math.max(0.0, reset_confirm_s - safe_dt)
@@ -1818,27 +2431,40 @@ vise.on_tick(function(dt: number)
         end
     end
 
-    -- Ultra-light shooting check (4 Hz, only while active & unpaused) so brief bursts aren't missed.
+    -- Ultra-light 4 Hz check (only while active & unpaused) so brief bursts and punching-bag jabs aren't missed.
     -- Excludes sports equipment (e.g. shooting a basketball uses WEAPON_SPORTS_BASKETBALL!) and unarmed.
     shoot_check_accum_s += safe_dt
     if shoot_check_accum_s >= 0.25 then
         shoot_check_accum_s = 0.0
-        if cfg.enabled and cfg.show_activity and live.online and not live.paused and not live.loading and not live.wasted and not live.busted and live.minigame == "" and cached_ped ~= nil and vise.native.available() then
-            local ok_sh, shooting = pcall(vise.native.call, "PED::IS_PED_SHOOTING", "h->b", cached_ped)
-            if ok_sh and shooting == true then
-                local ok_wp, wp_hash = pcall(vise.native.call, "WEAPON::GET_SELECTED_PED_WEAPON", "h->u32", cached_ped)
-                local sport_lbl = if ok_wp and type(wp_hash) == "number" then SPORTS_WEAPON_BY_HASH[wp_hash] else nil
-                if sport_lbl == "Playing Basketball" then
-                    basketball_timer_s = 15.0
-                    live.minigame = "Playing Basketball"
-                elseif sport_lbl == nil and ok_wp and type(wp_hash) == "number" and wp_hash ~= 0 and wp_hash ~= 0xA2719263 then
-                    shootout_timer_s = 12.0
+        if cfg.enabled and cfg.show_activity and live.online and not live.paused and not live.loading and not live.wasted and not live.busted and cached_ped ~= nil and vise.native.available() then
+            if not live.in_vehicle and (live.minigame == "" or live.minigame == "Working Out") then
+                if is_playing_anim_group(cached_ped, PUNCHING_BAG_ANIMS) then
+                    workout_timer_s = 20.0
+                    basketball_timer_s = 0.0
+                    interaction_timer_s = 0.0
+                    live.minigame = "Working Out"
+                    live.in_melee = false
+                end
+            end
+            if live.minigame == "" then
+                local ok_sh, shooting = pcall(vise.native.call, "PED::IS_PED_SHOOTING", "h->b", cached_ped)
+                if ok_sh and shooting == true then
+                    local ok_wp, wp_hash = pcall(vise.native.call, "WEAPON::GET_SELECTED_PED_WEAPON", "h->u32", cached_ped)
+                    local sport_lbl = if ok_wp and type(wp_hash) == "number" then SPORTS_WEAPON_BY_HASH[wp_hash] else nil
+                    if sport_lbl == "Playing Basketball" then
+                        basketball_timer_s = 15.0
+                        live.minigame = "Playing Basketball"
+                    elseif sport_lbl == nil and ok_wp and type(wp_hash) == "number" and wp_hash ~= 0 and wp_hash ~= 0xA2719263 then
+                        shootout_timer_s = 12.0
+                    end
                 end
             end
         end
     end
 
-    bridge:poll()
+    if not live.initial_loading and not live.loading then
+        bridge:poll()
+    end
 
     if pending_save_cfg then
         pending_save_cfg = false
@@ -1852,7 +2478,7 @@ vise.on_tick(function(dt: number)
         sample_state()
 
         local sig = string.format(
-            "%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%u|%s|%s|%u|%u|%s|%s|%d|%d|%d|%d|%d|%d",
+            "%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%u|%s|%s|%u|%u|%s|%s|%d|%d|%d|%d|%d|%d|%d|%d",
             tostring(live.online),
             live.protagonist,
             tostring(live.together),
@@ -1870,14 +2496,16 @@ vise.on_tick(function(dt: number)
             live.minigame,
             if cfg.show_weather then live.weather_hash else 0,
             if cfg.show_vehicle then live.vehicle_model else "",
-            if cfg.show_radio or cfg.radio_listening_mode then live.radio_station else "",
-            if cfg.radio_listening_mode then live.radio_track_hash else 0,
-            if cfg.radio_listening_mode then live.radio_song_text_hash else 0,
+            if cfg.show_radio or cfg.radio_listening_mode or cfg.show_song_cover_art or cfg.show_song_button then live.radio_station else "",
+            if cfg.radio_listening_mode or cfg.show_song_cover_art or cfg.show_song_button then live.radio_track_hash else 0,
+            if cfg.radio_listening_mode or cfg.show_song_cover_art or cfg.show_song_button then live.radio_song_text_hash else 0,
             live.activity,
             live.region,
+            live.interior_id,
             math.floor(live.x / 20.0),
             math.floor(live.y / 20.0),
             live.wanted_level,
+            if cfg.show_money then live.money else -1,
             if cfg.show_clock then live.clock_h * 60 + live.clock_m else 0,
             if cfg.show_speed then live.speed_mph else 0,
             if cfg.enabled then 1 else 0
@@ -1968,6 +2596,7 @@ if vise.ui and vise.ui.on_menu then
                         end
                     end
                 end
+                ui_toggle("Official Discord GTA VI Entry (Recent Activity)", "use_official_app_id")
                 ui_toggle("Use Runner Logo as Big Icon (If Available)", "show_runner_logo")
                 ui_toggle("Profile Button 1 (Mod Link)", "show_button_1")
                 ui_toggle("Profile Button 2 (Runner / VISE Link)", "show_button_2")
@@ -1983,12 +2612,32 @@ if vise.ui and vise.ui.on_menu then
                 if cfg.radio_listening_mode then
                     ui_toggle("Use Radio Station Logo as Big Icon", "radio_station_icon")
                 end
+                ui_toggle("Song Cover Art as Big Icon (Radio)", "show_song_cover_art")
+                ui_toggle("Song Link Button (When Playing)", "show_song_button")
+                if cfg.show_song_button then
+                    vise.ui.text("Song Link Platform: " .. (SONG_SERVICE_LABELS[cfg.song_button_service] or "Spotify"))
+                    for s_idx = 1, #SONG_SERVICE_LABELS do
+                        if s_idx > 1 and s_idx ~= 4 then
+                            vise.ui.same_line()
+                        end
+                        local sname = SONG_SERVICE_LABELS[s_idx]
+                        local slabel = if cfg.song_button_service == s_idx then ("[" .. sname .. "]") else sname
+                        if vise.ui.button(slabel) then
+                            if cfg.song_button_service ~= s_idx then
+                                cfg.song_button_service = s_idx
+                                on_manual_cfg_change()
+                                sync_menu_bridge()
+                            end
+                        end
+                    end
+                end
                 ui_toggle("Elapsed Session Timer", "show_elapsed")
                 ui_toggle("In-Game Clock", "show_clock")
                 if cfg.show_clock then
                     ui_toggle("Use 12-Hour Clock (unchecked = 24h)", "use_12h_clock")
                 end
                 ui_toggle("Live Leonida Weather", "show_weather")
+                ui_toggle("Cash / Money Balance", "show_money")
                 ui_toggle("Vehicle Speed", "show_speed")
                 if cfg.show_speed then
                     ui_toggle("Use MPH (unchecked = KM/H)", "use_mph")

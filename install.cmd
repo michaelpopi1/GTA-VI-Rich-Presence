@@ -1,5 +1,6 @@
 @echo off
 setlocal enabledelayedexpansion
+cd /d "%~dp0"
 
 echo.
 echo === GTA VI Discord Rich Presence Installer (Windows) ===
@@ -8,28 +9,38 @@ echo.
 set "SRC_DIR=%~dp0"
 if "%SRC_DIR:~-1%"=="\" set "SRC_DIR=%SRC_DIR:~0,-1%"
 set "INSTALL_DIR=%LOCALAPPDATA%\GTA6-Discord-RPC"
-set "STARTUP_VBS=%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup\GTA6-Discord-RPC.vbs"
+set "STARTUP_DIR=%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup"
+set "STARTUP_LNK=%STARTUP_DIR%\GTA6-Discord-RPC.lnk"
+set "LEGACY_VBS=%STARTUP_DIR%\GTA6-Discord-RPC.vbs"
 
 set "USE_EXE=0"
-if exist "%SRC_DIR%\gta6_rpc.exe" set "USE_EXE=1"
-
-if "%USE_EXE%"=="0" (
-    where pythonw >nul 2>&1
-    if errorlevel 1 (
-        where python >nul 2>&1
-        if errorlevel 1 (
-            echo [error] Neither gta6_rpc.exe nor Python 3 was found.
-            echo Download the Windows release zip ^(with gta6_rpc.exe^) or install Python 3 from python.org.
-            pause
-            exit /b 1
-        )
+set "PY_CMD="
+if exist "%SRC_DIR%\gta6_rpc.exe" (
+    set "USE_EXE=1"
+    set "BRIDGE_SRC="%SRC_DIR%\gta6_rpc.exe""
+    set "BRIDGE_DST="%INSTALL_DIR%\gta6_rpc.exe""
+) else (
+    python --version >nul 2>&1
+    if not errorlevel 1 (
+        set "PY_CMD=python"
+    ) else (
+        py -3 --version >nul 2>&1
+        if not errorlevel 1 set "PY_CMD=py -3"
     )
+    if not defined PY_CMD (
+        echo [error] Neither gta6_rpc.exe nor Python 3 was found.
+        echo Download the Windows release zip ^(with gta6_rpc.exe^) or install Python 3 from python.org.
+        pause
+        exit /b 1
+    )
+    set BRIDGE_SRC=!PY_CMD! "%SRC_DIR%\gta6_rpc.py"
+    set BRIDGE_DST=!PY_CMD! "%INSTALL_DIR%\gta6_rpc.py"
 )
 
 set "SCRIPTS_DIR="
 set "DETECTED="
 if exist "%INSTALL_DIR%\config.json" (
-    for /f "usebackq delims=" %%D in (`powershell -NoProfile -ExecutionPolicy Bypass -Command "$p = Join-Path $env:INSTALL_DIR 'config.json'; try { $j = Get-Content -Raw -Encoding UTF8 $p | ConvertFrom-Json; $vj = $j.paths.vise_json; if ($vj -and $vj -ne 'auto') { $sd = Split-Path (Split-Path $vj -Parent) -Parent; if ($sd -and (Test-Path $sd)) { Write-Output $sd } } } catch {}"`) do set "DETECTED=%%D"
+    for /f "usebackq delims=" %%D in (`call %BRIDGE_SRC% --get-vise-dir 2^>nul`) do set "DETECTED=%%D"
 )
 if not defined DETECTED if exist "%SRC_DIR%\..\bin\scripts" (
     for %%I in ("%SRC_DIR%\..\bin\scripts") do set "DETECTED=%%~fI"
@@ -38,21 +49,23 @@ if defined DETECTED (
     echo Detected VISE scripts folder:
     echo   !DETECTED!
     set /p "ANS=Use this folder? [Y/n] (or drag-and-drop another folder, or type 'none' for no-VISE mode): "
-    if /i "!ANS!"=="" set "SCRIPTS_DIR=!DETECTED!"
-    if /i "!ANS!"=="y" set "SCRIPTS_DIR=!DETECTED!"
-    if /i "!ANS!"=="yes" set "SCRIPTS_DIR=!DETECTED!"
-    if /i "!ANS!"=="none" set "SCRIPTS_DIR="
-    set "ASK_CUSTOM=0"
-    if /i "!ANS!"=="n" set "ASK_CUSTOM=1"
-    if /i "!ANS!"=="no" set "ASK_CUSTOM=1"
-    if "!ASK_CUSTOM!"=="1" (
+    if /i "!ANS!"=="" (
+        set "SCRIPTS_DIR=!DETECTED!"
+    ) else if /i "!ANS!"=="y" (
+        set "SCRIPTS_DIR=!DETECTED!"
+    ) else if /i "!ANS!"=="yes" (
+        set "SCRIPTS_DIR=!DETECTED!"
+    ) else if /i "!ANS!"=="none" (
+        set "SCRIPTS_DIR="
+    ) else if /i "!ANS!"=="n" (
         set /p "SCRIPTS_DIR=Drag-and-drop your VISE scripts folder (or press Enter for no-VISE mode): "
-    )
-    if not defined SCRIPTS_DIR if /i not "!ANS!"=="none" if "!ASK_CUSTOM!"=="0" (
+    ) else if /i "!ANS!"=="no" (
+        set /p "SCRIPTS_DIR=Drag-and-drop your VISE scripts folder (or press Enter for no-VISE mode): "
+    ) else (
         set "SCRIPTS_DIR=!ANS!"
     )
 ) else (
-    echo Drag-and-drop your VISE scripts folder ^(e.g. Larp\bin\scripts^) and press Enter,
+    echo Drag-and-drop your VISE scripts folder ^(e.g. Larp\bin\scripts or Clancy\bin\scripts^) and press Enter,
     echo or just press Enter to install in no-VISE fallback mode ^(saves + play.log^):
     set /p "SCRIPTS_DIR=VISE scripts folder: "
 )
@@ -62,6 +75,20 @@ if defined SCRIPTS_DIR (
     if "!SCRIPTS_DIR:~-1!"=="\" set "SCRIPTS_DIR=!SCRIPTS_DIR:~0,-1!"
     if exist "!SCRIPTS_DIR!\bin\scripts" (
         set "SCRIPTS_DIR=!SCRIPTS_DIR!\bin\scripts"
+    ) else if exist "!SCRIPTS_DIR!\bin\native\scripts" (
+        set "SCRIPTS_DIR=!SCRIPTS_DIR!\bin\native\scripts"
+    ) else if exist "!SCRIPTS_DIR!\bin\clancy.exe" (
+        set "SCRIPTS_DIR=!SCRIPTS_DIR!\bin\scripts"
+    ) else if exist "!SCRIPTS_DIR!\bin\larp.exe" (
+        set "SCRIPTS_DIR=!SCRIPTS_DIR!\bin\scripts"
+    ) else if exist "!SCRIPTS_DIR!\bin\larp-znver5.exe" (
+        set "SCRIPTS_DIR=!SCRIPTS_DIR!\bin\scripts"
+    ) else if exist "!SCRIPTS_DIR!\bin\vise_core.dll" (
+        set "SCRIPTS_DIR=!SCRIPTS_DIR!\bin\scripts"
+    ) else if exist "!SCRIPTS_DIR!\bin\native\kelvaroq-engine.exe" (
+        set "SCRIPTS_DIR=!SCRIPTS_DIR!\bin\native\scripts"
+    ) else if exist "!SCRIPTS_DIR!\bin\native\vise_core.dll" (
+        set "SCRIPTS_DIR=!SCRIPTS_DIR!\bin\native\scripts"
     ) else if exist "!SCRIPTS_DIR!\scripts" (
         if /i not "!SCRIPTS_DIR:~-8!"=="\scripts" set "SCRIPTS_DIR=!SCRIPTS_DIR!\scripts"
     )
@@ -69,18 +96,28 @@ if defined SCRIPTS_DIR (
 
 echo.
 echo Stopping any running GTA VI Discord RPC instance...
-taskkill /f /im gta6_rpc.exe >nul 2>&1
-powershell -NoProfile -ExecutionPolicy Bypass -Command ^
-  "Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object { ($_.Name -eq 'pythonw.exe' -or $_.Name -eq 'python.exe') -and $_.CommandLine -like '*gta6_rpc.py*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }" >nul 2>&1
-timeout /t 1 /nobreak >nul
+!BRIDGE_SRC! --stop >nul 2>&1
+if errorlevel 1 (
+    echo [note] An older GTA VI Discord RPC ^(v1.1.0 or earlier^) may still be running in the background.
+)
 
 if not exist "%INSTALL_DIR%" mkdir "%INSTALL_DIR%"
 if "%USE_EXE%"=="1" (
     copy /y "%SRC_DIR%\gta6_rpc.exe" "%INSTALL_DIR%\gta6_rpc.exe" >nul
     if errorlevel 1 (
-        echo [error] Failed to copy gta6_rpc.exe ^(is another copy still running or locked by antivirus?^).
+        echo [error] Failed to copy gta6_rpc.exe.
+        echo         If you are upgrading from v1.1.0 or earlier, end the old gta6_rpc.exe in Task Manager once and re-run install.cmd.
         pause
         exit /b 1
+    )
+    if exist "%SRC_DIR%\_internal" (
+        if exist "%INSTALL_DIR%\_internal" rmdir /s /q "%INSTALL_DIR%\_internal" >nul 2>&1
+        xcopy /e /i /q /y "%SRC_DIR%\_internal" "%INSTALL_DIR%\_internal" >nul
+        if errorlevel 1 (
+            echo [error] Failed to copy _internal runtime files ^(is another gta6_rpc.exe still running?^).
+            pause
+            exit /b 1
+        )
     )
 ) else (
     copy /y "%SRC_DIR%\gta6_rpc.py" "%INSTALL_DIR%\gta6_rpc.py" >nul
@@ -107,42 +144,31 @@ if defined SCRIPTS_DIR (
         copy /y "%SRC_DIR%\scripts\discord_rpc.luau" "!SCRIPTS_DIR!\discord_rpc.luau" >nul
         echo [ok] Installed VISE script -^> !SCRIPTS_DIR!\discord_rpc.luau
     )
+    if not exist "!SCRIPTS_DIR!\..\vise_core.dll" (
+        echo [note] vise_core.dll was not found in !SCRIPTS_DIR!\..
+        echo        Make sure VISE is extracted into the SAME folder as your runner exe ^(e.g. Clancy\bin\ next to clancy.exe, or Larp\bin\^),
+        echo        NOT next to Clancy Launcher.exe or inside mods\. ^(For Kelvaroq, install VISE via Kelvaroq's Mods tab.^)
+    )
     set "VISE_JSON=!SCRIPTS_DIR!\.data\discord_rpc.json"
 )
 
-powershell -NoProfile -ExecutionPolicy Bypass -Command ^
-  "$p = Join-Path $env:INSTALL_DIR 'config.json'; $j = Get-Content -Raw -Encoding UTF8 $p | ConvertFrom-Json; if (-not $j.paths) { $j | Add-Member -NotePropertyName paths -NotePropertyValue ([pscustomobject]@{}) }; $j.paths | Add-Member -Force -NotePropertyName vise_json -NotePropertyValue $env:VISE_JSON; $json = ($j | ConvertTo-Json -Depth 6) + [Environment]::NewLine; [IO.File]::WriteAllText($p, $json, (New-Object Text.UTF8Encoding $false))"
+!BRIDGE_DST! --set-vise-json "!VISE_JSON!"
 if errorlevel 1 (
     echo [warn] Could not update vise_json in %INSTALL_DIR%\config.json automatically.
 )
 
-if "%USE_EXE%"=="1" (
-    > "%STARTUP_VBS%" (
-        echo Set WshShell = CreateObject^("WScript.Shell"^)
-        echo WshShell.Run """%INSTALL_DIR%\gta6_rpc.exe""", 0, False
-    )
-) else (
-    > "%STARTUP_VBS%" (
-        echo Set WshShell = CreateObject^("WScript.Shell"^)
-        echo WshShell.Run "pythonw ""%INSTALL_DIR%\gta6_rpc.py""", 0, False
-    )
-)
+if exist "%LEGACY_VBS%" del /f /q "%LEGACY_VBS%" >nul 2>&1
 
+!BRIDGE_DST! --install-startup
 echo [ok] Installed bridge -^> %INSTALL_DIR%
-echo [ok] Added silent Windows Startup launcher -^> %STARTUP_VBS%
+echo [ok] Added silent Windows Startup launcher -^> %STARTUP_LNK%
 
-wscript.exe "%STARTUP_VBS%"
+!BRIDGE_DST! --start
 echo [ok] Started GTA VI Discord RPC in the background!
 echo.
 echo Done! Useful commands:
-if "%USE_EXE%"=="1" (
-    echo   Configure : "%INSTALL_DIR%\gta6_rpc.exe" --config
-    echo   Update    : "%INSTALL_DIR%\gta6_rpc.exe" --update
-    echo   Diagnose  : "%INSTALL_DIR%\gta6_rpc.exe" --status
-) else (
-    echo   Configure : python "%INSTALL_DIR%\gta6_rpc.py" --config
-    echo   Update    : python "%INSTALL_DIR%\gta6_rpc.py" --update
-    echo   Diagnose  : python "%INSTALL_DIR%\gta6_rpc.py" --status
-)
+echo   Configure : !BRIDGE_DST! --config
+echo   Update    : !BRIDGE_DST! --update
+echo   Diagnose  : !BRIDGE_DST! --status
 echo.
 pause

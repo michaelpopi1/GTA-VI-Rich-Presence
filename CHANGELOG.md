@@ -3,6 +3,58 @@
 All notable changes to **GTA VI Rich Presence** are documented here.
 GitHub Releases automatically publish the matching version section below as the release description.
 
+## v1.1.1
+
+### Added
+- **Song Cover Art Toggle (`show_song_cover_art`, default off):**
+  - Looks up and displays the playing radio song's 600×600 album cover art as your big Discord icon (non-blocking background lookup via iTunes Search API + Deezer fallback, cached locally in `.song_covers.json`, falling back seamlessly to the radio station logo when offline or unmatched).
+- **Song Link Button (`show_song_button`, default off):**
+  - Separate toggle that shows a clickable search link button on your profile while a radio song is playing (works with or without Radio Listening Mode).
+  - Switchable platform selector (`song_button_service`): **Spotify**, **YouTube Music**, **Apple Music**, **YouTube**, and **SoundCloud**.
+- **Official Discord GTA VI Game Entry Toggle (`use_official_app_id`, default off):**
+  - Hot-switches Discord IPC live to Discord's official verified **Grand Theft Auto VI** entry (`1445160676522856458`) so sessions appear in Discord's **Recent Activity** and official game library while keeping all live text, activities, vehicles, timers, radio listening mode, buttons, and external Song Cover Art (custom uploaded app icons/portraits are skipped automatically when enabled).
+- **Optional Cash / Money Display (`show_money`, default off):**
+  - Displays your live total cash balance (wallet + BuckMe bank, e.g. `$12,450`) on Line 2 using read-only `ViseHelpers.get_currency_balance` & `VISE::_GET_BANK_BALANCE` (zero overhead when off).
+- **New Activities, Grooming, Shops & Garages:**
+  - Added live detection for **Getting a Tattoo**, **Getting a Haircut**, **Getting Nails Done**, **Shopping for Clothes**, **Changing Clothes**, **Buying Guns**, **In the Gun Locker**, **At the Stash**, **In a Garage**, **Customizing a Vehicle** (Pay 'n' Spray / mod shops when stopped in a vehicle), **Refueling**, and **Punching Bags** (counts as **Working Out**).
+- **4 Newly Supported Runners + PengVIn Logo:**
+  - **[PengVIn](https://radicle.network/nodes/iris.radicle.network/rad:z2K8fticzSEZb5PF9YDFk2GHY3V3b)** (native Linux): detects `pengvin title` (ignoring the GUI launcher & `pengvin-kernel`), reads native PengVIn `SARC` saves + VISE mod paths, and includes a fixed 1024×1024 `runner_pengvin` logo & runner link.
+  - **[larp-more-better](https://git.gtahub.st/larp-more-better/larp-more-better)**: explicit `larp-znver5.exe` support + runner branding/link.
+  - **[Kelvaroq](https://github.com/fablinoo/kelvaroq)**: `kelvaroq-engine.exe` detection, `%LOCALAPPDATA%\Kelvaroq\mods\` auto-discovery, and runner link.
+  - **[Clancy](https://github.com/ka1qux/clancy-larp)**: `clancy.exe` detection, `CLANCY_HOME` paths, `bin\scripts\` auto-routing in installers (with warning if `vise_core.dll` is missing), and runner link.
+  - Added wildcard runner matching + **VISE-active fallback detection** so future/custom runner `.exe` names still show up automatically whenever VISE telemetry is fresh.
+- **Release Security, Checksums & Build Attestations:**
+  - Every release now publishes **`SHA256SUMS.txt`** and a cryptographic **GitHub Build Provenance Attestation** (`actions/attest-build-provenance`), plus a new **Security & Antivirus FAQ** and **Help Improve Locations & RPC Data** guide in `README.md`.
+
+### Fixed
+- **Windows Defender & Behavioral AV False Positives (#3, #4, #5 — thanks to @mkssette & @quincyqqe):**
+  - Switched Windows release builds from PyInstaller `--onefile` (2-process self-extracting stub) to **`--onedir`** (single clean `gta6_rpc.exe` process).
+  - Replaced Startup `.vbs` / `wscript.exe`, `powershell -ExecutionPolicy Bypass`, and `taskkill` in `install.cmd` / `uninstall.cmd` with native Windows `.lnk` creation (`IShellLinkW`), `FreeConsole()` silent detach, cooperative `.stop` shutdown, and Store-stub-safe Python detection — with zero Administrator/UAC elevation required.
+- **Stuck `"On a Phone Call"` After Cancelling a Call (#2 — thanks to @ArZeroNero):**
+  - Added stale-call recovery via `MOBILE::_GET_MOBILE_PHONE_STATE_FOR_PED`, `MOBILE::_IS_PED_MOBILE_PHONE_ACTIVE`, and `AUDIO::_IS_PED_IN_ANY_CONVERSATION` so hanging up or cancelling a call clears immediately.
+- **Pause Menu Reverting to `"Exploring Leonida"` & Dropping Character Icon:**
+  - Preserved the active session's last live VISE snapshot as `paused=True` when VISE `v0.6.2+` suspends script ticks inside the Pause Menu instead of dropping back to No-VISE fallback.
+- **Working Out & Safe Window:**
+  - Fixed squats, deadlifts, bench press, kettlebell swings, and home workouts via complete binary-verified animation tables, bumped the workout safe window to **20 seconds**, and froze all grace timers while paused/alt-tabbed.
+- **Picked-Up Portable Radios:**
+  - Fixed `AUDIO::_GET_ENTITY_RADIO_IS_ON` (`h,b->b`) and added on-foot scanning for carried/hand-attached entities so picked-up boomboxes/radios trigger live song info.
+- **Car Repair Showing `"Switching Characters"`:**
+  - Filtered `STREAMING::IS_PLAYER_SWITCH_IN_PROGRESS` by `STREAMING::GET_PLAYER_SWITCH_TYPE` + `ANIMSCENE::_IS_CUTSCENE_PLAYING`, and suppressed character-switch overrides while inside a vehicle at mod shops, garages, or car washes.
+- **Vehicle Grammar (`an '90 Elegy` → `a '90 Elegy`):**
+  - Replaced first-letter vowel matching with `_indefinite_article()`, handling apostrophe model years (`a '90 Elegy`, `an '80 Impaler`, `an '07 Buffalo`), numbers (`an 8F Drafter`, `a 300-H`), and acronyms (`an FCR 1000`, `a FAN-E`) across all 323 vehicles.
+- **Removed Unreliable Shop Robbery Detection:** cleanly removed open-world robbery detection to prevent false positives and cut unnecessary polling overhead.
+
+### Improved & Performance
+- **Updated Recommended VISE to `v0.9.1+`** (open-world/indoor FPS stall elimination, dedicated Kelvaroq bundle, VODKA `mods/*.asi` auto-migration, and Kerosene `v0.13.5-alpha` / `v0.14.0-alpha` compatibility).
+- **Reduced Polling Overhead:** bounded Kelvaroq/PengVIn mod folder lookups (no recursive `**` tree walks every 2.5s) and skipped on-foot interaction animation checks while swimming, diving, skydiving, or in combat.
+
+### Credits
+- **@mkssette** (PR #4) — Windows `--onedir`, native `.lnk` Startup shortcut, `FreeConsole()`, and cooperative `.stop` AV false-positive fixes.
+- **@ArZeroNero** (Issue #2) — reporting & diagnosing the cancelled phone call bug and OptiScaler insights.
+- **@quincyqqe** (Issue #3) — detailed Windows Defender quarantine report.
+
+---
+
 ## v1.1.0
 
 ### Added

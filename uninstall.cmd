@@ -1,29 +1,57 @@
 @echo off
-setlocal
+setlocal enabledelayedexpansion
+cd /d "%~dp0"
 
 echo Uninstalling GTA VI Discord Rich Presence...
 
-taskkill /f /im gta6_rpc.exe >nul 2>&1
-powershell -NoProfile -ExecutionPolicy Bypass -Command ^
-  "Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object { ($_.Name -eq 'pythonw.exe' -or $_.Name -eq 'python.exe') -and $_.CommandLine -like '*gta6_rpc.py*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }" >nul 2>&1
-timeout /t 1 /nobreak >nul
-
-set "STARTUP_VBS=%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup\GTA6-Discord-RPC.vbs"
+set "STARTUP_DIR=%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup"
+set "STARTUP_LNK=%STARTUP_DIR%\GTA6-Discord-RPC.lnk"
+set "LEGACY_VBS=%STARTUP_DIR%\GTA6-Discord-RPC.vbs"
 set "INSTALL_DIR=%LOCALAPPDATA%\GTA6-Discord-RPC"
 
-if exist "%STARTUP_VBS%" (
-    del /f /q "%STARTUP_VBS%"
-    echo [ok] Removed Startup launcher
+set "BRIDGE_DST="
+if exist "%INSTALL_DIR%\gta6_rpc.exe" (
+    set "BRIDGE_DST="%INSTALL_DIR%\gta6_rpc.exe""
+) else if exist "%INSTALL_DIR%\gta6_rpc.py" (
+    python --version >nul 2>&1
+    if not errorlevel 1 (
+        set BRIDGE_DST=python "%INSTALL_DIR%\gta6_rpc.py"
+    ) else (
+        py -3 --version >nul 2>&1
+        if not errorlevel 1 set BRIDGE_DST=py -3 "%INSTALL_DIR%\gta6_rpc.py"
+    )
 )
 
-if exist "%INSTALL_DIR%\config.json" (
-    powershell -NoProfile -ExecutionPolicy Bypass -Command ^
-      "$p = Join-Path $env:INSTALL_DIR 'config.json'; $j = Get-Content -Raw -Encoding UTF8 $p | ConvertFrom-Json; $vj = $j.paths.vise_json; if ($vj -and $vj -ne 'auto') { $luau = Join-Path (Split-Path (Split-Path $vj -Parent) -Parent) 'discord_rpc.luau'; if (Test-Path $luau) { Remove-Item -Force $luau; Write-Host \"[ok] Removed $luau\" } }"
+set "VISE_DIR="
+if defined BRIDGE_DST (
+    for /f "usebackq delims=" %%D in (`call %BRIDGE_DST% --get-vise-dir 2^>nul`) do set "VISE_DIR=%%D"
+    !BRIDGE_DST! --stop >nul 2>&1
+    if errorlevel 1 (
+        echo [note] If an older v1.1.0 gta6_rpc.exe is still running, close it in Task Manager if folder removal fails.
+    )
+)
+
+if exist "%STARTUP_LNK%" (
+    del /f /q "%STARTUP_LNK%"
+    echo [ok] Removed Startup shortcut
+)
+if exist "%LEGACY_VBS%" (
+    del /f /q "%LEGACY_VBS%"
+    echo [ok] Removed legacy Startup launcher
+)
+
+if defined VISE_DIR if exist "!VISE_DIR!\discord_rpc.luau" (
+    del /f /q "!VISE_DIR!\discord_rpc.luau"
+    echo [ok] Removed !VISE_DIR!\discord_rpc.luau
 )
 
 if exist "%INSTALL_DIR%" (
     rmdir /s /q "%INSTALL_DIR%"
-    echo [ok] Removed %INSTALL_DIR%
+    if exist "%INSTALL_DIR%" (
+        echo [warn] Could not remove %INSTALL_DIR% completely ^(close any older gta6_rpc.exe in Task Manager and delete it^).
+    ) else (
+        echo [ok] Removed %INSTALL_DIR%
+    )
 )
 
 echo Uninstall complete.

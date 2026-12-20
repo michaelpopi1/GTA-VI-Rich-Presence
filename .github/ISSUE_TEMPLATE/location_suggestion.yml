@@ -1,5 +1,5 @@
-name: Add / Fix a Location or Area
-description: Request a missing Leonida region, ocean area, shipwreck, landmark, or cleaner place name
+name: Add / Fix a Location, Shop, or Area
+description: Request a missing Leonida region, shop, garage, ocean area, landmark, or cleaner place name
 title: "[Location]: "
 labels: ["location"]
 body:
@@ -9,14 +9,14 @@ body:
         ### How to get an area or landmark added
         **Please keep all submissions 100% spoiler-free!** No story/mission spoilers in titles or descriptions.
 
-        Stand (or swim/boat) at the location in-game and grab your exact `(x, y, z)` coordinates using **either** method:
-        1. **VISE Overlay:** Look at the bottom of the **Discord Rich Presence** overlay window (`Coords: (x, y, z)`).
+        Stand (or drive/swim/boat) at the location in-game and grab your exact `(x, y, z)` coordinates using **either** method:
+        1. **VISE Overlay:** Press **`Insert`** in-game and look at the bottom of the **Discord Rich Presence** window (`Coords: (x, y, z)`).
         2. **Diagnostic Command (works even without the overlay):** While at the spot in-game, run:
            - **Windows:** `"%LOCALAPPDATA%\GTA6-Discord-RPC\gta6_rpc.exe" --status`
            - **Linux / SteamOS:** `python3 ~/.local/share/gta6-discord-rpc/gta6_rpc.py --status`
            and copy the `x`, `y`, `z` numbers from the `live state:` line.
 
-        *(For large regions/oceans like **Leonida Straits**, feel free to share 2–4 points around the edges or describe roughly how wide the area is!)*
+        *(For large regions/oceans like **Leonida Straits**, feel free to share 2–4 points around the edges or describe roughly how wide the area is! If you're submitting a shop, garage, tattoo parlor, barber, or gas station, standing right inside the entrance or counter gives the best coordinates.)*
 
   - type: dropdown
     id: kind
@@ -24,9 +24,10 @@ body:
       label: Location type
       options:
         - Broad Region / District / Ocean Area (e.g. Leonida Straits, Ambrosia)
-        - Precise Location / Safehouse / Shop / Landmark
+        - Shop / Garage / Gas Station / Barber / Tattoo Parlor
+        - Precise Location / Safehouse / Landmark
         - Underwater / Shipwreck / Dive Site
-        - Rename or Fix an Existing Place Name
+        - Rename or Fix an Existing Place Name / Wording
     validations:
       required: true
 

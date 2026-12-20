@@ -81,11 +81,16 @@ PY
   fi
   for p in \
     "$SRC_DIR/../bin/scripts" \
+    "${XDG_DATA_HOME:-$HOME/.local/share}/PengVIn/mods"/*/scripts \
+    "${XDG_DATA_HOME:-$HOME/.local/share}/PengVIn/scripts" \
     "$HOME/Games"/*/Larp/bin/scripts \
     "$HOME/Games"/*/*/Larp/bin/scripts \
+    "$HOME/Games"/*/Clancy/bin/scripts \
+    "$HOME/Games"/*/clancy/bin/scripts \
+    "$HOME/Games"/*/Kelvaroq/bin/native/scripts \
     "$HOME/Games"/*/VIctory/bin/scripts \
     "$HOME/Games"/*/bin/scripts; do
-    if [[ -d "$p" && ( -f "$p/../vise_core.dll" || -f "$p/../libvise_core.so" || -d "$p/lib" ) ]]; then
+    if [[ -d "$p" && ( -f "$p/../vise_core.dll" || -f "$p/../libvise_core.so" || -f "$p/../libvise.so" || -d "$p/lib" ) ]]; then
       CANDIDATES+=("$(cd "$p" && pwd -P)")
     fi
   done
@@ -164,6 +169,12 @@ if [[ "$NO_VISE" -eq 0 && -n "$SCRIPTS_DIR" ]]; then
   SCRIPTS_DIR="${SCRIPTS_DIR%/}"
   if [[ -d "$SCRIPTS_DIR/bin/scripts" ]]; then
     SCRIPTS_DIR="$SCRIPTS_DIR/bin/scripts"
+  elif [[ -d "$SCRIPTS_DIR/bin/native/scripts" ]]; then
+    SCRIPTS_DIR="$SCRIPTS_DIR/bin/native/scripts"
+  elif [[ -f "$SCRIPTS_DIR/bin/clancy.exe" || -f "$SCRIPTS_DIR/bin/larp.exe" || -f "$SCRIPTS_DIR/bin/larp-znver5.exe" || -f "$SCRIPTS_DIR/bin/vise_core.dll" ]]; then
+    SCRIPTS_DIR="$SCRIPTS_DIR/bin/scripts"
+  elif [[ -f "$SCRIPTS_DIR/bin/native/kelvaroq-engine.exe" || -f "$SCRIPTS_DIR/bin/native/vise_core.dll" ]]; then
+    SCRIPTS_DIR="$SCRIPTS_DIR/bin/native/scripts"
   elif [[ -d "$SCRIPTS_DIR/scripts" && "${SCRIPTS_DIR##*/}" != "scripts" ]]; then
     SCRIPTS_DIR="$SCRIPTS_DIR/scripts"
   fi
@@ -174,6 +185,10 @@ if [[ "$NO_VISE" -eq 0 && -n "$SCRIPTS_DIR" ]]; then
   if [[ -n "$LUAU_SRC" ]]; then
     cp "$LUAU_SRC" "$SCRIPTS_ABS/discord_rpc.luau"
     printf '[ok] Installed VISE script -> %s/discord_rpc.luau\n' "$SCRIPTS_ABS"
+  fi
+  if [[ ! -f "$SCRIPTS_ABS/../vise_core.dll" && ! -f "$SCRIPTS_ABS/../libvise_core.so" ]]; then
+    printf '[note] vise_core.dll / libvise_core.so was not found in %s/..\n' "$SCRIPTS_ABS"
+    printf '       Make sure VISE is extracted next to your runner exe (e.g. Clancy/bin/ or Larp/bin/), not next to the launcher.\n'
   fi
   VISE_JSON_PATH="$SCRIPTS_ABS/.data/discord_rpc.json"
 fi

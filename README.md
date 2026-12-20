@@ -44,6 +44,8 @@ It's been really fun working on this, and I hope you guys like it! You can leave
   <a href="#quick-install">Quick Install</a> •
   <a href="#how-to-update">How to Update</a> •
   <a href="#configuration">Configuration</a> •
+  <a href="#help-improve-locations--rpc-data">Contribute</a> •
+  <a href="#security--antivirus-faq">Security</a> •
   <a href="#troubleshooting">Troubleshooting</a>
 </p>
 
@@ -66,11 +68,11 @@ It's been really fun working on this, and I hope you guys like it! You can leave
 
 ## Features
 
-- **Discord "Listening to..." Radio Mode & 25 Station Logos** — switches your status to **Listening to Grand Theft Auto VI** with the live song title, artist, station name, progress bar, and transparent radio station logo while tuned in (car radio or personal headphones; stops cleanly when radio is off).
-- **160 Official Map Regions, Dynamic Postcards & 2,051 Precise Places** — exact point-in-polygon detection across Leonida (`Key Lento`, `Bayside`, `Ocean Beach`, `Downtown Vice City`, `Leonida Straits`, `Port Gellhorn`, `Ambrosia`, `Mount Kalaga`, etc.), 6 **Dynamic Region Postcards**, and spoiler-free safehouses, shops, gyms, bars & landmarks.
-- **323 Exact Vehicle Names** — shows what you're driving, riding, boating, or flying (e.g. *Driving a Banshee*, *Boating in an Airboat 09*, *Flying a Maverick*) with optional live **MPH / KM/H** speed.
-- **JoySystem Games (with Cover Art!), Minigames & Live Activities** — detects **JoySystem** games (*Tenebrae Lux*, *Street Trash III*, *Time Jackers: Rewind* with cover art), **Basketball**, **Working Out**, **Fishing**, **Golf**, **Tennis**, **Watching TV**, **Phone Calls**, **Shootouts**, **Melee Fights**, **Wasted / Busted**, **Diving / Skydiving**, and optional **Live Leonida Weather** (167 weather types).
-- **Dynamic Character, Duo & Runner Branding** — detects **Jason**, **Lucia**, and **Jason & Lucia together** (portrait badge + optional text), plus **auto-detected runner branding** (LarpCity logo & dynamic runner links for LarpCity, VODKA, vodka-rdna, and Project ReVIve).
+- **Discord "Listening to..." Radio Mode, 25 Station Logos, Optional Song Cover Art &amp; Song Link** — switches your status to **Listening to Grand Theft Auto VI** with the live song title, artist, station name, progress bar, and transparent radio station logo while tuned in (car radio, picked-up portable radios, or personal headphones), plus optional **Song Cover Art** (cached album art with station logo fallback) and a **Song Link button** (default off; supports Spotify, YouTube Music, Apple Music, YouTube, and SoundCloud).
+- **160 Official Map Regions, Dynamic Postcards &amp; 2,051 Precise Places** — exact point-in-polygon detection across Leonida (`Key Lento`, `Bayside`, `Ocean Beach`, `Downtown Vice City`, `Leonida Straits`, `Port Gellhorn`, `Ambrosia`, `Mount Kalaga`, etc.), 6 **Dynamic Region Postcards**, and spoiler-free safehouses, shops, gyms, bars &amp; landmarks.
+- **323 Exact Vehicle Names** — shows what you're driving, riding, boating, or flying (e.g. *Driving a '90 Elegy*, *Driving a Banshee*, *Boating in an Airboat 09*, *Flying a Maverick*) with optional live **MPH / KM/H** speed.
+- **JoySystem Games (with Cover Art!), Shops, Minigames &amp; Live Activities** — detects **JoySystem** games (*Tenebrae Lux*, *Street Trash III*, *Time Jackers: Rewind* with cover art), **Basketball**, **Working Out** (including punching bags), **Getting a Tattoo / Haircut / Nails**, **Shopping for Clothes**, **Buying Guns / Gun Locker**, **Garages &amp; Mod Shops (Pay 'n' Spray)**, **Refueling**, **Fishing**, **Golf**, **Tennis**, **Watching TV**, **Phone Calls**, **Shootouts**, **Melee Fights**, **Wasted / Busted**, **Diving / Skydiving**, and optional **Live Leonida Weather** (167 weather types).
+- **Dynamic Character, Duo &amp; Runner Branding** — detects **Jason**, **Lucia**, and **Jason &amp; Lucia together** (portrait badge + optional text), plus **auto-detected runner branding** (logos &amp; dynamic runner links for LarpCity, larp-more-better, VODKA, vodka-rdna, Project ReVIve, PengVIn, Kelvaroq, and Clancy).
 - **Organized In-Game Config Menu & 4 Presets** — configure everything live in **VISE** (`F4` → **Extensions → Discord Rich Presence**, or the `Insert` overlay) with **Default / Minimal / Max / Streamer** presets, 5 switchable icon styles, 11 **Demo / Screenshot Presets**, and accident-proof factory reset.
 - **Crash-Proof Session Timer & Zero Game File Edits** — automatically reconnects and recovers your session timer if Discord/Equibop restarts; pure Python 3 stdlib on Linux, standalone `gta6_rpc.exe` on Windows, strictly read-only.
 
@@ -82,7 +84,7 @@ It's been really fun working on this, and I hope you guys like it! You can leave
 | :--- | :--- |
 | **Operating Systems** | Windows 10/11, Linux (Desktop), SteamOS / Steam Deck |
 | **Discord Clients** | Official Discord, Equibop (native & Flatpak), Vesktop (native & Flatpak) |
-| **Game Runners** | LarpCity, VODKA, vodka-rdna, Project ReVIve (VIctory), CNF-Larp, native Linux `xmem` / Vesper |
+| **Game Runners** | LarpCity, larp-more-better, VODKA, vodka-rdna, Project ReVIve (VIctory), [PengVIn](https://radicle.network/nodes/iris.radicle.network/rad:z2K8fticzSEZb5PF9YDFk2GHY3V3b), [Kelvaroq](https://github.com/fablinoo/kelvaroq), [Clancy](https://github.com/ka1qux/clancy-larp), CNF-Larp, native Linux `xmem` / Vesper *(+ automatic VISE fallback for other runners)* |
 | **Script Loader** | **[VISE](https://github.com/letilav0/VISE)** (full live features) **or no VISE** (automatic fallback mode) |
 
 ## Prerequisites
@@ -91,12 +93,14 @@ It's been really fun working on this, and I hope you guys like it! You can leave
 > **Install [VISE (VI Script Extender)](https://github.com/letilav0/VISE) first!**
 > This mod uses a VISE Luau script (`discord_rpc.luau`) to read live in-game data (your exact location, Jason/Lucia/duo state, wanted stars, pause/loading screens) and to show the in-game config menu.
 >
-> - **Windows:** install VISE into your runner folder (e.g. `Larp\bin\`) so you have a `scripts\` folder.
+> - **Windows (LarpCity / larp-more-better / Clancy / VODKA / ReVIve):** install VISE next to the actual runner engine `.exe` (e.g. `Larp\bin\` next to `larp.exe` / `larp-znver5.exe`, or `Clancy\bin\` next to `clancy.exe` — **not** next to `Clancy Launcher.exe`) so you have a `bin\scripts\` folder.
+> - **Windows ([Kelvaroq](https://github.com/fablinoo/kelvaroq)):** use VISE's dedicated **Kelvaroq** bundle (`VISE-Kelvaroq-*-windows-x64.zip`) via Kelvaroq's **Mods** tab / `%LOCALAPPDATA%\Kelvaroq\mods\` and place `discord_rpc.luau` in its active VISE `scripts\` folder.
 > - **Linux / Proton (LarpCity):** place the Windows VISE bundle next to `larp.exe` (`Larp/bin/`) and add `WINEDLLOVERRIDES="xinput1_4=n,b"` to `~/.config/larp/linux.env` (or Steam Launch Options).
-> - **Native Linux runners (`xmem` / Vesper):** use VISE's native Linux bundle.
+> - **Native Linux runners ([PengVIn](https://radicle.network/nodes/iris.radicle.network/rad:z2K8fticzSEZb5PF9YDFk2GHY3V3b) / `xmem` / Vesper):** use VISE's native Linux bundle (on PengVIn, enable VISE under the Launcher's **Mods** tab and place `discord_rpc.luau` in its VISE `scripts/` folder).
+> - **Recommended version:** **[VISE v0.9.1+](https://github.com/letilav0/VISE/releases/latest)** *(eliminates open-world &amp; indoor FPS stalls, adds VODKA `mods/*.asi` auto-migration, ships a dedicated Kelvaroq VISE bundle, fixes OptiScaler/ReShade overlays, and includes ViceHook `0.20.0` + Kerosene `v0.14.0-alpha` compatibility; older VISE releases still work automatically via fallback)*.
 
 You will also need:
-- **A supported GTA VI (`1.0.2.1`) runner:** LarpCity, VODKA, vodka-rdna, Project ReVIve (VIctory), CNF-Larp, or native Linux `xmem` / Vesper.
+- **A supported GTA VI (`1.0.2.1`) runner:** LarpCity, larp-more-better, VODKA, vodka-rdna, Project ReVIve (VIctory), [PengVIn](https://radicle.network/nodes/iris.radicle.network/rad:z2K8fticzSEZb5PF9YDFk2GHY3V3b), [Kelvaroq](https://github.com/fablinoo/kelvaroq), [Clancy](https://github.com/ka1qux/clancy-larp), CNF-Larp, or native Linux `xmem` / Vesper.
 - **Discord, Equibop, or Vesktop** *(on Equibop/Vesktop, enable **arRPC / Rich Presence** in settings)*.
 - **Python 3** on Linux/SteamOS *(preinstalled on almost all distros; Windows releases bundle a standalone `gta6_rpc.exe` so Windows users do **not** need Python)*.
 
@@ -191,6 +195,7 @@ Everything can be toggled live in **three** ways:
 | `show_vehicle` | `true` | Exact vehicle name (`Driving a Banshee`, `Boating in an Airboat 09`) |
 | `show_menu_state` | `true` | `In Menu`, `Loading Screen`, `Main Menu / Loading` |
 | `icon_option` | `1` | Large icon: `1` Full Logo, `2` VI Logo, `3` Cover Art, `4` Mono VI, `5` Dynamic Postcards |
+| `use_official_app_id` | `false` | Use Discord's official verified **Grand Theft Auto VI** game entry (shows in Recent Activity &amp; Library; hides custom icons/portraits while keeping all live text, buttons &amp; Song Cover Art) |
 | `show_runner_logo` | `false` | Use detected runner's logo as the main Discord image (if available) |
 | `show_button_1` | `true` | Toggle clickable Profile Button 1 (Mod Link) |
 | `show_button_2` | `false` | Toggle clickable Profile Button 2 (`button_2_use_runner`: `true` = Runner, `false` = VISE) |
@@ -198,14 +203,67 @@ Everything can be toggled live in **three** ways:
 | `show_radio` | `true` | Active Leonida radio station name when playing |
 | `radio_listening_mode` | `true` | Switch to Discord `Listening to...` mode with song, artist &amp; progress bar |
 | `radio_station_icon` | `true` | Show the active radio station logo (25 stations) as the big icon while listening |
+| `show_song_cover_art` | `false` | Look up &amp; show the playing radio song's album cover art as the big icon (cached locally; falls back to station logo) |
+| `show_song_button` | `false` | Show a clickable link to the current song on your profile while music is playing |
+| `song_button_service` | `1` | Music service for the Song Link button: `1` Spotify, `2` YouTube Music, `3` Apple Music, `4` YouTube, `5` SoundCloud |
 | `show_elapsed` | `true` | Live play session elapsed timer |
 | `show_clock` | `false` | Current in-game Leonida clock (`use_12h_clock`: `true` = 12h, `false` = 24h) |
 | `show_weather` | `false` | Live Leonida weather (`Clear`, `Sunny`, `Rain`, `Thunderstorm`, etc.) |
+| `show_money` | `false` | Current cash balance (wallet + bank, e.g. `$12,450`) |
 | `show_speed` | `false` | Live vehicle speed (`use_mph`: `true` = MPH, `false` = KM/H) |
 
 *Note: Discord only allows other users viewing your profile to click your own RPC buttons.*
 
 </details>
+
+---
+
+## Help Improve Locations & RPC Data
+
+Spotted a missing shop, garage, ocean region, landmark, vehicle name, activity, or awkward phrasing? Anyone can help improve Leonida coverage — **no coding required**:
+
+### Option 1 — Submit a Quick Issue (30 seconds)
+1. Go to the spot in-game and grab your exact `(x, y, z)` coordinates using **either** method:
+   - **In-game VISE overlay:** Press **`Insert`** and read the `Coords: (x, y, z)` line at the bottom of the **Discord Rich Presence** window.
+   - **Diagnostic command (works without the overlay):**
+     ```bash
+     # Windows
+     "%LOCALAPPDATA%\GTA6-Discord-RPC\gta6_rpc.exe" --status
+     # Linux / SteamOS
+     python3 ~/.local/share/gta6-discord-rpc/gta6_rpc.py --status
+     ```
+     Copy the `x`, `y`, `z` numbers printed on the `live state:` line.
+2. Submit them using one of the pre-filled templates:
+   - **[Add / Fix a Location, Shop, Garage, or Area](https://github.com/michaelpopi1/GTA-VI-Rich-Presence/issues/new?template=location_suggestion.yml)** — missing landmarks, interiors, neighborhoods, ocean areas, or wording tweaks
+   - **[Request Runner or Mod Compatibility](https://github.com/michaelpopi1/GTA-VI-Rich-Presence/issues/new?template=compatibility_request.yml)** — new GTA VI runners, runner logos/links, or mod conflicts
+   - **[Feature / Activity / Radio Track Request](https://github.com/michaelpopi1/GTA-VI-Rich-Presence/issues/new?template=feature_request.yml)** — new activities, toggles, or missing/wrong song metadata
+
+### Option 2 — Open a Pull Request
+The RPC's static data lives in plain JSON files in the repo root, so direct PRs are very welcome:
+- **`places.json`** — precise landmarks, shops, garages, tattoo parlors, barbers, gyms, bars, and safehouses (`name`, `x`, `y`, `z`, `r`, `prep`)
+- **`map_regions.json`** — broad Leonida district, neighborhood, and waterway polygons
+- **`vehicles.json`** — exact vehicle display names keyed by model hash
+- **`radio_tracks.json`** — radio track title, artist, and duration catalog
+
+> [!NOTE]
+> Please keep all location names, activity labels, and PRs **100% spoiler-free** (no mission names or story spoilers).
+
+---
+
+## Security & Antivirus FAQ
+
+This mod is **100% free, open-source (GPL-3.0), zero-dependency, strictly read-only on game files, and never asks for Administrator privileges**.
+
+- **Why did Windows Defender / an antivirus flag `gta6_rpc.exe`?**
+  - Unsigned Python executables packaged with PyInstaller frequently trigger generic machine-learning heuristics (such as Windows Defender's `Trojan:Win32/Bearfoos.B!ml`).
+- **Starting in `v1.1.1`:** Windows releases are built with PyInstaller `--onedir` (single `gta6_rpc.exe` process — no more 2-process self-extracting `--onefile` stub), and `install.cmd` no longer uses `.vbs` / `wscript.exe`, `powershell -ExecutionPolicy Bypass`, or `taskkill` — removing the common false-positive triggers.
+- **How can I verify a release wasn't tampered with?**
+  - Every release archive is compiled **publicly in GitHub Actions** directly from the open-source `gta6_rpc.py` in this repository (never built on a personal machine).
+  - Every release includes **`SHA256SUMS.txt`** and a cryptographic **GitHub Build Provenance Attestation** (verifiable with `gh attestation verify gta6-discord-rpc-windows-x64.zip --repo michaelpopi1/GTA-VI-Rich-Presence`).
+- **Prefer not to run any `.exe` at all? Run directly from plain-text source:**
+  1. Download the **Source code (zip)** from the [Releases](https://github.com/michaelpopi1/GTA-VI-Rich-Presence/releases/latest) page (or clone this repo).
+  2. Read `gta6_rpc.py` and `scripts/discord_rpc.luau` yourself — both are plain-text, zero third-party packages, stdlib only.
+  3. Run `install.cmd` (with Python 3 installed from [python.org](https://www.python.org/)) or run `python gta6_rpc.py --verbose` directly!
 
 ---
 
@@ -215,7 +273,14 @@ Everything can be toggled live in **three** ways:
 <summary><b>Common fixes &amp; diagnostic commands</b></summary>
 
 - **Nothing appears on Equibop / Vesktop:** Open Equibop/Vesktop Settings → enable **arRPC / Rich Presence**, then restart the client. Native Linux packages are more reliable than Flatpak for local IPC sockets.
-- **Run a full diagnostic check (paths, VISE JSON, saves & IPC):**
+- **PengVIn runner (native Linux):** [PengVIn](https://radicle.network/nodes/iris.radicle.network/rad:z2K8fticzSEZb5PF9YDFk2GHY3V3b) is detected automatically when the game runs (`pengvin title`, not while only the Launcher is open), along with saves under `~/.local/share/PengVIn/saves/` and VISE mods under `~/.local/share/PengVIn/mods/`. To avoid duplicate Discord statuses, turn off PengVIn's built-in **Show in Discord** option in the PengVIn Launcher's **Discord** tab.
+- **Using Kerosene (`v0.13.5-alpha` / `v0.14.0-alpha`) alongside this mod:** Yes — install **[VISE v0.9.1+](https://github.com/letilav0/VISE/releases/latest)**, which includes built-in ViceHook `0.20.0` &amp; Kerosene compatibility so Kerosene and `discord_rpc.luau` run side-by-side cleanly (Kerosene opens with its own hotkey while VISE uses `F4` / `Insert`). If you run Kerosene with standalone ViceHook *without* VISE, this bridge still runs in basic No-VISE fallback mode.
+- **Nothing shows up in Discord's "Registered Games" list (only `americas`):** Rich Presence apps do **not** appear in Discord's **Registered Games** list — our bridge connects directly to Discord over local IPC and displays on your profile automatically while GTA VI is running. Make sure **Display current activity as a status message** is enabled in Discord Settings → Activity Privacy, and run `gta6_rpc.exe --status` to confirm `Discord IPC : CONNECTED` and `Game running: True`.
+- **Clancy runner — Discord Rich Presence doesn't show up under VISE Extensions:** Clancy splits its launcher and game engine into two folders. Make sure VISE (`vise_core.dll`, `xinput1_4.dll`, etc.) is installed inside **`Clancy\bin\`** next to **`clancy.exe`** — **not** in the root folder next to `Clancy Launcher.exe` and **not** inside `Clancy\mods\`. Then place `discord_rpc.luau` in **`Clancy\bin\scripts\`** (re-running `install.cmd` now auto-detects `bin\clancy.exe` and warns if `vise_core.dll` isn't next to `scripts\`).
+- **Kelvaroq runner setup:** [Kelvaroq](https://github.com/fablinoo/kelvaroq) runs `bin\native\kelvaroq-engine.exe` and loads mods through its **Mods** tab / `%LOCALAPPDATA%\Kelvaroq\mods\` rather than game-folder proxy DLLs. Make sure VISE is enabled in Kelvaroq's Mods tab, put `discord_rpc.luau` into its active VISE `scripts\` folder, and run `gta6_rpc.exe --status` to confirm the bridge sees `discord_rpc.json`.
+- **`larp-more-better` (or another runner) shows VISE Extensions menu, but nothing appears on Discord:** Some builds use a different engine binary name (such as **`larp-znver5.exe`** on AMD Zen 5 CPUs). Update to the latest release — `gta6_rpc` now recognizes `larp-znver5.exe`, matches `larp-*.exe` / runner variants automatically, and falls back to detecting any active VISE telemetry file even for brand-new runners.
+- **Discord shows `Playing americas` when listening to the radio:** GTA VI's internal executable/window name is `americas`. When this mod switches your profile to **Listening to Grand Theft Auto VI**, Discord's built-in Game Activity detector can display a separate `Playing americas` status alongside or instead of it. To stop that, open **Discord Settings → Registered Games** and hide/remove **`americas`** (or toggle off **Radio Listening Mode** in RPC settings if you prefer standard `Playing` mode).
+- **Run a full diagnostic check (paths, VISE JSON, saves &amp; IPC):**
   ```bash
   # Linux / SteamOS
   python3 ~/.local/share/gta6-discord-rpc/gta6_rpc.py --status
@@ -223,7 +288,7 @@ Everything can be toggled live in **three** ways:
   "%LOCALAPPDATA%\GTA6-Discord-RPC\gta6_rpc.exe" --status
   ```
 - **Stuck on `Main Menu / Loading` on Windows (v1.0.0–v1.0.3)?** Upgrade to **`v1.0.4+`** and re-run `install.cmd` — older Windows installers saved `config.json` with a UTF-8 BOM that caused the VISE path to be ignored.
-- **Using OptiScaler (`dxgi.dll`) alongside VISE?** If OptiScaler's menu (`End`) conflicts with `vise-menu.asi`, moving `vise-menu.asi` to `plugins\disabled` lets **both OptiScaler and live Discord Rich Presence work together**! Since the in-game VISE menu is disabled in that setup, configure RPC via `gta6_rpc.exe --config` (toggle **`[M]` Prefer in-game VISE menu toggles** to **OFF**) or edit `config.json` directly.
+- **Using OptiScaler (`dxgi.dll`) or ReShade alongside VISE?** Upgrade to **[VISE v0.9.1+](https://github.com/letilav0/VISE/releases/latest)**, which fixes OptiScaler/ReShade overlay visibility. On older VISE builds, moving `vise-menu.asi` to `plugins\disabled` lets both OptiScaler and live Discord Rich Presence work together (then configure RPC via `gta6_rpc.exe --config` with **`[M]` Prefer in-game VISE menu toggles** set to **OFF**).
 - **Check for updates manually:**
   ```bash
   python3 ~/.local/share/gta6-discord-rpc/gta6_rpc.py --check-update
@@ -255,7 +320,7 @@ Everything can be toggled live in **three** ways:
 
 - **[VISE (VI Script Extender)](https://github.com/letilav0/VISE)** by **letilav0** — powers all live in-game telemetry and the in-game configuration menus.
 - **[ragetools/vi-data](https://github.com/ragetools/vi-data)** — GTA VI (`1.0.2.1`) data catalog behind our 160 polygon map regions, 323 vehicle names, 167 weather hashes, radio track list, interiors/locations, and interactive scenarios.
-- **[LarpCity](https://git.larpcity.xyz/larpcity/larp/releases)**, **[VODKA](https://github.com/skuza-oss/vodka)**, **[vodka-rdna](https://github.com/VGLALALA/vodka-rdna)**, and **[Project ReVIve](https://github.com/VictoryX-dev/Revive)** — community GTA VI PC runners &amp; runner artwork/support.
+- **[LarpCity](https://git.larpcity.xyz/larpcity/larp/releases)**, **[larp-more-better](https://git.gtahub.st/larp-more-better/larp-more-better)**, **[VODKA](https://github.com/skuza-oss/vodka)**, **[vodka-rdna](https://github.com/VGLALALA/vodka-rdna)**, **[Project ReVIve](https://github.com/VictoryX-dev/Revive)**, **[PengVIn](https://radicle.network/nodes/iris.radicle.network/rad:z2K8fticzSEZb5PF9YDFk2GHY3V3b)**, **[Kelvaroq](https://github.com/fablinoo/kelvaroq)**, and **[Clancy](https://github.com/ka1qux/clancy-larp)** — community GTA VI PC runners &amp; runner artwork/support.
 - **Rockstar Games** — Grand Theft Auto VI, character artwork, Leonida postcards, and radio station artwork are property of Rockstar Games / Take-Two Interactive. This is an unofficial, fan-made, free open-source community mod.
 
 ---

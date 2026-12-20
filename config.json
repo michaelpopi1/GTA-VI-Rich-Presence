@@ -4,11 +4,15 @@
   "process_names": [
     "game_scarlett_master.exe",
     "larp.exe",
+    "larp-znver5.exe",
     "cnf-larp.exe",
+    "clancy.exe",
+    "kelvaroq-engine.exe",
     "victory.exe",
     "victory-runtime.exe",
     "vodka.exe",
     "vodka-rdna.exe",
+    "pengvin",
     "xmem",
     "vesper"
   ],
@@ -95,6 +99,24 @@
       "button_label": "LarpCity Runner",
       "button_url": "https://git.larpcity.xyz/larpcity/larp/releases"
     },
+    "larp_more_better": {
+      "name": "larp-more-better",
+      "image": "runner_larp",
+      "button_label": "larp-more-better",
+      "button_url": "https://git.gtahub.st/larp-more-better/larp-more-better"
+    },
+    "kelvaroq": {
+      "name": "Kelvaroq",
+      "image": "",
+      "button_label": "Kelvaroq Runner",
+      "button_url": "https://github.com/fablinoo/kelvaroq"
+    },
+    "clancy": {
+      "name": "Clancy",
+      "image": "",
+      "button_label": "Clancy Runner",
+      "button_url": "https://github.com/ka1qux/clancy-larp"
+    },
     "vodka": {
       "name": "VODKA",
       "image": "runner_vodka",
@@ -112,6 +134,12 @@
       "image": "runner_revive",
       "button_label": "Project ReVIve",
       "button_url": "https://github.com/VictoryX-dev/Revive"
+    },
+    "pengvin": {
+      "name": "PengVIn",
+      "image": "runner_pengvin",
+      "button_label": "PengVIn Runner",
+      "button_url": "https://radicle.network/nodes/iris.radicle.network/rad:z2K8fticzSEZb5PF9YDFk2GHY3V3b"
     }
   },
   "display": {
@@ -123,6 +151,7 @@
     "show_character": false,
     "show_character_icon": true,
     "icon_option": 1,
+    "use_official_app_id": false,
     "show_runner_logo": false,
     "show_activity": true,
     "show_vehicle": true,
@@ -134,9 +163,13 @@
     "show_radio": true,
     "radio_listening_mode": true,
     "radio_station_icon": true,
+    "show_song_cover_art": false,
+    "show_song_button": false,
+    "song_button_service": 1,
     "show_clock": false,
     "use_12h_clock": true,
     "show_weather": false,
+    "show_money": false,
     "show_speed": false,
     "show_elapsed": true,
     "use_mph": true
