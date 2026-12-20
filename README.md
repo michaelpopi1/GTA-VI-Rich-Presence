@@ -1,8 +1,8 @@
 <div align="center">
 
-# **🎉🎉🎉 THANK YOU SO MUCH FOR 1K DOWNLOADS!! 🎉🎉🎉**
+# v1.1.1 RELEASED!!
 
-It's been really fun working on this, and I hope you guys like it! You can leave any ideas or bug reports in the issues tab if you'd like. Thank you! :)
+Hi! The new release should fix a lot of issues people were having, as well as adding more cool features. I'm sorry it took a while, but I hope you guys enjoy it!
 
 <p>
   <img src="assets/banner.png" alt="GTA VI Rich Presence" width="840" />
