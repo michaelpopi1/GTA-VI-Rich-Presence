@@ -2380,6 +2380,186 @@ def run_status_diagnostics(config_path: Path) -> int:
 # ---------------------------------------------------------------------------
 
 
+def _detach_own_console() -> None:
+    if sys.platform != "win32":
+        return
+    import ctypes
+    from ctypes import wintypes
+
+    k32 = ctypes.windll.kernel32
+    if not k32.GetConsoleWindow():
+        return
+    pids = (wintypes.DWORD * 2)()
+    if k32.GetConsoleProcessList(pids, 2) == 1:
+        k32.FreeConsole()
+
+
+def _windows_install_dir() -> Path:
+    local = os.environ.get("LOCALAPPDATA") or str(Path.home() / "AppData" / "Local")
+    return Path(local) / "GTA6-Discord-RPC"
+
+
+def _windows_startup_dir() -> Path:
+    appdata = os.environ.get("APPDATA") or str(Path.home() / "AppData" / "Roaming")
+    return Path(appdata) / "Microsoft" / "Windows" / "Start Menu" / "Programs" / "Startup"
+
+
+def _create_windows_shortcut(
+    lnk_path: Path,
+    target: str,
+    arguments: str,
+    workdir: Path,
+    show_cmd: int = 7,
+) -> None:
+    import ctypes
+    from ctypes import wintypes
+
+    class GUID(ctypes.Structure):
+        _fields_ = [
+            ("Data1", wintypes.DWORD),
+            ("Data2", wintypes.WORD),
+            ("Data3", wintypes.WORD),
+            ("Data4", ctypes.c_ubyte * 8),
+        ]
+
+        @classmethod
+        def from_str(cls, value: str) -> "GUID":
+            parsed = uuid.UUID(value)
+            return cls(
+                parsed.time_low,
+                parsed.time_mid,
+                parsed.time_hi_version,
+                (ctypes.c_ubyte * 8)(*parsed.bytes[8:]),
+            )
+
+    def vcall(ptr: ctypes.c_void_p, idx: int, restype: Any, argtypes: list[Any], *call_args: Any) -> Any:
+        vtable = ctypes.cast(
+            ctypes.cast(ptr, ctypes.POINTER(ctypes.c_void_p)).contents,
+            ctypes.POINTER(ctypes.c_void_p),
+        )
+        fn = ctypes.WINFUNCTYPE(restype, ctypes.c_void_p, *argtypes)(vtable[idx])
+        return fn(ptr, *call_args)
+
+    ole32 = ctypes.windll.ole32
+    ole32.CoInitialize(None)
+    psl = ctypes.c_void_p()
+    ppf = ctypes.c_void_p()
+    try:
+        clsid_sl = GUID.from_str("{00021401-0000-0000-C000-000000000046}")
+        iid_sl = GUID.from_str("{000214F9-0000-0000-C000-000000000046}")
+        iid_pf = GUID.from_str("{0000010b-0000-0000-C000-000000000046}")
+        if ole32.CoCreateInstance(ctypes.byref(clsid_sl), None, 1, ctypes.byref(iid_sl), ctypes.byref(psl)) != 0:
+            raise OSError("CoCreateInstance(IShellLinkW) failed")
+        if vcall(psl, 20, ctypes.c_long, [wintypes.LPCWSTR], target) != 0:
+            raise OSError("IShellLinkW.SetPath failed")
+        if arguments and vcall(psl, 11, ctypes.c_long, [wintypes.LPCWSTR], arguments) != 0:
+            raise OSError("IShellLinkW.SetArguments failed")
+        if vcall(psl, 9, ctypes.c_long, [wintypes.LPCWSTR], str(workdir)) != 0:
+            raise OSError("IShellLinkW.SetWorkingDirectory failed")
+        if vcall(psl, 15, ctypes.c_long, [ctypes.c_int], show_cmd) != 0:
+            raise OSError("IShellLinkW.SetShowCmd failed")
+        if vcall(
+            psl,
+            0,
+            ctypes.c_long,
+            [ctypes.POINTER(GUID), ctypes.POINTER(ctypes.c_void_p)],
+            ctypes.byref(iid_pf),
+            ctypes.byref(ppf),
+        ) != 0:
+            raise OSError("QueryInterface(IPersistFile) failed")
+        lnk_path.parent.mkdir(parents=True, exist_ok=True)
+        if vcall(ppf, 6, ctypes.c_long, [wintypes.LPCWSTR, wintypes.BOOL], str(lnk_path), True) != 0:
+            raise OSError("IPersistFile.Save failed")
+    finally:
+        if ppf.value:
+            vcall(ppf, 2, wintypes.ULONG, [])
+        if psl.value:
+            vcall(psl, 2, wintypes.ULONG, [])
+        ole32.CoUninitialize()
+
+
+def _stop_installed_instance(install_dir: Path) -> None:
+    stop_file = install_dir / ".stop"
+    probe = SingleInstanceLock()
+    if probe.acquire():
+        probe.release()
+        stop_file.unlink(missing_ok=True)
+        return
+    install_dir.mkdir(parents=True, exist_ok=True)
+    stop_file.write_text("stop\n", encoding="utf-8")
+    deadline = time.monotonic() + 5.0
+    while time.monotonic() < deadline:
+        if probe.acquire():
+            probe.release()
+            break
+        time.sleep(0.25)
+    stop_file.unlink(missing_ok=True)
+
+
+def _find_pythonw_exe() -> str:
+    exe_dir = Path(sys.executable).resolve().parent
+    sibling = exe_dir / "pythonw.exe"
+    if sibling.is_file():
+        return str(sibling)
+    return shutil.which("pythonw") or sys.executable
+
+
+def _install_windows_startup_shortcut(install_dir: Path, use_exe: bool) -> int:
+    if sys.platform != "win32":
+        return 1
+    startup_lnk = _windows_startup_dir() / "GTA6-Discord-RPC.lnk"
+    target = str(install_dir / "gta6_rpc.exe") if use_exe else _find_pythonw_exe()
+    lnk_args = "" if use_exe else f'"{install_dir / "gta6_rpc.py"}"'
+    _create_windows_shortcut(startup_lnk, target, lnk_args, install_dir, show_cmd=7)
+    return 0
+
+
+def _get_vise_scripts_dir(config_path: Path) -> Optional[Path]:
+    if not config_path.is_file():
+        return None
+    try:
+        cfg_data = json.loads(config_path.read_text(encoding="utf-8-sig"))
+        vj = cfg_data.get("paths", {}).get("vise_json", "")
+        if vj and vj != "auto":
+            sd = Path(vj).parent.parent
+            if sd.is_dir():
+                return sd
+    except Exception:
+        pass
+    return None
+
+
+def _set_vise_json_path(config_path: Path, vise_json: str) -> int:
+    if not config_path.is_file():
+        return 1
+    try:
+        cfg_data = json.loads(config_path.read_text(encoding="utf-8-sig"))
+        if not isinstance(cfg_data.get("paths"), dict):
+            cfg_data["paths"] = {}
+        cfg_data["paths"]["vise_json"] = vise_json
+        config_path.write_text(json.dumps(cfg_data, indent=2) + "\n", encoding="utf-8")
+        return 0
+    except Exception:
+        return 1
+
+
+def _start_windows_background(install_dir: Path, use_exe: bool) -> int:
+    if sys.platform != "win32":
+        return 1
+    cmd = [str(install_dir / "gta6_rpc.exe")] if use_exe else [_find_pythonw_exe(), str(install_dir / "gta6_rpc.py")]
+    flags = getattr(subprocess, "DETACHED_PROCESS", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+    subprocess.Popen(
+        cmd,
+        cwd=str(install_dir),
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        close_fds=True,
+        creationflags=flags,
+    )
+    return 0
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="GTA VI Discord Rich Presence Bridge (VISE + LarpCity)")
     parser.add_argument("--version", action="store_true", help="Print installed version and exit")
@@ -2392,6 +2572,11 @@ def main() -> int:
     parser.add_argument("--verbose", "-v", action="store_true", help="Log presence updates to stdout")
     parser.add_argument("--install-autostart", action="store_true", help="Install Linux systemd user background service")
     parser.add_argument("--uninstall-autostart", action="store_true", help="Remove Linux systemd user background service")
+    parser.add_argument("--stop", action="store_true", help="Stop any running Windows background instance")
+    parser.add_argument("--install-startup", action="store_true", help="Create Windows Startup shortcut")
+    parser.add_argument("--start", action="store_true", help="Start installed Windows background instance")
+    parser.add_argument("--get-vise-dir", action="store_true", help="Print configured VISE scripts directory if present")
+    parser.add_argument("--set-vise-json", default=None, help="Update paths.vise_json in installed config.json")
     args = parser.parse_args()
 
     if args.version:
@@ -2412,6 +2597,22 @@ def main() -> int:
     if args.uninstall_autostart:
         uninstall_autostart()
         return 0
+    if args.stop:
+        _stop_installed_instance(_windows_install_dir())
+        return 0
+    if args.get_vise_dir:
+        sd = _get_vise_scripts_dir(_windows_install_dir() / "config.json")
+        if sd is not None:
+            print(sd)
+        return 0
+    if args.set_vise_json is not None:
+        return _set_vise_json_path(_windows_install_dir() / "config.json", args.set_vise_json)
+    if args.install_startup:
+        install_dir = _windows_install_dir()
+        return _install_windows_startup_shortcut(install_dir, (install_dir / "gta6_rpc.exe").is_file())
+    if args.start:
+        install_dir = _windows_install_dir()
+        return _start_windows_background(install_dir, (install_dir / "gta6_rpc.exe").is_file())
 
     cfg = load_config(args.config_file)
     app_id = str(cfg.get("application_id", "")).strip()
@@ -2483,6 +2684,9 @@ def main() -> int:
         print("[info] Another GTA VI Discord RPC instance is already running; exiting.")
         return 0
 
+    if not args.verbose:
+        _detach_own_console()
+
     running = True
 
     def _stop(_sig: int, _frame: Any) -> None:
@@ -2523,6 +2727,10 @@ def main() -> int:
 
     try:
         while running:
+            stop_file = SCRIPT_DIR / ".stop"
+            if stop_file.is_file():
+                stop_file.unlink(missing_ok=True)
+                break
             # Hot-reload config.json if edited externally
             try:
                 mt = args.config_file.stat().st_mtime

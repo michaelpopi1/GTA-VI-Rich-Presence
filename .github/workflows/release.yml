@@ -26,13 +26,13 @@ jobs:
 
       - name: Build standalone gta6_rpc.exe
         run: |
-          pyinstaller --onefile --clean --name gta6_rpc gta6_rpc.py
+          pyinstaller --onedir --clean --noconfirm --name gta6_rpc gta6_rpc.py
 
       - name: Package Windows release zip
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force dist-win\scripts | Out-Null
-          Copy-Item dist\gta6_rpc.exe dist-win\
+          Copy-Item -Recurse dist\gta6_rpc\* dist-win\
           Copy-Item install.cmd, uninstall.cmd, config.json, places.json, radio_tracks.json, vehicles.json, map_regions.json, README.md, LICENSE dist-win\
           Copy-Item scripts\discord_rpc.luau dist-win\scripts\
           Compress-Archive -Path dist-win\* -DestinationPath gta6-discord-rpc-windows-x64.zip -Force
