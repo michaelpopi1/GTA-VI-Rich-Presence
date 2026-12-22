@@ -1,0 +1,64 @@
+name: PS5 Beta Feedback
+description: Share hardware test results, bugs, FTP paths, or feedback for the experimental PS5 Beta
+title: "[PS5 Beta]: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for testing the **experimental PS5 Beta**! I don't own a jailbroken PS5 to test on real hardware, so **both "it worked!" reports and bug reports** are super helpful.
+
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Which PS5 Beta mode did you test?
+      options:
+        - Mode 1 — Quick (etaHEN port 8000 only)
+        - Mode 2 — Full PS5 Beta (Leonida Menu v0.7.1 + Lua4u v13 + etaHEN FTP)
+        - Both Mode 1 and Mode 2
+    validations:
+      required: true
+
+  - type: dropdown
+    id: outcome
+    attributes:
+      label: Overall Result
+      options:
+        - Worked great!
+        - Partially worked (some data missing or inaccurate)
+        - Connected to PS5, but FTP storage file wasn't auto-discovered
+        - Could not connect / nothing showed on Discord
+        - Plugin error or crash in Leonida Menu / Lua4u
+    validations:
+      required: true
+
+  - type: input
+    id: setup
+    attributes:
+      label: PS5 & PC Setup
+      description: PS5 firmware / etaHEN version, Leonida Menu & Lua4u versions, GTA VI Title ID (if not PPSA38500), and PC OS (Windows / Linux).
+      placeholder: e.g. etaHEN 2.x, Leonida Menu v0.7.1, Lua4u v13, PPSA38500, Windows 11
+    validations:
+      required: true
+
+  - type: input
+    id: ftp_path
+    attributes:
+      label: Exact FTP storage path on PS5 (if you checked over FTP)
+      description: Helps us make automatic FTP discovery instant for everyone!
+      placeholder: e.g. /data/leonida/...
+
+  - type: textarea
+    id: feedback
+    attributes:
+      label: What worked, what didn't, and any feedback?
+      description: Tell us what showed up on Discord (location, postcard, driving/speed, wanted stars, clock, pause), any errors in Leonida Menu, or anything we can make easier.
+      placeholder: e.g. Mode 1 connected right away. In Mode 2, GTA6RichPresence.lua started cleanly and showed Vice City + speed, but...
+    validations:
+      required: true
+
+  - type: textarea
+    id: status_output
+    attributes:
+      label: Output from `--status --ps5 <IP>` or `--verbose` (optional)
+      description: Feel free to mask your local IP if you prefer.
+      render: shell

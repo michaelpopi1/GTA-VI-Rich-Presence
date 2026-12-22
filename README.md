@@ -221,12 +221,15 @@ Everything can be toggled live in **three** ways:
 
 ## PS5 Beta Support (Jailbroken PS5 · etaHEN + Leonida Menu)
 
+> [!IMPORTANT]
+> **Hardware Testers & Feedback Wanted!** I don't have a jailbroken PS5 to test on real hardware, so this PS5 Beta was verified in the official `Leonida-SDK-PS5` simulator. Whether it works great, partially works, or hits a snag, please share your results using the **[PS5 Beta Feedback](https://github.com/michaelpopi1/GTA-VI-Rich-Presence/issues/new?template=ps5_beta_feedback.yml)** form!
+
 Playing GTA VI (`PPSA38500`) on a **jailbroken PS5**? An experimental **PS5 Beta LAN Bridge** is now built into `gta6_rpc.py` along with a dedicated [`Leonida-SDK-PS5`](https://github.com/xS3Cx/Leonida-SDK-PS5) plugin (`gta6-discord-rpc-ps5-beta.zip`):
 
 - **Mode 1 — Quick (`etaHEN` only):** Enable `discord_rpc=1` in `/data/etaHEN/config.ini` and run `gta6_rpc.cmd --ps5 <PS5_IP>` (or configure via `--config` → `[Z]`) on your PC.
 - **Mode 2 — Full PS5 Beta (`Leonida Menu v0.7.1` + `Lua4u v13` + `etaHEN` FTP):** Streams live Leonida locations/landmarks, Dynamic Region Postcards, driving/passenger speed, wanted stars, Wasted state, and in-game clock to Discord via your PC.
 
-See **[`ps5/README.md`](ps5/README.md)** for full PS5 Beta installation and testing instructions.
+See **[`ps5/README.md`](ps5/README.md)** for full PS5 Beta installation and testing instructions, and please open a **[PS5 Beta Feedback](https://github.com/michaelpopi1/GTA-VI-Rich-Presence/issues/new?template=ps5_beta_feedback.yml)** issue with your `--status` output!
 
 ---
 

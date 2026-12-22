@@ -2,7 +2,7 @@
 
 > [!WARNING]
 > **Experimental Beta (`v0.1.0`) — Hardware Testers Wanted!**
-> Built & verified against the official [`xS3Cx/Leonida-SDK-PS5`](https://github.com/xS3Cx/Leonida-SDK-PS5) `Symbols v1` profile (target: **GTA VI `1.0.2.1` (`PPSA38500`)** + **Leonida Menu v0.7.1 / Lua4u v13** + **etaHEN**), and tested end-to-end in the Leonida SDK desktop simulator. Real jailbroken PS5 hardware testing is still needed—please report your `--status` output in [GitHub Issues](https://github.com/michaelpopi1/GTA-VI-Rich-Presence/issues)!
+> Built & verified against the official [`xS3Cx/Leonida-SDK-PS5`](https://github.com/xS3Cx/Leonida-SDK-PS5) `Symbols v1` profile (target: **GTA VI `1.0.2.1` (`PPSA38500`)** + **Leonida Menu v0.7.1 / Lua4u v13** + **etaHEN**), and tested end-to-end in the Leonida SDK desktop simulator. Real jailbroken PS5 hardware testing is still needed—whether it works or hits an error, please share your feedback and `--status` output using our **[PS5 Beta Feedback](https://github.com/michaelpopi1/GTA-VI-Rich-Presence/issues/new?template=ps5_beta_feedback.yml)** form!
 
 ---
 
@@ -93,7 +93,7 @@ python3 ~/.local/share/gta6-discord-rpc/gta6_rpc.py --status --ps5 192.168.1.50
 
 Look at the **`PS5 Beta:`** section in the output:
 - If **`FTP: path=...`** shows a real path and **`seq`** is greater than `0`, live PS5 telemetry is working!
-- If **`FTP: path=auto`** didn't auto-discover the storage file, check where Lua4u v13 wrote storage for `io.github.michaelpopi1.gta6-rpc` over FTP and pass it explicitly with `--ps5-ftp-path /data/leonida/...` — then please open a GitHub Issue with that exact path so we can add it directly to auto-discovery!
+- If **`FTP: path=auto`** didn't auto-discover the storage file, check where Lua4u v13 wrote storage for `io.github.michaelpopi1.gta6-rpc` over FTP and pass it explicitly with `--ps5-ftp-path /data/leonida/...` — then please submit that exact path via our **[PS5 Beta Feedback](https://github.com/michaelpopi1/GTA-VI-Rich-Presence/issues/new?template=ps5_beta_feedback.yml)** form so we can add it directly to auto-discovery!
 
 ---
 
