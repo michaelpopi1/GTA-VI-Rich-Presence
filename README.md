@@ -5,11 +5,7 @@
 Live Story Flow missions, signed Embeddable Python (no more Windows Defender false positives!), PS5 Beta support, instant data hotfixes, and brand-new GTA VI × Discord branding! Hope you guys enjoy it!
 
 <p>
-  <img src="assets/banner.png" alt="GTA VI Rich Presence" width="840" />
-</p>
-
-<p>
-  <img src="assets/logo-discord-vi-rpc.png" alt="GTA VI Discord RPC" height="76" />
+  <img src="assets/banner.png?v=1.2.0" alt="GTA VI Rich Presence" width="840" />
 </p>
 
 # GTA VI Rich Presence
