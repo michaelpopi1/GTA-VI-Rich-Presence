@@ -135,6 +135,12 @@ jobs:
             release-files/gta6-discord-rpc-linux.tar.gz
             release-files/gta6-discord-rpc-ps5-beta.zip
 
+      - name: Scan release archives with VirusTotal
+        env:
+          VIRUSTOTAL_API_KEY: ${{ secrets.VIRUSTOTAL_API_KEY }}
+        run: |
+          python3 .github/scripts/vt_scan_release.py release-files vt_section.md
+
       - name: Build release changelog
         run: |
           TAG="${GITHUB_REF_NAME}"
@@ -160,6 +166,11 @@ jobs:
                   capture_output=True, text=True
               ).stdout.strip()
               body = f"### Changes\n{commits}" if commits else f"Release {tag}"
+          vt_section = pathlib.Path("vt_section.md")
+          if vt_section.is_file():
+              vt_text = vt_section.read_text(encoding="utf-8").strip()
+              if vt_text and "### Verification" not in body:
+                  body = f"{body}\n\n{vt_text}"
           pathlib.Path("release_notes.md").write_text(body + "\n", encoding="utf-8")
           print(body)
           PY
