@@ -1,8 +1,8 @@
 <div align="center">
 
-# v1.1.1 RELEASED!!
+# v1.2.0 RELEASED!!
 
-Hi! The new release should fix a lot of issues people were having, as well as adding more cool features. I'm sorry it took a while, but I hope you guys enjoy it!
+Live Story Flow missions, signed Embeddable Python (no more Windows Defender false positives!), PS5 Beta support, instant data hotfixes, and brand-new GTA VI × Discord branding! Hope you guys enjoy it!
 
 <p>
   <img src="assets/banner.png" alt="GTA VI Rich Presence" width="840" />
