@@ -2,7 +2,7 @@
 
 # v1.2.0 RELEASED!!
 
-Live Story Flow missions, signed Embeddable Python (no more Windows Defender false positives!), PS5 Beta support, instant data hotfixes, and brand-new GTA VI × Discord branding! Hope you guys enjoy it!
+Hope this fixes even more issues and adds more features you guys enjoy! Testing the PS5 version would be greatly appreciated. Happy Holidays <3
 
 <p>
   <img src="assets/banner.png?v=1.2.0" alt="GTA VI Rich Presence" width="840" />
