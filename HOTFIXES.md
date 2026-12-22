@@ -6,6 +6,9 @@ This log tracks **data-only hotfixes** pushed to [`hotfix.json`](hotfix.json). E
 
 ---
 
+## Revision 3 — 2026-12-22
+- Updated **VODKA Runner** link to `https://git.vodka.build/skuza/vodka`.
+
 ## Revision 2 — 2026-12-22
 - Temporarily updated **VODKA Runner** link to `https://git.gtahub.st/skuza/vodka`.
 
