@@ -1,0 +1,17 @@
+{
+  "id": "io.github.michaelpopi1.gta6-rpc",
+  "name": "GTA VI Rich Presence (PS5 Beta)",
+  "author": "michaelpopi1",
+  "version": "0.1.0",
+  "sdk": "0.1.0",
+  "entry": "main.lua",
+  "permissions": [
+    "ped.read",
+    "player.read",
+    "storage.write",
+    "vehicle.read",
+    "world.read"
+  ],
+  "description": "Exports live GTA VI story-mode telemetry to private storage for the GTA VI Discord Rich Presence PC bridge.",
+  "license": "GPL-3.0-only"
+}

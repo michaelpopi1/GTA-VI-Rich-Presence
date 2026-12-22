@@ -14,29 +14,48 @@ permissions:
 jobs:
   build-windows:
     runs-on: windows-latest
+    env:
+      PYTHON_EMBED_VERSION: "3.12.10"
+      PYTHON_EMBED_URL: "https://www.python.org/ftp/python/3.12.10/python-3.12.10-embed-amd64.zip"
+      PYTHON_EMBED_SHA256: "4acbed6dd1c744b0376e3b1cf57ce906f9dc9e95e68824584c8099a63025a3c3"
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-
-      - name: Install PyInstaller
-        run: python -m pip install --upgrade pip pyinstaller
-
-      - name: Build standalone gta6_rpc.exe
+      - name: Download & verify official signed Windows Embeddable Python
+        shell: pwsh
         run: |
-          pyinstaller --onedir --clean --noconfirm --name gta6_rpc gta6_rpc.py
+          $zipPath = "python-embed.zip"
+          Invoke-WebRequest -Uri $env:PYTHON_EMBED_URL -OutFile $zipPath -UseBasicParsing
+          $actualHash = (Get-FileHash -Path $zipPath -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($actualHash -ne $env:PYTHON_EMBED_SHA256) {
+            throw "SHA256 mismatch for Embeddable Python: got $actualHash expected $($env:PYTHON_EMBED_SHA256)"
+          }
+          New-Item -ItemType Directory -Force dist-win\python | Out-Null
+          Expand-Archive -Path $zipPath -DestinationPath dist-win\python -Force
+          Remove-Item $zipPath -Force
 
-      - name: Package Windows release zip
+          foreach ($bin in @("python.exe", "pythonw.exe", "python312.dll")) {
+            $sig = Get-AuthenticodeSignature "dist-win\python\$bin"
+            if ($sig.Status -ne "Valid" -or $sig.SignerCertificate.Subject -notmatch "Python Software Foundation") {
+              throw "Invalid Authenticode signature on $bin : status=$($sig.Status) subject=$($sig.SignerCertificate.Subject)"
+            }
+          }
+          Write-Host "Verified SHA-256 and Python Software Foundation Authenticode signatures."
+
+      - name: Package & smoke-test Windows release zip
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force dist-win\scripts | Out-Null
-          Copy-Item -Recurse dist\gta6_rpc\* dist-win\
-          Copy-Item install.cmd, uninstall.cmd, config.json, places.json, radio_tracks.json, vehicles.json, map_regions.json, README.md, LICENSE dist-win\
+          Copy-Item gta6_rpc.py, gta6_rpc.cmd, install.cmd, uninstall.cmd, config.json, places.json, radio_tracks.json, vehicles.json, map_regions.json, README.md, LICENSE dist-win\
           Copy-Item scripts\discord_rpc.luau dist-win\scripts\
+
+          # Smoke-test bundled signed Python runtime (stdlib, SSL store, and gta6_rpc.py)
+          & dist-win\python\python.exe dist-win\gta6_rpc.py --version
+          if ($LASTEXITCODE -ne 0) { throw "gta6_rpc.py --version failed" }
+          & dist-win\python\python.exe -c "import ssl, ctypes, socket, ftplib, json, urllib.request; ssl.create_default_context(); print('EMBED_SMOKE_OK')"
+          if ($LASTEXITCODE -ne 0) { throw "Embeddable Python stdlib smoke test failed" }
+
           Compress-Archive -Path dist-win\* -DestinationPath gta6-discord-rpc-windows-x64.zip -Force
 
       - name: Upload Windows artifact
@@ -65,11 +84,24 @@ jobs:
           chmod +x dist-linux/gta6_rpc.py dist-linux/install.sh dist-linux/uninstall.sh
           tar -czf gta6-discord-rpc-linux.tar.gz -C dist-linux .
 
+      - name: Package PS5 Beta plugin archive (Leonida SDK)
+        run: |
+          mkdir -p dist-ps5/leonida-rpc
+          cp ps5/GTA6RichPresence.lua ps5/README.md LICENSE dist-ps5/
+          cp ps5/leonida-rpc/manifest.json ps5/leonida-rpc/main.lua dist-ps5/leonida-rpc/
+          (cd dist-ps5 && zip -r ../gta6-discord-rpc-ps5-beta.zip .)
+
       - name: Upload Linux artifact
         uses: actions/upload-artifact@v4
         with:
           name: linux-tarball
           path: gta6-discord-rpc-linux.tar.gz
+
+      - name: Upload PS5 Beta artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ps5-beta-zip
+          path: gta6-discord-rpc-ps5-beta.zip
 
   publish-release:
     if: startsWith(github.ref, 'refs/tags/v')
@@ -91,7 +123,8 @@ jobs:
           mkdir -p release-files
           cp artifacts/windows-zip/gta6-discord-rpc-windows-x64.zip release-files/
           cp artifacts/linux-tarball/gta6-discord-rpc-linux.tar.gz release-files/
-          (cd release-files && sha256sum gta6-discord-rpc-windows-x64.zip gta6-discord-rpc-linux.tar.gz > SHA256SUMS.txt)
+          cp artifacts/ps5-beta-zip/gta6-discord-rpc-ps5-beta.zip release-files/
+          (cd release-files && sha256sum gta6-discord-rpc-windows-x64.zip gta6-discord-rpc-linux.tar.gz gta6-discord-rpc-ps5-beta.zip > SHA256SUMS.txt)
           cat release-files/SHA256SUMS.txt
 
       - name: Attest build provenance
@@ -100,6 +133,7 @@ jobs:
           subject-path: |
             release-files/gta6-discord-rpc-windows-x64.zip
             release-files/gta6-discord-rpc-linux.tar.gz
+            release-files/gta6-discord-rpc-ps5-beta.zip
 
       - name: Build release changelog
         run: |
@@ -138,4 +172,5 @@ jobs:
           files: |
             release-files/gta6-discord-rpc-windows-x64.zip
             release-files/gta6-discord-rpc-linux.tar.gz
+            release-files/gta6-discord-rpc-ps5-beta.zip
             release-files/SHA256SUMS.txt

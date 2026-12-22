@@ -13,34 +13,40 @@ set "STARTUP_DIR=%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup"
 set "STARTUP_LNK=%STARTUP_DIR%\GTA6-Discord-RPC.lnk"
 set "LEGACY_VBS=%STARTUP_DIR%\GTA6-Discord-RPC.vbs"
 
+set "USE_EMBED=0"
 set "USE_EXE=0"
 set "PY_CMD="
-if exist "%SRC_DIR%\gta6_rpc.exe" (
-    set "USE_EXE=1"
-    set "BRIDGE_SRC="%SRC_DIR%\gta6_rpc.exe""
-    set "BRIDGE_DST="%INSTALL_DIR%\gta6_rpc.exe""
+if exist "%SRC_DIR%\python\python.exe" if exist "%SRC_DIR%\gta6_rpc.py" set "USE_EMBED=1"
+if "%USE_EMBED%"=="0" if exist "%SRC_DIR%\gta6_rpc.exe" set "USE_EXE=1"
+
+if "%USE_EMBED%"=="1" (
+    set "BRIDGE_SRC=%SRC_DIR%\gta6_rpc.cmd"
+    set "BRIDGE_DST=%INSTALL_DIR%\gta6_rpc.cmd"
+) else if "%USE_EXE%"=="1" (
+    set "BRIDGE_SRC=%SRC_DIR%\gta6_rpc.exe"
+    set "BRIDGE_DST=%INSTALL_DIR%\gta6_rpc.exe"
 ) else (
-    python --version >nul 2>&1
+    python -c "import sys; raise SystemExit(0 if sys.version_info >= (3, 8) else 1)" >nul 2>&1
     if not errorlevel 1 (
         set "PY_CMD=python"
     ) else (
-        py -3 --version >nul 2>&1
+        py -3 -c "import sys; raise SystemExit(0 if sys.version_info >= (3, 8) else 1)" >nul 2>&1
         if not errorlevel 1 set "PY_CMD=py -3"
     )
     if not defined PY_CMD (
-        echo [error] Neither gta6_rpc.exe nor Python 3 was found.
-        echo Download the Windows release zip ^(with gta6_rpc.exe^) or install Python 3 from python.org.
+        echo [error] Neither bundled Python runtime nor system Python 3 was found.
+        echo Download the Windows release zip ^(with bundled signed Python^) or install Python 3 from python.org.
         pause
         exit /b 1
     )
-    set BRIDGE_SRC=!PY_CMD! "%SRC_DIR%\gta6_rpc.py"
-    set BRIDGE_DST=!PY_CMD! "%INSTALL_DIR%\gta6_rpc.py"
+    set "BRIDGE_SRC=%SRC_DIR%\gta6_rpc.cmd"
+    set "BRIDGE_DST=%INSTALL_DIR%\gta6_rpc.cmd"
 )
 
 set "SCRIPTS_DIR="
 set "DETECTED="
 if exist "%INSTALL_DIR%\config.json" (
-    for /f "usebackq delims=" %%D in (`call %BRIDGE_SRC% --get-vise-dir 2^>nul`) do set "DETECTED=%%D"
+    for /f "usebackq delims=" %%D in (`call "%BRIDGE_SRC%" --get-vise-dir 2^>nul`) do set "DETECTED=%%D"
 )
 if not defined DETECTED if exist "%SRC_DIR%\..\bin\scripts" (
     for %%I in ("%SRC_DIR%\..\bin\scripts") do set "DETECTED=%%~fI"
@@ -96,13 +102,31 @@ if defined SCRIPTS_DIR (
 
 echo.
 echo Stopping any running GTA VI Discord RPC instance...
-!BRIDGE_SRC! --stop >nul 2>&1
+call "%BRIDGE_SRC%" --stop >nul 2>&1
 if errorlevel 1 (
     echo [note] An older GTA VI Discord RPC ^(v1.1.0 or earlier^) may still be running in the background.
 )
 
 if not exist "%INSTALL_DIR%" mkdir "%INSTALL_DIR%"
-if "%USE_EXE%"=="1" (
+if "%USE_EMBED%"=="1" (
+    if exist "%INSTALL_DIR%\python" rmdir /s /q "%INSTALL_DIR%\python" >nul 2>&1
+    xcopy /e /i /q /y "%SRC_DIR%\python" "%INSTALL_DIR%\python" >nul
+    if errorlevel 1 (
+        echo [error] Failed to copy bundled Python runtime ^(is another GTA VI Discord RPC instance still running?^).
+        pause
+        exit /b 1
+    )
+    copy /y "%SRC_DIR%\gta6_rpc.py" "%INSTALL_DIR%\gta6_rpc.py" >nul
+    if errorlevel 1 (
+        echo [error] Failed to copy gta6_rpc.py.
+        pause
+        exit /b 1
+    )
+    if exist "%SRC_DIR%\gta6_rpc.cmd" copy /y "%SRC_DIR%\gta6_rpc.cmd" "%INSTALL_DIR%\gta6_rpc.cmd" >nul
+    REM Clean up legacy PyInstaller files left over from v1.1.0 / v1.1.1
+    if exist "%INSTALL_DIR%\gta6_rpc.exe" del /f /q "%INSTALL_DIR%\gta6_rpc.exe" >nul 2>&1
+    if exist "%INSTALL_DIR%\_internal" rmdir /s /q "%INSTALL_DIR%\_internal" >nul 2>&1
+) else if "%USE_EXE%"=="1" (
     copy /y "%SRC_DIR%\gta6_rpc.exe" "%INSTALL_DIR%\gta6_rpc.exe" >nul
     if errorlevel 1 (
         echo [error] Failed to copy gta6_rpc.exe.
@@ -126,6 +150,7 @@ if "%USE_EXE%"=="1" (
         pause
         exit /b 1
     )
+    if exist "%SRC_DIR%\gta6_rpc.cmd" copy /y "%SRC_DIR%\gta6_rpc.cmd" "%INSTALL_DIR%\gta6_rpc.cmd" >nul
 )
 if exist "%SRC_DIR%\places.json" copy /y "%SRC_DIR%\places.json" "%INSTALL_DIR%\places.json" >nul
 if exist "%SRC_DIR%\radio_tracks.json" copy /y "%SRC_DIR%\radio_tracks.json" "%INSTALL_DIR%\radio_tracks.json" >nul
@@ -152,23 +177,23 @@ if defined SCRIPTS_DIR (
     set "VISE_JSON=!SCRIPTS_DIR!\.data\discord_rpc.json"
 )
 
-!BRIDGE_DST! --set-vise-json "!VISE_JSON!"
+call "%BRIDGE_DST%" --set-vise-json "!VISE_JSON!"
 if errorlevel 1 (
     echo [warn] Could not update vise_json in %INSTALL_DIR%\config.json automatically.
 )
 
 if exist "%LEGACY_VBS%" del /f /q "%LEGACY_VBS%" >nul 2>&1
 
-!BRIDGE_DST! --install-startup
+call "%BRIDGE_DST%" --install-startup
 echo [ok] Installed bridge -^> %INSTALL_DIR%
 echo [ok] Added silent Windows Startup launcher -^> %STARTUP_LNK%
 
-!BRIDGE_DST! --start
+call "%BRIDGE_DST%" --start
 echo [ok] Started GTA VI Discord RPC in the background!
 echo.
 echo Done! Useful commands:
-echo   Configure : !BRIDGE_DST! --config
-echo   Update    : !BRIDGE_DST! --update
-echo   Diagnose  : !BRIDGE_DST! --status
+echo   Configure : "%BRIDGE_DST%" --config
+echo   Update    : "%BRIDGE_DST%" --update
+echo   Diagnose  : "%BRIDGE_DST%" --status
 echo.
 pause

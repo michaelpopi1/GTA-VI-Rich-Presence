@@ -5,9 +5,13 @@ build/
 dist/
 dist-win/
 dist-linux/
+dist-ps5/
 *.spec
 *.zip
 *.tar.gz
+*.grant
+.stop
 .update_state.json
+.hotfix_cache.json
 .song_covers.json
 discord-assets/

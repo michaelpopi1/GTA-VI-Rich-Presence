@@ -19,7 +19,9 @@ from __future__ import annotations
 
 import argparse
 import fnmatch
+import ftplib
 import glob
+import io
 import json
 import os
 import platform
@@ -41,12 +43,15 @@ import webbrowser
 from pathlib import Path
 from typing import Any, Optional
 
-APP_VERSION = "1.1.1"
+APP_VERSION = "1.2.0"
 OFFICIAL_GTA6_APP_ID = "1445160676522856458"
 GITHUB_REPO = "michaelpopi1/GTA-VI-Rich-Presence"
 RELEASES_API_URL = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
 RELEASES_PAGE_URL = f"https://github.com/{GITHUB_REPO}/releases/latest"
+HOTFIX_URL = f"https://raw.githubusercontent.com/{GITHUB_REPO}/main/hotfix.json"
 UPDATE_CHECK_INTERVAL_SEC = 12 * 3600
+HOTFIX_CHECK_INTERVAL_SEC = 12 * 3600
+HOTFIX_MAX_BYTES = 262144
 
 if getattr(sys, "frozen", False):
     SCRIPT_DIR = Path(sys.executable).resolve().parent
@@ -54,6 +59,7 @@ else:
     SCRIPT_DIR = Path(__file__).resolve().parent
 DEFAULT_CONFIG_PATH = SCRIPT_DIR / "config.json"
 UPDATE_STATE_PATH = SCRIPT_DIR / ".update_state.json"
+HOTFIX_CACHE_PATH = SCRIPT_DIR / ".hotfix_cache.json"
 SONG_COVER_CACHE_PATH = SCRIPT_DIR / ".song_covers.json"
 
 DEFAULT_CONFIG: dict[str, Any] = {
@@ -155,13 +161,13 @@ DEFAULT_CONFIG: dict[str, Any] = {
             "name": "LarpCity",
             "image": "runner_larp",
             "button_label": "LarpCity Runner",
-            "button_url": "https://git.larpcity.xyz/larpcity/larp/releases",
+            "button_url": "https://git.larpcity.xyz/larpcity/larp",
         },
         "larp_more_better": {
             "name": "larp-more-better",
             "image": "runner_larp",
             "button_label": "larp-more-better",
-            "button_url": "https://git.gtahub.st/larp-more-better/larp-more-better",
+            "button_url": "https://github.com/larp-more-better/larp-more-better",
         },
         "kelvaroq": {
             "name": "Kelvaroq",
@@ -177,13 +183,15 @@ DEFAULT_CONFIG: dict[str, Any] = {
         },
         "vodka": {
             "name": "VODKA",
-            "image": "runner_vodka",
+            "image": "https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/runner_vodka.gif",
+            "fallback_image": "runner_vodka",
             "button_label": "VODKA Runner",
             "button_url": "https://github.com/skuza-oss/vodka",
         },
         "vodka_rdna": {
             "name": "vodka-rdna",
-            "image": "runner_vodka",
+            "image": "https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/runner_vodka.gif",
+            "fallback_image": "runner_vodka",
             "button_label": "vodka-rdna Runner",
             "button_url": "https://github.com/VGLALALA/vodka-rdna",
         },
@@ -199,10 +207,32 @@ DEFAULT_CONFIG: dict[str, Any] = {
             "button_label": "PengVIn Runner",
             "button_url": "https://radicle.network/nodes/iris.radicle.network/rad:z2K8fticzSEZb5PF9YDFk2GHY3V3b",
         },
+        "ps5_leonida": {
+            "name": "PS5 (Leonida Menu)",
+            "image": "",
+            "button_label": "Leonida SDK (PS5)",
+            "button_url": "https://github.com/xS3Cx/Leonida-SDK-PS5",
+        },
+        "ps5_etahen": {
+            "name": "PS5 (etaHEN)",
+            "image": "",
+            "button_label": "etaHEN (PS5)",
+            "button_url": "https://github.com/etaHEN/etaHEN",
+        },
+    },
+    "ps5": {
+        "enabled": False,
+        "ip": "",
+        "etahen_port": 8000,
+        "ftp_enabled": True,
+        "ftp_port": 1337,
+        "ftp_path": "auto",
+        "title_ids": ["PPSA38500"],
     },
     "display": {
         "enabled": True,
         "show_mission": True,
+        "show_chapter": False,
         "show_progress": False,
         "show_location": True,
         "show_precise_location": True,
@@ -234,6 +264,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
     },
     "prefer_ingame_menu_toggles": True,
     "check_updates": True,
+    "auto_hotfixes": True,
 }
 
 ANSI_RE = re.compile(r"\x1b\[[0-9;]*m")
@@ -270,6 +301,23 @@ def load_config(path: Path) -> dict[str, Any]:
                     if dp.lower() not in existing_low:
                         procs.append(dp)
                         existing_low.add(dp.lower())
+            # Migrate stale built-in runner URLs / artwork defaults on existing configs without touching custom values
+            runners = merged.get("runners")
+            if isinstance(runners, dict):
+                larp_r = runners.get("larp")
+                if isinstance(larp_r, dict) and larp_r.get("button_url") in (
+                    "https://git.larpcity.xyz/larpcity/larp/releases",
+                    "https://github.com/larpcity/larp",
+                    "https://github.com/larpcity/larp/releases",
+                ):
+                    larp_r["button_url"] = DEFAULT_CONFIG["runners"]["larp"]["button_url"]
+                lmb_r = runners.get("larp_more_better")
+                if isinstance(lmb_r, dict) and lmb_r.get("button_url") == "https://git.gtahub.st/larp-more-better/larp-more-better":
+                    lmb_r["button_url"] = DEFAULT_CONFIG["runners"]["larp_more_better"]["button_url"]
+                for vk in ("vodka", "vodka_rdna"):
+                    vr = runners.get(vk)
+                    if isinstance(vr, dict) and vr.get("image") == "runner_vodka":
+                        vr["image"] = DEFAULT_CONFIG["runners"][vk]["image"]
             return merged
     except Exception as exc:
         print(f"[warn] failed to read {path}: {exc}; using defaults", file=sys.stderr)
@@ -835,6 +883,7 @@ def read_vise_state(path: Optional[Path], min_mtime: Optional[float] = None) -> 
     cfg_map = {
         "cfg_enabled": "enabled",
         "cfg_show_mission": "show_mission",
+        "cfg_show_chapter": "show_chapter",
         "cfg_show_progress": "show_progress",
         "cfg_show_location": "show_location",
         "cfg_show_precise_location": "show_precise_location",
@@ -913,6 +962,489 @@ def _check_vise_active_fallback(vise_path: Optional[Path], max_age_s: float = 20
         return False
     live, _ = read_vise_state(vise_path)
     return bool(live is not None and live.get("active") is not False)
+
+
+# ---------------------------------------------------------------------------
+# PS5 Beta LAN Bridge (etaHEN port 8000 + Leonida SDK Storage over FTP)
+# ---------------------------------------------------------------------------
+
+PS5_MARKER_STR = '{"__gta6rpc__":'
+PS5_MARKER_BYTES = PS5_MARKER_STR.encode("ascii")
+PS5_MOD_ID = "io.github.michaelpopi1.gta6-rpc"
+_PS5_SKIP_EXTS = (
+    ".lua", ".luau", ".grant", ".elf", ".prx", ".sprx", ".so",
+    ".png", ".jpg", ".jpeg", ".webp", ".gif", ".ttf", ".otf",
+    ".mp3", ".wav", ".ogg", ".zip", ".tar", ".gz", ".bak",
+)
+
+
+def _extract_ps5_rpc_json(raw_bytes: bytes) -> Optional[dict[str, Any]]:
+    """
+    Extract the newest GTA VI PS5 Beta telemetry JSON object from raw bytes.
+    Works transparently whether Leonida Menu / Lua4u stores plain UTF-8 JSON or wraps
+    it inside Leonida SDK's storage.lua length-prefixed byte envelope (<len>:{...}).
+    """
+    if not raw_bytes or PS5_MARKER_BYTES not in raw_bytes:
+        return None
+    text = raw_bytes.decode("utf-8", errors="ignore")
+    decoder = json.JSONDecoder()
+    idx = text.rfind(PS5_MARKER_STR)
+    while idx != -1:
+        try:
+            obj, _ = decoder.raw_decode(text, idx)
+            if isinstance(obj, dict) and obj.get("__gta6rpc__") == 1:
+                return obj
+        except (ValueError, json.JSONDecodeError):
+            pass
+        idx = text.rfind(PS5_MARKER_STR, 0, idx)
+    return None
+
+
+def ps5_telemetry_to_live(raw: dict[str, Any], paused: bool = False) -> dict[str, Any]:
+    """Convert PS5 Leonida SDK telemetry JSON into gta6_rpc's standard live snapshot dict."""
+    online = bool(raw.get("online", True))
+    try:
+        x = float(raw.get("x", 0.0) or 0.0)
+        y = float(raw.get("y", 0.0) or 0.0)
+        z = float(raw.get("z", 0.0) or 0.0)
+    except (TypeError, ValueError):
+        x, y, z = 0.0, 0.0, 0.0
+    in_veh = bool(raw.get("in_veh", False))
+    try:
+        seat = int(raw.get("seat", -1) if raw.get("seat") is not None else (-1 if not in_veh else 0))
+    except (TypeError, ValueError):
+        seat = 0 if in_veh else -1
+    is_drv = bool(raw.get("drv", seat == 0)) if in_veh else False
+    try:
+        spd_mps = max(0.0, float(raw.get("spd", 0.0) or 0.0))
+    except (TypeError, ValueError):
+        spd_mps = 0.0
+    try:
+        stars = max(0, min(6, int(raw.get("stars", 0) or 0)))
+    except (TypeError, ValueError):
+        stars = 0
+    alive = raw.get("alive")
+    wasted = alive is False
+    try:
+        hr = int(raw.get("hr", 0) or 0) % 24
+        mn = int(raw.get("min", 0) or 0) % 60
+    except (TypeError, ValueError):
+        hr, mn = 0, 0
+
+    if in_veh:
+        act = "Driving" if is_drv else "Riding as Passenger"
+    else:
+        act = "On Foot"
+
+    return {
+        "online": online,
+        "x": x,
+        "y": y,
+        "z": z,
+        "in_vehicle": in_veh,
+        "activity": act,
+        "speed_mph": int(round(spd_mps * 2.23694)),
+        "speed_kph": int(round(spd_mps * 3.6)),
+        "wanted_level": stars,
+        "wasted": wasted,
+        "clock_h": hr,
+        "clock_m": mn,
+        "paused": bool(paused and online),
+        "ps5_beta": True,
+        "ps5_plugin_ver": str(raw.get("v") or "0.1.0"),
+        "ps5_seq": int(raw.get("seq", 0) or 0),
+    }
+
+
+def _ftp_list_entries(ftp: ftplib.FTP, directory: str) -> list[tuple[str, bool, int]]:
+    """Return list of (name, is_dir, size_bytes) in a remote FTP directory safely."""
+    entries: list[tuple[str, bool, int]] = []
+    # Prefer MLSD if supported by the PS5 FTP server; fall back to LIST / NLST
+    try:
+        for name, facts in ftp.mlsd(directory):
+            if name in (".", ".."):
+                continue
+            ftype = str(facts.get("type", "")).lower()
+            is_dir = ftype in ("dir", "cdir", "pdir")
+            try:
+                sz = int(facts.get("size", 0) or 0)
+            except (TypeError, ValueError):
+                sz = 0
+            entries.append((name, is_dir, sz))
+        return entries
+    except Exception:
+        pass
+
+    lines: list[str] = []
+    try:
+        ftp.retrlines(f"LIST {directory}", lines.append)
+    except Exception:
+        return entries
+
+    for line in lines:
+        parts = line.split(None, 8)
+        if len(parts) < 9:
+            continue
+        perms = parts[0]
+        name = parts[8].strip()
+        if not name or name in (".", ".."):
+            continue
+        is_dir = perms.startswith("d")
+        try:
+            sz = int(parts[4])
+        except ValueError:
+            sz = 0
+        entries.append((name, is_dir, sz))
+    return entries
+
+
+def _ftp_read_bytes(ftp: ftplib.FTP, remote_path: str, max_bytes: int = 131072) -> Optional[bytes]:
+    """Read up to max_bytes from a remote FTP file without leaving stale socket data."""
+    buf = io.BytesIO()
+    exceeded = False
+
+    def _cb(chunk: bytes) -> None:
+        nonlocal exceeded
+        if buf.tell() + len(chunk) > max_bytes:
+            exceeded = True
+            return
+        buf.write(chunk)
+
+    try:
+        ftp.retrbinary(f"RETR {remote_path}", _cb)
+    except Exception:
+        return None
+    if exceeded:
+        return None
+    return buf.getvalue()
+
+
+def _ftp_discover_leonida_state_file(ftp: ftplib.FTP) -> tuple[Optional[str], Optional[dict[str, Any]]]:
+    """
+    Bounded BFS under /data/leonida to auto-discover where Lua4u v13 persists L.Storage.set("state", ...).
+    Skips scripts (.lua/.luau/.grant), binaries, media, and files > 128 KiB.
+    """
+    roots = ["/data/leonida", "/data/leonida/storage", "/data/leonida/settings", "/data/leonida/plugins/lua4u"]
+    visited_dirs: set[str] = set()
+    queue: list[tuple[int, str, int]] = []  # (priority, dir_path, depth)
+
+    def _dir_priority(path: str) -> int:
+        low = path.lower()
+        if PS5_MOD_ID in low or "gta6-rpc" in low:
+            return 0
+        if any(tok in low for tok in ("storage", "settings", "store", "state", "data")):
+            return 1
+        if "lua4u" in low:
+            return 2
+        return 3
+
+    for r in roots:
+        queue.append((_dir_priority(r), r, 0))
+
+    files_checked = 0
+    MAX_FILES = 60
+    MAX_DEPTH = 3
+
+    while queue and files_checked < MAX_FILES:
+        queue.sort(key=lambda item: (item[0], item[2], item[1]))
+        _, cur_dir, depth = queue.pop(0)
+        norm_dir = cur_dir.rstrip("/") or "/"
+        if norm_dir in visited_dirs:
+            continue
+        visited_dirs.add(norm_dir)
+
+        entries = _ftp_list_entries(ftp, norm_dir)
+        # Check candidate files in this directory first, prioritizing filenames matching our mod ID
+        file_cands: list[tuple[int, str]] = []
+        for name, is_dir, sz in entries:
+            full = f"{norm_dir}/{name}"
+            if is_dir:
+                if depth < MAX_DEPTH and full not in visited_dirs:
+                    queue.append((_dir_priority(full), full, depth + 1))
+                continue
+            low_name = name.lower()
+            if low_name.endswith(_PS5_SKIP_EXTS):
+                continue
+            if sz > 131072:
+                continue
+            prio = 0 if (PS5_MOD_ID in low_name or "gta6-rpc" in low_name or "state" in low_name) else 1
+            file_cands.append((prio, full))
+
+        file_cands.sort()
+        for _, fpath in file_cands:
+            if files_checked >= MAX_FILES:
+                break
+            files_checked += 1
+            raw = _ftp_read_bytes(ftp, fpath, max_bytes=131072)
+            if not raw:
+                continue
+            parsed = _extract_ps5_rpc_json(raw)
+            if parsed is not None:
+                return fpath, parsed
+
+    return None, None
+
+
+class PS5Bridge:
+    """
+    Optional LAN bridge for jailbroken PS5 (Beta):
+      1. etaHEN TCP RPC listener (port 8000): detects active Title ID (e.g. PPSA38500).
+      2. etaHEN FTP telemetry reader (port 1337 / 2121): reads Leonida SDK Storage JSON written
+         by ps5/GTA6RichPresence.lua (zones, driving, speed, wanted stars, wasted, clock).
+    Runs in background daemon threads only when ps5.enabled is True and ps5.ip is configured.
+    """
+
+    def __init__(self, ps5_cfg: dict[str, Any], verbose: bool = False) -> None:
+        self.ip = str(ps5_cfg.get("ip") or "").strip()
+        self.etahen_port = int(ps5_cfg.get("etahen_port", 8000) or 8000)
+        self.ftp_enabled = bool(ps5_cfg.get("ftp_enabled", True))
+        self.ftp_port = int(ps5_cfg.get("ftp_port", 1337) or 1337)
+        self.ftp_path_cfg = str(ps5_cfg.get("ftp_path") or "auto").strip()
+        raw_tids = ps5_cfg.get("title_ids") or ["PPSA38500"]
+        self.title_ids = {str(t).strip().upper() for t in raw_tids if str(t).strip()}
+        self.verbose = verbose
+
+        self._lock = threading.Lock()
+        self._stop_evt = threading.Event()
+        self._threads: list[threading.Thread] = []
+
+        # Shared state protected by self._lock
+        self.etahen_connected = False
+        self.etahen_title_id = ""
+        self.etahen_last_seen = 0.0
+        self.ftp_connected_port: Optional[int] = None
+        self.discovered_ftp_path: Optional[str] = None if self.ftp_path_cfg.lower() == "auto" else self.ftp_path_cfg
+        self.latest_raw: Optional[dict[str, Any]] = None
+        self.latest_seq: int = -1
+        self.latest_change_mono: float = 0.0
+        self.latest_fetch_mono: float = 0.0
+        self.last_error: str = ""
+
+    def config_signature(self) -> tuple[Any, ...]:
+        return (self.ip, self.etahen_port, self.ftp_enabled, self.ftp_port, self.ftp_path_cfg, tuple(sorted(self.title_ids)))
+
+    def start(self) -> None:
+        if not self.ip or self._threads:
+            return
+        t_eta = threading.Thread(target=self._etahen_loop, name="ps5-etahen", daemon=True)
+        t_eta.start()
+        self._threads.append(t_eta)
+        if self.ftp_enabled:
+            t_ftp = threading.Thread(target=self._ftp_loop, name="ps5-ftp", daemon=True)
+            t_ftp.start()
+            self._threads.append(t_ftp)
+
+    def stop(self) -> None:
+        self._stop_evt.set()
+
+    def _is_gta6_title(self, tid: str) -> bool:
+        up = tid.strip().upper()
+        return bool(up and up in self.title_ids)
+
+    def _etahen_loop(self) -> None:
+        backoff = 3.0
+        while not self._stop_evt.is_set():
+            sock: Optional[socket.socket] = None
+            try:
+                sock = socket.create_connection((self.ip, self.etahen_port), timeout=4.0)
+                try:
+                    sock.setsockopt(socket.SOL_SOCKET, socket.SO_KEEPALIVE, 1)
+                except OSError:
+                    pass
+                sock.settimeout(5.0)
+                backoff = 3.0
+                with self._lock:
+                    self.etahen_connected = True
+                    if self.last_error.startswith("etaHEN:"):
+                        self.last_error = ""
+                if self.verbose:
+                    print(f"[ps5] Connected to etaHEN RPC at {self.ip}:{self.etahen_port}")
+                buf = ""
+                while not self._stop_evt.is_set():
+                    try:
+                        chunk = sock.recv(1024)
+                    except socket.timeout:
+                        # Quiet etaHEN builds only push on game switch; keep socket open
+                        continue
+                    if not chunk:
+                        break
+                    buf += chunk.decode("utf-8", errors="ignore")
+                    lines = buf.splitlines()
+                    if not buf.endswith(("\n", "\r")):
+                        # etaHEN sometimes sends a single line without trailing newline
+                        if lines and len(lines[-1].strip()) >= 9:
+                            buf = ""
+                        else:
+                            buf = lines.pop() if lines else ""
+                    else:
+                        buf = ""
+                    for ln in lines:
+                        val = ln.strip()
+                        if not val:
+                            continue
+                        low = val.lower()
+                        tid = "" if ("no game running" in low or low == "none") else val
+                        with self._lock:
+                            prev = self.etahen_title_id
+                            self.etahen_title_id = tid
+                            self.etahen_last_seen = time.monotonic()
+                        if self.verbose and tid != prev:
+                            print(f"[ps5] etaHEN Title ID: {tid or '(Home / None)'}")
+            except OSError as exc:
+                with self._lock:
+                    self.etahen_title_id = ""
+                    self.last_error = f"etaHEN: {exc}"
+            finally:
+                if sock is not None:
+                    try:
+                        sock.close()
+                    except OSError:
+                        pass
+                with self._lock:
+                    self.etahen_connected = False
+            self._stop_evt.wait(backoff)
+            backoff = min(10.0, backoff * 1.5)
+
+    def _connect_ftp(self) -> Optional[ftplib.FTP]:
+        ports = [self.ftp_port]
+        for fb in (1337, 2121):
+            if fb not in ports:
+                ports.append(fb)
+        for port in ports:
+            if self._stop_evt.is_set():
+                return None
+            ftp = ftplib.FTP()
+            try:
+                ftp.connect(self.ip, port, timeout=4.0)
+                ftp.login()
+                with self._lock:
+                    self.ftp_connected_port = port
+                    if self.last_error.startswith("FTP:"):
+                        self.last_error = ""
+                return ftp
+            except Exception:
+                try:
+                    ftp.close()
+                except Exception:
+                    pass
+        with self._lock:
+            self.ftp_connected_port = None
+        return None
+
+    def _close_ftp(self, ftp: Optional[ftplib.FTP]) -> None:
+        if ftp is None:
+            return
+        try:
+            ftp.quit()
+        except Exception:
+            try:
+                ftp.close()
+            except Exception:
+                pass
+
+    def _ftp_loop(self) -> None:
+        next_discover_mono = 0.0
+        ftp: Optional[ftplib.FTP] = None
+        try:
+            while not self._stop_evt.is_set():
+                with self._lock:
+                    eta_up = self.etahen_connected
+                    eta_tid = self.etahen_title_id
+                    cur_path = self.discovered_ftp_path
+
+                # If etaHEN is connected and confirms another game or Home Screen is active, rest quietly
+                if eta_up and not self._is_gta6_title(eta_tid):
+                    if ftp is not None:
+                        self._close_ftp(ftp)
+                        ftp = None
+                    self._stop_evt.wait(3.0)
+                    continue
+
+                if ftp is None:
+                    ftp = self._connect_ftp()
+                    if ftp is None:
+                        self._stop_evt.wait(5.0)
+                        continue
+
+                try:
+                    now_m = time.monotonic()
+                    parsed: Optional[dict[str, Any]] = None
+                    if cur_path:
+                        raw = _ftp_read_bytes(ftp, cur_path, max_bytes=131072)
+                        parsed = _extract_ps5_rpc_json(raw) if raw else None
+                        if parsed is None:
+                            # Test whether the persistent connection dropped vs. the file disappeared
+                            ftp.voidcmd("NOOP")
+                            if self.ftp_path_cfg.lower() == "auto":
+                                with self._lock:
+                                    self.discovered_ftp_path = None
+                    elif now_m >= next_discover_mono:
+                        found_path, found_obj = _ftp_discover_leonida_state_file(ftp)
+                        next_discover_mono = now_m + 15.0
+                        if found_path and found_obj is not None:
+                            with self._lock:
+                                self.discovered_ftp_path = found_path
+                            parsed = found_obj
+                            if self.verbose:
+                                print(f"[ps5] Discovered Leonida RPC storage via FTP: {found_path}")
+
+                    if parsed is not None:
+                        seq_val = int(parsed.get("seq", 0) or 0)
+                        now_m = time.monotonic()
+                        with self._lock:
+                            self.latest_fetch_mono = now_m
+                            if seq_val != self.latest_seq or self.latest_raw is None:
+                                self.latest_seq = seq_val
+                                self.latest_change_mono = now_m
+                            self.latest_raw = parsed
+                except Exception as exc:
+                    with self._lock:
+                        self.last_error = f"FTP: {exc}"
+                    self._close_ftp(ftp)
+                    ftp = None
+
+                self._stop_evt.wait(3.0)
+        finally:
+            self._close_ftp(ftp)
+
+    def get_state(self) -> tuple[bool, Optional[dict[str, Any]], Optional[str]]:
+        """Return (ps5_game_up, live_snapshot_or_None, runner_id_or_None)."""
+        now_m = time.monotonic()
+        with self._lock:
+            eta_up = self.etahen_connected
+            eta_gta6 = eta_up and self._is_gta6_title(self.etahen_title_id)
+            raw = dict(self.latest_raw) if self.latest_raw is not None else None
+            change_age = (now_m - self.latest_change_mono) if self.latest_change_mono > 0 else 9999.0
+            fetch_age = (now_m - self.latest_fetch_mono) if self.latest_fetch_mono > 0 else 9999.0
+
+        # Case 1: Fresh live telemetry from our PS5 Leonida SDK plugin (over FTP)
+        if raw is not None and fetch_age <= 18.0 and (eta_gta6 or change_age <= 25.0):
+            # If etaHEN is connected and says another game/home is active, don't override it
+            if eta_up and not eta_gta6:
+                return False, None, None
+            is_paused = bool(eta_gta6 and change_age > 12.0)
+            return True, ps5_telemetry_to_live(raw, paused=is_paused), "ps5_leonida"
+
+        # Case 2: etaHEN confirms GTA VI (PPSA38500) is active on PS5 (no Leonida plugin running yet)
+        if eta_gta6:
+            return True, {"online": True, "ps5_beta": True, "activity": "On Foot"}, "ps5_etahen"
+
+        return False, None, None
+
+    def status_summary(self) -> dict[str, Any]:
+        with self._lock:
+            return {
+                "ip": self.ip,
+                "etahen_port": self.etahen_port,
+                "etahen_connected": self.etahen_connected,
+                "etahen_title_id": self.etahen_title_id,
+                "ftp_enabled": self.ftp_enabled,
+                "ftp_port": self.ftp_connected_port or self.ftp_port,
+                "ftp_path": self.discovered_ftp_path or self.ftp_path_cfg,
+                "latest_seq": self.latest_seq,
+                "latest_raw": dict(self.latest_raw) if self.latest_raw else None,
+                "last_error": self.last_error,
+            }
 
 
 def read_latest_save_info(data_dirs: Optional[Any]) -> dict[str, Any]:
@@ -1875,6 +2407,7 @@ def build_activity(
 
     is_demo = bool(vise_live and vise_live.get("demo"))
     show_mission = bool(display_cfg.get("show_mission", True))
+    show_chapter = bool(display_cfg.get("show_chapter", False))
     show_progress = bool(display_cfg.get("show_progress", True)) or (is_demo and bool(vise_live and vise_live.get("demo_show_progress")))
     show_location = bool(display_cfg.get("show_location", True))
     show_precise = bool(display_cfg.get("show_precise_location", True))
@@ -1956,6 +2489,14 @@ def build_activity(
 
     save_mission = save_info.get("mission")
     completion_pct = save_info.get("completion_pct")
+    live_active_mission = str(vise_live.get("active_mission", "")).strip() if online and vise_live else ""
+    live_last_mission = str(vise_live.get("last_mission", "")).strip() if online and vise_live else ""
+    try:
+        story_chapter = int(vise_live.get("story_chapter", 0) or 0) if online and vise_live else 0
+    except (TypeError, ValueError):
+        story_chapter = 0
+    eff_mission = (live_active_mission or save_mission or "") if in_mission else (live_last_mission or save_mission or "")
+    chapter_label = f"Chapter {story_chapter}" if (show_chapter and 1 <= story_chapter <= 5) else ""
 
     # --- Top line (details): In Menu / Loading OR natural "Exploring Vice Keys as Jason" ---
     # Show "Main Menu / Loading" when:
@@ -2192,10 +2733,20 @@ def build_activity(
         bot_parts.append(region)
     if char_moved_to_state and char_label:
         bot_parts.append(char_label)
-    if show_mission and save_mission and show_progress and completion_pct is not None:
-        bot_parts.append(f"{save_mission} ({completion_pct:.1f}%)")
-    elif show_mission and save_mission:
-        bot_parts.append(save_mission)
+    if chapter_label and show_mission and eff_mission and show_progress and completion_pct is not None:
+        bot_parts.append(chapter_label)
+        bot_parts.append(f"{eff_mission} ({completion_pct:.1f}%)")
+    elif chapter_label and show_mission and eff_mission:
+        bot_parts.append(chapter_label)
+        bot_parts.append(eff_mission)
+    elif chapter_label and show_progress and completion_pct is not None:
+        bot_parts.append(f"{chapter_label} ({completion_pct:.1f}%)")
+    elif chapter_label:
+        bot_parts.append(chapter_label)
+    elif show_mission and eff_mission and show_progress and completion_pct is not None:
+        bot_parts.append(f"{eff_mission} ({completion_pct:.1f}%)")
+    elif show_mission and eff_mission:
+        bot_parts.append(eff_mission)
     elif show_progress and completion_pct is not None:
         bot_parts.append(f"{completion_pct:.1f}% Complete")
 
@@ -2218,6 +2769,9 @@ def build_activity(
         raw_money = vise_live.get("money")
         if isinstance(raw_money, (int, float)) and not isinstance(raw_money, bool) and raw_money >= 0:
             bot_parts.append(f"${int(raw_money):,}")
+
+    if not bot_parts and detected_runner in ("ps5_leonida", "ps5_etahen"):
+        bot_parts.append("Playing on PS5")
 
     state = " • ".join(bot_parts) if bot_parts else None
 
@@ -2331,8 +2885,14 @@ def build_activity(
             chosen_large = str(mg_imgs.get(mg_key) or "").strip()
             if chosen_large and mg_title:
                 large_hover = mg_title
-    if not chosen_large and not use_official_app and show_runner_logo and runner_meta:
+    if not chosen_large and show_runner_logo and runner_meta:
         r_img = str(runner_meta.get("image") or "").strip()
+        r_fb = str(runner_meta.get("fallback_image") or "").strip()
+        if use_official_app:
+            # Only external https:// URLs work on Discord's official GTA VI app entry
+            r_img = r_img if r_img.startswith("https://") else (r_fb if r_fb.startswith("https://") else "")
+        elif not r_img:
+            r_img = r_fb
         if r_img:
             chosen_large = r_img
             r_name = str(runner_meta.get("name") or detected_runner or "").strip()
@@ -2447,7 +3007,7 @@ def build_activity(
 
 SETTINGS_PRESETS: dict[str, dict[str, Any]] = {
     "default": {
-        "show_mission": True, "show_progress": False, "show_location": True, "show_precise_location": True,
+        "show_mission": True, "show_chapter": False, "show_progress": False, "show_location": True, "show_precise_location": True,
         "show_character": False, "show_character_icon": True, "icon_option": 1, "use_official_app_id": False, "show_runner_logo": False,
         "show_activity": True, "show_vehicle": True, "show_menu_state": True, "show_button_1": True,
         "show_button_2": False, "button_2_use_runner": True, "show_wanted": True, "show_radio": True,
@@ -2456,7 +3016,7 @@ SETTINGS_PRESETS: dict[str, dict[str, Any]] = {
         "show_elapsed": True, "use_mph": True,
     },
     "minimal": {
-        "show_mission": False, "show_progress": False, "show_location": True, "show_precise_location": False,
+        "show_mission": False, "show_chapter": False, "show_progress": False, "show_location": True, "show_precise_location": False,
         "show_character": False, "show_character_icon": False, "icon_option": 1, "use_official_app_id": False, "show_runner_logo": False,
         "show_activity": True, "show_vehicle": False, "show_menu_state": True, "show_button_1": False,
         "show_button_2": False, "button_2_use_runner": True, "show_wanted": False, "show_radio": False,
@@ -2465,7 +3025,7 @@ SETTINGS_PRESETS: dict[str, dict[str, Any]] = {
         "show_elapsed": True, "use_mph": True,
     },
     "max": {
-        "show_mission": True, "show_progress": True, "show_location": True, "show_precise_location": True,
+        "show_mission": True, "show_chapter": True, "show_progress": True, "show_location": True, "show_precise_location": True,
         "show_character": True, "show_character_icon": True, "icon_option": 5, "use_official_app_id": False, "show_runner_logo": False,
         "show_activity": True, "show_vehicle": True, "show_menu_state": True, "show_button_1": True,
         "show_button_2": True, "button_2_use_runner": True, "show_wanted": True, "show_radio": True,
@@ -2474,7 +3034,7 @@ SETTINGS_PRESETS: dict[str, dict[str, Any]] = {
         "show_elapsed": True, "use_mph": True,
     },
     "streamer": {
-        "show_mission": False, "show_progress": False, "show_location": True, "show_precise_location": False,
+        "show_mission": False, "show_chapter": False, "show_progress": False, "show_location": True, "show_precise_location": False,
         "show_character": False, "show_character_icon": True, "icon_option": 1, "use_official_app_id": False, "show_runner_logo": False,
         "show_activity": True, "show_vehicle": True, "show_menu_state": True, "show_button_1": True,
         "show_button_2": False, "button_2_use_runner": True, "show_wanted": True, "show_radio": False,
@@ -2489,7 +3049,8 @@ def run_config_menu(config_path: Path) -> None:
     cfg = load_config(config_path)
     toggles = [
         ("enabled", "Enable Discord RPC"),
-        ("show_mission", "Show Mission / Free Roam"),
+        ("show_mission", "Show Mission / Free Roam (Live via VISE + Save Fallback)"),
+        ("show_chapter", "Show Story Chapter (Chapter 1-5, Live via VISE)"),
         ("show_progress", "Show Story Progress %"),
         ("show_location", "Show World Location (Leonida Region)"),
         ("show_precise_location", "Show Precise Location (Houses, Shops & Landmarks)"),
@@ -2546,6 +3107,10 @@ def run_config_menu(config_path: Path) -> None:
         print(f"  [G] Song Button Platform     : {SONG_BUTTON_SERVICES[cur_svc][0]}  (cycle 1 -> 5)")
         print(f"  [M] Prefer in-game VISE menu toggles: {'ON' if cfg.get('prefer_ingame_menu_toggles', True) else 'OFF'}")
         print(f"  [W] Auto-check for updates   : {'ON' if cfg.get('check_updates', True) else 'OFF'}  (current: v{APP_VERSION})")
+        print(f"  [H] Auto data hotfixes       : {'ON' if cfg.get('auto_hotfixes', True) else 'OFF'}  (links, runners, locations & radio metadata only)")
+        ps5_c = cfg.setdefault("ps5", dict(DEFAULT_CONFIG["ps5"]))
+        ps5_lbl = f"ON ({ps5_c.get('ip') or 'no IP set'}, FTP:{ps5_c.get('ftp_port', 1337)})" if ps5_c.get("enabled") else "OFF"
+        print(f"  [Z] PS5 Beta LAN Bridge      : {ps5_lbl}")
         cur_preset = str(cfg.get("active_preset", "default"))
         if cur_preset not in ("default", "minimal", "max", "streamer"):
             cur_preset = "default"
@@ -2616,6 +3181,27 @@ def run_config_menu(config_path: Path) -> None:
             cfg["prefer_ingame_menu_toggles"] = not cfg.get("prefer_ingame_menu_toggles", True)
         elif choice == "w":
             cfg["check_updates"] = not cfg.get("check_updates", True)
+        elif choice == "h":
+            cfg["auto_hotfixes"] = not cfg.get("auto_hotfixes", True)
+        elif choice == "z":
+            ps5_c = cfg.setdefault("ps5", dict(DEFAULT_CONFIG["ps5"]))
+            cur_ip = str(ps5_c.get("ip") or "")
+            new_ip = input(f"PS5 local IP address (blank to keep '{cur_ip}', 'off' to disable): ").strip()
+            if new_ip.lower() == "off":
+                ps5_c["enabled"] = False
+                print("PS5 Beta LAN Bridge disabled.")
+            else:
+                if new_ip:
+                    ps5_c["ip"] = new_ip
+                if ps5_c.get("ip"):
+                    ps5_c["enabled"] = True
+                    fp = input(f"etaHEN FTP port [{ps5_c.get('ftp_port', 1337)}] (Enter to keep): ").strip()
+                    if fp.isdigit():
+                        ps5_c["ftp_port"] = int(fp)
+                    print(f"PS5 Beta LAN Bridge enabled for {ps5_c['ip']} (etaHEN:{ps5_c.get('etahen_port', 8000)}, FTP:{ps5_c.get('ftp_port', 1337)}).")
+                else:
+                    ps5_c["enabled"] = False
+                    print("No PS5 IP set; bridge remains OFF.")
         elif choice == "x":
             p_choice = input("Preset [default / minimal / max / streamer]: ").strip().lower()
             if p_choice in SETTINGS_PRESETS:
@@ -2809,6 +3395,361 @@ def run_update_check_cli(open_browser: bool = False) -> int:
 
 
 # ---------------------------------------------------------------------------
+# Passive data-only hotfix sync (links, runners, locations, vehicles, radio)
+# Never downloads or executes code; strictly validates JSON data fields only.
+# ---------------------------------------------------------------------------
+
+_SAFE_ASSET_KEY_RE = re.compile(r"^[a-z0-9_]{1,64}$")
+_SAFE_PROC_NAME_RE = re.compile(r"^[A-Za-z0-9._-]{2,64}$")
+_SAFE_TITLE_ID_RE = re.compile(r"^[A-Z0-9]{4,16}$")
+
+
+def _safe_https_url(val: Any) -> str:
+    s = str(val or "").strip()
+    return s[:512] if s.startswith("https://") else ""
+
+
+def _safe_asset_ref(val: Any) -> str:
+    s = str(val or "").strip()
+    if not s:
+        return ""
+    if s.startswith("https://"):
+        return s[:512]
+    return s if _SAFE_ASSET_KEY_RE.fullmatch(s) else ""
+
+
+def _sanitize_hotfix(raw: Any) -> Optional[dict[str, Any]]:
+    """Strictly validate passive data-only hotfix.json payload (rejects code or unsafe URLs)."""
+    if not isinstance(raw, dict) or raw.get("schema") != 1:
+        return None
+    try:
+        rev = int(raw.get("revision", 0) or 0)
+    except (TypeError, ValueError):
+        return None
+    if rev < 0:
+        return None
+
+    clean_runners: dict[str, dict[str, str]] = {}
+    raw_runners = raw.get("runners")
+    if isinstance(raw_runners, dict):
+        for r_id, r_val in list(raw_runners.items())[:64]:
+            rk = str(r_id or "").strip().lower()
+            if not _SAFE_ASSET_KEY_RE.fullmatch(rk) or not isinstance(r_val, dict):
+                continue
+            entry: dict[str, str] = {}
+            if "name" in r_val and str(r_val["name"]).strip():
+                entry["name"] = str(r_val["name"]).strip()[:64]
+            if "button_label" in r_val and str(r_val["button_label"]).strip():
+                entry["button_label"] = str(r_val["button_label"]).strip()[:32]
+            if "button_url" in r_val:
+                u = _safe_https_url(r_val["button_url"])
+                if u:
+                    entry["button_url"] = u
+            if "image" in r_val:
+                im = _safe_asset_ref(r_val["image"])
+                if im or r_val["image"] == "":
+                    entry["image"] = im
+            if "fallback_image" in r_val:
+                fb = _safe_asset_ref(r_val["fallback_image"])
+                if fb or r_val["fallback_image"] == "":
+                    entry["fallback_image"] = fb
+            if entry:
+                clean_runners[rk] = entry
+
+    clean_procs: list[str] = []
+    if isinstance(raw.get("process_names_add"), list):
+        for p in raw["process_names_add"][:64]:
+            ps = str(p or "").strip()
+            if _SAFE_PROC_NAME_RE.fullmatch(ps):
+                clean_procs.append(ps)
+
+    clean_tids: list[str] = []
+    if isinstance(raw.get("ps5_title_ids_add"), list):
+        for t in raw["ps5_title_ids_add"][:32]:
+            ts = str(t or "").strip().upper()
+            if _SAFE_TITLE_ID_RE.fullmatch(ts):
+                clean_tids.append(ts)
+
+    clean_aliases: dict[str, str] = {}
+    if isinstance(raw.get("place_aliases"), dict):
+        for k, v in list(raw["place_aliases"].items())[:256]:
+            ks = str(k or "").strip()[:96]
+            vs = str(v or "").strip()[:96]
+            if ks and vs:
+                clean_aliases[ks] = vs
+
+    clean_places: list[list[Any]] = []
+    if isinstance(raw.get("places_add"), list):
+        for item in raw["places_add"][:512]:
+            if isinstance(item, list) and len(item) >= 5:
+                try:
+                    nm = str(item[0]).strip()[:96]
+                    pr = int(item[1])
+                    px, py, pz = float(item[2]), float(item[3]), float(item[4])
+                    if nm and all(-25000.0 <= c <= 25000.0 for c in (px, py, pz)):
+                        clean_places.append([nm, pr, px, py, pz])
+                except (TypeError, ValueError):
+                    continue
+
+    clean_vehicles: dict[str, list[str]] = {}
+    if isinstance(raw.get("vehicles_patch"), dict):
+        for k, v in list(raw["vehicles_patch"].items())[:512]:
+            ks = str(k or "").strip().upper()
+            if ks and isinstance(v, list) and len(v) >= 2:
+                nm = str(v[0] or "").strip()[:64]
+                vb = str(v[1] or "Driving").strip()[:24] or "Driving"
+                if nm:
+                    clean_vehicles[ks] = [nm, vb]
+
+    clean_radio: dict[str, list[Any]] = {}
+    if isinstance(raw.get("radio_tracks_patch"), dict):
+        for k, v in list(raw["radio_tracks_patch"].items())[:512]:
+            try:
+                hk = str(int(k))
+            except (TypeError, ValueError):
+                continue
+            if isinstance(v, list) and len(v) >= 2:
+                tt = str(v[0] or "").strip()[:96]
+                ar = str(v[1] or "").strip()[:96]
+                try:
+                    dur = float(v[2]) if len(v) >= 3 and v[2] else 0.0
+                except (TypeError, ValueError):
+                    dur = 0.0
+                if tt:
+                    clean_radio[hk] = [tt, ar, max(0.0, min(3600.0, dur))]
+
+    clean_changelog: list[dict[str, Any]] = []
+    if isinstance(raw.get("changelog"), list):
+        for entry in raw["changelog"][:20]:
+            if not isinstance(entry, dict):
+                continue
+            try:
+                erev = int(entry.get("revision", 0) or 0)
+            except (TypeError, ValueError):
+                continue
+            edate = str(entry.get("date") or "").strip()[:32]
+            raw_changes = entry.get("changes")
+            changes: list[str] = []
+            if isinstance(raw_changes, list):
+                for ch in raw_changes[:20]:
+                    cs = str(ch or "").strip()[:160]
+                    if cs:
+                        changes.append(cs)
+            if erev >= 0 and changes:
+                clean_changelog.append({"revision": erev, "date": edate, "changes": changes})
+
+    return {
+        "schema": 1,
+        "revision": rev,
+        "updated_at": str(raw.get("updated_at") or "")[:32],
+        "changelog": clean_changelog,
+        "runners": clean_runners,
+        "process_names_add": clean_procs,
+        "ps5_title_ids_add": clean_tids,
+        "place_aliases": clean_aliases,
+        "places_add": clean_places,
+        "vehicles_patch": clean_vehicles,
+        "radio_tracks_patch": clean_radio,
+    }
+
+
+def _read_hotfix_cache() -> dict[str, Any]:
+    try:
+        if HOTFIX_CACHE_PATH.is_file():
+            d = json.loads(HOTFIX_CACHE_PATH.read_text(encoding="utf-8"))
+            if isinstance(d, dict):
+                return d
+    except Exception:
+        pass
+    return {}
+
+
+def _write_hotfix_cache(state: dict[str, Any]) -> None:
+    try:
+        HOTFIX_CACHE_PATH.write_text(json.dumps(state, indent=2) + "\n", encoding="utf-8")
+    except OSError:
+        pass
+
+
+def read_cached_hotfix() -> Optional[dict[str, Any]]:
+    st = _read_hotfix_cache()
+    return _sanitize_hotfix(st.get("data"))
+
+
+def fetch_data_hotfix(timeout: float = 5.0, force: bool = False) -> Optional[dict[str, Any]]:
+    """Fetch and cache data-only hotfix.json from GitHub. Returns sanitized hotfix or None on error."""
+    st = _read_hotfix_cache()
+    now = int(time.time())
+    if not force and (now - int(st.get("checked_at", 0) or 0)) < HOTFIX_CHECK_INTERVAL_SEC:
+        return _sanitize_hotfix(st.get("data"))
+
+    headers = {
+        "User-Agent": f"GTA-VI-Rich-Presence/{APP_VERSION}",
+        "Accept": "application/json",
+    }
+    etag = str(st.get("etag") or "").strip()
+    if etag and not force:
+        headers["If-None-Match"] = etag
+
+    req = urllib.request.Request(HOTFIX_URL, headers=headers)
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            raw_bytes = resp.read(HOTFIX_MAX_BYTES + 1)
+            if len(raw_bytes) > HOTFIX_MAX_BYTES:
+                return _sanitize_hotfix(st.get("data"))
+            parsed = json.loads(raw_bytes.decode("utf-8-sig"))
+            new_etag = str(resp.headers.get("ETag") or "").strip()
+    except urllib.error.HTTPError as exc:
+        if exc.code == 304:
+            st["checked_at"] = now
+            _write_hotfix_cache(st)
+            return _sanitize_hotfix(st.get("data"))
+        return _sanitize_hotfix(st.get("data"))
+    except Exception:
+        return _sanitize_hotfix(st.get("data"))
+
+    clean = _sanitize_hotfix(parsed)
+    if clean is None:
+        return _sanitize_hotfix(st.get("data"))
+
+    st["checked_at"] = now
+    st["etag"] = new_etag
+    st["data"] = clean
+    _write_hotfix_cache(st)
+    return clean
+
+
+def apply_data_hotfix(
+    hotfix: Optional[dict[str, Any]],
+    cfg: dict[str, Any],
+    places: list[tuple[str, int, float, float, float]],
+    vehicles: dict[str, tuple[str, str]],
+    radio_tracks: tuple[list[tuple[str, str, float]], dict[int, int]],
+) -> int:
+    """
+    Merge validated data-only hotfix into live in-memory tables & config defaults.
+    Respects user-customized runner URLs (only updates built-in defaults or adds new runners).
+    Returns the applied hotfix revision (0 if none).
+    """
+    if not hotfix:
+        return 0
+    rev = int(hotfix.get("revision", 0) or 0)
+
+    # 1. Runner links / icons / labels (never overwrite user-customized button_url)
+    runners_dst = cfg.setdefault("runners", {})
+    default_runners = DEFAULT_CONFIG.get("runners") or {}
+    for rk, patch in (hotfix.get("runners") or {}).items():
+        if not isinstance(patch, dict):
+            continue
+        cur = runners_dst.get(rk)
+        if not isinstance(cur, dict):
+            runners_dst[rk] = dict(patch)
+        else:
+            def_r = default_runners.get(rk) if isinstance(default_runners.get(rk), dict) else {}
+            for field in ("name", "button_label", "button_url", "image", "fallback_image"):
+                if field not in patch:
+                    continue
+                cur_v = str(cur.get(field) or "")
+                def_v = str(def_r.get(field) or "")
+                # Apply if field matches built-in default or is currently blank
+                if not cur_v or cur_v == def_v or (
+                    field == "button_url" and rk == "larp" and "larpcity" in cur_v
+                ):
+                    cur[field] = patch[field]
+
+    # 2. Additional runner process names
+    procs = cfg.setdefault("process_names", [])
+    if isinstance(procs, list):
+        existing_low = {str(p).lower() for p in procs}
+        for pn in hotfix.get("process_names_add") or []:
+            if pn.lower() not in existing_low:
+                procs.append(pn)
+                existing_low.add(pn.lower())
+
+    # 3. Additional PS5 Title IDs
+    ps5_c = cfg.setdefault("ps5", dict(DEFAULT_CONFIG["ps5"]))
+    tids = ps5_c.setdefault("title_ids", ["PPSA38500"])
+    if isinstance(tids, list):
+        existing_tids = {str(t).upper() for t in tids}
+        for tid in hotfix.get("ps5_title_ids_add") or []:
+            if tid not in existing_tids:
+                tids.append(tid)
+                existing_tids.add(tid)
+
+    # 4. Place name aliases & new landmarks
+    for k, v in (hotfix.get("place_aliases") or {}).items():
+        PLACE_NAME_ALIASES[k] = v
+    existing_places = {(p[0], round(p[2], 1), round(p[3], 1)) for p in places}
+    for item in hotfix.get("places_add") or []:
+        key = (item[0], round(float(item[2]), 1), round(float(item[3]), 1))
+        if key not in existing_places:
+            places.append((str(item[0]), int(item[1]), float(item[2]), float(item[3]), float(item[4])))
+            existing_places.add(key)
+
+    # 5. Vehicle names
+    for vh, val in (hotfix.get("vehicles_patch") or {}).items():
+        vehicles[str(vh).upper()] = (str(val[0]), str(val[1]))
+
+    # 6. Radio track metadata
+    tracks_list, hash_map = radio_tracks
+    for hk_str, val in (hotfix.get("radio_tracks_patch") or {}).items():
+        try:
+            hk = int(hk_str)
+        except ValueError:
+            continue
+        idx = len(tracks_list)
+        tracks_list.append((str(val[0]), str(val[1]), float(val[2])))
+        hash_map[hk] = idx
+
+    return rev
+
+
+def start_background_hotfix_sync(
+    cfg: dict[str, Any],
+    on_updated: Optional[Any] = None,
+    verbose: bool = False,
+) -> None:
+    if not cfg.get("auto_hotfixes", True):
+        return
+
+    def _worker() -> None:
+        prev = read_cached_hotfix()
+        prev_rev = int(prev.get("revision", 0)) if prev else 0
+        latest = fetch_data_hotfix(timeout=5.0, force=False)
+        if latest and int(latest.get("revision", 0)) != prev_rev:
+            if verbose:
+                print(f"[hotfix] Applied data hotfix rev {latest['revision']} ({latest.get('updated_at', '')})")
+            if callable(on_updated):
+                on_updated(latest)
+
+    threading.Thread(target=_worker, name="gta6-rpc-hotfix-sync", daemon=True).start()
+
+
+def run_hotfix_sync_cli() -> int:
+    print(f"GTA VI Discord Rich Presence v{APP_VERSION}")
+    print(f"Syncing data-only hotfix from {HOTFIX_URL}...")
+    hf = fetch_data_hotfix(timeout=8.0, force=True)
+    if hf is None:
+        print("[error] Could not fetch hotfix.json (offline or invalid).", file=sys.stderr)
+        return 1
+    print(
+        f"[ok] Synced hotfix rev {hf['revision']} (updated {hf.get('updated_at') or 'n/a'}): "
+        f"runners={len(hf['runners'])}, procs=+{len(hf['process_names_add'])}, "
+        f"places=+{len(hf['places_add'])}, aliases={len(hf['place_aliases'])}, "
+        f"vehicles={len(hf['vehicles_patch'])}, radio={len(hf['radio_tracks_patch'])}"
+    )
+    cl = hf.get("changelog") or []
+    if cl:
+        print("Latest hotfix notes:")
+        for entry in cl[:3]:
+            hdr = f"  rev {entry['revision']}" + (f" ({entry['date']})" if entry.get("date") else "")
+            print(hdr + ":")
+            for line in entry.get("changes") or []:
+                print(f"    - {line}")
+    return 0
+
+
+# ---------------------------------------------------------------------------
 # Linux systemd user autostart helper
 # ---------------------------------------------------------------------------
 
@@ -2919,7 +3860,7 @@ class SingleInstanceLock:
         self._handle = None
 
 
-def run_status_diagnostics(config_path: Path) -> int:
+def run_status_diagnostics(config_path: Path, ps5_override: Optional[dict[str, Any]] = None) -> int:
     print(f"=== GTA VI Discord Rich Presence v{APP_VERSION} Diagnostics ===")
     print(f"Platform    : {platform.platform()}")
     print(f"Config path : {config_path} (exists={config_path.is_file()})")
@@ -2932,6 +3873,8 @@ def run_status_diagnostics(config_path: Path) -> int:
         except Exception as exc:
             print(f"Config JSON : ERROR ({exc})")
     cfg = load_config(config_path)
+    if ps5_override:
+        cfg["ps5"] = deep_merge(cfg.get("ps5", DEFAULT_CONFIG["ps5"]), ps5_override)
     game_up, proc_start, runner_dirs, detected_runner = find_running_game(cfg.get("process_names", DEFAULT_CONFIG["process_names"]))
     vise_path = detect_vise_json(cfg["paths"].get("vise_json", "auto"), runner_dirs)
     vise_fallback_up = False
@@ -2953,6 +3896,36 @@ def run_status_diagnostics(config_path: Path) -> int:
         print(f"  overrides : {len(vise_overrides)} keys (prefer_ingame={cfg.get('prefer_ingame_menu_toggles', True)})")
     else:
         vise_live, vise_overrides = None, {}
+    ps5_cfg = cfg.get("ps5") or {}
+    if ps5_cfg.get("enabled") and str(ps5_cfg.get("ip") or "").strip():
+        print(f"PS5 Beta    : Probing {ps5_cfg['ip']} (etaHEN:{ps5_cfg.get('etahen_port', 8000)}, FTP:{ps5_cfg.get('ftp_port', 1337)})...")
+        probe = PS5Bridge(ps5_cfg, verbose=False)
+        probe.start()
+        time.sleep(2.5)
+        ps5_up, ps5_live, ps5_runner = probe.get_state()
+        info = probe.status_summary()
+        probe.stop()
+        print(f"  etaHEN    : connected={info['etahen_connected']}, title_id={info['etahen_title_id'] or '(none)'}")
+        print(f"  FTP       : port={info['ftp_port']}, path={info['ftp_path']}, seq={info['latest_seq']}")
+        if info["last_error"]:
+            print(f"  last err  : {info['last_error']}")
+        if ps5_up and not game_up:
+            game_up = True
+            vise_live = ps5_live
+            detected_runner = ps5_runner
+    else:
+        print("PS5 Beta    : disabled (enable via --ps5 <PS5_IP> or --config [Z])")
+    cached_hf = read_cached_hotfix() if cfg.get("auto_hotfixes", True) else None
+    if cfg.get("auto_hotfixes", True):
+        if cached_hf:
+            print(f"Data hotfix : enabled (cached rev={cached_hf['revision']}, updated={cached_hf.get('updated_at') or 'n/a'})")
+            cl = cached_hf.get("changelog") or []
+            if cl and cl[0].get("changes"):
+                print(f"  latest    : {cl[0]['changes'][0]}")
+        else:
+            print("Data hotfix : enabled (no cached hotfix yet; run --sync-hotfix to fetch now)")
+    else:
+        print("Data hotfix : disabled (enable via --config [H])")
     save_dirs = detect_larp_data_dirs(cfg["paths"].get("larp_data_dir", "auto"), vise_path, runner_dirs)
     save_info = read_latest_save_info(save_dirs)
     print(f"Save dirs   : {[str(d) for d in save_dirs]} (mission={save_info.get('mission')}, pct={save_info.get('completion_pct')})")
@@ -3118,7 +4091,11 @@ def _stop_installed_instance(install_dir: Path) -> int:
     return 0 if stopped else 1
 
 
-def _find_pythonw_exe() -> str:
+def _find_pythonw_exe(install_dir: Optional[Path] = None) -> str:
+    if install_dir is not None:
+        bundled = install_dir / "python" / "pythonw.exe"
+        if bundled.is_file():
+            return str(bundled)
     exe_dir = Path(sys.executable).resolve().parent
     sibling = exe_dir / "pythonw.exe"
     if sibling.is_file():
@@ -3126,11 +4103,15 @@ def _find_pythonw_exe() -> str:
     return shutil.which("pythonw") or sys.executable
 
 
+def _use_legacy_exe(install_dir: Path) -> bool:
+    return (install_dir / "gta6_rpc.exe").is_file() and not (install_dir / "python" / "pythonw.exe").is_file()
+
+
 def _install_windows_startup_shortcut(install_dir: Path, use_exe: bool) -> int:
     if sys.platform != "win32":
         return 1
     startup_lnk = _windows_startup_dir() / "GTA6-Discord-RPC.lnk"
-    target = str(install_dir / "gta6_rpc.exe") if use_exe else _find_pythonw_exe()
+    target = str(install_dir / "gta6_rpc.exe") if use_exe else _find_pythonw_exe(install_dir)
     lnk_args = "" if use_exe else f'"{install_dir / "gta6_rpc.py"}"'
     _create_windows_shortcut(startup_lnk, target, lnk_args, install_dir, show_cmd=7)
     return 0
@@ -3168,7 +4149,7 @@ def _set_vise_json_path(config_path: Path, vise_json: str) -> int:
 def _start_windows_background(install_dir: Path, use_exe: bool) -> int:
     if sys.platform != "win32":
         return 1
-    cmd = [str(install_dir / "gta6_rpc.exe")] if use_exe else [_find_pythonw_exe(), str(install_dir / "gta6_rpc.py")]
+    cmd = [str(install_dir / "gta6_rpc.exe")] if use_exe else [_find_pythonw_exe(install_dir), str(install_dir / "gta6_rpc.py")]
     flags = getattr(subprocess, "DETACHED_PROCESS", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
     subprocess.Popen(
         cmd,
@@ -3192,6 +4173,7 @@ def main() -> int:
     parser.add_argument("--version", action="store_true", help="Print installed version and exit")
     parser.add_argument("--check-update", action="store_true", help="Check GitHub for a newer release and exit")
     parser.add_argument("--update", action="store_true", help="Check for updates and open the download page if a newer version is out")
+    parser.add_argument("--sync-hotfix", action="store_true", help="Fetch latest data-only hotfix.json (links, runners, locations, radio) and exit")
     parser.add_argument("--status", action="store_true", help="Print full diagnostic status (paths, VISE JSON, IPC) and exit")
     parser.add_argument("--config", action="store_true", help="Open interactive config menu")
     parser.add_argument("--config-file", type=Path, default=DEFAULT_CONFIG_PATH, help="Path to config.json")
@@ -3204,7 +4186,19 @@ def main() -> int:
     parser.add_argument("--start", action="store_true", help="Start installed Windows background instance")
     parser.add_argument("--get-vise-dir", action="store_true", help="Print configured VISE scripts directory if present")
     parser.add_argument("--set-vise-json", default=None, help="Update paths.vise_json in installed config.json")
+    parser.add_argument("--ps5", default=None, metavar="IP", help="Enable PS5 Beta LAN Bridge targeting this PS5 IP (etaHEN + Leonida Menu)")
+    parser.add_argument("--ps5-ftp-port", type=int, default=None, help="Override PS5 etaHEN FTP port (default: 1337, auto-falls back to 2121)")
+    parser.add_argument("--ps5-ftp-path", default=None, help="Override remote FTP path to Leonida SDK storage file (default: auto)")
     args = parser.parse_args()
+
+    ps5_cli_override: dict[str, Any] = {}
+    if args.ps5:
+        ps5_cli_override["enabled"] = True
+        ps5_cli_override["ip"] = args.ps5.strip()
+    if args.ps5_ftp_port is not None:
+        ps5_cli_override["ftp_port"] = args.ps5_ftp_port
+    if args.ps5_ftp_path is not None:
+        ps5_cli_override["ftp_path"] = args.ps5_ftp_path.strip()
 
     if args.version:
         print(f"GTA VI Discord Rich Presence v{APP_VERSION}")
@@ -3213,8 +4207,10 @@ def main() -> int:
         return run_update_check_cli(open_browser=False)
     if args.update:
         return run_update_check_cli(open_browser=True)
+    if args.sync_hotfix:
+        return run_hotfix_sync_cli()
     if args.status:
-        return run_status_diagnostics(args.config_file)
+        return run_status_diagnostics(args.config_file, ps5_override=ps5_cli_override or None)
     if args.config:
         run_config_menu(args.config_file)
         return 0
@@ -3235,12 +4231,14 @@ def main() -> int:
         return _set_vise_json_path(_windows_install_dir() / "config.json", args.set_vise_json)
     if args.install_startup:
         install_dir = _windows_install_dir()
-        return _install_windows_startup_shortcut(install_dir, (install_dir / "gta6_rpc.exe").is_file())
+        return _install_windows_startup_shortcut(install_dir, _use_legacy_exe(install_dir))
     if args.start:
         install_dir = _windows_install_dir()
-        return _start_windows_background(install_dir, (install_dir / "gta6_rpc.exe").is_file())
+        return _start_windows_background(install_dir, _use_legacy_exe(install_dir))
 
     cfg = load_config(args.config_file)
+    if ps5_cli_override:
+        cfg["ps5"] = deep_merge(cfg.get("ps5", DEFAULT_CONFIG["ps5"]), ps5_cli_override)
     app_id = OFFICIAL_GTA6_APP_ID if cfg["display"].get("use_official_app_id") else str(cfg.get("application_id", "")).strip()
     if not app_id:
         print(
@@ -3332,6 +4330,20 @@ def main() -> int:
     radio_tracks = load_radio_tracks(SCRIPT_DIR / "radio_tracks.json")
     vehicles = load_vehicles(SCRIPT_DIR / "vehicles.json")
     map_regions = load_map_regions(SCRIPT_DIR / "map_regions.json")
+    hotfix_lock = threading.Lock()
+    pending_hotfix: list[dict[str, Any]] = []
+    if cfg.get("auto_hotfixes", True):
+        cached_hf = read_cached_hotfix()
+        if cached_hf:
+            hf_rev = apply_data_hotfix(cached_hf, cfg, places, vehicles, radio_tracks)
+            if args.verbose and hf_rev:
+                print(f"[hotfix] Loaded cached data hotfix rev {hf_rev}")
+
+        def _on_hotfix_updated(new_hf: dict[str, Any]) -> None:
+            with hotfix_lock:
+                pending_hotfix.append(new_hf)
+
+        start_background_hotfix_sync(cfg, on_updated=_on_hotfix_updated, verbose=args.verbose)
     track_clock: dict[str, Any] = {}
     init_vise = detect_vise_json(cfg["paths"].get("vise_json", "auto"))
     _, init_vise_overrides = read_vise_state(init_vise)
@@ -3346,16 +4358,49 @@ def main() -> int:
     cooldown_until: float = 0.0
     save_info_cache: dict[str, Any] = {}
     last_save_scan_at: float = 0.0
+    last_save_write_count: str = ""
     SAVE_SCAN_INTERVAL_SEC: float = 15.0
     missed_game_polls: int = 0
     CLOSE_GRACE_POLLS = 3
+    cached_vise_path: Optional[Path] = init_vise
+    cached_vise_dirs: tuple[str, ...] = ()
+    cached_vise_at: float = time.monotonic()
+    VISE_PATH_CACHE_SEC: float = 10.0
     config_mtime = args.config_file.stat().st_mtime if args.config_file.exists() else 0.0
+
+    def _resolve_vise_path(r_dirs: list[Path], force: bool = False) -> Optional[Path]:
+        nonlocal cached_vise_path, cached_vise_dirs, cached_vise_at
+        now_m = time.monotonic()
+        dirs_key = tuple(str(d) for d in r_dirs)
+        if (
+            not force
+            and dirs_key == cached_vise_dirs
+            and (now_m - cached_vise_at) < VISE_PATH_CACHE_SEC
+            and (cached_vise_path is None or cached_vise_path.is_file())
+        ):
+            return cached_vise_path
+        cached_vise_path = detect_vise_json(cfg["paths"].get("vise_json", "auto"), r_dirs or None)
+        cached_vise_dirs = dirs_key
+        cached_vise_at = now_m
+        return cached_vise_path
+
+    def _make_ps5_bridge(c: dict[str, Any]) -> Optional[PS5Bridge]:
+        pc = c.get("ps5") or {}
+        if pc.get("enabled") and str(pc.get("ip") or "").strip():
+            b = PS5Bridge(pc, verbose=args.verbose)
+            b.start()
+            return b
+        return None
+
+    ps5_bridge = _make_ps5_bridge(cfg)
 
     if args.verbose:
         print(f"[info] Watching for GTA VI processes: {cfg['process_names']}")
         print(f"[info] VISE JSON : {init_vise}")
         print(f"[info] Save dirs : {[str(d) for d in detect_larp_data_dirs(cfg['paths'].get('larp_data_dir', 'auto'), init_vise)]}")
         print(f"[info] play.log  : {detect_play_log(cfg['paths'].get('play_log', 'auto'), init_vise)}")
+        if ps5_bridge:
+            print(f"[info] PS5 Beta  : {ps5_bridge.ip} (etaHEN:{ps5_bridge.etahen_port}, FTP:{ps5_bridge.ftp_port if ps5_bridge.ftp_enabled else 'off'})")
 
     try:
         while running:
@@ -3372,6 +4417,19 @@ def main() -> int:
                 if mt != config_mtime:
                     config_mtime = mt
                     cfg = load_config(args.config_file)
+                    if ps5_cli_override:
+                        cfg["ps5"] = deep_merge(cfg.get("ps5", DEFAULT_CONFIG["ps5"]), ps5_cli_override)
+                    new_ps5_cfg = cfg.get("ps5") or {}
+                    want_ps5 = bool(new_ps5_cfg.get("enabled") and str(new_ps5_cfg.get("ip") or "").strip())
+                    if want_ps5:
+                        probe_sig = PS5Bridge(new_ps5_cfg).config_signature()
+                        if ps5_bridge is None or ps5_bridge.config_signature() != probe_sig:
+                            if ps5_bridge is not None:
+                                ps5_bridge.stop()
+                            ps5_bridge = _make_ps5_bridge(cfg)
+                    elif ps5_bridge is not None:
+                        ps5_bridge.stop()
+                        ps5_bridge = None
                     new_id = OFFICIAL_GTA6_APP_ID if cfg["display"].get("use_official_app_id") else str(cfg.get("application_id", "")).strip()
                     if new_id and new_id != ipc.client_id:
                         if ipc.connected:
@@ -3379,10 +4437,22 @@ def main() -> int:
                         ipc.close()
                         ipc.client_id = new_id
                     last_payload_json = None
+                    cached_vise_at = 0.0
+                    if cfg.get("auto_hotfixes", True):
+                        apply_data_hotfix(read_cached_hotfix(), cfg, places, vehicles, radio_tracks)
                     if args.verbose:
                         print("[info] Reloaded config.json")
             except OSError:
                 pass
+
+            # Hot-apply any newly fetched background data hotfix safely on the main thread
+            if cfg.get("auto_hotfixes", True):
+                with hotfix_lock:
+                    new_hfs = list(pending_hotfix)
+                    pending_hotfix.clear()
+                for nhf in new_hfs:
+                    apply_data_hotfix(nhf, cfg, places, vehicles, radio_tracks)
+                    last_payload_json = None
 
             poll_sec = max(1.0, float(cfg.get("poll_interval_sec", 2.5)))
             game_up, proc_start, runner_dirs, detected_runner = find_running_game(cfg.get("process_names", DEFAULT_CONFIG["process_names"]))
@@ -3392,12 +4462,20 @@ def main() -> int:
                 time.sleep(poll_sec)
                 continue
 
+            using_ps5 = False
+            ps5_live: Optional[dict[str, Any]] = None
             if not game_up:
-                fb_vise = detect_vise_json(cfg["paths"].get("vise_json", "auto"))
+                fb_vise = _resolve_vise_path([])
                 if _check_vise_active_fallback(fb_vise):
                     game_up = True
                     if fb_vise and not detected_runner:
                         detected_runner = infer_runner_id(set(), [], fb_vise)
+            if not game_up and ps5_bridge is not None:
+                ps5_up, ps5_live, ps5_runner = ps5_bridge.get_state()
+                if ps5_up:
+                    game_up = True
+                    using_ps5 = True
+                    detected_runner = ps5_runner
 
             if not game_up:
                 saw_idle_before_launch = True
@@ -3418,31 +4496,41 @@ def main() -> int:
                     last_sent_at = 0.0
                     cooldown_until = 0.0
                     last_save_scan_at = 0.0
+                    last_save_write_count = ""
                     missed_game_polls = 0
                 time.sleep(poll_sec)
                 continue
 
             missed_game_polls = 0
-            vise_path = detect_vise_json(cfg["paths"].get("vise_json", "auto"), runner_dirs)
-            if not detected_runner:
-                detected_runner = infer_runner_id(set(), runner_dirs, vise_path)
-            if session_start is None:
-                if proc_start is not None:
-                    session_start = proc_start
-                    session_vise_min_mtime = float(proc_start) - 5.0
-                else:
-                    vise_probe, _ = read_vise_state(vise_path)
-                    if not saw_idle_before_launch and vise_probe and isinstance(vise_probe.get("uptime_s"), (int, float)) and vise_probe["uptime_s"] > 0:
-                        session_start = int(time.time() - float(vise_probe["uptime_s"]))
-                        session_vise_min_mtime = None
+            if using_ps5:
+                vise_path = None
+                if session_start is None:
+                    session_start = int(time.time())
+                    session_vise_min_mtime = None
+                    if args.verbose:
+                        print(f"[info] GTA VI on PS5 detected ({detected_runner})! Session start epoch={session_start}")
+                vise_live, vise_overrides = ps5_live, {}
+            else:
+                vise_path = _resolve_vise_path(runner_dirs, force=(session_start is None))
+                if not detected_runner:
+                    detected_runner = infer_runner_id(set(), runner_dirs, vise_path)
+                if session_start is None:
+                    if proc_start is not None:
+                        session_start = proc_start
+                        session_vise_min_mtime = float(proc_start) - 5.0
                     else:
-                        session_start = int(time.time())
-                        session_vise_min_mtime = (float(session_start) - 3.0) if saw_idle_before_launch else None
-                play_log_tailer = PlayLogTailer(detect_play_log(cfg["paths"].get("play_log", "auto"), vise_path, runner_dirs))
-                if args.verbose:
-                    print(f"[info] GTA VI detected! Session start epoch={session_start}")
+                        vise_probe, _ = read_vise_state(vise_path)
+                        if not saw_idle_before_launch and vise_probe and isinstance(vise_probe.get("uptime_s"), (int, float)) and vise_probe["uptime_s"] > 0:
+                            session_start = int(time.time() - float(vise_probe["uptime_s"]))
+                            session_vise_min_mtime = None
+                        else:
+                            session_start = int(time.time())
+                            session_vise_min_mtime = (float(session_start) - 3.0) if saw_idle_before_launch else None
+                    play_log_tailer = PlayLogTailer(detect_play_log(cfg["paths"].get("play_log", "auto"), vise_path, runner_dirs))
+                    if args.verbose:
+                        print(f"[info] GTA VI detected! Session start epoch={session_start}")
 
-            vise_live, vise_overrides = read_vise_state(vise_path, min_mtime=session_vise_min_mtime)
+                vise_live, vise_overrides = read_vise_state(vise_path, min_mtime=session_vise_min_mtime)
 
             display_cfg = dict(cfg["display"])
             if cfg.get("prefer_ingame_menu_toggles", True) and vise_overrides:
@@ -3461,16 +4549,25 @@ def main() -> int:
                 if args.verbose:
                     print(f"[info] Switched Discord Application ID -> {eff_app_id}")
 
-            now_mono = time.monotonic()
-            if (now_mono - last_save_scan_at) >= SAVE_SCAN_INTERVAL_SEC or not save_info_cache:
-                save_info_cache = read_latest_save_info(detect_larp_data_dirs(cfg["paths"].get("larp_data_dir", "auto"), vise_path, runner_dirs))
-                last_save_scan_at = now_mono
-            save_info = save_info_cache
-            if not play_log_tailer.path or not play_log_tailer.path.is_file():
-                found_log = detect_play_log(cfg["paths"].get("play_log", "auto"), vise_path, runner_dirs)
-                if found_log and found_log.is_file():
-                    play_log_tailer = PlayLogTailer(found_log)
-            log_activity = play_log_tailer.poll(session_start=session_start)
+            if using_ps5:
+                save_info = {}
+                log_activity = None
+            else:
+                cur_save_write_count = str(vise_live.get("save_write_count") or "") if vise_live else ""
+                save_written = bool(cur_save_write_count and last_save_write_count and cur_save_write_count != last_save_write_count)
+                if cur_save_write_count:
+                    last_save_write_count = cur_save_write_count
+                now_mono = time.monotonic()
+                if save_written or (now_mono - last_save_scan_at) >= SAVE_SCAN_INTERVAL_SEC or not save_info_cache:
+                    save_info_cache = read_latest_save_info(detect_larp_data_dirs(cfg["paths"].get("larp_data_dir", "auto"), vise_path, runner_dirs))
+                    # If VISE just observed a save submission, schedule one extra re-check 3s later in case the file flush finishes right after
+                    last_save_scan_at = (now_mono - SAVE_SCAN_INTERVAL_SEC + 3.0) if save_written else now_mono
+                save_info = save_info_cache
+                if not play_log_tailer.path or not play_log_tailer.path.is_file():
+                    found_log = detect_play_log(cfg["paths"].get("play_log", "auto"), vise_path, runner_dirs)
+                    if found_log and found_log.is_file():
+                        play_log_tailer = PlayLogTailer(found_log)
+                log_activity = play_log_tailer.poll(session_start=session_start)
             activity = build_activity(
                 display_cfg,
                 cfg["assets"],
@@ -3480,7 +4577,7 @@ def main() -> int:
                 session_start,
                 places,
                 cfg.get("buttons"),
-                vise_installed=is_vise_installed(vise_path),
+                vise_installed=False if using_ps5 else is_vise_installed(vise_path),
                 session_age_s=max(0.0, time.time() - session_start),
                 radio_tracks=radio_tracks,
                 track_clock=track_clock,
@@ -3550,6 +4647,8 @@ def main() -> int:
 
             time.sleep(poll_sec)
     finally:
+        if ps5_bridge is not None:
+            ps5_bridge.stop()
         if ipc.connected:
             ipc.set_activity(None)
             ipc.close()

@@ -3,6 +3,40 @@
 All notable changes to **GTA VI Rich Presence** are documented here.
 GitHub Releases automatically publish the matching version section below as the release description.
 
+## v1.2.0
+
+### Added
+- **Live VISE Story Flow Mission Names & Optional Story Chapter (`show_chapter`, default off):**
+  - Reads the active mission name live straight from GTA VI's Story Flow via `vise.story.list_missions()` / `flow_active_node()` (zero mission titles hardcoded in the repo — 100% spoiler-free), updating immediately when you start or leave a mission without waiting for an autosave, with clean save-file fallback when Story Flow isn't bound.
+  - Added optional **Story Chapter (`Chapter 1`–`5`)** toggle (`show_chapter`, default off) in both the in-game VISE overlay (`F4` / `Insert`) and `--config`.
+  - Added instant autosave detection via `VISE::_STORY_SAVE_WRITE_COUNT` so Story Progress `%` refreshes right when the game saves instead of waiting for the 15-second save timer.
+- **Experimental PS5 Beta Support (Jailbroken PS5 · `etaHEN` + `Leonida-SDK-PS5`):**
+  - Built an optional **PS5 LAN Bridge** into `gta6_rpc.py` (**OFF** by default — zero overhead for PC users; enable via `--ps5 <PS5_IP>` or `--config` → `[Z]`).
+  - **Mode 1 (`etaHEN` port `8000`):** Auto-detects GTA VI (`PPSA38500`) over LAN and shows `Exploring Leonida` • `Playing on PS5` + session timer without needing any extra PS5 game mod.
+  - **Mode 2 (`Leonida Menu v0.7.1` + `Lua4u v13` + `etaHEN` FTP):** Ships a dedicated **`gta6-discord-rpc-ps5-beta.zip`** download containing `GTA6RichPresence.lua` (verified against `xS3Cx/Leonida-SDK-PS5` `Symbols v1`, minimal 5 permissions, no `.grant` file included — players approve locally via official `install.html`) that streams live Leonida zones/landmarks, Dynamic Region Postcards, Driving/Passenger + MPH/KM/H speed, Wanted stars, Wasted state, and in-game clock over a persistent FTP connection. See `ps5/README.md` for full PS5 Beta setup & testing steps.
+- **Data-Only Hotfix Channel (`hotfix.json` + `HOTFIXES.md`):**
+  - Adds optional, strictly passive JSON data sync (`auto_hotfixes`, default on, 12-hour ETag-cached background check + offline `.hotfix_cache.json`, opt-out via `--config` → `[H]`, manual sync via `--sync-hotfix`).
+  - Allows instant updates to runner links/icons, new runner `.exe` names, PS5 Title IDs, location aliases/landmarks, vehicles, and radio metadata without requiring a reinstall — strictly passive validated JSON only (`https://` URLs, bounded size, zero code execution, never overwrites custom user links).
+- **Animated VODKA Runner Logo + Static Fallback:**
+  - Added an optimized animated `assets/runner_vodka.gif` for **VODKA** & **vodka-rdna** (with `runner_vodka` static fallback and full support on Discord's official GTA VI entry).
+- **New Custom GTA VI × Discord Branding:**
+  - Replaced banners, README header, and the PortWatch icon with custom vector GTA VI × Discord Clyde logos and an upgraded glossy wet-droplet Justice-style PortWatch icon, and removed obsolete `v1.0.0` preview images.
+
+### Fixed & Security
+- **Eliminated Windows Defender False Positives Permanently (Replaced PyInstaller with Official Signed Embeddable Python 3.12.10):**
+  - Windows releases (`gta6-discord-rpc-windows-x64.zip`) no longer ship any unsigned PyInstaller `.exe` (`gta6_rpc.exe`). Instead, GitHub Actions bundles plain-text `gta6_rpc.py` + `gta6_rpc.cmd` with the **official Windows Embeddable Python 3.12.10 runtime from `python.org`**, verifying both its SHA-256 checksum and **Python Software Foundation Authenticode signatures** on `python.exe`, `pythonw.exe`, and `python312.dll` during CI.
+  - `install.cmd` automatically cleans up legacy `gta6_rpc.exe` and `_internal\` folders on upgrade while preserving your `config.json` and VISE scripts path.
+  - Hardened fallback system-Python detection in `install.cmd`, `uninstall.cmd`, and `gta6_rpc.cmd` so Windows 10/11's Microsoft Store `python.exe` stub never falsely matches.
+- **Updated Runner URLs (with automatic config migration):**
+  - Updated **LarpCity** link → `https://git.larpcity.xyz/larpcity/larp`
+  - Updated **larp-more-better** link → `https://github.com/larp-more-better/larp-more-better`
+
+### Performance
+- **Reduced In-Game Story Flow Native Calls:** cached Story Flow node scans in `discord_rpc.luau` so when `flow_active_count` and mission state haven't changed, up to 64 `VISE::_FLOW_ACTIVE_NODE` calls per 2s tick are skipped (refreshing immediately on any change or every 10s).
+- **Cached Bridge VISE Path Lookups:** cached `detect_vise_json()` for 10s in `gta6_rpc.py` to avoid repeated runner-directory scans on every 2.5s poll.
+
+---
+
 ## v1.1.1
 
 ### Added

@@ -8,6 +8,10 @@ It's been really fun working on this, and I hope you guys like it! You can leave
   <img src="assets/banner.png" alt="GTA VI Rich Presence" width="840" />
 </p>
 
+<p>
+  <img src="assets/logo-discord-vi-rpc.png" alt="GTA VI Discord RPC" height="76" />
+</p>
+
 # GTA VI Rich Presence
 
 **Live, spoiler-free Discord Rich Presence for *Grand Theft Auto VI* (`1.0.2.1`) on PC**
@@ -72,9 +76,9 @@ It's been really fun working on this, and I hope you guys like it! You can leave
 - **160 Official Map Regions, Dynamic Postcards &amp; 2,051 Precise Places** — exact point-in-polygon detection across Leonida (`Key Lento`, `Bayside`, `Ocean Beach`, `Downtown Vice City`, `Leonida Straits`, `Port Gellhorn`, `Ambrosia`, `Mount Kalaga`, etc.), 6 **Dynamic Region Postcards**, and spoiler-free safehouses, shops, gyms, bars &amp; landmarks.
 - **323 Exact Vehicle Names** — shows what you're driving, riding, boating, or flying (e.g. *Driving a '90 Elegy*, *Driving a Banshee*, *Boating in an Airboat 09*, *Flying a Maverick*) with optional live **MPH / KM/H** speed.
 - **JoySystem Games (with Cover Art!), Shops, Minigames &amp; Live Activities** — detects **JoySystem** games (*Tenebrae Lux*, *Street Trash III*, *Time Jackers: Rewind* with cover art), **Basketball**, **Working Out** (including punching bags), **Getting a Tattoo / Haircut / Nails**, **Shopping for Clothes**, **Buying Guns / Gun Locker**, **Garages &amp; Mod Shops (Pay 'n' Spray)**, **Refueling**, **Fishing**, **Golf**, **Tennis**, **Watching TV**, **Phone Calls**, **Shootouts**, **Melee Fights**, **Wasted / Busted**, **Diving / Skydiving**, and optional **Live Leonida Weather** (167 weather types).
-- **Dynamic Character, Duo &amp; Runner Branding** — detects **Jason**, **Lucia**, and **Jason &amp; Lucia together** (portrait badge + optional text), plus **auto-detected runner branding** (logos &amp; dynamic runner links for LarpCity, larp-more-better, VODKA, vodka-rdna, Project ReVIve, PengVIn, Kelvaroq, and Clancy).
+- **Dynamic Character, Live Story Flow &amp; Runner Branding** — detects **Jason**, **Lucia**, and **Jason &amp; Lucia together** (portrait badge + optional text), reads **live active mission names** and optional spoiler-free **Story Chapter** (`Chapter 1`–`5`) directly from VISE Story Flow with save-file fallback, plus **auto-detected runner branding** (logos &amp; dynamic runner links for LarpCity, larp-more-better, VODKA, vodka-rdna, Project ReVIve, PengVIn, Kelvaroq, and Clancy).
 - **Organized In-Game Config Menu & 4 Presets** — configure everything live in **VISE** (`F4` → **Extensions → Discord Rich Presence**, or the `Insert` overlay) with **Default / Minimal / Max / Streamer** presets, 5 switchable icon styles, 11 **Demo / Screenshot Presets**, and accident-proof factory reset.
-- **Crash-Proof Session Timer & Zero Game File Edits** — automatically reconnects and recovers your session timer if Discord/Equibop restarts; pure Python 3 stdlib on Linux, standalone `gta6_rpc.exe` on Windows, strictly read-only.
+- **Crash-Proof Session Timer & Zero Game File Edits** — automatically reconnects and recovers your session timer if Discord/Equibop restarts; pure Python 3 stdlib on Linux, official digitally signed Embeddable Python + plain-text `gta6_rpc.py` on Windows (zero unsigned `.exe` files), strictly read-only.
 
 ---
 
@@ -102,7 +106,7 @@ It's been really fun working on this, and I hope you guys like it! You can leave
 You will also need:
 - **A supported GTA VI (`1.0.2.1`) runner:** LarpCity, larp-more-better, VODKA, vodka-rdna, Project ReVIve (VIctory), [PengVIn](https://radicle.network/nodes/iris.radicle.network/rad:z2K8fticzSEZb5PF9YDFk2GHY3V3b), [Kelvaroq](https://github.com/fablinoo/kelvaroq), [Clancy](https://github.com/ka1qux/clancy-larp), CNF-Larp, or native Linux `xmem` / Vesper.
 - **Discord, Equibop, or Vesktop** *(on Equibop/Vesktop, enable **arRPC / Rich Presence** in settings)*.
-- **Python 3** on Linux/SteamOS *(preinstalled on almost all distros; Windows releases bundle a standalone `gta6_rpc.exe` so Windows users do **not** need Python)*.
+- **Python 3** on Linux/SteamOS *(preinstalled on almost all distros; Windows releases bundle the official digitally signed Python 3.12 Embeddable runtime so Windows users do **not** need to install Python)*.
 
 > [!NOTE]
 > **No-VISE fallback mode:** Don't want to install VISE? You can still run the bridge in fallback mode (just press **Enter** when the installer asks for your VISE `scripts/` folder). You'll still get auto-detection, live session timer, latest story mission &amp; `%` from Larp saves, and `Driving / Flying / Cutscene / On Foot` from `play.log` — just without live locations, character icons, or the in-game config menu.
@@ -125,7 +129,7 @@ Grab the latest archive for your OS from the **[Releases](https://github.com/mic
 3. To uninstall anytime: `./uninstall.sh`
 
 ### Windows
-1. Extract `gta6-discord-rpc-windows-x64.zip` *(ships with standalone `gta6_rpc.exe` — no Python needed)*.
+1. Extract `gta6-discord-rpc-windows-x64.zip` *(ships with plain-text `gta6_rpc.py` + the official signed Python 3.12 Embeddable runtime — no Python installation needed, zero unsigned `.exe` files)*.
 2. Double-click **`install.cmd`**.
    - Auto-detects or lets you drag-and-drop your VISE `scripts` folder (or press **Enter** for no-VISE fallback mode).
    - Installs to `%LOCALAPPDATA%\GTA6-Discord-RPC\`, registers a silent Startup launcher, and starts running immediately in the background.
@@ -138,7 +142,7 @@ Grab the latest archive for your OS from the **[Releases](https://github.com/mic
 <summary><b>Manual Installation (optional)</b></summary>
 
 1. *(With VISE)* Copy `scripts/discord_rpc.luau` into your VISE `scripts/` folder (e.g. `Larp/bin/scripts/discord_rpc.luau`).
-2. Keep `gta6_rpc.py` (or `gta6_rpc.exe`), `config.json`, `places.json`, `map_regions.json`, `vehicles.json`, and `radio_tracks.json` in the same folder.
+2. Keep `gta6_rpc.py`, `gta6_rpc.cmd` *(Windows)*, `config.json`, `places.json`, `map_regions.json`, `vehicles.json`, and `radio_tracks.json` in the same folder.
 3. *(Optional)* Set `paths.vise_json` in `config.json` to your `.../scripts/.data/discord_rpc.json` path if not located beside `bin/`.
 4. Test without launching the game:
    ```bash
@@ -155,7 +159,7 @@ Grab the latest archive for your OS from the **[Releases](https://github.com/mic
 Updating keeps all of your settings in `config.json` and automatically remembers your VISE `scripts/` folder:
 
 1. Download the latest archive for your OS from the **[Releases](https://github.com/michaelpopi1/GTA-VI-Rich-Presence/releases/latest)** page *(or run `--update` below to open it directly in your browser)*.
-2. **Windows:** extract `gta6-discord-rpc-windows-x64.zip`, double-click **`install.cmd`**, and press **Enter** — it automatically stops the old `gta6_rpc.exe`, replaces the files + VISE script, keeps your `config.json`, and restarts in the background.
+2. **Windows:** extract `gta6-discord-rpc-windows-x64.zip`, double-click **`install.cmd`**, and press **Enter** — it automatically stops the old bridge, cleans up any legacy `gta6_rpc.exe`, replaces the files + VISE script, keeps your `config.json`, and restarts in the background.
 3. **Linux / SteamOS:** extract `gta6-discord-rpc-linux.tar.gz`, run **`./install.sh`**, and press **Enter** — it updates the files + VISE script, keeps your `config.json`, and restarts `gta6-discord-rpc.service`.
 
 **Manual update check / open download page:**
@@ -163,7 +167,7 @@ Updating keeps all of your settings in `config.json` and automatically remembers
 # Linux / SteamOS
 python3 ~/.local/share/gta6-discord-rpc/gta6_rpc.py --update
 # Windows
-"%LOCALAPPDATA%\GTA6-Discord-RPC\gta6_rpc.exe" --update
+"%LOCALAPPDATA%\GTA6-Discord-RPC\gta6_rpc.cmd" --update
 ```
 
 > [!TIP]
@@ -175,7 +179,7 @@ python3 ~/.local/share/gta6-discord-rpc/gta6_rpc.py --update
 
 Everything can be toggled live in **three** ways:
 1. **In-game with VISE:** Press `F4` → **Extensions → Discord Rich Presence** (or use VISE's ImGui overlay).
-2. **Terminal menu:** `python3 gta6_rpc.py --config` *(or `gta6_rpc.exe --config` on Windows)*.
+2. **Terminal menu:** `python3 gta6_rpc.py --config` *(or `gta6_rpc.cmd --config` on Windows)*.
 3. **Config file:** Edit `config.json` directly (hot-reloads automatically while running).
 
 <details>
@@ -185,8 +189,9 @@ Everything can be toggled live in **three** ways:
 | :--- | :---: | :--- |
 | `enabled` | `true` | Master on/off switch for Rich Presence |
 | `check_updates` | `true` | Quietly check GitHub Releases once every 12 hours for new versions |
-| `show_mission` | `true` | Active mission status &amp; latest story mission name |
-| `show_progress` | `false` | Story completion percentage (e.g. `14.8%`) |
+| `show_mission` | `true` | Live active mission name (via VISE Story Flow, with save-file fallback) &amp; mission status |
+| `show_chapter` | `false` | Live GTA VI Story Chapter (`Chapter 1`–`Chapter 5`) from VISE Story Flow *(spoiler-free)* |
+| `show_progress` | `false` | Story completion percentage (e.g. `14.8%`) from save header *(refreshes automatically on autosave)* |
 | `show_location` | `true` | Exact Leonida neighborhood / waterway (160 official regions) |
 | `show_precise_location` | `true` | Exact nearby safehouses, shops, gyms &amp; landmarks (on foot) |
 | `show_character` | `false` | Character name in text (`Jason`, `Lucia`, `Jason & Lucia`) |
@@ -218,6 +223,17 @@ Everything can be toggled live in **three** ways:
 
 ---
 
+## PS5 Beta Support (Jailbroken PS5 · etaHEN + Leonida Menu)
+
+Playing GTA VI (`PPSA38500`) on a **jailbroken PS5**? An experimental **PS5 Beta LAN Bridge** is now built into `gta6_rpc.py` along with a dedicated [`Leonida-SDK-PS5`](https://github.com/xS3Cx/Leonida-SDK-PS5) plugin (`gta6-discord-rpc-ps5-beta.zip`):
+
+- **Mode 1 — Quick (`etaHEN` only):** Enable `discord_rpc=1` in `/data/etaHEN/config.ini` and run `gta6_rpc.cmd --ps5 <PS5_IP>` (or configure via `--config` → `[Z]`) on your PC.
+- **Mode 2 — Full PS5 Beta (`Leonida Menu v0.7.1` + `Lua4u v13` + `etaHEN` FTP):** Streams live Leonida locations/landmarks, Dynamic Region Postcards, driving/passenger speed, wanted stars, Wasted state, and in-game clock to Discord via your PC.
+
+See **[`ps5/README.md`](ps5/README.md)** for full PS5 Beta installation and testing instructions.
+
+---
+
 ## Help Improve Locations & RPC Data
 
 Spotted a missing shop, garage, ocean region, landmark, vehicle name, activity, or awkward phrasing? Anyone can help improve Leonida coverage — **no coding required**:
@@ -228,7 +244,7 @@ Spotted a missing shop, garage, ocean region, landmark, vehicle name, activity, 
    - **Diagnostic command (works without the overlay):**
      ```bash
      # Windows
-     "%LOCALAPPDATA%\GTA6-Discord-RPC\gta6_rpc.exe" --status
+     "%LOCALAPPDATA%\GTA6-Discord-RPC\gta6_rpc.cmd" --status
      # Linux / SteamOS
      python3 ~/.local/share/gta6-discord-rpc/gta6_rpc.py --status
      ```
@@ -254,16 +270,17 @@ The RPC's static data lives in plain JSON files in the repo root, so direct PRs 
 
 This mod is **100% free, open-source (GPL-3.0), zero-dependency, strictly read-only on game files, and never asks for Administrator privileges**.
 
-- **Why did Windows Defender / an antivirus flag `gta6_rpc.exe`?**
-  - Unsigned Python executables packaged with PyInstaller frequently trigger generic machine-learning heuristics (such as Windows Defender's `Trojan:Win32/Bearfoos.B!ml`).
-- **Starting in `v1.1.1`:** Windows releases are built with PyInstaller `--onedir` (single `gta6_rpc.exe` process — no more 2-process self-extracting `--onefile` stub), and `install.cmd` no longer uses `.vbs` / `wscript.exe`, `powershell -ExecutionPolicy Bypass`, or `taskkill` — removing the common false-positive triggers.
+- **Zero unsigned `.exe` files (PyInstaller removed):**
+  - Older releases (`v1.0.0`–`v1.1.1`) used PyInstaller to produce an unsigned `gta6_rpc.exe`, which frequently triggered generic Windows Defender cloud machine-learning false positives (`Trojan:Win32/Bearfoos.B!ml`).
+  - Windows releases now ship **plain-text `gta6_rpc.py`** paired with the **official Windows Embeddable Python 3.12 runtime downloaded straight from `python.org`** — every `.exe` and `.dll` in `python\` (`python.exe`, `pythonw.exe`, `python312.dll`) is **officially digitally signed by the Python Software Foundation** and verified by both SHA-256 and Authenticode during the GitHub Actions build.
+  - `install.cmd` uses zero `.vbs` / `wscript.exe`, zero `powershell -ExecutionPolicy Bypass`, and zero `taskkill`.
 - **How can I verify a release wasn't tampered with?**
-  - Every release archive is compiled **publicly in GitHub Actions** directly from the open-source `gta6_rpc.py` in this repository (never built on a personal machine).
+  - Every release archive is assembled **publicly in GitHub Actions** directly from the open-source files in this repository (never built on a personal machine).
   - Every release includes **`SHA256SUMS.txt`** and a cryptographic **GitHub Build Provenance Attestation** (verifiable with `gh attestation verify gta6-discord-rpc-windows-x64.zip --repo michaelpopi1/GTA-VI-Rich-Presence`).
-- **Prefer not to run any `.exe` at all? Run directly from plain-text source:**
+  - You can open `gta6_rpc.py`, `scripts/discord_rpc.luau`, `install.cmd`, and `gta6_rpc.cmd` directly in Notepad and inspect every line of code that runs.
+- **Already have Python 3 installed and want the tiny source-only download?**
   1. Download the **Source code (zip)** from the [Releases](https://github.com/michaelpopi1/GTA-VI-Rich-Presence/releases/latest) page (or clone this repo).
-  2. Read `gta6_rpc.py` and `scripts/discord_rpc.luau` yourself — both are plain-text, zero third-party packages, stdlib only.
-  3. Run `install.cmd` (with Python 3 installed from [python.org](https://www.python.org/)) or run `python gta6_rpc.py --verbose` directly!
+  2. Double-click `install.cmd` (auto-detects your system Python 3) or run `python gta6_rpc.py --verbose` directly!
 
 ---
 
@@ -275,9 +292,9 @@ This mod is **100% free, open-source (GPL-3.0), zero-dependency, strictly read-o
 - **Nothing appears on Equibop / Vesktop:** Open Equibop/Vesktop Settings → enable **arRPC / Rich Presence**, then restart the client. Native Linux packages are more reliable than Flatpak for local IPC sockets.
 - **PengVIn runner (native Linux):** [PengVIn](https://radicle.network/nodes/iris.radicle.network/rad:z2K8fticzSEZb5PF9YDFk2GHY3V3b) is detected automatically when the game runs (`pengvin title`, not while only the Launcher is open), along with saves under `~/.local/share/PengVIn/saves/` and VISE mods under `~/.local/share/PengVIn/mods/`. To avoid duplicate Discord statuses, turn off PengVIn's built-in **Show in Discord** option in the PengVIn Launcher's **Discord** tab.
 - **Using Kerosene (`v0.13.5-alpha` / `v0.14.0-alpha`) alongside this mod:** Yes — install **[VISE v0.9.1+](https://github.com/letilav0/VISE/releases/latest)**, which includes built-in ViceHook `0.20.0` &amp; Kerosene compatibility so Kerosene and `discord_rpc.luau` run side-by-side cleanly (Kerosene opens with its own hotkey while VISE uses `F4` / `Insert`). If you run Kerosene with standalone ViceHook *without* VISE, this bridge still runs in basic No-VISE fallback mode.
-- **Nothing shows up in Discord's "Registered Games" list (only `americas`):** Rich Presence apps do **not** appear in Discord's **Registered Games** list — our bridge connects directly to Discord over local IPC and displays on your profile automatically while GTA VI is running. Make sure **Display current activity as a status message** is enabled in Discord Settings → Activity Privacy, and run `gta6_rpc.exe --status` to confirm `Discord IPC : CONNECTED` and `Game running: True`.
+- **Nothing shows up in Discord's "Registered Games" list (only `americas`):** Rich Presence apps do **not** appear in Discord's **Registered Games** list — our bridge connects directly to Discord over local IPC and displays on your profile automatically while GTA VI is running. Make sure **Display current activity as a status message** is enabled in Discord Settings → Activity Privacy, and run `gta6_rpc.cmd --status` to confirm `Discord IPC : CONNECTED` and `Game running: True`.
 - **Clancy runner — Discord Rich Presence doesn't show up under VISE Extensions:** Clancy splits its launcher and game engine into two folders. Make sure VISE (`vise_core.dll`, `xinput1_4.dll`, etc.) is installed inside **`Clancy\bin\`** next to **`clancy.exe`** — **not** in the root folder next to `Clancy Launcher.exe` and **not** inside `Clancy\mods\`. Then place `discord_rpc.luau` in **`Clancy\bin\scripts\`** (re-running `install.cmd` now auto-detects `bin\clancy.exe` and warns if `vise_core.dll` isn't next to `scripts\`).
-- **Kelvaroq runner setup:** [Kelvaroq](https://github.com/fablinoo/kelvaroq) runs `bin\native\kelvaroq-engine.exe` and loads mods through its **Mods** tab / `%LOCALAPPDATA%\Kelvaroq\mods\` rather than game-folder proxy DLLs. Make sure VISE is enabled in Kelvaroq's Mods tab, put `discord_rpc.luau` into its active VISE `scripts\` folder, and run `gta6_rpc.exe --status` to confirm the bridge sees `discord_rpc.json`.
+- **Kelvaroq runner setup:** [Kelvaroq](https://github.com/fablinoo/kelvaroq) runs `bin\native\kelvaroq-engine.exe` and loads mods through its **Mods** tab / `%LOCALAPPDATA%\Kelvaroq\mods\` rather than game-folder proxy DLLs. Make sure VISE is enabled in Kelvaroq's Mods tab, put `discord_rpc.luau` into its active VISE `scripts\` folder, and run `gta6_rpc.cmd --status` to confirm the bridge sees `discord_rpc.json`.
 - **`larp-more-better` (or another runner) shows VISE Extensions menu, but nothing appears on Discord:** Some builds use a different engine binary name (such as **`larp-znver5.exe`** on AMD Zen 5 CPUs). Update to the latest release — `gta6_rpc` now recognizes `larp-znver5.exe`, matches `larp-*.exe` / runner variants automatically, and falls back to detecting any active VISE telemetry file even for brand-new runners.
 - **Discord shows `Playing americas` when listening to the radio:** GTA VI's internal executable/window name is `americas`. When this mod switches your profile to **Listening to Grand Theft Auto VI**, Discord's built-in Game Activity detector can display a separate `Playing americas` status alongside or instead of it. To stop that, open **Discord Settings → Registered Games** and hide/remove **`americas`** (or toggle off **Radio Listening Mode** in RPC settings if you prefer standard `Playing` mode).
 - **Run a full diagnostic check (paths, VISE JSON, saves &amp; IPC):**
@@ -285,14 +302,19 @@ This mod is **100% free, open-source (GPL-3.0), zero-dependency, strictly read-o
   # Linux / SteamOS
   python3 ~/.local/share/gta6-discord-rpc/gta6_rpc.py --status
   # Windows
-  "%LOCALAPPDATA%\GTA6-Discord-RPC\gta6_rpc.exe" --status
+  "%LOCALAPPDATA%\GTA6-Discord-RPC\gta6_rpc.cmd" --status
   ```
 - **Stuck on `Main Menu / Loading` on Windows (v1.0.0–v1.0.3)?** Upgrade to **`v1.0.4+`** and re-run `install.cmd` — older Windows installers saved `config.json` with a UTF-8 BOM that caused the VISE path to be ignored.
-- **Using OptiScaler (`dxgi.dll`) or ReShade alongside VISE?** Upgrade to **[VISE v0.9.1+](https://github.com/letilav0/VISE/releases/latest)**, which fixes OptiScaler/ReShade overlay visibility. On older VISE builds, moving `vise-menu.asi` to `plugins\disabled` lets both OptiScaler and live Discord Rich Presence work together (then configure RPC via `gta6_rpc.exe --config` with **`[M]` Prefer in-game VISE menu toggles** set to **OFF**).
+- **Using OptiScaler (`dxgi.dll`) or ReShade alongside VISE?** Upgrade to **[VISE v0.9.1+](https://github.com/letilav0/VISE/releases/latest)**, which fixes OptiScaler/ReShade overlay visibility. On older VISE builds, moving `vise-menu.asi` to `plugins\disabled` lets both OptiScaler and live Discord Rich Presence work together (then configure RPC via `gta6_rpc.cmd --config` with **`[M]` Prefer in-game VISE menu toggles** set to **OFF**).
 - **Check for updates manually:**
   ```bash
   python3 ~/.local/share/gta6-discord-rpc/gta6_rpc.py --check-update
   ```
+- **Sync latest data-only hotfixes (links, runners, locations, radio) &amp; view hotfix notes:**
+  ```bash
+  python3 ~/.local/share/gta6-discord-rpc/gta6_rpc.py --sync-hotfix
+  ```
+  See **[`HOTFIXES.md`](HOTFIXES.md)** for the full hotfix changelog (opt out anytime via `--config` → `[H]`).
 - **Test RPC without opening GTA VI:**
   ```bash
   python3 ~/.local/share/gta6-discord-rpc/gta6_rpc.py --test
@@ -320,7 +342,7 @@ This mod is **100% free, open-source (GPL-3.0), zero-dependency, strictly read-o
 
 - **[VISE (VI Script Extender)](https://github.com/letilav0/VISE)** by **letilav0** — powers all live in-game telemetry and the in-game configuration menus.
 - **[ragetools/vi-data](https://github.com/ragetools/vi-data)** — GTA VI (`1.0.2.1`) data catalog behind our 160 polygon map regions, 323 vehicle names, 167 weather hashes, radio track list, interiors/locations, and interactive scenarios.
-- **[LarpCity](https://git.larpcity.xyz/larpcity/larp/releases)**, **[larp-more-better](https://git.gtahub.st/larp-more-better/larp-more-better)**, **[VODKA](https://github.com/skuza-oss/vodka)**, **[vodka-rdna](https://github.com/VGLALALA/vodka-rdna)**, **[Project ReVIve](https://github.com/VictoryX-dev/Revive)**, **[PengVIn](https://radicle.network/nodes/iris.radicle.network/rad:z2K8fticzSEZb5PF9YDFk2GHY3V3b)**, **[Kelvaroq](https://github.com/fablinoo/kelvaroq)**, and **[Clancy](https://github.com/ka1qux/clancy-larp)** — community GTA VI PC runners &amp; runner artwork/support.
+- **[LarpCity](https://git.larpcity.xyz/larpcity/larp)**, **[larp-more-better](https://github.com/larp-more-better/larp-more-better)**, **[VODKA](https://github.com/skuza-oss/vodka)**, **[vodka-rdna](https://github.com/VGLALALA/vodka-rdna)**, **[Project ReVIve](https://github.com/VictoryX-dev/Revive)**, **[PengVIn](https://radicle.network/nodes/iris.radicle.network/rad:z2K8fticzSEZb5PF9YDFk2GHY3V3b)**, **[Kelvaroq](https://github.com/fablinoo/kelvaroq)**, and **[Clancy](https://github.com/ka1qux/clancy-larp)** — community GTA VI PC runners &amp; runner artwork/support.
 - **Rockstar Games** — Grand Theft Auto VI, character artwork, Leonida postcards, and radio station artwork are property of Rockstar Games / Take-Two Interactive. This is an unofficial, fan-made, free open-source community mod.
 
 ---

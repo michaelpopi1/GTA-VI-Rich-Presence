@@ -9,23 +9,32 @@ set "STARTUP_LNK=%STARTUP_DIR%\GTA6-Discord-RPC.lnk"
 set "LEGACY_VBS=%STARTUP_DIR%\GTA6-Discord-RPC.vbs"
 set "INSTALL_DIR=%LOCALAPPDATA%\GTA6-Discord-RPC"
 
-set "BRIDGE_DST="
-if exist "%INSTALL_DIR%\gta6_rpc.exe" (
-    set "BRIDGE_DST="%INSTALL_DIR%\gta6_rpc.exe""
+set "BRIDGE_BIN="
+set "BRIDGE_PY="
+if exist "%INSTALL_DIR%\gta6_rpc.cmd" (
+    set "BRIDGE_BIN=%INSTALL_DIR%\gta6_rpc.cmd"
+) else if exist "%INSTALL_DIR%\gta6_rpc.exe" (
+    set "BRIDGE_BIN=%INSTALL_DIR%\gta6_rpc.exe"
 ) else if exist "%INSTALL_DIR%\gta6_rpc.py" (
-    python --version >nul 2>&1
+    python -c "import sys; raise SystemExit(0 if sys.version_info >= (3, 8) else 1)" >nul 2>&1
     if not errorlevel 1 (
-        set BRIDGE_DST=python "%INSTALL_DIR%\gta6_rpc.py"
+        set "BRIDGE_PY=python"
     ) else (
-        py -3 --version >nul 2>&1
-        if not errorlevel 1 set BRIDGE_DST=py -3 "%INSTALL_DIR%\gta6_rpc.py"
+        py -3 -c "import sys; raise SystemExit(0 if sys.version_info >= (3, 8) else 1)" >nul 2>&1
+        if not errorlevel 1 set "BRIDGE_PY=py -3"
     )
 )
 
 set "VISE_DIR="
-if defined BRIDGE_DST (
-    for /f "usebackq delims=" %%D in (`call %BRIDGE_DST% --get-vise-dir 2^>nul`) do set "VISE_DIR=%%D"
-    !BRIDGE_DST! --stop >nul 2>&1
+if defined BRIDGE_BIN (
+    for /f "usebackq delims=" %%D in (`call "%BRIDGE_BIN%" --get-vise-dir 2^>nul`) do set "VISE_DIR=%%D"
+    call "%BRIDGE_BIN%" --stop >nul 2>&1
+    if errorlevel 1 (
+        echo [note] If an older v1.1.0 gta6_rpc.exe is still running, close it in Task Manager if folder removal fails.
+    )
+) else if defined BRIDGE_PY (
+    for /f "usebackq delims=" %%D in (`call %BRIDGE_PY% "%INSTALL_DIR%\gta6_rpc.py" --get-vise-dir 2^>nul`) do set "VISE_DIR=%%D"
+    %BRIDGE_PY% "%INSTALL_DIR%\gta6_rpc.py" --stop >nul 2>&1
     if errorlevel 1 (
         echo [note] If an older v1.1.0 gta6_rpc.exe is still running, close it in Task Manager if folder removal fails.
     )

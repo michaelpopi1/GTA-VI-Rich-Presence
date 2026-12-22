@@ -97,13 +97,13 @@
       "name": "LarpCity",
       "image": "runner_larp",
       "button_label": "LarpCity Runner",
-      "button_url": "https://git.larpcity.xyz/larpcity/larp/releases"
+      "button_url": "https://git.larpcity.xyz/larpcity/larp"
     },
     "larp_more_better": {
       "name": "larp-more-better",
       "image": "runner_larp",
       "button_label": "larp-more-better",
-      "button_url": "https://git.gtahub.st/larp-more-better/larp-more-better"
+      "button_url": "https://github.com/larp-more-better/larp-more-better"
     },
     "kelvaroq": {
       "name": "Kelvaroq",
@@ -119,13 +119,15 @@
     },
     "vodka": {
       "name": "VODKA",
-      "image": "runner_vodka",
+      "image": "https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/runner_vodka.gif",
+      "fallback_image": "runner_vodka",
       "button_label": "VODKA Runner",
       "button_url": "https://github.com/skuza-oss/vodka"
     },
     "vodka_rdna": {
       "name": "vodka-rdna",
-      "image": "runner_vodka",
+      "image": "https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/runner_vodka.gif",
+      "fallback_image": "runner_vodka",
       "button_label": "vodka-rdna Runner",
       "button_url": "https://github.com/VGLALALA/vodka-rdna"
     },
@@ -140,11 +142,35 @@
       "image": "runner_pengvin",
       "button_label": "PengVIn Runner",
       "button_url": "https://radicle.network/nodes/iris.radicle.network/rad:z2K8fticzSEZb5PF9YDFk2GHY3V3b"
+    },
+    "ps5_leonida": {
+      "name": "PS5 (Leonida Menu)",
+      "image": "",
+      "button_label": "Leonida SDK (PS5)",
+      "button_url": "https://github.com/xS3Cx/Leonida-SDK-PS5"
+    },
+    "ps5_etahen": {
+      "name": "PS5 (etaHEN)",
+      "image": "",
+      "button_label": "etaHEN (PS5)",
+      "button_url": "https://github.com/etaHEN/etaHEN"
     }
+  },
+  "ps5": {
+    "enabled": false,
+    "ip": "",
+    "etahen_port": 8000,
+    "ftp_enabled": true,
+    "ftp_port": 1337,
+    "ftp_path": "auto",
+    "title_ids": [
+      "PPSA38500"
+    ]
   },
   "display": {
     "enabled": true,
     "show_mission": true,
+    "show_chapter": false,
     "show_progress": false,
     "show_location": true,
     "show_precise_location": true,
@@ -175,5 +201,6 @@
     "use_mph": true
   },
   "prefer_ingame_menu_toggles": true,
-  "check_updates": true
+  "check_updates": true,
+  "auto_hotfixes": true
 }

@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "revision": 1,
+  "updated_at": "2026-12-22",
+  "changelog": [
+    {
+      "revision": 1,
+      "date": "2026-12-22",
+      "changes": [
+        "Initial data-only hotfix channel initialized for v1.2.0."
+      ]
+    }
+  ],
+  "runners": {},
+  "process_names_add": [],
+  "ps5_title_ids_add": [],
+  "place_aliases": {},
+  "places_add": [],
+  "vehicles_patch": {},
+  "radio_tracks_patch": {}
+}

@@ -498,6 +498,7 @@ end
 local cfg = {
     enabled = load_bool("cfg_enabled", true),
     show_mission = load_bool("cfg_show_mission", true),
+    show_chapter = load_bool("cfg_show_chapter", false),
     show_progress = load_bool("cfg_show_progress", false),
     show_location = load_bool("cfg_show_location", true),
     show_precise_location = load_bool("cfg_show_precise_location", true),
@@ -531,6 +532,7 @@ local cfg = {
 
 local PRESET_FIELDS: { string } = {
     "show_mission",
+    "show_chapter",
     "show_progress",
     "show_location",
     "show_precise_location",
@@ -564,6 +566,7 @@ local PRESET_FIELDS: { string } = {
 local SETTINGS_PRESETS: { [string]: { [string]: any } } = {
     default = {
         show_mission = true,
+        show_chapter = false,
         show_progress = false,
         show_location = true,
         show_precise_location = true,
@@ -595,6 +598,7 @@ local SETTINGS_PRESETS: { [string]: { [string]: any } } = {
     },
     minimal = {
         show_mission = false,
+        show_chapter = false,
         show_progress = false,
         show_location = true,
         show_precise_location = false,
@@ -626,6 +630,7 @@ local SETTINGS_PRESETS: { [string]: { [string]: any } } = {
     },
     max = {
         show_mission = true,
+        show_chapter = true,
         show_progress = true,
         show_location = true,
         show_precise_location = true,
@@ -657,6 +662,7 @@ local SETTINGS_PRESETS: { [string]: { [string]: any } } = {
     },
     streamer = {
         show_mission = false,
+        show_chapter = false,
         show_progress = false,
         show_location = true,
         show_precise_location = false,
@@ -792,6 +798,7 @@ local function persist_config()
     vise.storage.set("cfg_user_default", user_default_cfg)
     vise.storage.set("cfg_enabled", cfg.enabled)
     vise.storage.set("cfg_show_mission", cfg.show_mission)
+    vise.storage.set("cfg_show_chapter", cfg.show_chapter)
     vise.storage.set("cfg_show_progress", cfg.show_progress)
     vise.storage.set("cfg_show_location", cfg.show_location)
     vise.storage.set("cfg_show_precise_location", cfg.show_precise_location)
@@ -834,6 +841,10 @@ local live = {
     together = false,
     together_in_vehicle = false,
     in_mission = false,
+    active_mission = "",
+    last_mission = "",
+    story_chapter = 0,
+    save_write_count = "",
     in_vehicle = false,
     vehicle_model = "",
     paused = false,
@@ -885,6 +896,76 @@ local call_state_stale = false
 local cached_ped: any = nil
 local uptime_s = 0.0
 local last_signature = ""
+
+-- Dynamic VISE Story Flow catalog (populated at runtime from vise.story.list_missions; zero mission titles hardcoded)
+type StoryMissionEntry = {
+    title: string,
+    category: string,
+    chapter: number,
+    order: number,
+}
+
+local STORY_CATEGORY_PRIORITY: { [string]: number } = {
+    Story = 4,
+    Contact = 3,
+    Character = 2,
+    Task = 1,
+}
+
+local story_catalog_loaded = false
+local story_catalog_next_try_s = 0.0
+local story_catalog_by_node: { [number]: StoryMissionEntry } = {}
+local freeroam_flow_nodes: { [number]: boolean } = {}
+local has_freeroam_baseline = false
+local was_in_mission = false
+local prev_active_mission = ""
+local last_flow_cnt = -1
+local last_flow_in_mission = false
+local last_flow_scan_s = -999.0
+
+local function ensure_story_catalog(story_api: any)
+    if story_catalog_loaded or uptime_s < story_catalog_next_try_s then
+        return
+    end
+    if type(story_api) ~= "table" or type(story_api.list_missions) ~= "function" then
+        story_catalog_loaded = true
+        return
+    end
+    local ok, list = pcall(story_api.list_missions)
+    if ok and type(list) == "table" and #list > 0 then
+        local map: { [number]: StoryMissionEntry } = {}
+        for i = 1, #list do
+            local entry = list[i]
+            if type(entry) == "table" and type(entry.node) == "number" and entry.node ~= 0 then
+                map[entry.node] = {
+                    title = if type(entry.title) == "string" then entry.title else "",
+                    category = if type(entry.category) == "string" then entry.category else "",
+                    chapter = if type(entry.chapter) == "number" then math.floor(entry.chapter) else 0,
+                    order = i,
+                }
+            end
+        end
+        story_catalog_by_node = map
+        story_catalog_loaded = true
+    else
+        story_catalog_next_try_s = uptime_s + 10.0
+    end
+end
+
+local function reset_story_flow_tracking(clear_last_mission: boolean)
+    freeroam_flow_nodes = {}
+    has_freeroam_baseline = false
+    was_in_mission = false
+    prev_active_mission = ""
+    last_flow_cnt = -1
+    last_flow_in_mission = false
+    last_flow_scan_s = -999.0
+    live.active_mission = ""
+    live.story_chapter = 0
+    if clear_last_mission then
+        live.last_mission = ""
+    end
+end
 
 -- Demo presets for taking screenshots / testing RPC states (0 = real live game; never persisted)
 type DemoPreset = {
@@ -1219,6 +1300,10 @@ local function current_view()
             together = d.together,
             together_in_vehicle = d.together and d.in_vehicle,
             in_mission = d.in_mission,
+            active_mission = "",
+            last_mission = "",
+            story_chapter = 0,
+            save_write_count = "",
             in_vehicle = d.in_vehicle,
             vehicle_model = d.vehicle_model or "",
             paused = d.paused,
@@ -1433,6 +1518,15 @@ local function format_preview(): (string, string)
     end
 
     local bot_parts: { string } = {}
+    if cfg.show_chapter and v.story_chapter >= 1 and v.story_chapter <= 5 then
+        table.insert(bot_parts, "Chapter " .. tostring(v.story_chapter))
+    end
+    if cfg.show_mission then
+        local m_txt = if v.in_mission and v.active_mission ~= "" then v.active_mission elseif v.last_mission ~= "" then v.last_mission else ""
+        if m_txt ~= "" then
+            table.insert(bot_parts, m_txt)
+        end
+    end
     if not is_menu_override and cfg.show_wanted and v.wanted_level > 0 then
         table.insert(bot_parts, string.rep("*", math.min(5, v.wanted_level)) .. " Wanted")
     end
@@ -1477,6 +1571,10 @@ local function write_live_snapshot()
         together = v.together,
         together_in_vehicle = v.together_in_vehicle,
         in_mission = v.in_mission,
+        active_mission = v.active_mission,
+        last_mission = v.last_mission,
+        story_chapter = v.story_chapter,
+        save_write_count = v.save_write_count,
         in_vehicle = v.in_vehicle,
         vehicle_model = v.vehicle_model,
         paused = v.paused,
@@ -1543,6 +1641,7 @@ local locked_menu_items: { any } = {}
 local function sync_menu_bridge()
     menu_page:set_toggle("enabled", cfg.enabled)
     menu_page:set_toggle("show_mission", cfg.show_mission)
+    menu_page:set_toggle("show_chapter", cfg.show_chapter)
     menu_page:set_toggle("show_progress", cfg.show_progress)
     menu_page:set_toggle("show_location", cfg.show_location)
     menu_page:set_toggle("show_precise_location", cfg.show_precise_location)
@@ -1627,7 +1726,8 @@ menu_page:add_action(
 )
 
 make_section("sec_core", "CORE DISPLAY", "Mission, location, character, vehicle, and activity settings.")
-make_toggle("show_mission", "Show Mission / Free Roam", "Show active mission status and latest story mission.", "show_mission")
+make_toggle("show_mission", "Show Mission / Free Roam", "Show live active mission title (via VISE Story Flow) and latest story mission.", "show_mission")
+make_toggle("show_chapter", "Show Story Chapter", "Show current GTA VI story chapter (Chapter 1-5) live from VISE Story Flow (spoiler-free; default off).", "show_chapter")
 make_toggle("show_progress", "Show Story Progress %", "Show story completion percentage from save header.", "show_progress")
 make_toggle("show_location", "Show World Location", "Show current Leonida region (Vice City, Vice Keys, etc.).", "show_location")
 make_toggle("show_precise_location", "Precise Location (Houses & Shops)", "Show exact safehouses, shops, and landmarks when nearby (e.g. Jason's House).", "show_precise_location")
@@ -1777,6 +1877,7 @@ local function sample_state()
         interaction_timer_s = 0.0
         last_interaction_label = ""
         call_state_stale = false
+        reset_story_flow_tracking(true)
         if live.initial_loading then
             live.online = false
             live.activity = "Main Menu / Loading"
@@ -1806,6 +1907,7 @@ local function sample_state()
         interaction_timer_s = 0.0
         last_interaction_label = ""
         call_state_stale = false
+        reset_story_flow_tracking(true)
         live.online = false
         live.interior_id = 0
         live.in_vehicle = false
@@ -1987,6 +2089,171 @@ local function sample_state()
         if ok_m and type(mflag) == "boolean" then
             live.in_mission = mflag
         end
+    end
+
+    -- Save write counter (lets companion bridge re-read ASAV completion % immediately on autosave)
+    if cfg.show_progress or cfg.show_mission then
+        local ok_sw, sw_cnt = pcall(vise.native.call, "VISE::_STORY_SAVE_WRITE_COUNT", "->u64")
+        if ok_sw and sw_cnt ~= nil then
+            live.save_write_count = tostring(sw_cnt)
+        end
+    end
+
+    -- Live active mission name & story chapter via VISE Story Flow (zero mission titles hardcoded)
+    if (cfg.show_mission or cfg.show_chapter) and not live.paused and not live.loading and not live.initial_loading then
+        ensure_story_catalog(story_api)
+        local flow_cnt = 0
+        if type(story_api) == "table" and type(story_api.flow_active_count) == "function" then
+            local ok_fc, fc = pcall(story_api.flow_active_count)
+            if ok_fc and type(fc) == "number" and fc > 0 then
+                flow_cnt = math.floor(fc)
+            end
+        else
+            local ok_fc, fc = pcall(vise.native.call, "VISE::_FLOW_ACTIVE_COUNT", "->u32")
+            if ok_fc and type(fc) == "number" and fc > 0 then
+                flow_cnt = math.floor(fc)
+            end
+        end
+
+        if flow_cnt > 0 then
+            local need_chapter = cfg.show_chapter and live.story_chapter == 0
+            local need_mission_title = cfg.show_mission and live.in_mission and live.active_mission == ""
+            local need_flow_scan = (
+                flow_cnt ~= last_flow_cnt
+                or live.in_mission ~= last_flow_in_mission
+                or not has_freeroam_baseline
+                or need_chapter
+                or need_mission_title
+                or (uptime_s - last_flow_scan_s) >= 10.0
+            )
+            if not need_flow_scan then
+                if not cfg.show_chapter then
+                    live.story_chapter = 0
+                end
+                if not cfg.show_mission then
+                    live.active_mission = ""
+                    live.last_mission = ""
+                end
+            else
+                last_flow_cnt = flow_cnt
+                last_flow_in_mission = live.in_mission
+                last_flow_scan_s = uptime_s
+                local current_nodes: { [number]: boolean } = {}
+                local best_story_chapter = 0
+                local best_any_chapter = 0
+                local best_new_title = ""
+                local best_new_prio = -1
+                local best_new_order = -1
+                local best_any_title = ""
+                local best_any_prio = -1
+                local best_any_order = -1
+
+                local use_lua_node = type(story_api) == "table" and type(story_api.flow_active_node) == "function"
+                local lim = math.min(flow_cnt, 64)
+                for idx = 0, lim - 1 do
+                    local ok_fn, node_hash
+                    if use_lua_node then
+                        ok_fn, node_hash = pcall(story_api.flow_active_node, idx)
+                    else
+                        ok_fn, node_hash = pcall(vise.native.call, "VISE::_FLOW_ACTIVE_NODE", "u32->u32", idx)
+                    end
+                    if ok_fn and type(node_hash) == "number" and node_hash ~= 0 then
+                        current_nodes[node_hash] = true
+                        local info = story_catalog_by_node[node_hash]
+                        if info ~= nil then
+                            if info.chapter >= 1 and info.chapter <= 5 then
+                                if info.category == "Story" and info.chapter > best_story_chapter then
+                                    best_story_chapter = info.chapter
+                                end
+                                if info.chapter > best_any_chapter then
+                                    best_any_chapter = info.chapter
+                                end
+                            end
+                            if cfg.show_mission and info.title ~= "" then
+                                local prio = STORY_CATEGORY_PRIORITY[info.category] or 0
+                                if prio > best_any_prio or (prio == best_any_prio and info.order > best_any_order) then
+                                    best_any_prio = prio
+                                    best_any_order = info.order
+                                    best_any_title = info.title
+                                end
+                                if has_freeroam_baseline and not freeroam_flow_nodes[node_hash] then
+                                    if prio > best_new_prio or (prio == best_new_prio and info.order > best_new_order) then
+                                        best_new_prio = prio
+                                        best_new_order = info.order
+                                        best_new_title = info.title
+                                    end
+                                end
+                            end
+                        end
+                    end
+                end
+
+                if cfg.show_chapter then
+                    local resolved_ch = if best_story_chapter > 0 then best_story_chapter else best_any_chapter
+                    if resolved_ch > 0 then
+                        live.story_chapter = resolved_ch
+                    end
+                else
+                    live.story_chapter = 0
+                end
+
+                if cfg.show_mission then
+                    if live.in_mission then
+                        local picked = if best_new_title ~= "" then best_new_title else best_any_title
+                        if picked ~= "" then
+                            live.active_mission = picked
+                            prev_active_mission = picked
+                        elseif prev_active_mission ~= "" then
+                            live.active_mission = prev_active_mission
+                        end
+                        was_in_mission = true
+                    else
+                        if was_in_mission then
+                            if prev_active_mission ~= "" then
+                                live.last_mission = prev_active_mission
+                            end
+                            prev_active_mission = ""
+                            was_in_mission = false
+                        end
+                        live.active_mission = ""
+                        freeroam_flow_nodes = current_nodes
+                        has_freeroam_baseline = true
+                    end
+                else
+                    live.active_mission = ""
+                    live.last_mission = ""
+                    prev_active_mission = ""
+                    was_in_mission = false
+                end
+            end
+        else
+            last_flow_cnt = 0
+            last_flow_in_mission = live.in_mission
+            if not cfg.show_chapter then
+                live.story_chapter = 0
+            end
+            if not cfg.show_mission then
+                live.active_mission = ""
+                live.last_mission = ""
+                prev_active_mission = ""
+                was_in_mission = false
+            elseif not live.in_mission then
+                if was_in_mission then
+                    if prev_active_mission ~= "" then
+                        live.last_mission = prev_active_mission
+                    end
+                    prev_active_mission = ""
+                    was_in_mission = false
+                end
+                live.active_mission = ""
+            end
+        end
+    elseif not cfg.show_mission and not cfg.show_chapter then
+        live.active_mission = ""
+        live.last_mission = ""
+        live.story_chapter = 0
+        prev_active_mission = ""
+        was_in_mission = false
     end
 
     -- In-game phone open, active phone call, and character switching
@@ -2478,11 +2745,15 @@ vise.on_tick(function(dt: number)
         sample_state()
 
         local sig = string.format(
-            "%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%u|%s|%s|%u|%u|%s|%s|%d|%d|%d|%d|%d|%d|%d|%d",
+            "%s|%s|%s|%s|%s|%s|%d|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%u|%s|%s|%u|%u|%s|%s|%d|%d|%d|%d|%d|%d|%d|%d",
             tostring(live.online),
             live.protagonist,
             tostring(live.together),
             tostring(live.in_mission),
+            if cfg.show_mission then live.active_mission else "",
+            if cfg.show_mission then live.last_mission else "",
+            if cfg.show_chapter then live.story_chapter else 0,
+            live.save_write_count,
             tostring(live.paused),
             tostring(live.loading),
             tostring(live.initial_loading),
@@ -2565,6 +2836,7 @@ if vise.ui and vise.ui.on_menu then
             if active_preset == "default" then
                 vise.ui.text("Core Display:")
                 ui_toggle("Mission / Free Roam", "show_mission")
+                ui_toggle("Story Chapter (Chapter 1-5)", "show_chapter")
                 ui_toggle("Story Progress % (from save)", "show_progress")
                 ui_toggle("World Location (Leonida Region)", "show_location")
                 ui_toggle("Precise Location (Houses & Shops)", "show_precise_location")
