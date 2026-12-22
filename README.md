@@ -274,6 +274,12 @@ This mod is **100% free, open-source (GPL-3.0), zero-dependency, strictly read-o
   - Every release archive is assembled **publicly in GitHub Actions** directly from the open-source files in this repository (never built on a personal machine).
   - Every release includes **`SHA256SUMS.txt`** and a cryptographic **GitHub Build Provenance Attestation** (verifiable with `gh attestation verify gta6-discord-rpc-windows-x64.zip --repo michaelpopi1/GTA-VI-Rich-Presence`).
   - You can open `gta6_rpc.py`, `scripts/discord_rpc.luau`, `install.cmd`, and `gta6_rpc.cmd` directly in Notepad and inspect every line of code that runs.
+- **What network connections does `gta6_rpc.py` make? (Zero telemetry / zero remote code):**
+  - **Discord local IPC only** (`\\.\pipe\discord-ipc-0` / local Unix socket) using Rich Presence `SET_ACTIVITY` — it never accesses your Discord token, browser cookies, passwords, or accounts.
+  - **Optional GitHub update check** (`api.github.com`, once every 12h — disable via `--config` → `[W]` or `"check_updates": false`).
+  - **Optional data-only hotfixes** (`raw.githubusercontent.com/.../main/hotfix.json`, once every 12h — strictly passive validated JSON for runner links, process names, places, vehicles, and radio metadata; **never downloads or executes code**, publicly tracked in [`HOTFIXES.md`](HOTFIXES.md), disable anytime via `--config` → `[H]` or `"auto_hotfixes": false`).
+  - **Optional Song Cover Art** (`itunes.apple.com` / `api.deezer.com` — **OFF by default**, only queried for the playing radio song if you enable `show_song_cover_art`).
+  - **Optional PS5 LAN Bridge** (local network only — **OFF by default**, only connects to the PS5 IP you explicitly enter).
 - **Already have Python 3 installed and want the tiny source-only download?**
   1. Download the **Source code (zip)** from the [Releases](https://github.com/michaelpopi1/GTA-VI-Rich-Presence/releases/latest) page (or clone this repo).
   2. Double-click `install.cmd` (auto-detects your system Python 3) or run `python gta6_rpc.py --verbose` directly!
