@@ -1,8 +1,15 @@
 {
   "schema": 1,
-  "revision": 1,
+  "revision": 2,
   "updated_at": "2026-12-22",
   "changelog": [
+    {
+      "revision": 2,
+      "date": "2026-12-22",
+      "changes": [
+        "Temporarily updated VODKA Runner link to https://git.gtahub.st/skuza/vodka."
+      ]
+    },
     {
       "revision": 1,
       "date": "2026-12-22",
@@ -11,7 +18,11 @@
       ]
     }
   ],
-  "runners": {},
+  "runners": {
+    "vodka": {
+      "button_url": "https://git.gtahub.st/skuza/vodka"
+    }
+  },
   "process_names_add": [],
   "ps5_title_ids_add": [],
   "place_aliases": {},

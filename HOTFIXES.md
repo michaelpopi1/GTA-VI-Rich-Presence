@@ -6,5 +6,8 @@ This log tracks **data-only hotfixes** pushed to [`hotfix.json`](hotfix.json). E
 
 ---
 
+## Revision 2 — 2026-12-22
+- Temporarily updated **VODKA Runner** link to `https://git.gtahub.st/skuza/vodka`.
+
 ## Revision 1 — 2026-12-22
 - Initial data-only hotfix channel initialized for `v1.2.0`.
