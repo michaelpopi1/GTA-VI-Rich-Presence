@@ -182,15 +182,22 @@ def render_markdown(
             f"- **{label} (`{filename}`):** [VirusTotal Report]({vt_url}) *({detail})*"
         )
 
+    verify_file = entries[0]["filename"]
     lines.append(
         "- **Checksums & Build Provenance:** All archives are built publicly in GitHub Actions "
         "from this commit, verified by `SHA256SUMS.txt` and GitHub Build Provenance Attestation "
-        f"(`gh attestation verify gta6-discord-rpc-windows-x64.zip --repo {repo}`)."
+        f"(`gh attestation verify {verify_file} --repo {repo}`)."
     )
-    lines.append(
-        "- **Prefer no bundled Python?** Download the **Source code (zip)** below, "
-        "inspect `gta6_rpc.py`, and run `python gta6_rpc.py` directly."
-    )
+    if any(item["filename"] == "gta6-discord-rpc-windows-x64.zip" for item in entries):
+        lines.append(
+            "- **Prefer no bundled Python?** Download the **Source code (zip)** below, "
+            "inspect `gta6_rpc.py`, and run `python gta6_rpc.py` directly."
+        )
+    else:
+        lines.append(
+            "- **Inspecting the Lua source?** View [`ps5/leonida-rpc/main.lua`](https://github.com/"
+            f"{repo}/blob/main/ps5/leonida-rpc/main.lua) — no `.grant` file is ever bundled."
+        )
     return "\n".join(lines) + "\n"
 
 

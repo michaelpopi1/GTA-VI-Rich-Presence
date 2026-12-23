@@ -1,0 +1,134 @@
+name: Build & Package PS5 Release
+
+on:
+  push:
+    tags:
+      - "ps5-v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  id-token: write
+  attestations: write
+
+jobs:
+  package-ps5:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate PS5 plugin files (no .grant files distributed)
+        run: |
+          python3 -c 'import json; m = json.load(open("ps5/leonida-rpc/manifest.json", encoding="utf-8")); assert m.get("id") and m.get("permissions"); print("Manifest OK:", m["id"], "v" + str(m.get("version")))'
+          test -s ps5/GTA6RichPresence.lua
+          if find ps5 -name "*.grant" | grep -q .; then
+            echo "ERROR: .grant files must never be committed or distributed!" >&2
+            exit 1
+          fi
+
+      - name: Package PS5 plugin archive (Leonida SDK)
+        run: |
+          mkdir -p dist-ps5/leonida-rpc
+          cp ps5/GTA6RichPresence.lua ps5/README.md LICENSE dist-ps5/
+          cp ps5/leonida-rpc/manifest.json ps5/leonida-rpc/main.lua dist-ps5/leonida-rpc/
+          (cd dist-ps5 && zip -r ../gta6-discord-rpc-ps5-beta.zip .)
+
+      - name: Upload PS5 artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ps5-beta-zip
+          path: gta6-discord-rpc-ps5-beta.zip
+
+  publish-ps5-release:
+    if: startsWith(github.ref, 'refs/tags/ps5-v')
+    needs: [package-ps5]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Download PS5 artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: ps5-beta-zip
+          path: release-files
+
+      - name: Generate SHA-256 checksums
+        run: |
+          (cd release-files && sha256sum gta6-discord-rpc-ps5-beta.zip > SHA256SUMS.txt)
+          cat release-files/SHA256SUMS.txt
+
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: |
+            release-files/gta6-discord-rpc-ps5-beta.zip
+
+      - name: Scan PS5 archive with VirusTotal
+        env:
+          VIRUSTOTAL_API_KEY: ${{ secrets.VIRUSTOTAL_API_KEY }}
+        run: |
+          python3 .github/scripts/vt_scan_release.py release-files vt_section.md
+
+      - name: Build PS5 release notes
+        id: meta
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          python3 - "$TAG" <<'PY'
+          import os, pathlib, re, subprocess, sys
+
+          tag = sys.argv[1]
+          ver = tag[4:] if tag.startswith("ps5-") else tag  # e.g. v0.1.0
+          is_beta = ver.startswith("v0.") or "beta" in tag.lower() or "alpha" in tag.lower()
+          title = f"PS5 Beta {ver} — GTA VI Discord Rich Presence" if is_beta else f"PS5 {ver} — GTA VI Discord Rich Presence"
+
+          changelog = pathlib.Path("ps5/CHANGELOG.md")
+          body = ""
+          if changelog.is_file():
+              text = changelog.read_text(encoding="utf-8")
+              for heading in (tag, ver):
+                  m = re.search(rf"^##\s+{re.escape(heading)}\b.*?\n(.*?)(?=^##\s+|\Z)", text, re.M | re.S)
+                  if m:
+                      body = m.group(1).strip().rstrip("-").strip()
+                      break
+
+          if not body:
+              prev = subprocess.run(
+                  ["git", "describe", "--tags", "--match", "ps5-v*", "--abbrev=0", f"{tag}^"],
+                  capture_output=True, text=True
+              ).stdout.strip()
+              rev_range = f"{prev}..{tag}" if prev else tag
+              commits = subprocess.run(
+                  ["git", "log", rev_range, "--pretty=format:- %s (%h)", "--", "ps5/"],
+                  capture_output=True, text=True
+              ).stdout.strip()
+              body = f"### Changes\n{commits}" if commits else f"PS5 release {tag}"
+
+          vt_section = pathlib.Path("vt_section.md")
+          if vt_section.is_file():
+              vt_text = vt_section.read_text(encoding="utf-8").strip()
+              if vt_text and "### Verification" not in body:
+                  body = f"{body}\n\n{vt_text}"
+
+          pathlib.Path("release_notes.md").write_text(body + "\n", encoding="utf-8")
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
+              out.write(f"title={title}\n")
+              out.write(f"prerelease={'true' if is_beta else 'false'}\n")
+          print(title)
+          print(body)
+          PY
+
+      - name: Create PS5 GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: ${{ steps.meta.outputs.title }}
+          body_path: release_notes.md
+          generate_release_notes: false
+          prerelease: ${{ steps.meta.outputs.prerelease == 'true' }}
+          make_latest: "false"
+          files: |
+            release-files/gta6-discord-rpc-ps5-beta.zip
+            release-files/SHA256SUMS.txt

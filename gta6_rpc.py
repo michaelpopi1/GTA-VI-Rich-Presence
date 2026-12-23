@@ -43,7 +43,7 @@ import webbrowser
 from pathlib import Path
 from typing import Any, Optional
 
-APP_VERSION = "1.2.0"
+APP_VERSION = "1.2.1"
 OFFICIAL_GTA6_APP_ID = "1445160676522856458"
 GITHUB_REPO = "michaelpopi1/GTA-VI-Rich-Presence"
 RELEASES_API_URL = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
@@ -186,7 +186,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
             "image": "https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/runner_vodka.gif",
             "fallback_image": "runner_vodka",
             "button_label": "VODKA Runner",
-            "button_url": "https://github.com/skuza-oss/vodka",
+            "button_url": "https://git.vodka.build/skuza/vodka",
         },
         "vodka_rdna": {
             "name": "vodka-rdna",
@@ -314,6 +314,12 @@ def load_config(path: Path) -> dict[str, Any]:
                 lmb_r = runners.get("larp_more_better")
                 if isinstance(lmb_r, dict) and lmb_r.get("button_url") == "https://git.gtahub.st/larp-more-better/larp-more-better":
                     lmb_r["button_url"] = DEFAULT_CONFIG["runners"]["larp_more_better"]["button_url"]
+                vodka_r = runners.get("vodka")
+                if isinstance(vodka_r, dict) and vodka_r.get("button_url") in (
+                    "https://github.com/skuza-oss/vodka",
+                    "https://git.gtahub.st/skuza/vodka",
+                ):
+                    vodka_r["button_url"] = DEFAULT_CONFIG["runners"]["vodka"]["button_url"]
                 for vk in ("vodka", "vodka_rdna"):
                     vr = runners.get(vk)
                     if isinstance(vr, dict) and vr.get("image") == "runner_vodka":
@@ -341,13 +347,25 @@ def detect_vise_json(cfg_val: str, runner_dirs: Optional[list[Path]] = None) -> 
         return Path(cfg_val).expanduser()
     candidates: list[Path] = []
     if runner_dirs:
+        runner_hits: list[tuple[float, Path]] = []
         for rd in runner_dirs:
-            candidates.append(rd / "scripts" / ".data" / "discord_rpc.json")
-            candidates.append(rd / "bin" / "scripts" / ".data" / "discord_rpc.json")
-            candidates.append(rd / "native" / "scripts" / ".data" / "discord_rpc.json")
-            candidates.append(rd / "bin" / "native" / "scripts" / ".data" / "discord_rpc.json")
-            candidates.append(rd.parent / "scripts" / ".data" / "discord_rpc.json")
-            candidates.append(rd.parent / "bin" / "scripts" / ".data" / "discord_rpc.json")
+            for c in (
+                rd / "scripts" / ".data" / "discord_rpc.json",
+                rd / "bin" / "scripts" / ".data" / "discord_rpc.json",
+                rd / "native" / "scripts" / ".data" / "discord_rpc.json",
+                rd / "bin" / "native" / "scripts" / ".data" / "discord_rpc.json",
+                rd.parent / "scripts" / ".data" / "discord_rpc.json",
+                rd.parent / "bin" / "scripts" / ".data" / "discord_rpc.json",
+            ):
+                candidates.append(c)
+                try:
+                    if c.is_file():
+                        runner_hits.append((c.stat().st_mtime, c))
+                except OSError:
+                    continue
+        if runner_hits:
+            runner_hits.sort(key=lambda item: item[0], reverse=True)
+            return runner_hits[0][1]
     candidates.extend([
         SCRIPT_DIR.parent / "bin" / "scripts" / ".data" / "discord_rpc.json",
         SCRIPT_DIR / "scripts" / ".data" / "discord_rpc.json",
@@ -371,12 +389,16 @@ def detect_vise_json(cfg_val: str, runner_dirs: Optional[list[Path]] = None) -> 
                 for pat in ("scripts/.data/discord_rpc.json", "*/scripts/.data/discord_rpc.json", "*/*/scripts/.data/discord_rpc.json"):
                     for hit in pengvin_mods.glob(pat):
                         candidates.append(hit)
+    existing_hits: list[tuple[float, Path]] = []
     for c in candidates:
         try:
             if c.is_file():
-                return c
+                existing_hits.append((c.stat().st_mtime, c))
         except OSError:
             continue
+    if existing_hits:
+        existing_hits.sort(key=lambda item: item[0], reverse=True)
+        return existing_hits[0][1]
     # Default expected path even before first game run
     return candidates[0]
 
@@ -489,6 +511,16 @@ def detect_play_log(
     larp_home = os.environ.get("LARP_HOME")
     clancy_home = os.environ.get("CLANCY_HOME")
     candidates: list[Path] = []
+    if runner_dirs:
+        for rd in runner_dirs:
+            candidates.append(rd / "logs" / "play.log")
+            candidates.append(rd / "play.log")
+            candidates.append(rd.parent / "logs" / "play.log")
+            candidates.append(rd.parent / "play.log")
+            candidates.append(rd.parent.parent / "logs" / "play.log")
+    for root in _runner_roots_from_vise(vise_json):
+        candidates.append(root / "logs" / "play.log")
+        candidates.append(root / "play.log")
     if larp_home:
         candidates.append(Path(larp_home).expanduser() / "play.log")
     if clancy_home:
@@ -506,16 +538,6 @@ def detect_play_log(
                 candidates.append(bp / "app.skuza.vodka" / "logs" / "play.log")
     candidates.append(xdg_data / "larp" / "play.log")
     candidates.append(xdg_data / "clancy" / "play.log")
-    if runner_dirs:
-        for rd in runner_dirs:
-            candidates.append(rd / "logs" / "play.log")
-            candidates.append(rd / "play.log")
-            candidates.append(rd.parent / "logs" / "play.log")
-            candidates.append(rd.parent / "play.log")
-            candidates.append(rd.parent.parent / "logs" / "play.log")
-    for root in _runner_roots_from_vise(vise_json):
-        candidates.append(root / "logs" / "play.log")
-        candidates.append(root / "play.log")
     candidates.append(SCRIPT_DIR.parent / "logs" / "play.log")
     for c in candidates:
         try:
@@ -631,8 +653,13 @@ def infer_runner_id(
     # Check specific fork paths first (e.g. larp-more-better running as larp.exe, vodka-rdna running as vodka.exe)
     for p in paths_to_check:
         low = str(p).replace("\\", "/").lower()
-        if "larp-more-better" in low or "larp_more_better" in low:
+        if "larp-more-better" in low or "larp_more_better" in low or "larpmorebetter" in low:
             return "larp_more_better"
+        try:
+            if (p / "lmb.toml").is_file() or (p.parent / "lmb.toml").is_file():
+                return "larp_more_better"
+        except OSError:
+            pass
         if "kelvaroq" in low:
             return "kelvaroq"
         if "clancy" in low:
@@ -791,8 +818,11 @@ def find_running_game(process_names: list[str]) -> tuple[Optional[bool], Optiona
                     if _matches_game_process(base, target_set):
                         matched = True
                         matched_procs.add(base)
-                        if "/" in arg:
-                            cand = Path(arg).parent
+                        norm_arg = arg.strip().strip('"').strip("'")
+                        if len(norm_arg) >= 3 and norm_arg[0] in ("z", "Z") and norm_arg[1] == ":" and norm_arg[2] in ("\\", "/"):
+                            norm_arg = "/" + norm_arg[2:].replace("\\", "/").lstrip("/")
+                        if "/" in norm_arg:
+                            cand = Path(norm_arg).parent
                             if cand.is_dir():
                                 k = str(cand)
                                 if k not in seen_dirs:
@@ -807,6 +837,15 @@ def find_running_game(process_names: list[str]) -> tuple[Optional[bool], Optiona
                         matched_procs.add(comm)
                 if matched:
                     found = True
+                    try:
+                        cwd_path = Path(os.readlink(entry / "cwd"))
+                        if cwd_path.is_dir() and str(cwd_path) not in ("/", "/tmp"):
+                            k = str(cwd_path)
+                            if k not in seen_dirs:
+                                seen_dirs.add(k)
+                                runner_dirs.append(cwd_path)
+                    except OSError:
+                        pass
                     st = _linux_proc_start_epoch(entry, boot_time)
                     if st is not None and (earliest_start is None or st < earliest_start):
                         earliest_start = st
@@ -3017,7 +3056,7 @@ SETTINGS_PRESETS: dict[str, dict[str, Any]] = {
     },
     "minimal": {
         "show_mission": False, "show_chapter": False, "show_progress": False, "show_location": True, "show_precise_location": False,
-        "show_character": False, "show_character_icon": False, "icon_option": 1, "use_official_app_id": False, "show_runner_logo": False,
+        "show_character": False, "show_character_icon": False, "icon_option": 1, "show_runner_logo": False,
         "show_activity": True, "show_vehicle": False, "show_menu_state": True, "show_button_1": False,
         "show_button_2": False, "button_2_use_runner": True, "show_wanted": False, "show_radio": False,
         "radio_listening_mode": False, "radio_station_icon": False, "show_song_cover_art": False, "show_song_button": False, "song_button_service": 1,
@@ -3026,7 +3065,7 @@ SETTINGS_PRESETS: dict[str, dict[str, Any]] = {
     },
     "max": {
         "show_mission": True, "show_chapter": True, "show_progress": True, "show_location": True, "show_precise_location": True,
-        "show_character": True, "show_character_icon": True, "icon_option": 5, "use_official_app_id": False, "show_runner_logo": False,
+        "show_character": True, "show_character_icon": True, "icon_option": 5, "show_runner_logo": False,
         "show_activity": True, "show_vehicle": True, "show_menu_state": True, "show_button_1": True,
         "show_button_2": True, "button_2_use_runner": True, "show_wanted": True, "show_radio": True,
         "radio_listening_mode": True, "radio_station_icon": True, "show_song_cover_art": True, "show_song_button": True, "song_button_service": 1,
@@ -3035,7 +3074,7 @@ SETTINGS_PRESETS: dict[str, dict[str, Any]] = {
     },
     "streamer": {
         "show_mission": False, "show_chapter": False, "show_progress": False, "show_location": True, "show_precise_location": False,
-        "show_character": False, "show_character_icon": True, "icon_option": 1, "use_official_app_id": False, "show_runner_logo": False,
+        "show_character": False, "show_character_icon": True, "icon_option": 1, "show_runner_logo": False,
         "show_activity": True, "show_vehicle": True, "show_menu_state": True, "show_button_1": True,
         "show_button_2": False, "button_2_use_runner": True, "show_wanted": True, "show_radio": False,
         "radio_listening_mode": False, "radio_station_icon": False, "show_song_cover_art": False, "show_song_button": False, "song_button_service": 1,
@@ -3049,6 +3088,7 @@ def run_config_menu(config_path: Path) -> None:
     cfg = load_config(config_path)
     toggles = [
         ("enabled", "Enable Discord RPC"),
+        ("use_official_app_id", "Use Official Discord GTA VI Entry (Recent Activity; hides custom icons)"),
         ("show_mission", "Show Mission / Free Roam (Live via VISE + Save Fallback)"),
         ("show_chapter", "Show Story Chapter (Chapter 1-5, Live via VISE)"),
         ("show_progress", "Show Story Progress %"),
@@ -3056,7 +3096,6 @@ def run_config_menu(config_path: Path) -> None:
         ("show_precise_location", "Show Precise Location (Houses, Shops & Landmarks)"),
         ("show_character", "Show Character Text (Jason / Lucia)"),
         ("show_character_icon", "Show Character Small Icon (Jason / Lucia)"),
-        ("use_official_app_id", "Use Official Discord GTA VI Entry (Recent Activity; hides custom icons)"),
         ("show_runner_logo", "Use Runner Logo as Big Icon (If Available)"),
         ("show_activity", "Show Activity (Driving / On Foot / Flying / Minigames)"),
         ("show_vehicle", "Show Vehicle Name (e.g. Driving a Banshee)"),
@@ -3128,7 +3167,9 @@ def run_config_menu(config_path: Path) -> None:
                 print(f"  [{idx:2d}] [{val}] {label}")
         else:
             val_en = "ON " if cfg["display"].get("enabled", True) else "OFF"
+            val_off = "ON " if cfg["display"].get("use_official_app_id", False) else "OFF"
             print(f"  [ 1] [{val_en}] Enable Discord RPC")
+            print(f"  [ 2] [{val_off}] Use Official Discord GTA VI Entry (Recent Activity; hides custom icons)")
             print(f"       (Preset '{cur_preset.title()}' is locked — press [X] -> default to edit individual toggles)")
         print("\n  [S] Save & Exit   [Q] Quit without saving")
         choice = input("\nSelect option: ").strip().lower()
@@ -3205,6 +3246,8 @@ def run_config_menu(config_path: Path) -> None:
         elif choice == "x":
             p_choice = input("Preset [default / minimal / max / streamer]: ").strip().lower()
             if p_choice in SETTINGS_PRESETS:
+                keep_enabled = cfg["display"].get("enabled", True)
+                keep_official = cfg["display"].get("use_official_app_id", False)
                 if cur_preset == "default" and p_choice != "default":
                     cfg["user_default_display"] = dict(cfg["display"])
                 if p_choice == "default":
@@ -3215,6 +3258,8 @@ def run_config_menu(config_path: Path) -> None:
                         cfg["display"].update(SETTINGS_PRESETS["default"])
                 else:
                     cfg["display"].update(SETTINGS_PRESETS[p_choice])
+                cfg["display"]["enabled"] = keep_enabled
+                cfg["display"]["use_official_app_id"] = keep_official
                 cfg["active_preset"] = p_choice
         elif choice == "r" and cur_preset == "default":
             confirm = input("Type 'RESET' to restore factory defaults (anything else cancels): ").strip()
@@ -3228,6 +3273,8 @@ def run_config_menu(config_path: Path) -> None:
             n = int(choice)
             if n == 1:
                 cfg["display"]["enabled"] = not cfg["display"].get("enabled", True)
+            elif n == 2:
+                cfg["display"]["use_official_app_id"] = not cfg["display"].get("use_official_app_id", False)
             elif cur_preset != "default":
                 print("Preset is locked — press [X] and choose 'default' to edit individual toggles.")
             elif 1 <= n <= len(toggles):
@@ -3619,6 +3666,9 @@ def fetch_data_hotfix(timeout: float = 5.0, force: bool = False) -> Optional[dic
     return clean
 
 
+_HOTFIX_APPLIED_RUNNER_VALUES: dict[tuple[str, str], str] = {}
+
+
 def apply_data_hotfix(
     hotfix: Optional[dict[str, Any]],
     cfg: dict[str, Any],
@@ -3644,6 +3694,9 @@ def apply_data_hotfix(
         cur = runners_dst.get(rk)
         if not isinstance(cur, dict):
             runners_dst[rk] = dict(patch)
+            for field in ("name", "button_label", "button_url", "image", "fallback_image"):
+                if field in patch:
+                    _HOTFIX_APPLIED_RUNNER_VALUES[(rk, field)] = str(patch[field])
         else:
             def_r = default_runners.get(rk) if isinstance(default_runners.get(rk), dict) else {}
             for field in ("name", "button_label", "button_url", "image", "fallback_image"):
@@ -3651,11 +3704,13 @@ def apply_data_hotfix(
                     continue
                 cur_v = str(cur.get(field) or "")
                 def_v = str(def_r.get(field) or "")
-                # Apply if field matches built-in default or is currently blank
-                if not cur_v or cur_v == def_v or (
+                prev_hf = _HOTFIX_APPLIED_RUNNER_VALUES.get((rk, field))
+                # Apply if field matches built-in default, a previous hotfix value, or is blank
+                if not cur_v or cur_v == def_v or (prev_hf is not None and cur_v == prev_hf) or (
                     field == "button_url" and rk == "larp" and "larpcity" in cur_v
                 ):
                     cur[field] = patch[field]
+                    _HOTFIX_APPLIED_RUNNER_VALUES[(rk, field)] = str(patch[field])
 
     # 2. Additional runner process names
     procs = cfg.setdefault("process_names", [])

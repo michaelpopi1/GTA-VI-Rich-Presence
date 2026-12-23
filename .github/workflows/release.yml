@@ -84,24 +84,11 @@ jobs:
           chmod +x dist-linux/gta6_rpc.py dist-linux/install.sh dist-linux/uninstall.sh
           tar -czf gta6-discord-rpc-linux.tar.gz -C dist-linux .
 
-      - name: Package PS5 Beta plugin archive (Leonida SDK)
-        run: |
-          mkdir -p dist-ps5/leonida-rpc
-          cp ps5/GTA6RichPresence.lua ps5/README.md LICENSE dist-ps5/
-          cp ps5/leonida-rpc/manifest.json ps5/leonida-rpc/main.lua dist-ps5/leonida-rpc/
-          (cd dist-ps5 && zip -r ../gta6-discord-rpc-ps5-beta.zip .)
-
       - name: Upload Linux artifact
         uses: actions/upload-artifact@v4
         with:
           name: linux-tarball
           path: gta6-discord-rpc-linux.tar.gz
-
-      - name: Upload PS5 Beta artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: ps5-beta-zip
-          path: gta6-discord-rpc-ps5-beta.zip
 
   publish-release:
     if: startsWith(github.ref, 'refs/tags/v')
@@ -123,8 +110,7 @@ jobs:
           mkdir -p release-files
           cp artifacts/windows-zip/gta6-discord-rpc-windows-x64.zip release-files/
           cp artifacts/linux-tarball/gta6-discord-rpc-linux.tar.gz release-files/
-          cp artifacts/ps5-beta-zip/gta6-discord-rpc-ps5-beta.zip release-files/
-          (cd release-files && sha256sum gta6-discord-rpc-windows-x64.zip gta6-discord-rpc-linux.tar.gz gta6-discord-rpc-ps5-beta.zip > SHA256SUMS.txt)
+          (cd release-files && sha256sum gta6-discord-rpc-windows-x64.zip gta6-discord-rpc-linux.tar.gz > SHA256SUMS.txt)
           cat release-files/SHA256SUMS.txt
 
       - name: Attest build provenance
@@ -133,7 +119,6 @@ jobs:
           subject-path: |
             release-files/gta6-discord-rpc-windows-x64.zip
             release-files/gta6-discord-rpc-linux.tar.gz
-            release-files/gta6-discord-rpc-ps5-beta.zip
 
       - name: Scan release archives with VirusTotal
         env:
@@ -180,8 +165,8 @@ jobs:
         with:
           body_path: release_notes.md
           generate_release_notes: false
+          make_latest: "true"
           files: |
             release-files/gta6-discord-rpc-windows-x64.zip
             release-files/gta6-discord-rpc-linux.tar.gz
-            release-files/gta6-discord-rpc-ps5-beta.zip
             release-files/SHA256SUMS.txt

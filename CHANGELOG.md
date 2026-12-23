@@ -3,6 +3,26 @@
 All notable changes to **GTA VI Rich Presence** are documented here.
 GitHub Releases automatically publish the matching version section below as the release description.
 
+## v1.2.1
+
+### Fixed
+- **Late-Game Story Chapter & Mission Detection:**
+  - Raised the active Story Flow node scan limit in `scripts/discord_rpc.luau` from `64` to `2048` (with a hoisted single-`pcall` scan loop, 30-second steady-state rescan interval, and throttled `flow_refresh()` on mission transitions) so late-game saves with hundreds of active Story Flow nodes (such as Chapter 4 saves with 900+ active nodes) accurately report the current Story Chapter and active mission instead of stopping on older Chapter 1–2 entries.
+- **Linux / Steam Proton Runner Detection (`larp-more-better` & Custom Folders):**
+  - Fixed `find_running_game()` on Linux to translate Wine/Proton `Z:\...` command-line paths and inspect `/proc/<pid>/cwd`, recognize CamelCase `LarpMoreBetter` folders and `lmb.toml`, pick the freshest live `discord_rpc.json` from the active runner first, and prefer the active runner's `play.log` over `~/.local/share/larp/play.log` — fixing installs that showed `"Exploring Leonida"` with no character icon after switching runners under Steam/Proton.
+- **VODKA Runner Link & Live Hotfix Revision Upgrades:**
+  - Updated the default VODKA Runner link to `https://git.vodka.build/skuza/vodka` (with automatic migration for existing configs) and fixed in-memory hotfix revision tracking so live `hotfix.json` link updates apply without restarting while preserving custom user URLs.
+
+### Improved & Changed
+- **Moved Official Discord GTA VI Entry Toggle to the Top:**
+  - Placed **Official Discord GTA VI Entry (Recent Activity)** (`use_official_app_id`) directly beneath **Enable Discord RPC** in the in-game VISE `F4` menu, `Insert` ImGui overlay, and `--config`, and kept it toggleable and preserved across preset switches.
+- **Separate PS5 Beta Releases (`ps5-v*`):**
+  - Split the experimental jailbroken PS5 plugin (`gta6-discord-rpc-ps5-beta.zip`) into its own dedicated `ps5-v*` GitHub Releases workflow (`ps5/CHANGELOG.md`, `make_latest: false`, `prerelease: true`) so PC releases stay clean and PS5 updates never interfere with PC update checks.
+- **Automated VirusTotal Scans & Transparency:**
+  - Release builds now automatically scan packaged archives with VirusTotal and append verified scan links + SHA-256 checksums + GitHub Build Provenance Attestations, alongside an expanded Security FAQ documenting every local/optional network connection and a dedicated **PS5 Beta Feedback** issue template.
+
+---
+
 ## v1.2.0
 
 ### Added

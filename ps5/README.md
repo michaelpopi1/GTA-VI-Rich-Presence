@@ -55,7 +55,7 @@ Download and install the regular Windows (`gta6-discord-rpc-windows-x64.zip`) or
 
 ### Step 2 (Option B) — Full PS5 Beta (Leonida Menu v0.7.1 + Lua4u v13)
 1. On your PS5, make sure **etaHEN FTP Server** is enabled (`port 1337` or `2121`; our bridge auto-checks both).
-2. Download **`gta6-discord-rpc-ps5-beta.zip`** from the [Releases](https://github.com/michaelpopi1/GTA-VI-Rich-Presence/releases/latest) page and extract **`GTA6RichPresence.lua`**.
+2. Download **`gta6-discord-rpc-ps5-beta.zip`** from the latest **`PS5 Beta (ps5-v*)`** release on the [Releases](https://github.com/michaelpopi1/GTA-VI-Rich-Presence/releases) page *(PS5 plugin builds are published separately from PC `v*` releases so PS5 updates never interfere with PC update checks)* and extract **`GTA6RichPresence.lua`**.
 3. Create your own personal `.grant` approval file using the **official offline Leonida SDK installer** *(per the Leonida SDK license, we never ship pre-signed `.grant` files—every player reviews and approves their own copy)*:
    - Download [`api/install.html`](https://github.com/xS3Cx/Leonida-SDK-PS5/raw/refs/heads/main/api/install.html) from [`xS3Cx/Leonida-SDK-PS5`](https://github.com/xS3Cx/Leonida-SDK-PS5) and open it in your browser.
    - Select **`GTA6RichPresence.lua`**, review the 5 minimal permissions (`player.read`, `vehicle.read`, `world.read`, `ped.read`, `storage.write`), and click **Download PS5 ZIP**.

@@ -122,7 +122,7 @@
       "image": "https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/runner_vodka.gif",
       "fallback_image": "runner_vodka",
       "button_label": "VODKA Runner",
-      "button_url": "https://github.com/skuza-oss/vodka"
+      "button_url": "https://git.vodka.build/skuza/vodka"
     },
     "vodka_rdna": {
       "name": "vodka-rdna",

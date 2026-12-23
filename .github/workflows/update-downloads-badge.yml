@@ -4,7 +4,7 @@ on:
   schedule:
     - cron: "17,47 * * * *"
   workflow_run:
-    workflows: ["Build & Package Release"]
+    workflows: ["Build & Package Release", "Build & Package PS5 Release"]
     types: [completed]
   release:
     types: [published, edited, deleted]

@@ -539,7 +539,6 @@ local PRESET_FIELDS: { string } = {
     "show_character",
     "show_character_icon",
     "icon_option",
-    "use_official_app_id",
     "show_runner_logo",
     "show_activity",
     "show_vehicle",
@@ -770,6 +769,7 @@ local function restore_factory_defaults()
             (cfg :: any)[f] = val
         end
     end
+    cfg.use_official_app_id = false
     user_default_cfg = snapshot_cfg()
     active_preset = "default"
     reset_confirm_s = 0.0
@@ -922,6 +922,7 @@ local prev_active_mission = ""
 local last_flow_cnt = -1
 local last_flow_in_mission = false
 local last_flow_scan_s = -999.0
+local last_flow_refresh_s = -999.0
 
 local function ensure_story_catalog(story_api: any)
     if story_catalog_loaded or uptime_s < story_catalog_next_try_s then
@@ -960,6 +961,7 @@ local function reset_story_flow_tracking(clear_last_mission: boolean)
     last_flow_cnt = -1
     last_flow_in_mission = false
     last_flow_scan_s = -999.0
+    last_flow_refresh_s = -999.0
     live.active_mission = ""
     live.story_chapter = 0
     if clear_last_mission then
@@ -1690,7 +1692,7 @@ end
 
 local function make_toggle(id: string, label: string, desc: string, field: string)
     menu_page:add_toggle(id, label, desc, (cfg :: any)[field] == true, function(on: boolean)
-        if field == "enabled" or field == "check_updates" then
+        if field == "enabled" or field == "use_official_app_id" or field == "check_updates" then
             (cfg :: any)[field] = on
             pending_save_cfg = true
         elseif active_preset == "default" then
@@ -1706,6 +1708,7 @@ local function make_section(id: string, title: string, desc: string)
 end
 
 make_toggle("enabled", "Enable Discord RPC", "Master switch for Discord / Equibop Rich Presence.", "enabled")
+make_toggle("use_official_app_id", "Official Discord GTA VI Entry", "Use Discord's official Grand Theft Auto VI game entry (for Recent Activity & Library; hides custom icons/portraits, keeps all live text & Song Cover Art).", "use_official_app_id")
 make_toggle("check_updates", "Auto-Check for Updates", "Quietly check GitHub Releases for new mod updates every 12 hours.", "check_updates")
 menu_page:add_action(
     "cycle_preset",
@@ -1751,7 +1754,6 @@ menu_page:add_action(
         sync_menu_bridge()
     end
 )
-make_toggle("use_official_app_id", "Official Discord GTA VI Entry", "Use Discord's official Grand Theft Auto VI game entry (for Recent Activity & Library; hides custom icons/portraits, keeps all live text & Song Cover Art).", "use_official_app_id")
 make_toggle("show_runner_logo", "Use Runner Logo as Big Icon (If Available)", "Show the detected runner's logo (LarpCity, VODKA, Project ReVIve, PengVIn) as the main Discord image when available; otherwise uses your GTA VI icon.", "show_runner_logo")
 make_toggle("show_button_1", "Show Button 1 (Mod Link)", "Show the first clickable profile button on your Discord card.", "show_button_1")
 make_toggle("show_button_2", "Show Button 2 (Runner / VISE)", "Show the second clickable profile button on your Discord card.", "show_button_2")
@@ -1834,7 +1836,7 @@ do
             table.insert(all_menu_items, item)
         end
     end
-    local locked_ids = { "enabled", "check_updates", "cycle_preset", "preset_locked_notice", "sec_demo", "cycle_demo" }
+    local locked_ids = { "enabled", "use_official_app_id", "check_updates", "cycle_preset", "preset_locked_notice", "sec_demo", "cycle_demo" }
     for _, id in ipairs(locked_ids) do
         if by_id[id] ~= nil then
             table.insert(locked_menu_items, by_id[id])
@@ -2115,6 +2117,24 @@ local function sample_state()
             end
         end
 
+        if flow_cnt == 0 then
+            if (uptime_s - last_flow_refresh_s) >= 10.0 then
+                last_flow_refresh_s = uptime_s
+                if type(story_api) == "table" and type(story_api.flow_refresh) == "function" then
+                    pcall(story_api.flow_refresh)
+                else
+                    pcall(vise.native.call, "VISE::_FLOW_REFRESH", "->b")
+                end
+            end
+        elseif live.in_mission ~= last_flow_in_mission and (uptime_s - last_flow_refresh_s) >= 2.0 then
+            last_flow_refresh_s = uptime_s
+            if type(story_api) == "table" and type(story_api.flow_refresh) == "function" then
+                pcall(story_api.flow_refresh)
+            else
+                pcall(vise.native.call, "VISE::_FLOW_REFRESH", "->b")
+            end
+        end
+
         if flow_cnt > 0 then
             local need_chapter = cfg.show_chapter and live.story_chapter == 0
             local need_mission_title = cfg.show_mission and live.in_mission and live.active_mission == ""
@@ -2124,7 +2144,7 @@ local function sample_state()
                 or not has_freeroam_baseline
                 or need_chapter
                 or need_mission_title
-                or (uptime_s - last_flow_scan_s) >= 10.0
+                or (uptime_s - last_flow_scan_s) >= 30.0
             )
             if not need_flow_scan then
                 if not cfg.show_chapter then
@@ -2148,45 +2168,56 @@ local function sample_state()
                 local best_any_prio = -1
                 local best_any_order = -1
 
-                local use_lua_node = type(story_api) == "table" and type(story_api.flow_active_node) == "function"
-                local lim = math.min(flow_cnt, 64)
-                for idx = 0, lim - 1 do
-                    local ok_fn, node_hash
-                    if use_lua_node then
-                        ok_fn, node_hash = pcall(story_api.flow_active_node, idx)
-                    else
-                        ok_fn, node_hash = pcall(vise.native.call, "VISE::_FLOW_ACTIVE_NODE", "u32->u32", idx)
-                    end
-                    if ok_fn and type(node_hash) == "number" and node_hash ~= 0 then
-                        current_nodes[node_hash] = true
-                        local info = story_catalog_by_node[node_hash]
-                        if info ~= nil then
-                            if info.chapter >= 1 and info.chapter <= 5 then
-                                if info.category == "Story" and info.chapter > best_story_chapter then
-                                    best_story_chapter = info.chapter
+                local flow_node_fn: any = nil
+                if type(story_api) == "table" and type(story_api.flow_active_node) == "function" then
+                    flow_node_fn = story_api.flow_active_node
+                end
+                local native_call = vise.native.call
+                local catalog = story_catalog_by_node
+                local prio_table = STORY_CATEGORY_PRIORITY
+                local check_mission = cfg.show_mission
+                local check_baseline = has_freeroam_baseline
+                local baseline_nodes = freeroam_flow_nodes
+                -- Late-game saves can have 900+ active flow nodes (oldest Ch.1-2 entries first),
+                -- so scan up to 2048 nodes with a single hoisted pcall to stay well under VISE's tick budget.
+                local lim = math.min(flow_cnt, 2048)
+                pcall(function()
+                    for idx = 0, lim - 1 do
+                        local node_hash = if flow_node_fn ~= nil
+                            then flow_node_fn(idx)
+                            else native_call("VISE::_FLOW_ACTIVE_NODE", "u32->u32", idx)
+                        if type(node_hash) == "number" and node_hash ~= 0 then
+                            current_nodes[node_hash] = true
+                            local info = catalog[node_hash]
+                            if info ~= nil then
+                                local ch = info.chapter
+                                if ch >= 1 and ch <= 5 then
+                                    if info.category == "Story" and ch > best_story_chapter then
+                                        best_story_chapter = ch
+                                    end
+                                    if ch > best_any_chapter then
+                                        best_any_chapter = ch
+                                    end
                                 end
-                                if info.chapter > best_any_chapter then
-                                    best_any_chapter = info.chapter
-                                end
-                            end
-                            if cfg.show_mission and info.title ~= "" then
-                                local prio = STORY_CATEGORY_PRIORITY[info.category] or 0
-                                if prio > best_any_prio or (prio == best_any_prio and info.order > best_any_order) then
-                                    best_any_prio = prio
-                                    best_any_order = info.order
-                                    best_any_title = info.title
-                                end
-                                if has_freeroam_baseline and not freeroam_flow_nodes[node_hash] then
-                                    if prio > best_new_prio or (prio == best_new_prio and info.order > best_new_order) then
-                                        best_new_prio = prio
-                                        best_new_order = info.order
-                                        best_new_title = info.title
+                                if check_mission and info.title ~= "" then
+                                    local prio = prio_table[info.category] or 0
+                                    if prio > best_any_prio or (prio == best_any_prio and info.order > best_any_order) then
+                                        best_any_prio = prio
+                                        best_any_order = info.order
+                                        best_any_title = info.title
+                                    end
+                                    if check_baseline and not baseline_nodes[node_hash] then
+                                        if prio > best_new_prio or (prio == best_new_prio and info.order > best_new_order) then
+                                            best_new_prio = prio
+                                            best_new_order = info.order
+                                            best_new_title = info.title
+                                        end
                                     end
                                 end
                             end
                         end
                     end
-                end
+                end)
 
                 if cfg.show_chapter then
                     local resolved_ch = if best_story_chapter > 0 then best_story_chapter else best_any_chapter
@@ -2798,7 +2829,7 @@ local function ui_toggle(label: string, field: string)
     local next_v, changed = vise.ui.checkbox(label, (cfg :: any)[field] == true)
     if changed then
         (cfg :: any)[field] = next_v
-        if field == "enabled" or field == "check_updates" then
+        if field == "enabled" or field == "use_official_app_id" or field == "check_updates" then
             pending_save_cfg = true
         else
             on_manual_cfg_change()
@@ -2816,6 +2847,7 @@ if vise.ui and vise.ui.on_menu then
 
         vise.ui.window("Discord Rich Presence", function()
             ui_toggle("Enable Discord RPC", "enabled")
+            ui_toggle("Official Discord GTA VI Entry (Recent Activity)", "use_official_app_id")
             ui_toggle("Auto-Check for Updates (GitHub)", "check_updates")
             vise.ui.separator()
 
@@ -2868,7 +2900,6 @@ if vise.ui and vise.ui.on_menu then
                         end
                     end
                 end
-                ui_toggle("Official Discord GTA VI Entry (Recent Activity)", "use_official_app_id")
                 ui_toggle("Use Runner Logo as Big Icon (If Available)", "show_runner_logo")
                 ui_toggle("Profile Button 1 (Mod Link)", "show_button_1")
                 ui_toggle("Profile Button 2 (Runner / VISE Link)", "show_button_2")
