@@ -56,6 +56,18 @@ if not defined DETECTED if exist "%LOCALAPPDATA%\VIctoryBogdy\launcher\versions"
         if exist "%%~fV\bin\scripts" set "DETECTED=%%~fV\bin\scripts"
     )
 )
+if not defined DETECTED if exist "%LOCALAPPDATA%\Coroq\VISE-Hook\scripts" (
+    set "DETECTED=%LOCALAPPDATA%\Coroq\VISE-Hook\scripts"
+)
+if not defined DETECTED if exist "%LOCALAPPDATA%\Kelvaroq\VISE-Hook\scripts" (
+    set "DETECTED=%LOCALAPPDATA%\Kelvaroq\VISE-Hook\scripts"
+)
+if not defined DETECTED if exist "%ProgramFiles%\Coroq\VISE-Hook\scripts" (
+    set "DETECTED=%ProgramFiles%\Coroq\VISE-Hook\scripts"
+)
+if not defined DETECTED if exist "%ProgramFiles%\Kelvaroq\VISE-Hook\scripts" (
+    set "DETECTED=%ProgramFiles%\Kelvaroq\VISE-Hook\scripts"
+)
 if not defined DETECTED if exist "%LOCALAPPDATA%\Kelvaroq\mods" (
     for /d %%M in ("%LOCALAPPDATA%\Kelvaroq\mods\*") do (
         if exist "%%~fM\scripts" set "DETECTED=%%~fM\scripts"
@@ -111,7 +123,11 @@ if defined SCRIPTS_DIR (
         set "DETECTED="
         goto :PROMPT_SCRIPTS
     )
-    if exist "!SCRIPTS_DIR!\bin\scripts" (
+    if exist "!SCRIPTS_DIR!\VISE-Hook\scripts" (
+        set "SCRIPTS_DIR=!SCRIPTS_DIR!\VISE-Hook\scripts"
+    ) else if exist "!SCRIPTS_DIR!\VISE-Hook\vise_kelvaroq_hook.dll" (
+        set "SCRIPTS_DIR=!SCRIPTS_DIR!\VISE-Hook\scripts"
+    ) else if exist "!SCRIPTS_DIR!\bin\scripts" (
         set "SCRIPTS_DIR=!SCRIPTS_DIR!\bin\scripts"
     ) else if exist "!SCRIPTS_DIR!\bin\native\scripts" (
         set "SCRIPTS_DIR=!SCRIPTS_DIR!\bin\native\scripts"
@@ -242,7 +258,7 @@ if defined SCRIPTS_DIR (
     if not exist "!VISE_BIN_DIR!\vise_core.dll" (
         echo [note] vise_core.dll was not found in !VISE_BIN_DIR!
         echo        Make sure VISE is extracted directly into !VISE_BIN_DIR! ^(right next to larp.exe / clancy.exe^),
-        echo        NOT inside the scripts\ subfolder, mods\, or next to Clancy Launcher.exe. ^(For Kelvaroq, use Kelvaroq's Mods tab.^)
+        echo        NOT inside the scripts\ subfolder, mods\, or next to Clancy Launcher.exe. ^(For Coroq / Kelvaroq, use VISE Manager 1.0.1's VISE-Hook folder.^)
     )
     set "VISE_JSON=!SCRIPTS_DIR!\.data\discord_rpc.json"
 )

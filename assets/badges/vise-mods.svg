@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="196" height="56" viewBox="0 0 196 56" role="img" aria-label="AVAILABLE ON: VISE Mod Hub">
+  <defs>
+    <linearGradient id="bg_vise_mods" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#22173a"/>
+      <stop offset="100%" stop-color="#140e24"/>
+    </linearGradient>
+    <linearGradient id="border_vise_mods" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#3ce4ff" stop-opacity="0.82"/>
+      <stop offset="100%" stop-color="#3ce4ff" stop-opacity="0.32"/>
+    </linearGradient>
+  </defs>
+  <rect x="1" y="1" width="194" height="54" rx="12" fill="url(#bg_vise_mods)" stroke="url(#border_vise_mods)" stroke-width="1.5"/>
+  <rect x="9" y="9" width="38" height="38" rx="9" fill="#133244" stroke="#3ce4ff" stroke-opacity="0.32" stroke-width="1"/>
+  <g transform="translate(16, 16)">
+    <path fill="none" stroke="#3ce4ff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 3L4 7.5v9L12 21l8-4.5v-9L12 3zM4 7.5L12 12l8-4.5M12 12v9"/>
+  </g>
+  <text x="58" y="23" fill="#3ce4ff" font-family="'Segoe UI', Inter, -apple-system, BlinkMacSystemFont, Roboto, Helvetica, Arial, sans-serif" font-size="10.2" font-weight="700" letter-spacing="0.9">AVAILABLE ON</text>
+  <text x="58" y="42" fill="#f7f5ff" font-family="'Segoe UI', Inter, -apple-system, BlinkMacSystemFont, Roboto, Helvetica, Arial, sans-serif" font-size="15.5" font-weight="800" letter-spacing="0.1">VISE Mod Hub</text>
+</svg>

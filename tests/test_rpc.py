@@ -344,21 +344,73 @@ class TestRunnerAndLuauChecks(unittest.TestCase):
         for proc in (
             "larp.exe",
             "larp-znver5.exe",
+            "lmb.exe",
+            "larpmorebetter-avx2.exe",
             "minixs.exe",
             "minixs-avx2.exe",
             "hustler.exe",
             "hustler-amd.exe",
+            "fidelity-hustler.exe",
             "coroq.exe",
             "larpsandwich.exe",
             "cointosser.exe",
             "clancy.exe",
+            "revive-runtime.exe",
+            "nvictory.exe",
             "pengvin",
+            "pengvin.exe",
             "xmem",
+            "xmem-win.exe",
             "vesper",
+            "vesper.exe",
+            "ghostx-engine.exe",
+            "sludgemu.exe",
+            "oceandrive.exe",
         ):
             self.assertTrue(rpc._matches_game_process(proc, target), f"Should match {proc}")
-        for bad in ("clancy-launcher.exe", "larp-updater.exe"):
+        for bad in (
+            "clancy-launcher.exe",
+            "larp-updater.exe",
+            "shadermaker.exe",
+            "packtool.exe",
+            "sixm-server.exe",
+            "larpgpufixer.exe",
+            "ditto.exe",
+            "aura_sync.exe",
+            "port.exe",
+        ):
             self.assertFalse(rpc._matches_game_process(bad, target), f"Should not match {bad}")
+
+    def test_vise_101_hook_dir_and_hotfix_validation(self) -> None:
+        # VISE Manager 1.0.1 installs Coroq/Kelvaroq into <host>/VISE-Hook/
+        with tempfile.TemporaryDirectory() as td:
+            host_root = pathlib.Path(td) / "Coroq"
+            hook_json = host_root / "VISE-Hook" / "scripts" / ".data" / "discord_rpc.json"
+            hook_json.parent.mkdir(parents=True)
+            hook_json.write_text('{"live":{"online":true}}', encoding="utf-8")
+            detected = rpc.detect_vise_json("auto", runner_dirs=[host_root])
+            self.assertEqual(detected, hook_json)
+
+        # Verify hotfix.json Revision 4 sanitizes cleanly and preserves all added runner processes
+        raw_hf = json.loads((REPO_ROOT / "hotfix.json").read_text(encoding="utf-8"))
+        sanitized = rpc._sanitize_hotfix(raw_hf)
+        self.assertIsNotNone(sanitized)
+        assert sanitized is not None
+        self.assertEqual(sanitized["revision"], 4)
+        self.assertEqual(len(sanitized["process_names_add"]), len(raw_hf["process_names_add"]))
+        self.assertLessEqual(len(sanitized["process_names_add"]), 64)
+        self.assertIn("fidelity-hustler.exe", sanitized["process_names_add"])
+        self.assertIn("lmb.exe", sanitized["process_names_add"])
+        for rk in ("kelvaroq", "clancy", "coroq", "darner", "vodka_continued", "jaxe", "larpsandwich", "ps5_leonida", "ps5_etahen"):
+            self.assertIn(rk, sanitized["runners"])
+            self.assertTrue(sanitized["runners"][rk]["image"].startswith("https://"))
+            self.assertTrue((REPO_ROOT / "assets" / "runners" / f"runner_{rk}.png").is_file())
+        self.assertEqual(rpc.infer_runner_id({"coroq.exe"}), "coroq")
+        self.assertEqual(rpc.infer_runner_id({"darner.exe"}), "darner")
+        self.assertEqual(rpc.infer_runner_id({"jaxe.exe"}), "jaxe")
+        self.assertEqual(rpc.infer_runner_id({"larpsandwich.exe"}), "larpsandwich")
+        self.assertEqual(rpc.infer_runner_id({"fidelity-hustler.exe"}), "fidelity")
+        self.assertEqual(rpc.infer_runner_id({"vodka.exe"}, runner_dirs=[pathlib.Path("/games/vodka-continued/bin")]), "vodka_continued")
 
     def test_luau_script_strict_header_and_guards(self) -> None:
         luau_path = REPO_ROOT / "scripts/discord_rpc.luau"

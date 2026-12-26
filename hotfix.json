@@ -1,8 +1,16 @@
 {
   "schema": 1,
-  "revision": 3,
-  "updated_at": "2026-12-22",
+  "revision": 4,
+  "updated_at": "2026-12-26",
   "changelog": [
+    {
+      "revision": 4,
+      "date": "2026-12-26",
+      "changes": [
+        "Added 9 official runner logos (Kelvaroq, Clancy, Coroq, Darner, Vodka Continued, Jaxe, LarpSandwich, PS5 Leonida SDK, PS5 etaHEN) + official links for CNF-Larp, CoinTosser & Fidelity.",
+        "Added 53 GTA VI runner executables from VISE v1.0.1 (including lmb, larpmorebetter, fidelity-hustler, Windows pengvin/xmem/vesper, revive-runtime, nvictory, revictory, victory-amd, and newer community runners)."
+      ]
+    },
     {
       "revision": 3,
       "date": "2026-12-22",
@@ -28,9 +36,122 @@
   "runners": {
     "vodka": {
       "button_url": "https://git.vodka.build/skuza/vodka"
+    },
+    "kelvaroq": {
+      "image": "https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/runners/runner_kelvaroq.png"
+    },
+    "clancy": {
+      "image": "https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/runners/runner_clancy.png"
+    },
+    "coroq": {
+      "name": "Coroq",
+      "image": "https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/runners/runner_coroq.png",
+      "button_label": "Coroq Runner",
+      "button_url": "https://git.gtahub.st/InternalEXE/coroq"
+    },
+    "darner": {
+      "name": "Darner",
+      "image": "https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/runners/runner_darner.png",
+      "button_label": "Darner Runner",
+      "button_url": "https://git.gtahub.st/TrustNo1/Darner"
+    },
+    "vodka_continued": {
+      "name": "Vodka Continued",
+      "image": "https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/runners/runner_vodka_continued.png",
+      "fallback_image": "runner_vodka",
+      "button_label": "Vodka Continued",
+      "button_url": "https://git.gtahub.st/ClemEsBot1/vodka-continued"
+    },
+    "jaxe": {
+      "name": "Jaxe",
+      "image": "https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/runners/runner_jaxe.png",
+      "button_label": "Jaxe Runner",
+      "button_url": "https://git.gtahub.st/MrEikka/jaxe"
+    },
+    "larpsandwich": {
+      "name": "LarpSandwich",
+      "image": "https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/runners/runner_larpsandwich.png",
+      "button_label": "LarpSandwich Runner",
+      "button_url": "https://git.gtahub.st/MochaMishu/LarpSandwich_Native"
+    },
+    "cnf_larp": {
+      "name": "CNF-Larp",
+      "image": "runner_larp",
+      "button_label": "CNF-Larp Runner",
+      "button_url": "https://git.gtahub.st/recklessfish/CNF-Larp"
+    },
+    "cointosser": {
+      "name": "CoinTosser",
+      "button_label": "CoinTosser Runner",
+      "button_url": "https://git.gtahub.st/skodar/CoinTosser"
+    },
+    "fidelity": {
+      "name": "Fidelity",
+      "button_label": "Fidelity Runner",
+      "button_url": "https://git.gtahub.st/808squigg/Fidelity"
+    },
+    "ps5_leonida": {
+      "image": "https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/runners/runner_ps5_leonida.png"
+    },
+    "ps5_etahen": {
+      "image": "https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/runners/runner_ps5_etahen.png"
     }
   },
-  "process_names_add": [],
+  "process_names_add": [
+    "lmb.exe",
+    "larpmorebetter.exe",
+    "fidelity-hustler.exe",
+    "pengvin.exe",
+    "xmem.exe",
+    "xmem-win.exe",
+    "vesper.exe",
+    "revive-runtime.exe",
+    "revictory.exe",
+    "nvictory.exe",
+    "victory-amd.exe",
+    "ctavi.exe",
+    "dagorhir.exe",
+    "darlinglucia.exe",
+    "darp.exe",
+    "dilih.exe",
+    "dilih-stable.exe",
+    "flint-vi.exe",
+    "ghostx-engine.exe",
+    "gimmzylarp.exe",
+    "gimzzylarp.exe",
+    "goldenhour.exe",
+    "jaxe.exe",
+    "jbox.exe",
+    "jhx.exe",
+    "justcity.exe",
+    "kestrel-next.exe",
+    "kittygasm.exe",
+    "kovak.exe",
+    "kxr.exe",
+    "larp-viking.exe",
+    "larpslop.exe",
+    "legend-fac.exe",
+    "leila.exe",
+    "leonida.exe",
+    "minivi.exe",
+    "nerr.exe",
+    "oceandrive.exe",
+    "off-record.exe",
+    "palmline.exe",
+    "ryuki.exe",
+    "shadder-v10-engine.exe",
+    "sixmoon.exe",
+    "sludgemu.exe",
+    "sousa.exe",
+    "unvitect.exe",
+    "vcrr.exe",
+    "vibox.exe",
+    "vice-tay.exe",
+    "viking-engine.exe",
+    "whiskey.exe",
+    "xcl.exe",
+    "yotikz.exe"
+  ],
   "ps5_title_ids_add": [],
   "place_aliases": {},
   "places_add": [],

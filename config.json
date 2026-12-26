@@ -5,6 +5,8 @@
     "game_scarlett_master.exe",
     "larp.exe",
     "larp-znver5.exe",
+    "lmb.exe",
+    "larpmorebetter.exe",
     "cnf-larp.exe",
     "clancy.exe",
     "kelvaroq-engine.exe",
@@ -12,16 +14,24 @@
     "coroq-engine.exe",
     "victory.exe",
     "victory-runtime.exe",
+    "revive-runtime.exe",
+    "revictory.exe",
+    "nvictory.exe",
     "vodka.exe",
     "vodka-rdna.exe",
     "minixs.exe",
     "hustler.exe",
     "hustler-amd.exe",
+    "fidelity-hustler.exe",
     "larpsandwich.exe",
     "cointosser.exe",
     "pengvin",
+    "pengvin.exe",
     "xmem",
-    "vesper"
+    "xmem.exe",
+    "xmem-win.exe",
+    "vesper",
+    "vesper.exe"
   ],
   "paths": {
     "vise_json": "auto",
@@ -126,15 +136,27 @@
     },
     "kelvaroq": {
       "name": "Kelvaroq",
-      "image": "",
+      "image": "https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/runners/runner_kelvaroq.png",
       "button_label": "Kelvaroq Runner",
       "button_url": "https://github.com/fablinoo/kelvaroq"
     },
     "clancy": {
       "name": "Clancy",
-      "image": "",
+      "image": "https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/runners/runner_clancy.png",
       "button_label": "Clancy Runner",
       "button_url": "https://github.com/ka1qux/clancy-larp"
+    },
+    "coroq": {
+      "name": "Coroq",
+      "image": "https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/runners/runner_coroq.png",
+      "button_label": "Coroq Runner",
+      "button_url": "https://git.gtahub.st/InternalEXE/coroq"
+    },
+    "darner": {
+      "name": "Darner",
+      "image": "https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/runners/runner_darner.png",
+      "button_label": "Darner Runner",
+      "button_url": "https://git.gtahub.st/TrustNo1/Darner"
     },
     "vodka": {
       "name": "VODKA",
@@ -142,6 +164,13 @@
       "fallback_image": "runner_vodka",
       "button_label": "VODKA Runner",
       "button_url": "https://git.vodka.build/skuza/vodka"
+    },
+    "vodka_continued": {
+      "name": "Vodka Continued",
+      "image": "https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/runners/runner_vodka_continued.png",
+      "fallback_image": "runner_vodka",
+      "button_label": "Vodka Continued",
+      "button_url": "https://git.gtahub.st/ClemEsBot1/vodka-continued"
     },
     "vodka_rdna": {
       "name": "vodka-rdna",
@@ -162,15 +191,45 @@
       "button_label": "PengVIn Runner",
       "button_url": "https://radicle.network/nodes/iris.radicle.network/rad:z2K8fticzSEZb5PF9YDFk2GHY3V3b"
     },
+    "jaxe": {
+      "name": "Jaxe",
+      "image": "https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/runners/runner_jaxe.png",
+      "button_label": "Jaxe Runner",
+      "button_url": "https://git.gtahub.st/MrEikka/jaxe"
+    },
+    "larpsandwich": {
+      "name": "LarpSandwich",
+      "image": "https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/runners/runner_larpsandwich.png",
+      "button_label": "LarpSandwich Runner",
+      "button_url": "https://git.gtahub.st/MochaMishu/LarpSandwich_Native"
+    },
+    "cnf_larp": {
+      "name": "CNF-Larp",
+      "image": "runner_larp",
+      "button_label": "CNF-Larp Runner",
+      "button_url": "https://git.gtahub.st/recklessfish/CNF-Larp"
+    },
+    "cointosser": {
+      "name": "CoinTosser",
+      "image": "",
+      "button_label": "CoinTosser Runner",
+      "button_url": "https://git.gtahub.st/skodar/CoinTosser"
+    },
+    "fidelity": {
+      "name": "Fidelity",
+      "image": "",
+      "button_label": "Fidelity Runner",
+      "button_url": "https://git.gtahub.st/808squigg/Fidelity"
+    },
     "ps5_leonida": {
       "name": "PS5 (Leonida Menu)",
-      "image": "",
+      "image": "https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/runners/runner_ps5_leonida.png",
       "button_label": "Leonida SDK (PS5)",
       "button_url": "https://github.com/xS3Cx/Leonida-SDK-PS5"
     },
     "ps5_etahen": {
       "name": "PS5 (etaHEN)",
-      "image": "",
+      "image": "https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/runners/runner_ps5_etahen.png",
       "button_label": "etaHEN (PS5)",
       "button_url": "https://github.com/etaHEN/etaHEN"
     }

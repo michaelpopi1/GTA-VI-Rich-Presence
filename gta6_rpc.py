@@ -69,6 +69,8 @@ DEFAULT_CONFIG: dict[str, Any] = {
         "game_scarlett_master.exe",
         "larp.exe",
         "larp-znver5.exe",
+        "lmb.exe",
+        "larpmorebetter.exe",
         "cnf-larp.exe",
         "clancy.exe",
         "kelvaroq-engine.exe",
@@ -76,16 +78,24 @@ DEFAULT_CONFIG: dict[str, Any] = {
         "coroq-engine.exe",
         "victory.exe",
         "victory-runtime.exe",
+        "revive-runtime.exe",
+        "revictory.exe",
+        "nvictory.exe",
         "vodka.exe",
         "vodka-rdna.exe",
         "minixs.exe",
         "hustler.exe",
         "hustler-amd.exe",
+        "fidelity-hustler.exe",
         "larpsandwich.exe",
         "cointosser.exe",
         "pengvin",
+        "pengvin.exe",
         "xmem",
+        "xmem.exe",
+        "xmem-win.exe",
         "vesper",
+        "vesper.exe",
     ],
     "paths": {
         "vise_json": "auto",
@@ -190,15 +200,27 @@ DEFAULT_CONFIG: dict[str, Any] = {
         },
         "kelvaroq": {
             "name": "Kelvaroq",
-            "image": "",
+            "image": "https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/runners/runner_kelvaroq.png",
             "button_label": "Kelvaroq Runner",
             "button_url": "https://github.com/fablinoo/kelvaroq",
         },
         "clancy": {
             "name": "Clancy",
-            "image": "",
+            "image": "https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/runners/runner_clancy.png",
             "button_label": "Clancy Runner",
             "button_url": "https://github.com/ka1qux/clancy-larp",
+        },
+        "coroq": {
+            "name": "Coroq",
+            "image": "https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/runners/runner_coroq.png",
+            "button_label": "Coroq Runner",
+            "button_url": "https://git.gtahub.st/InternalEXE/coroq",
+        },
+        "darner": {
+            "name": "Darner",
+            "image": "https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/runners/runner_darner.png",
+            "button_label": "Darner Runner",
+            "button_url": "https://git.gtahub.st/TrustNo1/Darner",
         },
         "vodka": {
             "name": "VODKA",
@@ -206,6 +228,13 @@ DEFAULT_CONFIG: dict[str, Any] = {
             "fallback_image": "runner_vodka",
             "button_label": "VODKA Runner",
             "button_url": "https://git.vodka.build/skuza/vodka",
+        },
+        "vodka_continued": {
+            "name": "Vodka Continued",
+            "image": "https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/runners/runner_vodka_continued.png",
+            "fallback_image": "runner_vodka",
+            "button_label": "Vodka Continued",
+            "button_url": "https://git.gtahub.st/ClemEsBot1/vodka-continued",
         },
         "vodka_rdna": {
             "name": "vodka-rdna",
@@ -226,15 +255,45 @@ DEFAULT_CONFIG: dict[str, Any] = {
             "button_label": "PengVIn Runner",
             "button_url": "https://radicle.network/nodes/iris.radicle.network/rad:z2K8fticzSEZb5PF9YDFk2GHY3V3b",
         },
+        "jaxe": {
+            "name": "Jaxe",
+            "image": "https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/runners/runner_jaxe.png",
+            "button_label": "Jaxe Runner",
+            "button_url": "https://git.gtahub.st/MrEikka/jaxe",
+        },
+        "larpsandwich": {
+            "name": "LarpSandwich",
+            "image": "https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/runners/runner_larpsandwich.png",
+            "button_label": "LarpSandwich Runner",
+            "button_url": "https://git.gtahub.st/MochaMishu/LarpSandwich_Native",
+        },
+        "cnf_larp": {
+            "name": "CNF-Larp",
+            "image": "runner_larp",
+            "button_label": "CNF-Larp Runner",
+            "button_url": "https://git.gtahub.st/recklessfish/CNF-Larp",
+        },
+        "cointosser": {
+            "name": "CoinTosser",
+            "image": "",
+            "button_label": "CoinTosser Runner",
+            "button_url": "https://git.gtahub.st/skodar/CoinTosser",
+        },
+        "fidelity": {
+            "name": "Fidelity",
+            "image": "",
+            "button_label": "Fidelity Runner",
+            "button_url": "https://git.gtahub.st/808squigg/Fidelity",
+        },
         "ps5_leonida": {
             "name": "PS5 (Leonida Menu)",
-            "image": "",
+            "image": "https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/runners/runner_ps5_leonida.png",
             "button_label": "Leonida SDK (PS5)",
             "button_url": "https://github.com/xS3Cx/Leonida-SDK-PS5",
         },
         "ps5_etahen": {
             "name": "PS5 (etaHEN)",
-            "image": "",
+            "image": "https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/runners/runner_ps5_etahen.png",
             "button_label": "etaHEN (PS5)",
             "button_url": "https://github.com/etaHEN/etaHEN",
         },
@@ -344,6 +403,10 @@ def load_config(path: Path) -> dict[str, Any]:
                     vr = runners.get(vk)
                     if isinstance(vr, dict) and vr.get("image") == "runner_vodka":
                         vr["image"] = DEFAULT_CONFIG["runners"][vk]["image"]
+                for rk in ("kelvaroq", "clancy", "ps5_leonida", "ps5_etahen"):
+                    rr = runners.get(rk)
+                    if isinstance(rr, dict) and rr.get("image") == "":
+                        rr["image"] = DEFAULT_CONFIG["runners"][rk]["image"]
             return merged
     except Exception as exc:
         print(f"[warn] failed to read {path}: {exc}; using defaults", file=sys.stderr)
@@ -376,10 +439,15 @@ def detect_vise_json(cfg_val: str, runner_dirs: Optional[list[Path]] = None) -> 
                 for c in (
                     rd / "scripts" / ".data" / jname,
                     rd / "bin" / "scripts" / ".data" / jname,
+                    rd / "VISE-Hook" / "scripts" / ".data" / jname,
+                    rd / "engine" / "scripts" / ".data" / jname,
+                    rd / "runtime" / "scripts" / ".data" / jname,
+                    rd / "runtime" / "bin" / "scripts" / ".data" / jname,
                     rd / "native" / "scripts" / ".data" / jname,
                     rd / "bin" / "native" / "scripts" / ".data" / jname,
                     rd.parent / "scripts" / ".data" / jname,
                     rd.parent / "bin" / "scripts" / ".data" / jname,
+                    rd.parent / "VISE-Hook" / "scripts" / ".data" / jname,
                 ):
                     candidates.append(c)
                     try:
@@ -401,6 +469,14 @@ def detect_vise_json(cfg_val: str, runner_dirs: Optional[list[Path]] = None) -> 
         app_data = os.environ.get("APPDATA")
         if local_app:
             for mod_host in ("Kelvaroq", "Coroq"):
+                # VISE Manager v1.0.1+ 1-click Coroq/Kelvaroq hook bundle (<host>\VISE-Hook\)
+                for host_root in (Path(local_app) / mod_host, Path(os.environ.get("ProgramFiles", "")) / mod_host):
+                    if not str(host_root) or not host_root.is_dir():
+                        continue
+                    hook_data = host_root / "VISE-Hook" / "scripts" / ".data"
+                    if hook_data.is_dir():
+                        for jname in _VISE_JSON_NAMES:
+                            candidates.append(hook_data / jname)
                 host_mods = Path(local_app) / mod_host / "mods"
                 if host_mods.is_dir():
                     for jname in _VISE_JSON_NAMES:
@@ -546,6 +622,8 @@ def detect_larp_data_dirs(
                 candidates.append(bp / "clancy" / "data")
                 candidates.append(bp / "Kelvaroq" / "data")
                 candidates.append(bp / "Kelvaroq")
+                candidates.append(bp / "Coroq" / "data")
+                candidates.append(bp / "Coroq")
                 candidates.append(bp / "app.skuza.vodka" / "data")
     candidates.append(xdg_data / "larp" / "data")
     candidates.append(xdg_data / "clancy" / "data")
@@ -678,39 +756,105 @@ def _extract_basename(token: str) -> str:
 RUNNER_BY_PROCESS: dict[str, str] = {
     "larp.exe": "larp",
     "larp-znver5.exe": "larp_more_better",
+    "lmb.exe": "larp_more_better",
+    "larpmorebetter.exe": "larp_more_better",
     "cnf-larp.exe": "cnf_larp",
     "clancy.exe": "clancy",
     "kelvaroq-engine.exe": "kelvaroq",
+    "coroq.exe": "coroq",
+    "coroq-engine.exe": "coroq",
+    "darner.exe": "darner",
+    "jaxe.exe": "jaxe",
+    "larpsandwich.exe": "larpsandwich",
+    "cointosser.exe": "cointosser",
+    "fidelity-hustler.exe": "fidelity",
     "victory.exe": "revive",
     "victory-runtime.exe": "revive",
+    "revive-runtime.exe": "revive",
+    "revictory.exe": "revive",
+    "nvictory.exe": "revive",
     "vodka.exe": "vodka",
     "vodka-rdna.exe": "vodka_rdna",
     "minixs.exe": "minixs",
     "pengvin": "pengvin",
+    "pengvin.exe": "pengvin",
     "xmem": "xmem",
+    "xmem.exe": "xmem",
+    "xmem-win.exe": "xmem",
     "vesper": "vesper",
+    "vesper.exe": "vesper",
 }
 
 RUNNER_WILDCARD_PATTERNS: tuple[str, ...] = (
     "larp-*.exe",
     "larp_*.exe",
+    "lmb*.exe",
+    "larpmorebetter*.exe",
     "larpsandwich*.exe",
+    "larpslop.exe",
+    "cnf-larp*.exe",
     "vodka-*.exe",
     "vodka_*.exe",
     "minixs*.exe",
+    "minivi*.exe",
     "darner*.exe",
     "hustler*.exe",
+    "fidelity-hustler*.exe",
     "coroq*.exe",
     "cointosser*.exe",
     "kestrel*.exe",
     "bandaid*.exe",
     "ravana*.exe",
     "sandbar*.exe",
-    "victory-*.exe",
+    "victory*.exe",
     "revictory*.exe",
+    "nvictory*.exe",
+    "revive-runtime*.exe",
     "clancy*.exe",
     "kelvaroq-engine*.exe",
+    "pengvin*.exe",
+    "xmem*.exe",
+    "vesper*.exe",
     "game_scarlett*.exe",
+    # VISE v1.0.1 extended community GTA VI runners (collision-safe names only)
+    "ctavi.exe",
+    "dagorhir*.exe",
+    "darlinglucia.exe",
+    "darp.exe",
+    "dilih*.exe",
+    "flint-vi*.exe",
+    "ghostx-engine.exe",
+    "gimmzy*.exe",
+    "gimzzy*.exe",
+    "goldenhour*.exe",
+    "jaxe*.exe",
+    "jbox.exe",
+    "jhx.exe",
+    "justcity.exe",
+    "kittygasm*.exe",
+    "kovak.exe",
+    "kxr.exe",
+    "legend-fac.exe",
+    "leila.exe",
+    "leonida.exe",
+    "leonida larp city.exe",
+    "nerr.exe",
+    "oceandrive*.exe",
+    "off-record.exe",
+    "palmline.exe",
+    "ryuki.exe",
+    "shadder-v10-engine.exe",
+    "sixmoon.exe",
+    "sludgemu.exe",
+    "sousa*.exe",
+    "unvitect.exe",
+    "vcrr*.exe",
+    "vibox*.exe",
+    "vice-tay.exe",
+    "viking-engine.exe",
+    "whiskey.exe",
+    "xcl.exe",
+    "yotikz*.exe",
 )
 
 NOT_RUNNER_PATTERNS: tuple[str, ...] = (
@@ -725,7 +869,17 @@ NOT_RUNNER_PATTERNS: tuple[str, ...] = (
     "*helper*",
     "*service*",
     "*daemon*",
+    "*trainer*",
     "pengvin-kernel*",
+    "shadermaker*",
+    "packtool*",
+    "sixm-server*",
+    "larpgpufixer*",
+    "larp-pack*",
+    "buildengine*",
+    "quicksilver*",
+    "play-series-*",
+    "play-ps5-*",
 )
 
 
@@ -761,10 +915,24 @@ def infer_runner_id(
             pass
         if "kelvaroq" in low:
             return "kelvaroq"
+        if "coroq" in low:
+            return "coroq"
         if "clancy" in low:
             return "clancy"
+        if "darner" in low:
+            return "darner"
+        if "larpsandwich" in low:
+            return "larpsandwich"
+        if "cointosser" in low:
+            return "cointosser"
+        if "fidelity" in low:
+            return "fidelity"
+        if "jaxe" in low:
+            return "jaxe"
         if "pengvin" in low:
             return "pengvin"
+        if "vodka-continued" in low or "vodka_continued" in low:
+            return "vodka_continued"
         if "vodka-rdna" in low or "vodka_rdna" in low:
             return "vodka_rdna"
     for proc_name, rid in RUNNER_BY_PROCESS.items():
@@ -773,16 +941,36 @@ def infer_runner_id(
     for proc_name in matched_procs:
         if proc_name.startswith("kelvaroq-engine"):
             return "kelvaroq"
+        if proc_name.startswith("coroq"):
+            return "coroq"
         if proc_name.startswith("clancy"):
             return "clancy"
+        if proc_name.startswith("darner"):
+            return "darner"
+        if proc_name.startswith("larpsandwich"):
+            return "larpsandwich"
+        if proc_name.startswith("cointosser"):
+            return "cointosser"
+        if proc_name.startswith("fidelity"):
+            return "fidelity"
+        if proc_name.startswith("jaxe"):
+            return "jaxe"
         if proc_name.startswith("pengvin"):
             return "pengvin"
+        if proc_name.startswith(("lmb", "larpmorebetter")):
+            return "larp_more_better"
+        if proc_name.startswith("cnf-larp"):
+            return "cnf_larp"
         if proc_name.startswith("larp-") or proc_name.startswith("larp_"):
             return "larp_more_better" if "znver" in proc_name else "larp"
         if proc_name.startswith("vodka-"):
             return "vodka_rdna" if "rdna" in proc_name else "vodka"
-        if proc_name.startswith(("victory", "revictory")):
+        if proc_name.startswith(("victory", "revictory", "nvictory", "revive-runtime")):
             return "revive"
+        if proc_name.startswith("xmem"):
+            return "xmem"
+        if proc_name.startswith("vesper"):
+            return "vesper"
     for p in paths_to_check:
         low = str(p).replace("\\", "/").lower()
         if "cnf-larp" in low or "cnf_larp" in low:
