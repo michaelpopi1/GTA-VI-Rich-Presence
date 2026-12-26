@@ -5,7 +5,7 @@
 Big update featuring the new **3D In-Game Smartphone App** with 5 themes, **5 Character Portrait presets**, **Live Race detection**, native GTA VI update notification cards, **VISE 1.0.0** package support, and major performance improvements! Testing the PS5 version is still greatly appreciated <3
 
 <p>
-  <img src="assets/banner.png?v=1.2.0" alt="GTA VI Rich Presence" width="840" />
+  <img src="assets/banner.png?v=1.3.0" alt="GTA VI Rich Presence" width="840" />
 </p>
 
 # GTA VI Rich Presence
@@ -57,13 +57,13 @@ Big update featuring the new **3D In-Game Smartphone App** with 5 themes, **5 Ch
 
 <div align="center">
   <p>
-    <img src="assets/gallery-1-showcase.png" alt="Live Radio Listening, Postcards & Vehicles" width="840" />
+    <img src="assets/gallery-1-showcase.png?v=1.3.0" alt="Radio Listening, Postcards & Live Racing" width="840" />
   </p>
   <p>
-    <img src="assets/gallery-2-states.png" alt="JoySystem, Minigames & Runner Branding" width="840" />
+    <img src="assets/gallery-2-states.png?v=1.3.0" alt="JoySystem, Activities & 20+ Runners" width="840" />
   </p>
   <p>
-    <img src="assets/gallery-3-phone-themes.png" alt="In-Game 3D Phone App & 5 Themes" width="840" />
+    <img src="assets/gallery-3-phone-themes.png?v=1.3.0" alt="In-Game 3D Phone App & 5 Themes" width="840" />
   </p>
   <details>
     <summary>View full-size screenshots of all 5 Phone App themes</summary>
@@ -78,6 +78,12 @@ Big update featuring the new **3D In-Game Smartphone App** with 5 themes, **5 Ch
       </tr>
     </table>
   </details>
+  <p>
+    <img src="assets/gallery-4-portraits.png?v=1.3.0" alt="5 Unified Character Portrait Sets" width="840" />
+  </p>
+  <p>
+    <img src="assets/gallery-5-phone-features.png?v=1.3.0" alt="Live In-Game Controls & Update Alerts" width="840" />
+  </p>
 </div>
 
 ---
