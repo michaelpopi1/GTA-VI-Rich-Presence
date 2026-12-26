@@ -412,6 +412,32 @@ class TestRunnerAndLuauChecks(unittest.TestCase):
         self.assertEqual(rpc.infer_runner_id({"fidelity-hustler.exe"}), "fidelity")
         self.assertEqual(rpc.infer_runner_id({"vodka.exe"}, runner_dirs=[pathlib.Path("/games/vodka-continued/bin")]), "vodka_continued")
 
+    def test_vise_hub_package_builder_and_changelog(self) -> None:
+        import importlib.util
+        import zipfile
+
+        script_path = REPO_ROOT / ".github" / "scripts" / "publish_vise_hub.py"
+        spec = importlib.util.spec_from_file_location("publish_vise_hub", script_path)
+        assert spec is not None and spec.loader is not None
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+
+        with tempfile.TemporaryDirectory() as td:
+            out_zip = pathlib.Path(td) / "gta-vi-rich-presence-rpc.zip"
+            entries = mod.build_vise_package_zip(REPO_ROOT, out_zip, "v1.3.0")
+            self.assertIn("vise.mod.json", entries)
+            self.assertIn("scripts/discord_rpc.luau", entries)
+            self.assertIn("scripts/lib/discord_rpc_data.luau", entries)
+            for name in entries:
+                self.assertFalse(name.lower().endswith(mod.FORBIDDEN_EXTS), f"Forbidden file in VISE zip: {name}")
+            with zipfile.ZipFile(out_zip) as zf:
+                meta = json.loads(zf.read("vise.mod.json").decode("utf-8"))
+                self.assertEqual(meta["version"], "1.3.0")
+                self.assertEqual(meta["id"], "gta6-discord-rpc")
+        cl = mod.extract_vise_changelog(REPO_ROOT / "CHANGELOG.md", "v1.3.0")
+        self.assertIn("GTA VI Rich Presence v1.3.0", cl)
+        self.assertIn("In-Game 3D Smartphone App", cl)
+
     def test_luau_script_strict_header_and_guards(self) -> None:
         luau_path = REPO_ROOT / "scripts/discord_rpc.luau"
         raw_bytes = luau_path.read_bytes()

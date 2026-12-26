@@ -178,3 +178,13 @@ jobs:
             release-files/gta6-discord-rpc-windows-x64.zip
             release-files/gta6-discord-rpc-linux.tar.gz
             release-files/SHA256SUMS.txt
+
+      - name: Publish pure-VISE package to VISE Mod Hub
+        continue-on-error: true
+        env:
+          VISE_TOKEN: ${{ secrets.VISE_TOKEN }}
+        run: |
+          python3 .github/scripts/publish_vise_hub.py \
+            --version "${GITHUB_REF_NAME}" \
+            --repo-root . \
+            --out-zip release-files/gta-vi-rich-presence-rpc.zip
