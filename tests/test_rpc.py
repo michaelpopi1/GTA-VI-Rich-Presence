@@ -401,7 +401,7 @@ class TestRunnerAndLuauChecks(unittest.TestCase):
             '"App Sounds"',
             '"App Vibration"',
             '"Danger Zone"',
-            '"Are you sure? Hide"',
+            '"Are you sure?"',
             "0x3B87E6A5",
         ):
             self.assertIn(token, src, f"Missing expected feature marker: {token}")

@@ -4621,7 +4621,7 @@ local function build_phone_rt_rows(mode: string): { PhoneRtRow }
             },
             {
                 kind = "danger",
-                label = if reset_confirm_s > 0.0 then "Are you sure? Reset" else "Reset Defaults",
+                label = if reset_confirm_s > 0.0 then "Are you sure?" else "Reset Defaults",
                 desc = if locked then "Switch Preset to Default to reset"
                     elseif reset_confirm_s > 0.0 then "Press A again within 5s to reset all Default toggles"
                     else "Restore factory Default display toggles (asks to confirm)",
@@ -4642,7 +4642,7 @@ local function build_phone_rt_rows(mode: string): { PhoneRtRow }
             },
             {
                 kind = "danger",
-                label = if hide_confirm_s > 0.0 then "Are you sure? Hide" else "Hide Phone App",
+                label = if hide_confirm_s > 0.0 then "Are you sure?" else "Hide Phone App",
                 desc = if hide_confirm_s > 0.0
                     then "Press A again within 5s to hide (re-enable in VISE F4)"
                     else "Remove tile from phone (asks to confirm; re-enable in F4)",
