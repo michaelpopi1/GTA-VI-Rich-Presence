@@ -1,0 +1,561 @@
+import json
+import os
+import pathlib
+import re
+import sys
+import tempfile
+import time
+import unittest
+
+REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(REPO_ROOT))
+import gta6_rpc as rpc  # noqa: E402
+
+
+class TestDataIntegrity(unittest.TestCase):
+    def test_static_json_files_valid(self) -> None:
+        for rel in (
+            "config.json",
+            "places.json",
+            "map_regions.json",
+            "vehicles.json",
+            "radio_tracks.json",
+            "hotfix.json",
+            "vise.mod.json",
+        ):
+            p = REPO_ROOT / rel
+            self.assertTrue(p.is_file(), f"Missing {rel}")
+            data = json.loads(p.read_text(encoding="utf-8-sig"))
+            self.assertIsNotNone(data)
+
+    def test_vise_mod_manifest_contract(self) -> None:
+        """Validate vise.mod.json against VISE core/include/vise/mod_package.hpp rules."""
+        manifest_path = REPO_ROOT / "vise.mod.json"
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        self.assertEqual(manifest.get("schema"), "vise.mod.v1")
+        mod_id = manifest.get("id", "")
+        self.assertTrue(1 <= len(mod_id) <= 64)
+        self.assertRegex(mod_id, r"^[a-z0-9_-]+$")
+        entry = manifest.get("entry", "")
+        self.assertEqual(entry, "scripts/discord_rpc.luau")
+        entry_path = REPO_ROOT / entry
+        self.assertTrue(entry_path.is_file() and not entry_path.is_symlink())
+        self.assertIsInstance(manifest.get("load_order", 0), int)
+
+
+class TestActivityFormatting(unittest.TestCase):
+    def setUp(self) -> None:
+        self.disp = dict(rpc.DEFAULT_CONFIG["display"])
+        self.assets = dict(rpc.DEFAULT_CONFIG["assets"])
+
+    def test_addon_vehicle_categories(self) -> None:
+        cases = [
+            ("Sports", "Porsche 911 GT3", "Driving a Porsche 911 GT3"),
+            ("Boats", "Oceanic Cruiser", "Boating in an Oceanic Cruiser"),
+            ("Helicopters", "Bell 407", "Flying a Bell 407"),
+            ("Motorcycles", "Ducati V4", "Riding a Ducati V4"),
+            ("Cycles", "BMX Pro", "Cycling on a BMX Pro"),
+        ]
+        for cat, name, expected in cases:
+            live = {
+                "online": True,
+                "in_vehicle": True,
+                "vehicle_model": "0xDEADBEEF12345678",
+                "vehicle_addon_name": name,
+                "vehicle_addon_category": cat,
+                "activity": "Driving",
+                "region": "Ocean Beach",
+                "protagonist": "Lucia",
+            }
+            act = rpc.build_activity(self.disp, self.assets, live, {}, None, 1000, vehicles={"0x1111": ("Banshee", "Driving")})
+            self.assertIsNotNone(act)
+            self.assertTrue(act["details"].startswith(expected), f"{cat}: got {act['details']}")
+
+    def test_phone_ringing_call_and_custom_vise_app(self) -> None:
+        ring = rpc.build_activity(
+            self.disp,
+            self.assets,
+            {"online": True, "phone_ringing": True, "on_call": False, "region": "Bayside", "protagonist": "Jason"},
+            {},
+            None,
+            1000,
+        )
+        self.assertEqual(ring["details"], "Incoming Call in Bayside")
+
+        call = rpc.build_activity(
+            self.disp,
+            self.assets,
+            {"online": True, "phone_ringing": False, "on_call": True, "region": "Bayside", "protagonist": "Jason"},
+            {},
+            None,
+            1000,
+        )
+        self.assertEqual(call["details"], "On a Phone Call in Bayside")
+
+        app = rpc.build_activity(
+            self.disp,
+            self.assets,
+            {"online": True, "phone_open": True, "phone_app": "Leonida Exchange", "region": "Vice Beach", "protagonist": "Lucia"},
+            {},
+            None,
+            1000,
+        )
+        self.assertEqual(app["details"], "Using Leonida Exchange in Vice Beach")
+
+    def test_money_last_balanced_and_visible_when_paused(self) -> None:
+        cfg = dict(self.disp, show_money=True, show_chapter=True, show_mission=True, show_character_icon=True)
+        assets = {"character_images": {"jason": "char_jason"}}
+        # Short Line 1 + crowded Line 2 -> money tucks onto the end of Line 1 (never first, zero truncation)
+        act = rpc.build_activity(
+            cfg,
+            assets,
+            {"online": True, "activity": "On Foot", "protagonist": "Jason", "region": "Bayside", "story_chapter": 3, "money": 70074},
+            {"mission": "Welcome to Vice City"},
+            None,
+            1000,
+        )
+        self.assertIsNotNone(act)
+        assert act is not None
+        self.assertEqual(act["details"], "Exploring Bayside • $70,074")
+        self.assertEqual(act["state"], "Ch. 3 • Welcome to Vice City")
+        self.assertIn("$70,074", act["assets"]["small_text"])
+
+        # Short Line 2 -> money stays at the end of Line 2
+        cfg_no_ch = dict(self.disp, show_money=True, show_chapter=False, show_mission=True)
+        act_l2 = rpc.build_activity(
+            cfg_no_ch,
+            assets,
+            {"online": True, "activity": "On Foot", "protagonist": "Jason", "region": "Bayside", "money": 70074},
+            {"mission": "Welcome to Vice City"},
+            None,
+            1000,
+        )
+        self.assertIsNotNone(act_l2)
+        assert act_l2 is not None
+        self.assertEqual(act_l2["details"], "Exploring Bayside")
+        self.assertEqual(act_l2["state"], "Welcome to Vice City • $70,074")
+
+        # Paused ("In Menu") -> money stays visible!
+        act_paused = rpc.build_activity(
+            cfg,
+            assets,
+            {"online": True, "paused": True, "protagonist": "Jason", "region": "Bayside", "story_chapter": 3, "money": 70074},
+            {"mission": "Welcome to Vice City"},
+            None,
+            1000,
+        )
+        self.assertIsNotNone(act_paused)
+        assert act_paused is not None
+        self.assertEqual(act_paused["details"], "In Menu • $70,074")
+        self.assertEqual(act_paused["state"], "Ch. 3 • Welcome to Vice City")
+
+        # Chapter stays full length when shown by itself
+        cfg_only_ch = dict(self.disp, show_money=False, show_chapter=True, show_mission=False)
+        act_ch = rpc.build_activity(
+            cfg_only_ch,
+            {},
+            {"online": True, "protagonist": "Jason", "region": "Vice City", "story_chapter": 3},
+            {},
+            None,
+            1000,
+        )
+        self.assertIsNotNone(act_ch)
+        assert act_ch is not None
+        self.assertEqual(act_ch["state"], "Chapter 3")
+
+    def test_mod_to_mod_api_overrides_and_guards(self) -> None:
+        act_mod = rpc.build_activity(
+            self.disp,
+            self.assets,
+            {"online": True, "mod_activity": "Street Racing", "mod_state": "Lap 2 / 3", "region": "Vice Beach", "protagonist": "Lucia"},
+            {},
+            None,
+            1000,
+        )
+        self.assertEqual(act_mod["details"], "Street Racing in Vice Beach")
+        self.assertIn("Lap 2 / 3", act_mod.get("state", ""))
+
+        det_mod = rpc.build_activity(
+            self.disp,
+            self.assets,
+            {"online": True, "mod_details": "Vice PD Dispatch", "mod_state": "Code 3", "region": "Vice Beach", "protagonist": "Jason"},
+            {},
+            None,
+            1000,
+        )
+        self.assertEqual(det_mod["details"], "Vice PD Dispatch")
+        self.assertIn("Code 3", det_mod.get("state", ""))
+
+        paused = rpc.build_activity(
+            self.disp,
+            self.assets,
+            {"online": True, "paused": True, "mod_details": "Vice PD Dispatch", "mod_state": "Code 3", "region": "Vice Beach"},
+            {},
+            None,
+            1000,
+        )
+        self.assertEqual(paused["details"], "In Menu")
+        self.assertNotIn("Code 3", paused.get("state", ""))
+
+        demo = rpc.build_activity(
+            self.disp,
+            self.assets,
+            {"online": True, "demo": True, "activity": "Exploring", "mod_details": "Vice PD Dispatch", "region": "Vice Beach"},
+            {},
+            None,
+            1000,
+        )
+        self.assertEqual(demo["details"], "Exploring Vice Beach")
+
+    def test_custom_radio_music_mod_listening_card(self) -> None:
+        disp = dict(self.disp, radio_listening_mode=True, show_song_button=True)
+        live = {
+            "online": True,
+            "region": "Vice Beach",
+            "protagonist": "Lucia",
+            "mod_song": "Midnight City",
+            "mod_artist": "M83",
+            "mod_station": "AuxVI Spotify",
+            "mod_song_elapsed": 30.0,
+            "mod_song_duration": 240.0,
+            "mod_song_url": "https://open.spotify.com/track/1eyzqe2QqGZUmfcPZtrIyt",
+        }
+        act = rpc.build_activity(disp, self.assets, live, {}, None, 1000, buttons_cfg=[{"label": "Mod", "url": "https://github.com/michaelpopi1/GTA-VI-Rich-Presence"}])
+        self.assertEqual(act["type"], 2)
+        self.assertEqual(act["details"], "Midnight City")
+        self.assertEqual(act["state"], "M83")
+        self.assertEqual(act["assets"]["large_text"], "AuxVI Spotify")
+        self.assertIn("end", act["timestamps"])
+        self.assertTrue(any(b["url"] == live["mod_song_url"] for b in act["buttons"]))
+
+    def test_live_vise_passenger_and_cutscene_detection(self) -> None:
+        pax = rpc.build_activity(
+            self.disp,
+            self.assets,
+            {"online": True, "in_vehicle": True, "is_passenger": True, "vehicle_model": "0x1111", "region": "Ocean Beach", "protagonist": "Lucia"},
+            {},
+            None,
+            1000,
+            vehicles={"0x1111": ("Banshee", "Driving")},
+        )
+        self.assertEqual(pax["details"], "Riding in Ocean Beach")
+
+        cut = rpc.build_activity(
+            self.disp,
+            self.assets,
+            {"online": True, "in_cutscene": True, "region": "Ocean Beach", "protagonist": "Jason"},
+            {},
+            None,
+            1000,
+        )
+        self.assertEqual(cut["details"], "In a Cutscene")
+
+    def test_live_race_detection_and_line1_formatting(self) -> None:
+        # Vehicle race with vehicle name + region (beats in_mission when race flips mission flag)
+        race_car = rpc.build_activity(
+            self.disp,
+            self.assets,
+            {
+                "online": True,
+                "in_vehicle": True,
+                "in_race": True,
+                "in_mission": True,
+                "vehicle_model": "0x1111",
+                "region": "Vice City",
+                "protagonist": "Jason",
+            },
+            {},
+            None,
+            1000,
+            vehicles={"0X1111": ("Banshee", "Driving")},
+        )
+        self.assertIsNotNone(race_car)
+        assert race_car is not None
+        self.assertEqual(race_car["details"], "Racing a Banshee in Vice City")
+
+        # Long vehicle name moves region cleanly to Line 2 instead of truncating Line 1
+        race_long = rpc.build_activity(
+            self.disp,
+            self.assets,
+            {
+                "online": True,
+                "in_vehicle": True,
+                "in_race": True,
+                "vehicle_model": "0x2222",
+                "region": "Port Gellhorn",
+                "protagonist": "Lucia",
+            },
+            {},
+            None,
+            1000,
+            vehicles={"0X2222": ("Grotti Turismo Classic", "Driving")},
+        )
+        self.assertIsNotNone(race_long)
+        assert race_long is not None
+        self.assertEqual(race_long["details"], "Racing a Grotti Turismo Classic")
+        self.assertIn("Port Gellhorn", race_long.get("state", ""))
+
+        # Vehicle display disabled -> "Racing in <Region>"
+        race_no_veh = rpc.build_activity(
+            dict(self.disp, show_vehicle=False),
+            self.assets,
+            {"online": True, "in_vehicle": True, "in_race": True, "vehicle_model": "0x1111", "region": "Vice City", "protagonist": "Jason"},
+            {},
+            None,
+            1000,
+            vehicles={"0X1111": ("Banshee", "Driving")},
+        )
+        self.assertIsNotNone(race_no_veh)
+        assert race_no_veh is not None
+        self.assertEqual(race_no_veh["details"], "Racing in Vice City")
+
+        # Drone racing minigame
+        drone = rpc.build_activity(
+            self.disp,
+            self.assets,
+            {"online": True, "minigame": "Drone Racing", "region": "Ocean Beach", "protagonist": "Lucia"},
+            {},
+            None,
+            1000,
+        )
+        self.assertIsNotNone(drone)
+        assert drone is not None
+        self.assertEqual(drone["details"], "Drone Racing in Ocean Beach")
+
+    def test_update_hint_sync_is_atomic_and_preserves_keys(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            p = pathlib.Path(td) / "discord_rpc.json"
+            p.write_text(json.dumps({"cfg_enabled": True, "live": {"seq": 5}}), encoding="utf-8")
+            rpc._sync_update_hint_to_vise_json(p, "9.9.9", "1.2.1")
+            data = json.loads(p.read_text(encoding="utf-8"))
+            self.assertTrue(data["cfg_enabled"])
+            self.assertEqual(data["live"]["seq"], 5)
+            self.assertEqual(data["bridge_update_latest"], "9.9.9")
+
+            # Equal/older version clears the hint
+            rpc._sync_update_hint_to_vise_json(p, "1.2.1", "1.2.1")
+            data2 = json.loads(p.read_text(encoding="utf-8"))
+            self.assertEqual(data2["bridge_update_latest"], "")
+
+
+class TestRunnerAndLuauChecks(unittest.TestCase):
+    def test_runner_process_matching(self) -> None:
+        target = {rpc._extract_basename(n) for n in rpc.DEFAULT_CONFIG["process_names"]}
+        for proc in (
+            "larp.exe",
+            "larp-znver5.exe",
+            "minixs.exe",
+            "minixs-avx2.exe",
+            "hustler.exe",
+            "hustler-amd.exe",
+            "coroq.exe",
+            "larpsandwich.exe",
+            "cointosser.exe",
+            "clancy.exe",
+            "pengvin",
+            "xmem",
+            "vesper",
+        ):
+            self.assertTrue(rpc._matches_game_process(proc, target), f"Should match {proc}")
+        for bad in ("clancy-launcher.exe", "larp-updater.exe"):
+            self.assertFalse(rpc._matches_game_process(bad, target), f"Should not match {bad}")
+
+    def test_luau_script_strict_header_and_guards(self) -> None:
+        luau_path = REPO_ROOT / "scripts/discord_rpc.luau"
+        raw_bytes = luau_path.read_bytes()
+        # VISE default VISE_LUAU_MAX_SOURCE_BYTES is 262,144 bytes (256 KiB); keep safe headroom
+        self.assertLess(len(raw_bytes), 250_000, f"discord_rpc.luau too close to VISE 256 KiB cap: {len(raw_bytes)} B")
+        src = raw_bytes.decode("utf-8")
+        self.assertTrue(src.startswith("--!strict"), "discord_rpc.luau must start with --!strict")
+        for token in (
+            "discord_rpc.set_activity",
+            "discord_rpc.clear_activity",
+            "discord_rpc.get_state",
+            "vise.save.new_game",
+            "bridge_update_latest",
+            'vise.storage.set("cfg", {',
+            "heartbeat_s = HEARTBEAT_INTERVAL_S",
+            "vise_luau_version = vise_luau_version_str",
+            'show_phone_app = load_bool("cfg_show_phone_app", true)',
+            '"test_update_popup"',
+            '"check_updates_now"',
+            'update_check_req = live.update_check_req',
+            'pcall(gui.notice, "card",',
+            '"v" .. ver .. " is out on GitHub, PortWatch & VISE!"',
+            'require, "ui_kit_draw"',
+            "GRAPHICS::_ALLOCATE_RENDER_TARGET",
+            '"@/assets/discord_rpc_logo.png"',
+            '"discord_rpc_bg_rain.png"',
+            '"discord_rpc_bg_rain_blur.png"',
+            '"discord_rpc_preview.png"',
+            '"discord_rpc_data"',
+            '"@/assets/discord_rpc_sfx/"',
+            "PAD::SET_CONTROL_SHAKE",
+            "phone_rt_feedback",
+            '"Story & Character"',
+            '"Song Link Button"',
+            '"Runner / VISE"',
+            '"Test Presence"',
+            '"Phone Settings"',
+            '"App Theme"',
+            '"App Sounds"',
+            '"App Vibration"',
+            '"Danger Zone"',
+            '"Are you sure? Hide"',
+            "0x3B87E6A5",
+        ):
+            self.assertIn(token, src, f"Missing expected feature marker: {token}")
+        # Verify VISE 1.0.0 package assets stay in sync with flat scripts assets
+        for img_name in ("discord_rpc_logo.png", "discord_rpc_bg_rain.png", "discord_rpc_bg_rain_blur.png", "discord_rpc_preview.png"):
+            flat_img = (REPO_ROOT / "scripts" / img_name).read_bytes()
+            pkg_img = (REPO_ROOT / "assets" / img_name).read_bytes()
+            self.assertEqual(flat_img, pkg_img, f"assets/{img_name} must match scripts/{img_name}")
+            self.assertTrue(flat_img.startswith(b"\x89PNG\r\n\x1a\n"), f"{img_name} must be a valid PNG")
+        data_luau = (REPO_ROOT / "scripts/lib/discord_rpc_data.luau").read_bytes()
+        self.assertLess(len(data_luau), 250_000, "discord_rpc_data.luau must fit comfortably under VISE 256 KiB cap")
+        self.assertTrue(data_luau.startswith(b"--!strict"))
+        import wave
+        for cue in ("nav", "select", "toggle_off", "back"):
+            flat_wav = REPO_ROOT / "scripts/discord_rpc_sfx" / f"{cue}.wav"
+            pkg_wav = REPO_ROOT / "assets/discord_rpc_sfx" / f"{cue}.wav"
+            self.assertEqual(flat_wav.read_bytes(), pkg_wav.read_bytes(), f"SFX mismatch for {cue}.wav")
+            with wave.open(str(flat_wav), "rb") as wf:
+                self.assertEqual(wf.getnchannels(), 1)
+                self.assertEqual(wf.getsampwidth(), 2)
+                self.assertEqual(wf.getframerate(), 44100)
+                self.assertGreater(wf.getnframes(), 400)
+        # Regression guards: no 34-write cfg_* spam, no misleading vise_version field, no F7 UIKit or Pause->Settings hooks
+        self.assertNotIn('vise.storage.set("cfg_enabled"', src)
+        self.assertNotIn("vise_version = vise_version_str", src)
+        self.assertNotIn('require, "ui_kit"', src)
+        self.assertNotIn("st_api.section_add", src)
+        self.assertNotIn("Run --update or grab it", src)
+        # Guard against Luau's 200 local-register ceiling in the top-level chunk
+        in_phone_closure = False
+        top_locals = 0
+        for line in src.splitlines():
+            if line.startswith("local PhoneAppRT = (function()"):
+                top_locals += 1
+                in_phone_closure = True
+                continue
+            if in_phone_closure:
+                if line.strip() == "end)()":
+                    in_phone_closure = False
+                continue
+            if line.startswith("local ") and not line.startswith("local type "):
+                top_locals += 1
+        self.assertLess(top_locals, 185, f"Top-level Luau locals too close to 200 limit: {top_locals}")
+
+    def test_read_vise_bundle_version(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            bin_dir = pathlib.Path(td) / "bin"
+            data_dir = bin_dir / "scripts" / ".data"
+            data_dir.mkdir(parents=True)
+            vise_json = data_dir / "discord_rpc.json"
+            vise_json.write_text("{}", encoding="utf-8")
+            (bin_dir / "vise-bundle.json").write_text(json.dumps({"version": "1.0.0"}), encoding="utf-8")
+            self.assertEqual(rpc.read_vise_bundle_version(vise_json), "1.0.0")
+            self.assertGreaterEqual(rpc.parse_version(rpc.read_vise_bundle_version(vise_json)), (1, 0, 0))
+
+    def test_vise_v1_package_json_and_install_detection(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            runner_bin = pathlib.Path(td) / "bin"
+            pkg_scripts = runner_bin / "packages" / "gta6-discord-rpc" / "scripts"
+            pkg_scripts.mkdir(parents=True)
+            (pkg_scripts / "discord_rpc.luau").write_text("--!strict\n", encoding="utf-8")
+            pkg_json = runner_bin / "scripts" / ".data" / "gta6-discord-rpc.json"
+            self.assertTrue(rpc.is_vise_installed(pkg_json))
+            pkg_json.parent.mkdir(parents=True)
+            pkg_json.write_text('{"live":{"online":true}}', encoding="utf-8")
+            found = rpc.detect_vise_json("auto", runner_dirs=[runner_bin])
+            self.assertEqual(found, pkg_json)
+
+    def test_read_vise_state_cfg_table_precedence_and_heartbeat_pause(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            p = pathlib.Path(td) / "discord_rpc.json"
+            payload = {
+                "cfg_show_mission": True,
+                "cfg_icon_option": 1,
+                "cfg": {
+                    "show_mission": False,
+                    "icon_option": 4,
+                    "song_button_service": 3,
+                },
+                "live": {
+                    "active": True,
+                    "online": True,
+                    "paused": False,
+                    "loading": False,
+                    "initial_loading": False,
+                    "heartbeat_s": 12.0,
+                },
+            }
+            p.write_text(json.dumps(payload), encoding="utf-8")
+
+            # At age=11s (< 12 + 3.5s), must NOT falsely mark paused=True
+            now = time.time()
+            os.utime(p, (now - 11.0, now - 11.0))
+            live, overrides = rpc.read_vise_state(p)
+            self.assertIsNotNone(live)
+            self.assertFalse(live["paused"])
+            self.assertFalse(overrides["show_mission"])
+            self.assertEqual(overrides["icon_option"], 4)
+            self.assertEqual(overrides["song_button_service"], 3)
+
+            # At age=17s (> 12 + 3.5s), MUST mark paused=True
+            os.utime(p, (now - 17.0, now - 17.0))
+            live2, _ = rpc.read_vise_state(p)
+            self.assertIsNotNone(live2)
+            self.assertTrue(live2["paused"])
+
+    def test_get_vise_scripts_dir_ignores_relative_paths(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            cfg = pathlib.Path(td) / "config.json"
+            cfg.write_text(json.dumps({"paths": {"vise_json": "Larp/bin/scripts/.data/discord_rpc.json"}}), encoding="utf-8")
+            self.assertIsNone(rpc._get_vise_scripts_dir(cfg))
+
+    def test_manual_update_notice_formatting(self) -> None:
+        t_off, b_off = rpc._format_manual_update_notice(None)
+        self.assertIn("Could not reach GitHub", b_off)
+        t_up, b_up = rpc._format_manual_update_notice({"update_available": False, "latest": rpc.APP_VERSION}, hotfix_updated=True)
+        self.assertIn("up to date", b_up)
+        self.assertIn("hotfixes refreshed", b_up)
+        t_new, b_new = rpc._format_manual_update_notice({"update_available": True, "latest": "9.9.9"})
+        self.assertIn("Update Available", t_new)
+        self.assertIn("v9.9.9", b_new)
+
+    def test_character_portrait_presets_unified(self) -> None:
+        base_disp = dict(rpc.DEFAULT_CONFIG["display"])
+        base_disp["show_character_icon"] = True
+        assets = json.loads(json.dumps(rpc.DEFAULT_CONFIG["assets"]))
+        for style, j_key, l_key, t_key in (
+            (1, "jason", "lucia", "together"),
+            (2, "jason_alt", "lucia_alt", "together_alt"),
+            (3, "jason_cutesie", "lucia_cutesie", "together_cutesie"),
+            (4, "jason_mog", "lucia_mog", "together_mog"),
+            (5, "jason_aesthetic", "lucia_aesthetic", "together_aesthetic"),
+        ):
+            disp = dict(base_disp)
+            disp["character_icon_style"] = style
+            act_j = rpc.build_activity(
+                disp, assets,
+                {"online": True, "protagonist": "Jason", "together": False, "region": "Bayside"},
+                {}, None, 1000, [], None, vise_installed=True, session_age_s=60.0,
+            )
+            self.assertEqual(act_j["assets"]["small_image"], j_key)
+            act_l = rpc.build_activity(
+                disp, assets,
+                {"online": True, "protagonist": "Lucia", "together": False, "region": "Bayside"},
+                {}, None, 1000, [], None, vise_installed=True, session_age_s=60.0,
+            )
+            self.assertEqual(act_l["assets"]["small_image"], l_key)
+            act_t = rpc.build_activity(
+                disp, assets,
+                {"online": True, "protagonist": "Jason", "together": True, "region": "Bayside"},
+                {}, None, 1000, [], None, vise_installed=True, session_age_s=60.0,
+            )
+            self.assertEqual(act_t["assets"]["small_image"], t_key)
+
+
+if __name__ == "__main__":
+    unittest.main()

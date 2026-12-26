@@ -83,12 +83,22 @@ PY
     "$SRC_DIR/../bin/scripts" \
     "${XDG_DATA_HOME:-$HOME/.local/share}/PengVIn/mods"/*/scripts \
     "${XDG_DATA_HOME:-$HOME/.local/share}/PengVIn/scripts" \
+    "${XDG_DATA_HOME:-$HOME/.local/share}/vesper/scripts" \
+    "${XDG_DATA_HOME:-$HOME/.local/share}/xmem/scripts" \
+    "/opt/xmem/scripts" \
+    "$HOME/Games"/*/LarpMoreBetter*/bin/scripts \
     "$HOME/Games"/*/Larp/bin/scripts \
     "$HOME/Games"/*/*/Larp/bin/scripts \
     "$HOME/Games"/*/Clancy/bin/scripts \
     "$HOME/Games"/*/clancy/bin/scripts \
     "$HOME/Games"/*/Kelvaroq/bin/native/scripts \
+    "$HOME/Games"/*/Coroq/bin/scripts \
+    "$HOME/Games"/*/Hustler*/bin/scripts \
+    "$HOME/Games"/*/LarpSandwich*/bin/scripts \
+    "$HOME/Games"/*/CoinTosser*/bin/scripts \
     "$HOME/Games"/*/VIctory/bin/scripts \
+    "$HOME/Games"/*/Vesper/scripts \
+    "$HOME/Games"/*/xmem/scripts \
     "$HOME/Games"/*/bin/scripts; do
     if [[ -d "$p" && ( -f "$p/../vise_core.dll" || -f "$p/../libvise_core.so" || -f "$p/../libvise.so" || -d "$p/lib" ) ]]; then
       CANDIDATES+=("$(cd "$p" && pwd -P)")
@@ -185,6 +195,26 @@ if [[ "$NO_VISE" -eq 0 && -n "$SCRIPTS_DIR" ]]; then
   if [[ -n "$LUAU_SRC" ]]; then
     cp "$LUAU_SRC" "$SCRIPTS_ABS/discord_rpc.luau"
     printf '[ok] Installed VISE script -> %s/discord_rpc.luau\n' "$SCRIPTS_ABS"
+  fi
+  if [[ -f "$SRC_DIR/scripts/discord_rpc_logo.png" ]]; then
+    cp "$SRC_DIR/scripts/discord_rpc_logo.png" "$SCRIPTS_ABS/discord_rpc_logo.png"
+  fi
+  if [[ -f "$SRC_DIR/scripts/discord_rpc_bg_rain.png" ]]; then
+    cp "$SRC_DIR/scripts/discord_rpc_bg_rain.png" "$SCRIPTS_ABS/discord_rpc_bg_rain.png"
+  fi
+  if [[ -f "$SRC_DIR/scripts/discord_rpc_bg_rain_blur.png" ]]; then
+    cp "$SRC_DIR/scripts/discord_rpc_bg_rain_blur.png" "$SCRIPTS_ABS/discord_rpc_bg_rain_blur.png"
+  fi
+  if [[ -f "$SRC_DIR/scripts/discord_rpc_preview.png" ]]; then
+    cp "$SRC_DIR/scripts/discord_rpc_preview.png" "$SCRIPTS_ABS/discord_rpc_preview.png"
+  fi
+  if [[ -f "$SRC_DIR/scripts/lib/discord_rpc_data.luau" ]]; then
+    mkdir -p "$SCRIPTS_ABS/lib"
+    cp "$SRC_DIR/scripts/lib/discord_rpc_data.luau" "$SCRIPTS_ABS/lib/discord_rpc_data.luau"
+  fi
+  if [[ -d "$SRC_DIR/scripts/discord_rpc_sfx" ]]; then
+    mkdir -p "$SCRIPTS_ABS/discord_rpc_sfx"
+    cp "$SRC_DIR/scripts/discord_rpc_sfx/"*.wav "$SCRIPTS_ABS/discord_rpc_sfx/" 2>/dev/null || true
   fi
   if [[ ! -f "$SCRIPTS_ABS/../vise_core.dll" && ! -f "$SCRIPTS_ABS/../libvise_core.so" ]]; then
     printf '[note] vise_core.dll / libvise_core.so was not found in %s/..\n' "$SCRIPTS_ABS"

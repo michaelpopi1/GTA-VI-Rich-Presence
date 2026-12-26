@@ -43,7 +43,7 @@ import webbrowser
 from pathlib import Path
 from typing import Any, Optional
 
-APP_VERSION = "1.2.1"
+APP_VERSION = "1.3.0"
 OFFICIAL_GTA6_APP_ID = "1445160676522856458"
 GITHUB_REPO = "michaelpopi1/GTA-VI-Rich-Presence"
 RELEASES_API_URL = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
@@ -72,10 +72,17 @@ DEFAULT_CONFIG: dict[str, Any] = {
         "cnf-larp.exe",
         "clancy.exe",
         "kelvaroq-engine.exe",
+        "coroq.exe",
+        "coroq-engine.exe",
         "victory.exe",
         "victory-runtime.exe",
         "vodka.exe",
         "vodka-rdna.exe",
+        "minixs.exe",
+        "hustler.exe",
+        "hustler-amd.exe",
+        "larpsandwich.exe",
+        "cointosser.exe",
         "pengvin",
         "xmem",
         "vesper",
@@ -137,6 +144,18 @@ DEFAULT_CONFIG: dict[str, Any] = {
             "jason": "jason",
             "lucia": "lucia",
             "together": "together",
+            "jason_alt": "jason_alt",
+            "lucia_alt": "lucia_alt",
+            "together_alt": "together_alt",
+            "jason_cutesie": "jason_cutesie",
+            "lucia_cutesie": "lucia_cutesie",
+            "together_cutesie": "together_cutesie",
+            "jason_mog": "jason_mog",
+            "lucia_mog": "lucia_mog",
+            "together_mog": "together_mog",
+            "jason_aesthetic": "jason_aesthetic",
+            "lucia_aesthetic": "lucia_aesthetic",
+            "together_aesthetic": "together_aesthetic",
         },
         "minigame_images": {
             "tenebrae_lux": "game_tenebrae_lux",
@@ -232,12 +251,13 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "display": {
         "enabled": True,
         "show_mission": True,
-        "show_chapter": False,
+        "show_chapter": True,
         "show_progress": False,
         "show_location": True,
         "show_precise_location": True,
         "show_character": False,
         "show_character_icon": True,
+        "character_icon_style": 1,
         "icon_option": 1,
         "use_official_app_id": False,
         "show_runner_logo": False,
@@ -342,6 +362,9 @@ def save_config(path: Path, cfg: dict[str, Any]) -> None:
 # ---------------------------------------------------------------------------
 
 
+_VISE_JSON_NAMES: tuple[str, ...] = ("discord_rpc.json", "gta6-discord-rpc.json")
+
+
 def detect_vise_json(cfg_val: str, runner_dirs: Optional[list[Path]] = None) -> Optional[Path]:
     if cfg_val and cfg_val != "auto":
         return Path(cfg_val).expanduser()
@@ -349,46 +372,109 @@ def detect_vise_json(cfg_val: str, runner_dirs: Optional[list[Path]] = None) -> 
     if runner_dirs:
         runner_hits: list[tuple[float, Path]] = []
         for rd in runner_dirs:
-            for c in (
-                rd / "scripts" / ".data" / "discord_rpc.json",
-                rd / "bin" / "scripts" / ".data" / "discord_rpc.json",
-                rd / "native" / "scripts" / ".data" / "discord_rpc.json",
-                rd / "bin" / "native" / "scripts" / ".data" / "discord_rpc.json",
-                rd.parent / "scripts" / ".data" / "discord_rpc.json",
-                rd.parent / "bin" / "scripts" / ".data" / "discord_rpc.json",
-            ):
-                candidates.append(c)
-                try:
-                    if c.is_file():
-                        runner_hits.append((c.stat().st_mtime, c))
-                except OSError:
-                    continue
+            for jname in _VISE_JSON_NAMES:
+                for c in (
+                    rd / "scripts" / ".data" / jname,
+                    rd / "bin" / "scripts" / ".data" / jname,
+                    rd / "native" / "scripts" / ".data" / jname,
+                    rd / "bin" / "native" / "scripts" / ".data" / jname,
+                    rd.parent / "scripts" / ".data" / jname,
+                    rd.parent / "bin" / "scripts" / ".data" / jname,
+                ):
+                    candidates.append(c)
+                    try:
+                        if c.is_file():
+                            runner_hits.append((c.stat().st_mtime, c))
+                    except OSError:
+                        continue
         if runner_hits:
             runner_hits.sort(key=lambda item: item[0], reverse=True)
             return runner_hits[0][1]
-    candidates.extend([
-        SCRIPT_DIR.parent / "bin" / "scripts" / ".data" / "discord_rpc.json",
-        SCRIPT_DIR / "scripts" / ".data" / "discord_rpc.json",
-        SCRIPT_DIR.parent / "scripts" / ".data" / "discord_rpc.json",
-    ])
+    for jname in _VISE_JSON_NAMES:
+        candidates.extend([
+            SCRIPT_DIR.parent / "bin" / "scripts" / ".data" / jname,
+            SCRIPT_DIR / "scripts" / ".data" / jname,
+            SCRIPT_DIR.parent / "scripts" / ".data" / jname,
+        ])
     if sys.platform == "win32":
         local_app = os.environ.get("LOCALAPPDATA")
+        app_data = os.environ.get("APPDATA")
         if local_app:
-            kelv_mods = Path(local_app) / "Kelvaroq" / "mods"
-            if kelv_mods.is_dir():
-                for pat in ("scripts/.data/discord_rpc.json", "*/scripts/.data/discord_rpc.json", "*/*/scripts/.data/discord_rpc.json"):
-                    for hit in kelv_mods.glob(pat):
-                        candidates.append(hit)
+            for mod_host in ("Kelvaroq", "Coroq"):
+                host_mods = Path(local_app) / mod_host / "mods"
+                if host_mods.is_dir():
+                    for jname in _VISE_JSON_NAMES:
+                        for pat in (f"scripts/.data/{jname}", f"*/scripts/.data/{jname}", f"*/*/scripts/.data/{jname}"):
+                            for hit in host_mods.glob(pat):
+                                candidates.append(hit)
+            vb_versions = Path(local_app) / "VIctoryBogdy" / "launcher" / "versions"
+            if vb_versions.is_dir():
+                for jname in _VISE_JSON_NAMES:
+                    for pat in (f"*/bin/scripts/.data/{jname}", f"*/scripts/.data/{jname}"):
+                        for hit in vb_versions.glob(pat):
+                            candidates.append(hit)
+            for env_base in (local_app, app_data):
+                if not env_base:
+                    continue
+                minixs_dir = Path(env_base) / "MiniXS"
+                if minixs_dir.is_dir():
+                    for jname in _VISE_JSON_NAMES:
+                        for pat in (f"scripts/.data/{jname}", f"bin/scripts/.data/{jname}", f"*/bin/scripts/.data/{jname}"):
+                            for hit in minixs_dir.glob(pat):
+                                candidates.append(hit)
+                for mgr_name in ("ViceLauncher", "Lucid", "Aviary", "aVIary", "Palm"):
+                    mgr_dir = Path(env_base) / mgr_name
+                    if mgr_dir.is_dir():
+                        for jname in _VISE_JSON_NAMES:
+                            for pat in (
+                                f"scripts/.data/{jname}",
+                                f"*/bin/scripts/.data/{jname}",
+                                f"*/*/bin/scripts/.data/{jname}",
+                                f"*/scripts/.data/{jname}",
+                            ):
+                                for hit in mgr_dir.glob(pat):
+                                    candidates.append(hit)
+        al_roots: list[Path] = []
+        for env_base in (local_app, app_data):
+            if not env_base:
+                continue
+            al_dir = Path(env_base) / "AmericasLauncher"
+            al_cfg = al_dir / "config.json"
+            if al_cfg.is_file():
+                try:
+                    raw_al = json.loads(al_cfg.read_text(encoding="utf-8-sig"))
+                    custom_dir = raw_al.get("CustomRunnersDir") if isinstance(raw_al, dict) else None
+                    if isinstance(custom_dir, str) and custom_dir.strip():
+                        al_roots.append(Path(custom_dir.strip()))
+                except (OSError, ValueError):
+                    pass
+            al_runners = al_dir / "runners"
+            if al_runners.is_dir():
+                al_roots.append(al_runners)
+        for al_root in al_roots:
+            if al_root.is_dir():
+                for jname in _VISE_JSON_NAMES:
+                    for pat in (f"*/bin/scripts/.data/{jname}", f"*/scripts/.data/{jname}", f"*/*/bin/scripts/.data/{jname}"):
+                        for hit in al_root.glob(pat):
+                            candidates.append(hit)
     else:
         xdg_data = Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local" / "share"))
+        for jname in _VISE_JSON_NAMES:
+            candidates.extend([
+                Path("/opt/xmem/scripts/.data") / jname,
+                xdg_data / "xmem" / "scripts" / ".data" / jname,
+                xdg_data / "vesper" / "scripts" / ".data" / jname,
+            ])
         pengvin_home = xdg_data / "PengVIn"
         if pengvin_home.is_dir():
-            candidates.append(pengvin_home / "scripts" / ".data" / "discord_rpc.json")
+            for jname in _VISE_JSON_NAMES:
+                candidates.append(pengvin_home / "scripts" / ".data" / jname)
             pengvin_mods = pengvin_home / "mods"
             if pengvin_mods.is_dir():
-                for pat in ("scripts/.data/discord_rpc.json", "*/scripts/.data/discord_rpc.json", "*/*/scripts/.data/discord_rpc.json"):
-                    for hit in pengvin_mods.glob(pat):
-                        candidates.append(hit)
+                for jname in _VISE_JSON_NAMES:
+                    for pat in (f"scripts/.data/{jname}", f"*/scripts/.data/{jname}", f"*/*/scripts/.data/{jname}"):
+                        for hit in pengvin_mods.glob(pat):
+                            candidates.append(hit)
     existing_hits: list[tuple[float, Path]] = []
     for c in candidates:
         try:
@@ -404,14 +490,17 @@ def detect_vise_json(cfg_val: str, runner_dirs: Optional[list[Path]] = None) -> 
 
 
 def is_vise_installed(vise_path: Optional[Path]) -> bool:
-    """Returns True if VISE's discord_rpc.luau or discord_rpc.json exists on disk."""
+    """Returns True if VISE's discord_rpc.luau (flat or v1.0.0 package) or storage JSON exists on disk."""
     if not vise_path:
         return False
     try:
         if vise_path.is_file():
             return True
-        luau = vise_path.parent.parent / "discord_rpc.luau"
-        return luau.is_file()
+        scripts_dir = vise_path.parent.parent
+        if (scripts_dir / "discord_rpc.luau").is_file():
+            return True
+        pkg_luau = scripts_dir.parent / "packages" / "gta6-discord-rpc" / "scripts" / "discord_rpc.luau"
+        return pkg_luau.is_file()
     except OSError:
         return False
 
@@ -596,6 +685,7 @@ RUNNER_BY_PROCESS: dict[str, str] = {
     "victory-runtime.exe": "revive",
     "vodka.exe": "vodka",
     "vodka-rdna.exe": "vodka_rdna",
+    "minixs.exe": "minixs",
     "pengvin": "pengvin",
     "xmem": "xmem",
     "vesper": "vesper",
@@ -604,11 +694,20 @@ RUNNER_BY_PROCESS: dict[str, str] = {
 RUNNER_WILDCARD_PATTERNS: tuple[str, ...] = (
     "larp-*.exe",
     "larp_*.exe",
+    "larpsandwich*.exe",
     "vodka-*.exe",
     "vodka_*.exe",
+    "minixs*.exe",
+    "darner*.exe",
+    "hustler*.exe",
+    "coroq*.exe",
+    "cointosser*.exe",
+    "kestrel*.exe",
+    "bandaid*.exe",
+    "ravana*.exe",
+    "sandbar*.exe",
     "victory-*.exe",
     "revictory*.exe",
-    "minixs*.exe",
     "clancy*.exe",
     "kelvaroq-engine*.exe",
     "game_scarlett*.exe",
@@ -889,107 +988,150 @@ def find_running_game(process_names: list[str]) -> tuple[Optional[bool], Optiona
 # ---------------------------------------------------------------------------
 
 
+_VISE_STATE_CACHE: dict[str, tuple[int, int, Optional[dict[str, Any]], dict[str, Any]]] = {}
+
+
 def read_vise_state(path: Optional[Path], min_mtime: Optional[float] = None) -> tuple[Optional[dict[str, Any]], dict[str, Any]]:
-    """Returns (live_dict_or_None, cfg_overrides_dict). Retries once after 50ms on transient Windows write lock."""
-    if not path or not path.is_file():
+    """Returns (live_dict_or_None, cfg_overrides_dict). Caches parsed JSON by (mtime_ns, size) to avoid redundant reads."""
+    if not path:
         return None, {}
-    raw: Any = None
-    for attempt in range(2):
-        try:
-            raw = json.loads(path.read_text(encoding="utf-8-sig"))
-            if isinstance(raw, dict):
+    try:
+        st = path.stat()
+    except OSError:
+        return None, {}
+    mtime = st.st_mtime
+    mtime_ns = st.st_mtime_ns
+    fsize = st.st_size
+    cache_key = str(path)
+    cached = _VISE_STATE_CACHE.get(cache_key)
+    live: Optional[dict[str, Any]]
+    overrides: dict[str, Any]
+    if cached is not None and cached[0] == mtime_ns and cached[1] == fsize:
+        live = dict(cached[2]) if cached[2] is not None else None
+        overrides = dict(cached[3])
+    else:
+        raw: Any = None
+        for attempt in range(2):
+            try:
+                raw = json.loads(path.read_text(encoding="utf-8-sig"))
+                if isinstance(raw, dict):
+                    break
+                return None, {}
+            except (OSError, json.JSONDecodeError, ValueError):
+                if attempt == 0:
+                    time.sleep(0.05)
+                    continue
+                return None, {}
+        if not isinstance(raw, dict):
+            return None, {}
+
+        # VISE storage stores values either directly at top-level or under "values"/"entries"
+        store = raw
+        for wrapper in ("values", "entries", "data"):
+            if isinstance(raw.get(wrapper), dict) and "live" in raw[wrapper]:
+                store = raw[wrapper]
                 break
-            return None, {}
-        except (OSError, json.JSONDecodeError, ValueError):
-            if attempt == 0:
-                time.sleep(0.05)
-                continue
-            return None, {}
-    if not isinstance(raw, dict):
-        return None, {}
 
-    # VISE storage stores values either directly at top-level or under "values"/"entries"
-    store = raw
-    for wrapper in ("values", "entries", "data"):
-        if isinstance(raw.get(wrapper), dict) and "live" in raw[wrapper]:
-            store = raw[wrapper]
-            break
+        raw_live = store.get("live")
+        live = dict(raw_live) if isinstance(raw_live, dict) else None
 
-    live = store.get("live")
-    if not isinstance(live, dict):
-        live = None
+        cfg_map = {
+            "cfg_enabled": "enabled",
+            "cfg_show_mission": "show_mission",
+            "cfg_show_chapter": "show_chapter",
+            "cfg_show_progress": "show_progress",
+            "cfg_show_location": "show_location",
+            "cfg_show_precise_location": "show_precise_location",
+            "cfg_show_character": "show_character",
+            "cfg_show_character_icon": "show_character_icon",
+            "cfg_use_official_app_id": "use_official_app_id",
+            "cfg_show_runner_logo": "show_runner_logo",
+            "cfg_show_activity": "show_activity",
+            "cfg_show_vehicle": "show_vehicle",
+            "cfg_show_menu_state": "show_menu_state",
+            "cfg_show_button_1": "show_button_1",
+            "cfg_show_button_2": "show_button_2",
+            "cfg_button_2_use_runner": "button_2_use_runner",
+            "cfg_show_wanted": "show_wanted",
+            "cfg_show_radio": "show_radio",
+            "cfg_radio_listening_mode": "radio_listening_mode",
+            "cfg_radio_station_icon": "radio_station_icon",
+            "cfg_show_song_cover_art": "show_song_cover_art",
+            "cfg_show_song_button": "show_song_button",
+            "cfg_show_clock": "show_clock",
+            "cfg_use_12h_clock": "use_12h_clock",
+            "cfg_show_weather": "show_weather",
+            "cfg_show_money": "show_money",
+            "cfg_show_speed": "show_speed",
+            "cfg_show_elapsed": "show_elapsed",
+            "cfg_use_mph": "use_mph",
+            "cfg_check_updates": "check_updates",
+            "cfg_show_phone_app": "show_phone_app",
+        }
+        overrides = {}
+        # Read legacy top-level cfg_* keys first, then let consolidated single-table "cfg" (v1.3.0+) take precedence.
+        for k_src, k_dst in cfg_map.items():
+            val = store.get(k_src)
+            if isinstance(val, bool):
+                overrides[k_dst] = val
+        icon_opt = store.get("cfg_icon_option")
+        if isinstance(icon_opt, (int, float)) and 1 <= int(icon_opt) <= 5:
+            overrides["icon_option"] = int(icon_opt)
+        char_style = store.get("cfg_character_icon_style")
+        if isinstance(char_style, (int, float)) and 1 <= int(char_style) <= 5:
+            overrides["character_icon_style"] = int(char_style)
+        song_svc = store.get("cfg_song_button_service")
+        if song_svc is not None:
+            overrides["song_button_service"] = normalize_song_service(song_svc)
 
-    cfg_map = {
-        "cfg_enabled": "enabled",
-        "cfg_show_mission": "show_mission",
-        "cfg_show_chapter": "show_chapter",
-        "cfg_show_progress": "show_progress",
-        "cfg_show_location": "show_location",
-        "cfg_show_precise_location": "show_precise_location",
-        "cfg_show_character": "show_character",
-        "cfg_show_character_icon": "show_character_icon",
-        "cfg_use_official_app_id": "use_official_app_id",
-        "cfg_show_runner_logo": "show_runner_logo",
-        "cfg_show_activity": "show_activity",
-        "cfg_show_vehicle": "show_vehicle",
-        "cfg_show_menu_state": "show_menu_state",
-        "cfg_show_button_1": "show_button_1",
-        "cfg_show_button_2": "show_button_2",
-        "cfg_button_2_use_runner": "button_2_use_runner",
-        "cfg_show_wanted": "show_wanted",
-        "cfg_show_radio": "show_radio",
-        "cfg_radio_listening_mode": "radio_listening_mode",
-        "cfg_radio_station_icon": "radio_station_icon",
-        "cfg_show_song_cover_art": "show_song_cover_art",
-        "cfg_show_song_button": "show_song_button",
-        "cfg_show_clock": "show_clock",
-        "cfg_use_12h_clock": "use_12h_clock",
-        "cfg_show_weather": "show_weather",
-        "cfg_show_money": "show_money",
-        "cfg_show_speed": "show_speed",
-        "cfg_show_elapsed": "show_elapsed",
-        "cfg_use_mph": "use_mph",
-        "cfg_check_updates": "check_updates",
-    }
-    overrides: dict[str, Any] = {}
-    for k_src, k_dst in cfg_map.items():
-        val = store.get(k_src)
-        if isinstance(val, bool):
-            overrides[k_dst] = val
-    icon_opt = store.get("cfg_icon_option")
-    if isinstance(icon_opt, (int, float)) and 1 <= int(icon_opt) <= 5:
-        overrides["icon_option"] = int(icon_opt)
-    song_svc = store.get("cfg_song_button_service")
-    if song_svc is not None:
-        overrides["song_button_service"] = normalize_song_service(song_svc)
+        cfg_tbl = store.get("cfg")
+        if isinstance(cfg_tbl, dict):
+            for k_dst in cfg_map.values():
+                val = cfg_tbl.get(k_dst)
+                if isinstance(val, bool):
+                    overrides[k_dst] = val
+            tbl_icon = cfg_tbl.get("icon_option")
+            if isinstance(tbl_icon, (int, float)) and 1 <= int(tbl_icon) <= 5:
+                overrides["icon_option"] = int(tbl_icon)
+            tbl_cstyle = cfg_tbl.get("character_icon_style")
+            if isinstance(tbl_cstyle, (int, float)) and 1 <= int(tbl_cstyle) <= 5:
+                overrides["character_icon_style"] = int(tbl_cstyle)
+            tbl_svc = cfg_tbl.get("song_button_service")
+            if tbl_svc is not None:
+                overrides["song_button_service"] = normalize_song_service(tbl_svc)
+
+        if len(_VISE_STATE_CACHE) >= 16:
+            _VISE_STATE_CACHE.clear()
+        _VISE_STATE_CACHE[cache_key] = (
+            mtime_ns,
+            fsize,
+            dict(live) if live is not None else None,
+            dict(overrides),
+        )
 
     # Treat VISE live state as stale only if explicitly unloaded/inactive or predating this game launch.
     # On VISE 0.6.2+, script ticks pause while the game's Pause Menu is open (no game script ticks), so
-    # discord_rpc.json stops refreshing past its 6s heartbeat. Instead of dropping to No-VISE fallback
-    # ("Exploring Leonida" without character icon), keep the session's last live snapshot and mark paused=True.
+    # discord_rpc.json stops refreshing past its heartbeat. Scale the pause threshold from live.heartbeat_s
+    # so increasing the heartbeat interval never falsely triggers "In Menu".
     if live is not None:
-        try:
-            mtime = path.stat().st_mtime
-        except OSError:
+        age = time.time() - mtime
+        hb_s = live.get("heartbeat_s")
+        pause_age = max(9.0, float(hb_s) + 3.5) if isinstance(hb_s, (int, float)) and hb_s > 0 else 9.0
+        if live.get("active") is False or (min_mtime is not None and mtime < min_mtime):
             live = None
-        else:
-            age = time.time() - mtime
-            if live.get("active") is False or (min_mtime is not None and mtime < min_mtime):
-                live = None
-            elif (
-                age > 9.0
-                and live.get("online")
-                and not live.get("loading")
-                and not live.get("initial_loading")
-                and not live.get("demo")
-            ):
-                live = dict(live)
-                live["paused"] = True
+        elif (
+            age > pause_age
+            and live.get("online")
+            and not live.get("loading")
+            and not live.get("initial_loading")
+            and not live.get("demo")
+        ):
+            live["paused"] = True
 
     return live, overrides
 
 
-def _check_vise_active_fallback(vise_path: Optional[Path], max_age_s: float = 20.0) -> bool:
+def _check_vise_active_fallback(vise_path: Optional[Path], max_age_s: float = 30.0) -> bool:
     """Fallback game-running detector for unrecognized/future runner exe names using fresh VISE telemetry."""
     if not vise_path or not vise_path.is_file():
         return False
@@ -1879,6 +2021,30 @@ def format_precise_place(place: str, region: str) -> str:
     return clean
 
 
+_PLACE_GRID_CELL = 64.0
+_PLACE_GRID_CACHE: tuple[int, int, dict[tuple[int, int], list[tuple[str, int, float, float, float]]]] = (0, 0, {})
+
+
+def _get_place_grid(
+    places: list[tuple[str, int, float, float, float]],
+) -> dict[tuple[int, int], list[tuple[str, int, float, float, float]]]:
+    global _PLACE_GRID_CACHE
+    pid, plen = id(places), len(places)
+    if _PLACE_GRID_CACHE[0] == pid and _PLACE_GRID_CACHE[1] == plen:
+        return _PLACE_GRID_CACHE[2]
+    grid: dict[tuple[int, int], list[tuple[str, int, float, float, float]]] = {}
+    cell = _PLACE_GRID_CELL
+    for entry in places:
+        key = (int(entry[2] // cell), int(entry[3] // cell))
+        bucket = grid.get(key)
+        if bucket is None:
+            grid[key] = [entry]
+        else:
+            bucket.append(entry)
+    _PLACE_GRID_CACHE = (pid, plen, grid)
+    return grid
+
+
 def lookup_precise_place(
     places: list[tuple[str, int, float, float, float]],
     x: float,
@@ -1893,6 +2059,27 @@ def lookup_precise_place(
     best_score = float("inf")
     max_xy_sq = max_xy * max_xy
     shop_xy_sq = 28.0 * 28.0
+    if max_xy <= _PLACE_GRID_CELL and len(places) >= 32:
+        grid = _get_place_grid(places)
+        cx0 = int(x // _PLACE_GRID_CELL)
+        cy0 = int(y // _PLACE_GRID_CELL)
+        for ox in (-1, 0, 1):
+            for oy in (-1, 0, 1):
+                bucket = grid.get((cx0 + ox, cy0 + oy))
+                if not bucket:
+                    continue
+                for name, tier, px, py, pz in bucket:
+                    dx = x - px
+                    dy = y - py
+                    d2 = dx * dx + dy * dy
+                    limit_sq = max_xy_sq if tier == 1 else shop_xy_sq
+                    if d2 > limit_sq or abs(z - pz) > max_z:
+                        continue
+                    score = (d2 ** 0.5) + (tier - 1) * 6.0
+                    if score < best_score:
+                        best_score = score
+                        best_name = name
+        return best_name
     for name, tier, px, py, pz in places:
         dx = x - px
         dy = y - py
@@ -2446,7 +2633,7 @@ def build_activity(
 
     is_demo = bool(vise_live and vise_live.get("demo"))
     show_mission = bool(display_cfg.get("show_mission", True))
-    show_chapter = bool(display_cfg.get("show_chapter", False))
+    show_chapter = bool(display_cfg.get("show_chapter", True))
     show_progress = bool(display_cfg.get("show_progress", True)) or (is_demo and bool(vise_live and vise_live.get("demo_show_progress")))
     show_location = bool(display_cfg.get("show_location", True))
     show_precise = bool(display_cfg.get("show_precise_location", True))
@@ -2476,12 +2663,23 @@ def build_activity(
     initial_loading = bool(vise_live and vise_live.get("initial_loading"))
     phone_open = bool(vise_live and vise_live.get("phone_open")) if online and vise_live else False
     on_call = bool(vise_live and vise_live.get("on_call")) if online and vise_live else False
+    phone_ringing = bool(vise_live and vise_live.get("phone_ringing")) if online and vise_live else False
+    phone_app = " ".join(str(vise_live.get("phone_app", "")).split())[:40] if (online and vise_live and not is_demo) else ""
     switching_char = bool(vise_live and vise_live.get("switching_char")) if online and vise_live else False
     wasted = bool(vise_live and vise_live.get("wasted")) if online and vise_live else False
     busted = bool(vise_live and vise_live.get("busted")) if online and vise_live else False
     in_shootout = bool(vise_live and vise_live.get("in_shootout")) if online and vise_live else False
     in_melee = bool(vise_live and vise_live.get("in_melee")) if online and vise_live else False
+    in_race = bool(vise_live and vise_live.get("in_race")) if online and vise_live else False
     minigame = str(vise_live.get("minigame", "")).strip() if online and vise_live else ""
+    mod_details = " ".join(str(vise_live.get("mod_details", "")).split())[:96] if (online and vise_live and not is_demo) else ""
+    mod_state = " ".join(str(vise_live.get("mod_state", "")).split())[:96] if (online and vise_live and not is_demo) else ""
+    mod_activity = " ".join(str(vise_live.get("mod_activity", "")).split())[:48] if (online and vise_live and not is_demo) else ""
+    mod_song = " ".join(str(vise_live.get("mod_song", "")).split())[:80] if (online and vise_live and not is_demo) else ""
+    mod_artist = " ".join(str(vise_live.get("mod_artist", "")).split())[:80] if (online and vise_live and not is_demo) else ""
+    mod_station = " ".join(str(vise_live.get("mod_station", "")).split())[:48] if (online and vise_live and not is_demo) else ""
+    raw_mod_url = str(vise_live.get("mod_song_url", "") or "").strip() if (online and vise_live and not is_demo) else ""
+    mod_song_url = raw_mod_url if (raw_mod_url.startswith("https://") and not any(c.isspace() for c in raw_mod_url)) else ""
     if minigame == "Watching TV" and in_mission:
         minigame = "On the JoySystem"
     weather_label = lookup_weather(vise_live.get("weather_hash", 0)) if (online and vise_live and show_weather) else ""
@@ -2501,12 +2699,31 @@ def build_activity(
 
     veh_name = ""
     veh_verb = ""
-    if online and vise_live and vise_live.get("in_vehicle") and vehicles:
-        raw_vm = vise_live.get("vehicle_model")
-        if isinstance(raw_vm, str):
-            vm_key = raw_vm.strip().upper()
-            if vm_key and vm_key in vehicles:
-                veh_name, veh_verb = vehicles[vm_key]
+    if online and vise_live and vise_live.get("in_vehicle"):
+        if vehicles:
+            raw_vm = vise_live.get("vehicle_model")
+            if isinstance(raw_vm, str):
+                vm_key = raw_vm.strip().upper()
+                if vm_key and vm_key in vehicles:
+                    veh_name, veh_verb = vehicles[vm_key]
+        if not veh_name:
+            addon_name = " ".join(str(vise_live.get("vehicle_addon_name") or "").split())[:48]
+            if addon_name:
+                veh_name = addon_name
+                addon_cat = str(vise_live.get("vehicle_addon_category") or "").strip().lower()
+                if any(k in addon_cat for k in ("boat", "water", "marine", "yacht", "sub")):
+                    veh_verb = "Boating"
+                elif any(k in addon_cat for k in ("heli", "plane", "air", "jet", "aircraft")):
+                    veh_verb = "Flying"
+                elif any(k in addon_cat for k in ("moto", "atv", "quad")) or addon_cat in ("bike", "bikes"):
+                    veh_verb = "Riding"
+                elif any(k in addon_cat for k in ("bicycle", "bmx")) or addon_cat in ("cycle", "cycles"):
+                    veh_verb = "Cycling"
+                elif "bike" in addon_cat:
+                    veh_verb = "Riding"
+                else:
+                    raw_act = str(vise_live.get("activity") or "").strip()
+                    veh_verb = raw_act if raw_act in ("Driving", "Boating", "Flying", "Riding", "Cycling") else "Driving"
 
     protagonist = str(vise_live.get("protagonist", "")).strip() if online and vise_live else ""
     together = bool(vise_live and vise_live.get("together")) if online and vise_live else False
@@ -2514,11 +2731,15 @@ def build_activity(
 
     # Combine VISE + play.log activity (skip play.log override when a VISE Demo Preset is active)
     eff_log = None if is_demo else log_activity
+    in_cutscene = bool(online and vise_live and vise_live.get("in_cutscene"))
+    is_passenger = bool(online and vise_live and vise_live.get("is_passenger"))
     activity_label = ""
-    if eff_log == "In a Cutscene":
+    if in_cutscene or eff_log == "In a Cutscene":
         activity_label = "In a Cutscene"
-    elif eff_log in ("Flying", "Riding as Passenger"):
-        activity_label = eff_log
+    elif is_passenger or eff_log == "Riding as Passenger":
+        activity_label = "Riding as Passenger"
+    elif eff_log == "Flying":
+        activity_label = "Flying"
     elif veh_verb:
         activity_label = veh_verb
     elif online and vise_live and vise_live.get("activity"):
@@ -2596,6 +2817,8 @@ def build_activity(
         details = "Loading Screen"
     elif show_menu_state and paused:
         details = "In Menu"
+    elif show_activity and mod_details:
+        details = mod_details
     elif show_activity and switching_char:
         details = "Switching Characters"
     elif show_activity and is_console_game:
@@ -2650,8 +2873,27 @@ def build_activity(
             details, short_place_details = _with_place("In a Fight")
         elif show_activity and on_call:
             details, short_place_details = _with_place("On a Phone Call")
+        elif show_activity and phone_ringing:
+            details, short_place_details = _with_place("Incoming Call")
         elif show_activity and phone_open:
-            details, short_place_details = _with_place("On the Phone")
+            details, short_place_details = _with_place(f"Using {phone_app}" if phone_app else "On the Phone")
+        elif show_activity and mod_activity:
+            details, short_place_details = _with_place(mod_activity)
+        elif show_activity and in_race:
+            if show_vehicle and veh_name and activity_label != "Riding as Passenger":
+                race_phrase = format_vehicle_phrase("Racing", veh_name)
+                if show_location and region:
+                    full_race = f"{race_phrase} in {region}"
+                    if len(full_race) <= MAX_COMPACT_LINE:
+                        details = full_race
+                        short_place_details = race_phrase
+                    else:
+                        details = race_phrase
+                        region_moved_to_state = True
+                else:
+                    details = race_phrase
+            else:
+                details, short_place_details = _with_place("Racing", allow_precise=False)
         elif show_mission and online and in_mission:
             if show_location and precise_place:
                 details = f"On a Mission at {format_precise_place(precise_place, region)}"
@@ -2766,22 +3008,43 @@ def build_activity(
         else:
             details = with_spd
 
-    # --- Bottom line (state): ultra-clean story progress (+ overflow region / character / wanted / radio / clock) ---
+    # --- Bottom line (state): story progress, wanted, radio, clock, weather, and live cash at the end ---
+    # Keep live cash visible while paused ("In Menu"); only hide on Main Menu / Loading before a save is active.
+    money_str = ""
+    if not in_main_or_boot and not loading and show_money and online and vise_live:
+        raw_money = vise_live.get("money")
+        if isinstance(raw_money, (int, float)) and not isinstance(raw_money, bool) and raw_money >= 0:
+            money_str = f"${int(raw_money):,}"
+
     bot_parts: list[str] = []
+    if not in_menu_override and show_activity and mod_state:
+        bot_parts.append(mod_state)
     if region_moved_to_state and region:
         bot_parts.append(region)
     if char_moved_to_state and char_label:
         bot_parts.append(char_label)
-    if chapter_label and show_mission and eff_mission and show_progress and completion_pct is not None:
-        bot_parts.append(chapter_label)
+
+    # Compact "Chapter X" -> "Ch. X" when Line 2 has multiple items so more fits in Discord's ~35-char card
+    eff_chapter_label = chapter_label
+    has_other_state = bool(
+        bot_parts
+        or (show_mission and eff_mission)
+        or (not in_menu_override and show_wanted and wanted > 0)
+        or money_str
+    )
+    if eff_chapter_label and has_other_state:
+        eff_chapter_label = f"Ch. {story_chapter}"
+
+    if eff_chapter_label and show_mission and eff_mission and show_progress and completion_pct is not None:
+        bot_parts.append(eff_chapter_label)
         bot_parts.append(f"{eff_mission} ({completion_pct:.1f}%)")
-    elif chapter_label and show_mission and eff_mission:
-        bot_parts.append(chapter_label)
+    elif eff_chapter_label and show_mission and eff_mission:
+        bot_parts.append(eff_chapter_label)
         bot_parts.append(eff_mission)
-    elif chapter_label and show_progress and completion_pct is not None:
-        bot_parts.append(f"{chapter_label} ({completion_pct:.1f}%)")
-    elif chapter_label:
-        bot_parts.append(chapter_label)
+    elif eff_chapter_label and show_progress and completion_pct is not None:
+        bot_parts.append(f"{eff_chapter_label} ({completion_pct:.1f}%)")
+    elif eff_chapter_label:
+        bot_parts.append(eff_chapter_label)
     elif show_mission and eff_mission and show_progress and completion_pct is not None:
         bot_parts.append(f"{eff_mission} ({completion_pct:.1f}%)")
     elif show_mission and eff_mission:
@@ -2793,8 +3056,9 @@ def build_activity(
         stars = "★" * min(5, wanted)
         bot_parts.append(f"{stars} Wanted")
 
-    if not in_menu_override and not wasted and not busted and (show_radio or radio_listening_mode) and radio_station:
-        bot_parts.append(f"♪ {radio_station}")
+    eff_radio_station = radio_station or mod_station
+    if not in_menu_override and not wasted and not busted and (show_radio or radio_listening_mode) and eff_radio_station:
+        bot_parts.append(f"♪ {eff_radio_station}")
 
     if show_clock and online and vise_live:
         ch = int(vise_live.get("clock_h", 0) or 0)
@@ -2804,20 +3068,42 @@ def build_activity(
     if not in_menu_override and show_weather and weather_label:
         bot_parts.append(weather_label)
 
-    if not in_menu_override and show_money and online and vise_live:
-        raw_money = vise_live.get("money")
-        if isinstance(raw_money, (int, float)) and not isinstance(raw_money, bool) and raw_money >= 0:
-            bot_parts.append(f"${int(raw_money):,}")
+    # Place live cash LAST: keep it at the end of Line 2 when it fits comfortably (<= 34 chars),
+    # or tuck it onto the end of Line 1 if Line 2 would truncate it and Line 1 has room.
+    if money_str:
+        cand_state = " • ".join(bot_parts + [money_str]) if bot_parts else money_str
+        cand_details = f"{details} • {money_str}"
+        if len(cand_state) > MAX_COMPACT_LINE + 1 and len(cand_details) <= MAX_COMPACT_LINE:
+            details = cand_details
+        else:
+            bot_parts.append(money_str)
 
     if not bot_parts and detected_runner in ("ps5_leonida", "ps5_etahen"):
         bot_parts.append("Playing on PS5")
 
     state = " • ".join(bot_parts) if bot_parts else None
 
-    # Optional Discord "Listening to <Song>" mode, Song Cover Art, and/or Song Link Button when a titled radio song is playing
+    # Optional Discord "Listening to <Song>" mode, Song Cover Art, and/or Song Link Button
+    # Supports both stock Leonida radio tracks and custom radio/Spotify/music mods via Mod-to-Mod API.
     listening_active = False
     song_info: Optional[tuple[str, str, float]] = None
-    if (radio_listening_mode or show_song_cover_art or show_song_button) and radio_station and online and vise_live and not in_menu_override and not paused and not loading and not initial_loading and not wasted and not busted and not switching_char and activity_label != "In a Cutscene":
+    using_mod_song = False
+    can_show_music = bool(
+        (radio_listening_mode or show_song_cover_art or show_song_button)
+        and online and vise_live
+        and not in_menu_override and not paused and not loading and not initial_loading
+        and not wasted and not busted and not switching_char and activity_label != "In a Cutscene"
+    )
+    if can_show_music and mod_song:
+        try:
+            m_dur = float(vise_live.get("mod_song_duration", 0.0) or 0.0)
+        except (TypeError, ValueError):
+            m_dur = 0.0
+        song_info = (mod_song, mod_artist, m_dur)
+        using_mod_song = True
+        if radio_listening_mode:
+            listening_active = True
+    elif can_show_music and radio_station:
         song_info = lookup_radio_track(
             radio_tracks,
             vise_live.get("radio_track_hash", 0),
@@ -2828,6 +3114,7 @@ def build_activity(
 
     if listening_active and song_info is not None:
         song_title, song_artist, catalog_dur = song_info
+        active_station_label = (mod_station or "Custom Radio") if using_mod_song else radio_station
         activity: dict[str, Any] = {
             "type": 2,
             "status_display_type": 2,
@@ -2838,12 +3125,16 @@ def build_activity(
         # an artist is present to avoid showing the station name twice.
         if song_artist:
             activity["state"] = song_artist[:128]
-        elif radio_station:
-            activity["state"] = radio_station[:128]
+        elif active_station_label:
+            activity["state"] = active_station_label[:128]
         if show_elapsed:
             try:
-                t_pos = float(vise_live.get("radio_track_time", 0.0) or 0.0) if vise_live else 0.0
-                t_dur = float(vise_live.get("radio_track_duration", 0.0) or 0.0) if vise_live else 0.0
+                if using_mod_song:
+                    t_pos = float(vise_live.get("mod_song_elapsed", 0.0) or 0.0) if vise_live else 0.0
+                    t_dur = float(vise_live.get("mod_song_duration", 0.0) or 0.0) if vise_live else 0.0
+                else:
+                    t_pos = float(vise_live.get("radio_track_time", 0.0) or 0.0) if vise_live else 0.0
+                    t_dur = float(vise_live.get("radio_track_duration", 0.0) or 0.0) if vise_live else 0.0
             except (TypeError, ValueError):
                 t_pos, t_dur = 0.0, 0.0
             if t_dur <= 5.0 and catalog_dur > 5.0:
@@ -2852,7 +3143,7 @@ def build_activity(
                 now_f = time.time()
                 est_start = int(now_f - t_pos)
                 est_end = int(est_start + t_dur)
-                song_key = (song_title, song_artist, radio_station, is_demo)
+                song_key = (song_title, song_artist, active_station_label, is_demo)
                 if track_clock is not None:
                     if track_clock.get("key") != song_key or abs(est_start - int(track_clock.get("start", 0))) > 4:
                         track_clock["key"] = song_key
@@ -2965,8 +3256,9 @@ def build_activity(
         assets["large_image"] = chosen_large
         if listening_active:
             song_has_artist = bool(song_info and song_info[1])
-            if radio_station and song_has_artist:
-                large_hover = radio_station
+            st_lbl = (mod_station or "Custom Radio") if using_mod_song else radio_station
+            if st_lbl and song_has_artist:
+                large_hover = st_lbl
             else:
                 large_hover = "Grand Theft Auto VI Radio"
         if large_hover:
@@ -2974,21 +3266,30 @@ def build_activity(
 
     # Small image badge: Jason & Lucia duo when traveling together, else active character
     # Skipped when using Discord's official GTA VI entry since custom app asset keys do not exist there.
+    # Character portrait presets apply across Jason, Lucia & Together as a unified set.
     char_imgs = assets_cfg.get("character_images") or {}
+    try:
+        char_style = int(display_cfg.get("character_icon_style", 1) or 1)
+    except (TypeError, ValueError):
+        char_style = 1
+    if char_style not in (1, 2, 3, 4, 5):
+        char_style = 1
+    char_style_suffix = {1: "", 2: "_alt", 3: "_cutesie", 4: "_mog", 5: "_aesthetic"}[char_style]
     small_img = ""
     small_txt = ""
     if not use_official_app and show_character_icon and protagonist.lower() in ("jason", "lucia"):
+        p_low = protagonist.lower()
         if together:
-            duo_img = str(char_imgs.get("together") or "").strip()
+            duo_img = str(char_imgs.get("together" + char_style_suffix) or char_imgs.get("together") or "").strip()
             if duo_img:
                 small_img = duo_img
                 small_txt = "Jason & Lucia together"
             else:
-                small_img = str(char_imgs.get(protagonist.lower()) or "").strip()
+                small_img = str(char_imgs.get(p_low + char_style_suffix) or char_imgs.get(p_low) or "").strip()
                 if small_img:
                     small_txt = "Jason & Lucia together"
         else:
-            small_img = str(char_imgs.get(protagonist.lower()) or "").strip()
+            small_img = str(char_imgs.get(p_low + char_style_suffix) or char_imgs.get(p_low) or "").strip()
             if small_img:
                 small_txt = f"Playing as {protagonist}"
     if not use_official_app and not small_img:
@@ -2997,6 +3298,8 @@ def build_activity(
     if small_img:
         assets["small_image"] = small_img
         if small_txt:
+            if money_str and money_str not in small_txt:
+                small_txt = f"{small_txt} • {money_str}"
             assets["small_text"] = small_txt[:128]
 
     if assets:
@@ -3025,9 +3328,13 @@ def build_activity(
                 url = str(btn.get("url") or "").strip()
                 if label and url.startswith(("http://", "https://")) and "YOUR_USERNAME" not in url:
                     valid_buttons.append({"label": label, "url": url})
-        # Optional Song Link Button (separate toggle; shows whenever a known radio song is actively playing)
+        # Optional Song Link Button (separate toggle; shows whenever a stock or custom-mod song is actively playing)
         if show_song_button and song_info is not None:
-            song_btn = build_song_button(song_info[0], song_info[1], song_button_service)
+            if using_mod_song and mod_song_url:
+                btn_lbl = f"Listen on {mod_station}" if mod_station else "Listen to Song"
+                song_btn: Optional[dict[str, str]] = {"label": btn_lbl[:32], "url": mod_song_url}
+            else:
+                song_btn = build_song_button(song_info[0], song_info[1], song_button_service)
             if song_btn:
                 if len(valid_buttons) < 2:
                     valid_buttons.append(song_btn)
@@ -3046,7 +3353,7 @@ def build_activity(
 
 SETTINGS_PRESETS: dict[str, dict[str, Any]] = {
     "default": {
-        "show_mission": True, "show_chapter": False, "show_progress": False, "show_location": True, "show_precise_location": True,
+        "show_mission": True, "show_chapter": True, "show_progress": False, "show_location": True, "show_precise_location": True,
         "show_character": False, "show_character_icon": True, "icon_option": 1, "use_official_app_id": False, "show_runner_logo": False,
         "show_activity": True, "show_vehicle": True, "show_menu_state": True, "show_button_1": True,
         "show_button_2": False, "button_2_use_runner": True, "show_wanted": True, "show_radio": True,
@@ -3133,6 +3440,11 @@ def run_config_menu(config_path: Path) -> None:
         print(f"  [K] GTA VI Icon Option 4     : {assets.get('large_image_4') or '(none)'}  [{assets.get('large_label_4', 'Mono VI')}]")
         opt_names = {1: "Full Logo", 2: "VI Logo", 3: "Cover Art", 4: "Mono VI", 5: "Dynamic Region Postcards"}
         print(f"  [C] Active Large Icon        : Option {cur_opt} ({opt_names.get(cur_opt)})  (cycle 1 -> 5)")
+        cur_cstyle = int(cfg["display"].get("character_icon_style", 1) or 1)
+        if cur_cstyle not in (1, 2, 3, 4, 5):
+            cur_cstyle = 1
+        cstyle_names = {1: "Default", 2: "Alternate", 3: "Cutesie", 4: "Mog", 5: "Aesthetic"}
+        print(f"  [E] Character Portrait Style : {cstyle_names.get(cur_cstyle)}  (cycle: Default / Alternate / Cutesie / Mog / Aesthetic)")
         print(f"  [T] Large Image hover text   : {assets.get('large_text') or '(none)'}")
         print(f"  [J] Jason small icon key/URL : {char_imgs.get('jason') or '(none)'}")
         print(f"  [L] Lucia small icon key/URL : {char_imgs.get('lucia') or '(none)'}")
@@ -3197,6 +3509,10 @@ def run_config_menu(config_path: Path) -> None:
                 cfg["user_default_display"] = dict(cfg["display"])
             else:
                 print("Switch preset to 'default' ([X]) to change individual icon settings.")
+        elif choice == "e":
+            cfg["display"]["character_icon_style"] = (cur_cstyle % 5) + 1
+            if cur_preset == "default":
+                cfg["user_default_display"] = dict(cfg["display"])
         elif choice == "t":
             assets["large_text"] = input("Enter large image hover text: ").strip()
         elif choice == "j":
@@ -3294,12 +3610,23 @@ def parse_version(ver: str) -> tuple[int, ...]:
     return tuple(int(n) for n in nums[:4]) if nums else (0,)
 
 
+_UPDATE_STATE_CACHE: tuple[str, int, int, dict[str, Any]] = ("", -1, -1, {})
+
+
 def _read_update_state() -> dict[str, Any]:
+    global _UPDATE_STATE_CACHE
     try:
-        if UPDATE_STATE_PATH.exists():
-            data = json.loads(UPDATE_STATE_PATH.read_text(encoding="utf-8-sig"))
-            if isinstance(data, dict):
-                return data
+        st = UPDATE_STATE_PATH.stat()
+    except OSError:
+        return {}
+    pstr = str(UPDATE_STATE_PATH)
+    if _UPDATE_STATE_CACHE[0] == pstr and _UPDATE_STATE_CACHE[1] == st.st_mtime_ns and _UPDATE_STATE_CACHE[2] == st.st_size:
+        return dict(_UPDATE_STATE_CACHE[3])
+    try:
+        data = json.loads(UPDATE_STATE_PATH.read_text(encoding="utf-8-sig"))
+        if isinstance(data, dict):
+            _UPDATE_STATE_CACHE = (pstr, st.st_mtime_ns, st.st_size, dict(data))
+            return data
     except Exception:
         pass
     return {}
@@ -3365,22 +3692,143 @@ def check_for_updates(timeout: float = 5.0) -> Optional[dict[str, Any]]:
         return None
 
 
-def _send_desktop_update_notice(latest: str, url: str) -> None:
-    """Send a single quiet native desktop notification on Linux/SteamOS when available."""
+def read_vise_bundle_version(vise_path: Optional[Path]) -> str:
+    """Read the real VISE release version (e.g. '0.9.9') from vise-bundle.json next to vise_core.dll."""
+    if not vise_path:
+        return ""
+    for parent in _runner_roots_from_vise(vise_path):
+        manifest = parent / "vise-bundle.json"
+        if manifest.is_file():
+            try:
+                data = json.loads(manifest.read_text(encoding="utf-8-sig"))
+                if isinstance(data, dict) and isinstance(data.get("version"), str):
+                    return data["version"].strip().lstrip("vV")
+            except (OSError, ValueError):
+                pass
+    return ""
+
+
+def _sync_update_hint_to_vise_json(vise_path: Optional[Path], latest: str, current: str) -> None:
+    """Safely persist update hint into VISE storage JSON while the game is NOT running (race-free)."""
+    if not vise_path or not vise_path.is_file():
+        return
+    try:
+        raw = json.loads(vise_path.read_text(encoding="utf-8-sig"))
+        if not isinstance(raw, dict):
+            return
+        store = raw
+        for wrapper in ("values", "entries", "data"):
+            if isinstance(raw.get(wrapper), dict) and "live" in raw[wrapper]:
+                store = raw[wrapper]
+                break
+        want_latest = latest if (latest and parse_version(latest) > parse_version(current)) else ""
+        if store.get("bridge_update_latest", "") == want_latest and store.get("bridge_update_current", "") == current:
+            return
+        store["bridge_update_latest"] = want_latest
+        store["bridge_update_current"] = current
+        tmp = vise_path.with_suffix(".json.tmp")
+        tmp.write_text(json.dumps(raw, indent=2) + "\n", encoding="utf-8")
+        tmp.replace(vise_path)
+    except (OSError, ValueError):
+        pass
+
+
+def _send_desktop_notice(title: str, body: str) -> None:
+    """Send a quiet native desktop notification on Linux/SteamOS or Windows when available."""
     if sys.platform.startswith("linux") and shutil.which("notify-send"):
         try:
             subprocess.Popen(
                 [
                     "notify-send",
                     "--app-name=GTA VI Rich Presence",
-                    "GTA VI Rich Presence Update Available",
-                    f"v{latest} is out (you have v{APP_VERSION}).\nDownload: {url}",
+                    title,
+                    body,
                 ],
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
             )
         except OSError:
             pass
+    elif sys.platform == "win32":
+        ps = shutil.which("powershell.exe") or shutil.which("powershell")
+        if ps:
+            safe_title = title.replace("'", "''").replace("\r", " ").replace("\n", " ")
+            safe_body = body.replace("'", "''").replace("\r", " ").replace("\n", " ")
+            script = (
+                "Add-Type -AssemblyName System.Windows.Forms;"
+                "$n = New-Object System.Windows.Forms.NotifyIcon;"
+                "$n.Icon = [System.Drawing.SystemIcons]::Information;"
+                "$n.Visible = $true;"
+                f"$n.ShowBalloonTip(6000, '{safe_title}', '{safe_body}', [System.Windows.Forms.ToolTipIcon]::Info);"
+                "Start-Sleep -Milliseconds 6500;"
+                "$n.Dispose()"
+            )
+            try:
+                creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+                subprocess.Popen(
+                    [ps, "-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command", script],
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                    creationflags=creationflags,
+                )
+            except OSError:
+                pass
+
+
+def _send_desktop_update_notice(latest: str, url: str) -> None:
+    """Send a single quiet native desktop update notification when available."""
+    _send_desktop_notice(
+        "GTA VI Rich Presence Update Available",
+        f"v{latest} is out (you have v{APP_VERSION}).\nDownload: {url}",
+    )
+
+
+def _format_manual_update_notice(
+    info: Optional[dict[str, Any]],
+    hotfix_updated: bool = False,
+) -> tuple[str, str]:
+    """Build the desktop notification (title, body) for a user-triggered update check."""
+    if info is None:
+        return (
+            "GTA VI Rich Presence",
+            "Could not reach GitHub (offline or rate-limited).",
+        )
+    if info.get("update_available"):
+        latest = str(info.get("latest") or "")
+        return (
+            "GTA VI Rich Presence Update Available",
+            f"v{latest} is out (you have v{APP_VERSION}). Get it on GitHub, PortWatch, or VISE.",
+        )
+    suffix = " Data hotfixes refreshed." if hotfix_updated else ""
+    return (
+        "GTA VI Rich Presence",
+        f"You're up to date! (v{APP_VERSION}){suffix}",
+    )
+
+
+def start_manual_update_check(
+    cfg: dict[str, Any],
+    on_hotfix: Optional[Any] = None,
+) -> None:
+    """Run an immediate live GitHub update + hotfix check triggered from in-game UI."""
+    def _worker() -> None:
+        info = check_for_updates(timeout=6.0)
+        hf_updated = False
+        if cfg.get("auto_hotfixes", True):
+            prev_hf = read_cached_hotfix()
+            prev_rev = int(prev_hf.get("revision", 0) or 0) if isinstance(prev_hf, dict) else 0
+            new_hf = fetch_data_hotfix(timeout=5.0, force=True)
+            if isinstance(new_hf, dict):
+                new_rev = int(new_hf.get("revision", 0) or 0)
+                if new_rev > prev_rev:
+                    hf_updated = True
+                if on_hotfix is not None:
+                    on_hotfix(new_hf)
+        title, body = _format_manual_update_notice(info, hotfix_updated=hf_updated)
+        print(f"[update] Manual check: {title} — {body}")
+        _send_desktop_notice(title, body)
+
+    threading.Thread(target=_worker, name="gta6-rpc-manual-update", daemon=True).start()
 
 
 def start_background_update_check(
@@ -3947,6 +4395,36 @@ def run_status_diagnostics(config_path: Path, ps5_override: Optional[dict[str, A
             age = -1.0
         vise_live, vise_overrides = read_vise_state(vise_path)
         print(f"  file age  : {age:.1f}s (stale if >30s)")
+        if isinstance(vise_live, dict):
+            bundle_ver = read_vise_bundle_version(vise_path)
+            luau_ver = str(vise_live.get("vise_luau_version") or "").strip()
+            abi_ver = str(vise_live.get("vise_abi") or "").strip()
+            v_plat = str(vise_live.get("vise_platform") or "").strip()
+            avg_ms = vise_live.get("script_avg_ms")
+            max_ms = vise_live.get("script_max_ms")
+            mem_kb = vise_live.get("script_mem_kb")
+            if bundle_ver or luau_ver or (isinstance(avg_ms, (int, float)) and avg_ms >= 0):
+                ver_txt = f"v{bundle_ver}" if bundle_ver else "installed"
+                meta_bits: list[str] = []
+                if v_plat:
+                    meta_bits.append(v_plat)
+                if luau_ver:
+                    meta_bits.append(f"Luau {luau_ver}")
+                if abi_ver:
+                    meta_bits.append(f"ABI {abi_ver}")
+                if meta_bits:
+                    ver_txt += f" ({', '.join(meta_bits)})"
+                perf_bits: list[str] = []
+                if isinstance(avg_ms, (int, float)) and avg_ms >= 0:
+                    perf_bits.append(f"avg={avg_ms:.2f}ms")
+                if isinstance(max_ms, (int, float)) and max_ms >= 0:
+                    perf_bits.append(f"max={max_ms:.2f}ms")
+                if isinstance(mem_kb, (int, float)) and mem_kb >= 0:
+                    perf_bits.append(f"mem={int(mem_kb)}KB")
+                perf_txt = f" | discord_rpc tick {', '.join(perf_bits)}" if perf_bits else ""
+                print(f"  VISE info : {ver_txt}{perf_txt}")
+                if bundle_ver and parse_version(bundle_ver) < (1, 0, 0):
+                    print("  [tip] VISE v1.0.0+ is recommended (frame-pacing overhaul, DX12 FG & phone GC fixes, and VISE Manager packages): https://github.com/letilav0/VISE/releases/latest")
         print(f"  live state: {vise_live}")
         print(f"  overrides : {len(vise_overrides)} keys (prefer_ingame={cfg.get('prefer_ingame_menu_toggles', True)})")
     else:
@@ -4177,9 +4655,12 @@ def _get_vise_scripts_dir(config_path: Path) -> Optional[Path]:
         return None
     try:
         cfg_data = json.loads(config_path.read_text(encoding="utf-8-sig"))
-        vj = cfg_data.get("paths", {}).get("vise_json", "")
+        vj = str(cfg_data.get("paths", {}).get("vise_json", "")).strip()
         if vj and vj != "auto":
-            sd = Path(vj).parent.parent
+            vp = Path(vj).expanduser()
+            if not vp.is_absolute():
+                return None
+            sd = vp.parent.parent
             if sd.is_dir():
                 return sd
     except Exception:
@@ -4387,17 +4868,17 @@ def main() -> int:
     map_regions = load_map_regions(SCRIPT_DIR / "map_regions.json")
     hotfix_lock = threading.Lock()
     pending_hotfix: list[dict[str, Any]] = []
+
+    def _on_hotfix_updated(new_hf: dict[str, Any]) -> None:
+        with hotfix_lock:
+            pending_hotfix.append(new_hf)
+
     if cfg.get("auto_hotfixes", True):
         cached_hf = read_cached_hotfix()
         if cached_hf:
             hf_rev = apply_data_hotfix(cached_hf, cfg, places, vehicles, radio_tracks)
             if args.verbose and hf_rev:
                 print(f"[hotfix] Loaded cached data hotfix rev {hf_rev}")
-
-        def _on_hotfix_updated(new_hf: dict[str, Any]) -> None:
-            with hotfix_lock:
-                pending_hotfix.append(new_hf)
-
         start_background_hotfix_sync(cfg, on_updated=_on_hotfix_updated, verbose=args.verbose)
     track_clock: dict[str, Any] = {}
     init_vise = detect_vise_json(cfg["paths"].get("vise_json", "auto"))
@@ -4421,6 +4902,8 @@ def main() -> int:
     cached_vise_dirs: tuple[str, ...] = ()
     cached_vise_at: float = time.monotonic()
     VISE_PATH_CACHE_SEC: float = 10.0
+    last_synced_update_hint: Optional[tuple[Optional[Path], str]] = None
+    last_update_check_req: Optional[int] = None
     config_mtime = args.config_file.stat().st_mtime if args.config_file.exists() else 0.0
 
     def _resolve_vise_path(r_dirs: list[Path], force: bool = False) -> Optional[Path]:
@@ -4553,6 +5036,16 @@ def main() -> int:
                     last_save_scan_at = 0.0
                     last_save_write_count = ""
                     missed_game_polls = 0
+                    last_synced_update_hint = None
+                    last_update_check_req = None
+                if cfg.get("check_updates", True):
+                    cached_upd = read_cached_update()
+                    hint_ver = str(cached_upd["latest"]) if (cached_upd and cached_upd.get("update_available")) else ""
+                    idle_vise = _resolve_vise_path([])
+                    hint_key = (idle_vise, hint_ver)
+                    if hint_key != last_synced_update_hint:
+                        _sync_update_hint_to_vise_json(idle_vise, hint_ver, APP_VERSION)
+                        last_synced_update_hint = hint_key
                 time.sleep(poll_sec)
                 continue
 
@@ -4586,6 +5079,15 @@ def main() -> int:
                         print(f"[info] GTA VI detected! Session start epoch={session_start}")
 
                 vise_live, vise_overrides = read_vise_state(vise_path, min_mtime=session_vise_min_mtime)
+                if vise_live and isinstance(vise_live.get("update_check_req"), (int, float)):
+                    cur_ucreq = int(vise_live["update_check_req"])
+                    if last_update_check_req is None:
+                        last_update_check_req = cur_ucreq
+                    elif cur_ucreq > last_update_check_req:
+                        last_update_check_req = cur_ucreq
+                        start_manual_update_check(cfg, on_hotfix=_on_hotfix_updated)
+                    elif cur_ucreq < last_update_check_req:
+                        last_update_check_req = cur_ucreq
 
             display_cfg = dict(cfg["display"])
             if cfg.get("prefer_ingame_menu_toggles", True) and vise_overrides:
@@ -4632,7 +5134,7 @@ def main() -> int:
                 session_start,
                 places,
                 cfg.get("buttons"),
-                vise_installed=False if using_ps5 else is_vise_installed(vise_path),
+                vise_installed=False if using_ps5 else (bool(vise_live) or is_vise_installed(vise_path)),
                 session_age_s=max(0.0, time.time() - session_start),
                 radio_tracks=radio_tracks,
                 track_clock=track_clock,

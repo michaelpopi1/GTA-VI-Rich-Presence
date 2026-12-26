@@ -51,6 +51,26 @@ if exist "%INSTALL_DIR%\config.json" (
 if not defined DETECTED if exist "%SRC_DIR%\..\bin\scripts" (
     for %%I in ("%SRC_DIR%\..\bin\scripts") do set "DETECTED=%%~fI"
 )
+if not defined DETECTED if exist "%LOCALAPPDATA%\VIctoryBogdy\launcher\versions" (
+    for /d %%V in ("%LOCALAPPDATA%\VIctoryBogdy\launcher\versions\*") do (
+        if exist "%%~fV\bin\scripts" set "DETECTED=%%~fV\bin\scripts"
+    )
+)
+if not defined DETECTED if exist "%LOCALAPPDATA%\Kelvaroq\mods" (
+    for /d %%M in ("%LOCALAPPDATA%\Kelvaroq\mods\*") do (
+        if exist "%%~fM\scripts" set "DETECTED=%%~fM\scripts"
+    )
+)
+if not defined DETECTED if exist "%LOCALAPPDATA%\Coroq\mods" (
+    for /d %%M in ("%LOCALAPPDATA%\Coroq\mods\*") do (
+        if exist "%%~fM\scripts" set "DETECTED=%%~fM\scripts"
+    )
+)
+if not defined DETECTED if exist "%LOCALAPPDATA%\MiniXS\bin\scripts" (
+    set "DETECTED=%LOCALAPPDATA%\MiniXS\bin\scripts"
+)
+:PROMPT_SCRIPTS
+set "SCRIPTS_DIR="
 if defined DETECTED (
     echo Detected VISE scripts folder:
     echo   !DETECTED!
@@ -71,7 +91,7 @@ if defined DETECTED (
         set "SCRIPTS_DIR=!ANS!"
     )
 ) else (
-    echo Drag-and-drop your VISE scripts folder ^(e.g. Larp\bin\scripts or Clancy\bin\scripts^) and press Enter,
+    echo Drag-and-drop your VISE scripts folder from File Explorer ^(full path like C:\...\Larp\bin\scripts^),
     echo or just press Enter to install in no-VISE fallback mode ^(saves + play.log^):
     set /p "SCRIPTS_DIR=VISE scripts folder: "
 )
@@ -79,6 +99,18 @@ if defined DETECTED (
 if defined SCRIPTS_DIR (
     set "SCRIPTS_DIR=!SCRIPTS_DIR:"=!"
     if "!SCRIPTS_DIR:~-1!"=="\" set "SCRIPTS_DIR=!SCRIPTS_DIR:~0,-1!"
+    set "IS_ABS=0"
+    if "!SCRIPTS_DIR:~1,1!"==":" set "IS_ABS=1"
+    if "!SCRIPTS_DIR:~0,2!"=="\\" set "IS_ABS=1"
+    if "!IS_ABS!"=="0" if not exist "!SCRIPTS_DIR!" (
+        echo.
+        echo [error] "!SCRIPTS_DIR!" is a relative path that does not exist ^(do not type the example path^).
+        echo         Drag-and-drop your actual scripts folder from File Explorer ^(or paste the full C:\... path^),
+        echo         or press Enter for no-VISE mode.
+        echo.
+        set "DETECTED="
+        goto :PROMPT_SCRIPTS
+    )
     if exist "!SCRIPTS_DIR!\bin\scripts" (
         set "SCRIPTS_DIR=!SCRIPTS_DIR!\bin\scripts"
     ) else if exist "!SCRIPTS_DIR!\bin\native\scripts" (
@@ -89,6 +121,22 @@ if defined SCRIPTS_DIR (
         set "SCRIPTS_DIR=!SCRIPTS_DIR!\bin\scripts"
     ) else if exist "!SCRIPTS_DIR!\bin\larp-znver5.exe" (
         set "SCRIPTS_DIR=!SCRIPTS_DIR!\bin\scripts"
+    ) else if exist "!SCRIPTS_DIR!\bin\victory.exe" (
+        set "SCRIPTS_DIR=!SCRIPTS_DIR!\bin\scripts"
+    ) else if exist "!SCRIPTS_DIR!\bin\revictory.exe" (
+        set "SCRIPTS_DIR=!SCRIPTS_DIR!\bin\scripts"
+    ) else if exist "!SCRIPTS_DIR!\bin\minixs.exe" (
+        set "SCRIPTS_DIR=!SCRIPTS_DIR!\bin\scripts"
+    ) else if exist "!SCRIPTS_DIR!\bin\hustler.exe" (
+        set "SCRIPTS_DIR=!SCRIPTS_DIR!\bin\scripts"
+    ) else if exist "!SCRIPTS_DIR!\bin\hustler-amd.exe" (
+        set "SCRIPTS_DIR=!SCRIPTS_DIR!\bin\scripts"
+    ) else if exist "!SCRIPTS_DIR!\bin\larpsandwich.exe" (
+        set "SCRIPTS_DIR=!SCRIPTS_DIR!\bin\scripts"
+    ) else if exist "!SCRIPTS_DIR!\bin\cointosser.exe" (
+        set "SCRIPTS_DIR=!SCRIPTS_DIR!\bin\scripts"
+    ) else if exist "!SCRIPTS_DIR!\bin\coroq.exe" (
+        set "SCRIPTS_DIR=!SCRIPTS_DIR!\bin\scripts"
     ) else if exist "!SCRIPTS_DIR!\bin\vise_core.dll" (
         set "SCRIPTS_DIR=!SCRIPTS_DIR!\bin\scripts"
     ) else if exist "!SCRIPTS_DIR!\bin\native\kelvaroq-engine.exe" (
@@ -98,6 +146,7 @@ if defined SCRIPTS_DIR (
     ) else if exist "!SCRIPTS_DIR!\scripts" (
         if /i not "!SCRIPTS_DIR:~-8!"=="\scripts" set "SCRIPTS_DIR=!SCRIPTS_DIR!\scripts"
     )
+    for %%I in ("!SCRIPTS_DIR!") do set "SCRIPTS_DIR=%%~fI"
 )
 
 echo.
@@ -169,10 +218,31 @@ if defined SCRIPTS_DIR (
         copy /y "%SRC_DIR%\scripts\discord_rpc.luau" "!SCRIPTS_DIR!\discord_rpc.luau" >nul
         echo [ok] Installed VISE script -^> !SCRIPTS_DIR!\discord_rpc.luau
     )
-    if not exist "!SCRIPTS_DIR!\..\vise_core.dll" (
-        echo [note] vise_core.dll was not found in !SCRIPTS_DIR!\..
-        echo        Make sure VISE is extracted into the SAME folder as your runner exe ^(e.g. Clancy\bin\ next to clancy.exe, or Larp\bin\^),
-        echo        NOT next to Clancy Launcher.exe or inside mods\. ^(For Kelvaroq, install VISE via Kelvaroq's Mods tab.^)
+    if exist "%SRC_DIR%\scripts\discord_rpc_logo.png" (
+        copy /y "%SRC_DIR%\scripts\discord_rpc_logo.png" "!SCRIPTS_DIR!\discord_rpc_logo.png" >nul
+    )
+    if exist "%SRC_DIR%\scripts\discord_rpc_bg_rain.png" (
+        copy /y "%SRC_DIR%\scripts\discord_rpc_bg_rain.png" "!SCRIPTS_DIR!\discord_rpc_bg_rain.png" >nul
+    )
+    if exist "%SRC_DIR%\scripts\discord_rpc_bg_rain_blur.png" (
+        copy /y "%SRC_DIR%\scripts\discord_rpc_bg_rain_blur.png" "!SCRIPTS_DIR!\discord_rpc_bg_rain_blur.png" >nul
+    )
+    if exist "%SRC_DIR%\scripts\discord_rpc_preview.png" (
+        copy /y "%SRC_DIR%\scripts\discord_rpc_preview.png" "!SCRIPTS_DIR!\discord_rpc_preview.png" >nul
+    )
+    if exist "%SRC_DIR%\scripts\lib\discord_rpc_data.luau" (
+        if not exist "!SCRIPTS_DIR!\lib" mkdir "!SCRIPTS_DIR!\lib"
+        copy /y "%SRC_DIR%\scripts\lib\discord_rpc_data.luau" "!SCRIPTS_DIR!\lib\discord_rpc_data.luau" >nul
+    )
+    if exist "%SRC_DIR%\scripts\discord_rpc_sfx\*.wav" (
+        if not exist "!SCRIPTS_DIR!\discord_rpc_sfx" mkdir "!SCRIPTS_DIR!\discord_rpc_sfx"
+        copy /y "%SRC_DIR%\scripts\discord_rpc_sfx\*.wav" "!SCRIPTS_DIR!\discord_rpc_sfx\" >nul
+    )
+    for %%P in ("!SCRIPTS_DIR!\..") do set "VISE_BIN_DIR=%%~fP"
+    if not exist "!VISE_BIN_DIR!\vise_core.dll" (
+        echo [note] vise_core.dll was not found in !VISE_BIN_DIR!
+        echo        Make sure VISE is extracted directly into !VISE_BIN_DIR! ^(right next to larp.exe / clancy.exe^),
+        echo        NOT inside the scripts\ subfolder, mods\, or next to Clancy Launcher.exe. ^(For Kelvaroq, use Kelvaroq's Mods tab.^)
     )
     set "VISE_JSON=!SCRIPTS_DIR!\.data\discord_rpc.json"
 )

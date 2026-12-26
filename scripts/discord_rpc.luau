@@ -22,12 +22,26 @@ local ViseHelpers = require("vise_helpers")
 local VehicleHelpers = require("vehicle_helpers")
 local MenuBridge = require("menu_bridge")
 
+local PreviewData: any = (function()
+    if (vise :: any).mod ~= nil then
+        local ok_p, mod_p = pcall(require, "@/discord_rpc_data") -- vise-validate: ignore
+        if ok_p and type(mod_p) == "table" then
+            return mod_p
+        end
+    end
+    local ok_f, mod_f = pcall(require, "discord_rpc_data")
+    if ok_f and type(mod_f) == "table" then
+        return mod_f
+    end
+    return nil
+end)()
+
 -- Binary-verified GTA VI 1.0.2.1 protagonist persCharHash constants (joaat32)
 local PERSCHAR_JASON = 0x072B3FF4
 local PERSCHAR_LUCIA = 0xD058819F
 
 local POLL_INTERVAL_S = 2.0
-local HEARTBEAT_INTERVAL_S = 6.0
+local HEARTBEAT_INTERVAL_S = 12.0
 
 -- Binary-verified 1.0.2.1 Leonida region anchors (sourced from VISE's leonida_tour.luau)
 type RegionAnchor = {
@@ -114,74 +128,10 @@ local RADIO_STATION_BY_INDEX: { [number]: string } = {
     [23] = "Worldwide FM",
 }
 
--- Verified GTA VI 1.0.2.1 interactive scenario hashes (ragetools/vi-data scenarios.json)
--- Covers gym exercises, backyard bench press/weights, yoga, meditation, fishing, golf, and watching TV
--- NOTE: Only triggers when the player ped is actively using the scenario (never from walking past props).
-local SCENARIO_ACTIVITY_BY_HASH: { [number]: string } = {
-    -- worldevents_gym interactive exercises
-    [0x80FC0E31] = "Working Out",
-    [0xD77C16E4] = "Working Out",
-    [0xA3C2DB8B] = "Working Out",
-    [0x0F6B742E] = "Working Out",
-    [0x01273D3F] = "Working Out",
-    -- Bench press, weights, pull-up bars, squat rack, treadmill, exercise bike, gym machines, calisthenics
-    [0xEC7A3741] = "Working Out", -- megascenarios Workout
-    [0x5536868D] = "Working Out", -- prop_benchpress_lift
-    [0x81BDCA66] = "Working Out", -- buddy_prop_benchpress_lift
-    [0x39A613EC] = "Working Out", -- prop_workoutbench_flat_dumbbellfly
-    [0x895F59EF] = "Working Out", -- prop_workoutbench_flat_dumbbellpress
-    [0xAAD69EFE] = "Working Out", -- prop_squatrack_squats
-    [0x6CD56DAA] = "Working Out", -- buddy_prop_squatrack_squats
-    [0x924F0761] = "Working Out", -- prop_pullupbar_pullup_205cm
-    [0x8EC5546E] = "Working Out", -- prop_pullupbar_pullup_240cm
-    [0x6E9FDFF8] = "Working Out", -- buddy_prop_pullupbar_pullup
-    [0x77B9218D] = "Working Out", -- prop_treadmill
-    [0x77702E02] = "Working Out", -- buddy_prop_treadmill
-    [0xE8E1BA72] = "Working Out", -- prop_exercisebike
-    [0x6327F410] = "Working Out", -- buddy_prop_exercisebike
-    [0xF3D744AD] = "Working Out", -- prop_dipbar_dips
-    [0x50185161] = "Working Out", -- prop_latpulldown
-    [0x5D9AAF26] = "Working Out", -- prop_legpress
-    [0xEE1E4403] = "Working Out", -- prop_pectoralfly
-    [0x16B31DDD] = "Working Out", -- prop_cablecrossovers
-    [0xCE5D1B62] = "Working Out", -- sit_bench_curls_rightarm
-    [0xAE721438] = "Working Out", -- sit_bench_curls_leftarm
-    [0x1C1FF1BA] = "Working Out", -- stand_curls_botharmsalternating
-    [0xF468EA13] = "Working Out", -- stand_barbell_bicepcurls
-    [0x66013227] = "Working Out", -- stand_dumbbell_frontraises
-    [0xF923C1BB] = "Working Out", -- stand_barbell_deadlift
-    [0x21DB11A2] = "Working Out", -- stand_dumbbell_shrug
-    [0x71B2E70E] = "Working Out", -- stand_lateralraises
-    [0x72CD03E6] = "Working Out", -- stand_squats
-    [0x281E9F1E] = "Working Out", -- stand_burpee
-    [0x65591ABB] = "Working Out", -- stand_stretch
-    [0xD9FB3C93] = "Working Out", -- stand_stretch_arms
-    [0xB16F0A09] = "Working Out", -- lean_railing_stretch
-    [0x3C488CD6] = "Working Out", -- kneel_pushups_ground
-    [0x79245B1C] = "Working Out", -- lying_plank
-    [0x30CF8238] = "Working Out", -- lying_ground_situps
-    [0x3E3AA593] = "Working Out", -- lying_ground_hipthrusts
-    [0xCA0D442A] = "Working Out", -- lying_ground_bicyclecrunches
-    -- Yoga, meditation & fishing scenarios
-    [0xEF7C9ECA] = "Doing Yoga",  -- sit_ground_yoga
-    [0x49A7A885] = "Meditating",  -- sit_ground_meditate
-    [0x9BD450A8] = "Fishing",     -- stand_fishing
-    [0x48B57901] = "Fishing",     -- sit_armchair_fishing
-    [0x34F5D032] = "Fishing",     -- sit_ledge_fishing
-    [0xF37E3366] = "Playing Basketball", -- stand_basketball_hold
-    [0xF9BC476C] = "Playing Golf",       -- stand_golf_scorecard
-    [0xD74B1EF9] = "Playing Golf",       -- stand_golf_longiron
-    [0xC7D108B4] = "Playing Golf",       -- stand_golf_shortiron
-    [0x15D77D4C] = "Playing Golf",       -- stand_golf_driver
-    -- Watching TV (only triggers when actually seated in a watch-TV scenario)
-    [0xA16BAC02] = "Watching TV",        -- sit_sofa_middle_watchtv
-    [0x2ED39A75] = "Watching TV",        -- sit_sofa_rightside_watchtv
-    [0x5932996B] = "Watching TV",        -- sit_bed_watchtv
-    [0x40AE8C07] = "Watching TV",        -- DPS_sit_sofa_watchtv
-    [0x3265F0F6] = "Watching TV",        -- DPS_sit_sofa_rightside_watchtv
-    [0xC5F1A2A9] = "Watching TV",        -- DPS_sit_bed_watchtv
-    [0x988BA86E] = "Watching TV",        -- tyrone_lite_sit_sofa_rightside_watchtv
-}
+-- Verified GTA VI 1.0.2.1 interactive scenario hashes (loaded from companion discord_rpc_data module)
+local SCENARIO_ACTIVITY_BY_HASH: { [number]: string } = if PreviewData ~= nil and type(PreviewData.SCENARIO_ACTIVITY_BY_HASH) == "table"
+    then PreviewData.SCENARIO_ACTIVITY_BY_HASH
+    else {}
 
 -- Verified GTA VI 1.0.2.1 sports weapon & carried prop hashes (ragetools/vi-data weapons.json & items.json)
 local SPORTS_WEAPON_BY_HASH: { [number]: string } = {
@@ -285,146 +235,16 @@ type LabeledAnimEntry = {
     clips: { number },
 }
 
-local function hash_list(items: { any }): { number }
-    local out: { number } = {}
-    for _, v in ipairs(items) do
-        if type(v) == "number" then
-            table.insert(out, v)
-        else
-            table.insert(out, vise.joaat(v :: string))
-        end
-    end
-    return out
-end
-
-local function build_anim_entries(groups: { { any } }): { AnimDictEntry }
-    local out: { AnimDictEntry } = {}
-    for _, grp in ipairs(groups) do
-        local dlist = grp[1] :: { any }
-        local chashes = hash_list(grp[2] :: { any })
-        for _, dv in ipairs(dlist) do
-            local dh = if type(dv) == "number" then (dv :: number) else vise.joaat(dv :: string)
-            table.insert(out, { dict = dh, clips = chashes })
-        end
-    end
-    return out
-end
-
--- Verified GTA VI 1.0.2.1 playable gym & home workout animation dicts + ped clips (ragetools/vi-data)
--- Includes approach, base, idle variations, and exit clips; gated by HAS_ANIM_DICT_LOADED (~0ms when away).
-local GYM_WORKOUT_ANIMS: { AnimDictEntry } = build_anim_entries({
-    { { "gameplay@sports@gym@treadmill@base" }, { "fast_ped", "fast_tired_ped", "fast_walk_ped", "fast_walk_tired_ped", "medium_ped", "medium_tired_ped", "slow_ped", "slow_tired_ped", "walk_ped", "walk_tired_ped" } },
-    { { "scripted@activities@gym@bench_press@approach" }, { "enter_back_lf", "enter_back_rf", "enter_front_lf", "enter_front_rf", "enter_left_lf", "enter_left_rf", "enter_right_lf", "enter_right_rf", "walk_enter_-00l", "walk_enter_-00r", "walk_enter_-135l", "walk_enter_-135r", "walk_enter_-180l", "walk_enter_-180r", "walk_enter_-45l", "walk_enter_-45r", "walk_enter_-90l", "walk_enter_-90r", "walk_enter_00l", "walk_enter_00r", "walk_enter_135l", "walk_enter_135r", "walk_enter_180l", "walk_enter_180r", "walk_enter_45l", "walk_enter_45r", "walk_enter_90l", "walk_enter_90r" } },
-    { { "scripted@activities@gym@bench_press@base" }, { "add_high_effort_end_left_ped", "add_high_effort_end_ped", "add_high_effort_end_right_ped", "add_high_effort_start_ped", "add_low_effort_end_left_ped", "add_low_effort_end_ped", "add_low_effort_end_right_ped", "add_low_effort_start_ped", "add_tired_end_ped", "add_tired_start_ped", "exit_ped", "interrupt_lying_ped", "interrupt_work_ped", "lying_idle_ped", "lying_to_exit_ped", "lying_to_ready_top_ped", "ready_top_to_lying_ped", "stamina_low_to_lying_ped", "stamina_low_to_lying_top_ped", "stand_to_sit_ped", "work_end_rep_high_ped", "work_end_rep_left_ped", "work_end_rep_low_ped", "work_end_rep_right_ped", "work_left_ped", "work_ped", "work_quick_drop_ped", "work_right_ped", "work_tired_ped" } },
-    { { "scripted@activities@gym@cable_crossover@base" }, { "add_work_end_ped", "add_work_start_ped", "add_work_tired_end_ped", "add_work_tired_start_ped", "enter_idle_ped", "enter_ped", "exit_ped", "quick_exit_ped", "tired_exit_ped", "work_difficult_ped", "work_end_rep_difficult_ped", "work_end_rep_high_difficult_ped", "work_end_rep_high_tired_ped", "work_end_rep_tired_ped", "work_ped", "work_quick_drop_ped", "work_tired_ped" } },
-    { { "scripted@activities@gym@curl_bar@base" }, { "add_work_difficult_end_ped", "add_work_difficult_start_ped", "add_work_end_ped", "add_work_start_ped", "add_work_tired_end_ped", "add_work_tired_start_ped", "enter_idle_ped", "enter_ped", "exit_high_ped", "exit_low_ped", "exit_tired_ped", "work_difficult_ped", "work_end_rep_low_ped", "work_end_rep_low_tired_ped", "work_ped", "work_tired_ped" } },
-    { { "scripted@activities@gym@dead_lift@base" }, { "add_work_difficult_end_ped", "add_work_difficult_start_ped", "add_work_end_ped", "add_work_start_ped", "add_work_tired_end_ped", "add_work_tired_start_ped", "enter_idle_exit_ped", "enter_idle_ped", "enter_ped", "enter_to_ready_ped", "exit_interrupt_ped", "exit_work_end_ped", "exit_work_mid_ped", "exit_work_start_ped", "work_difficult_ped", "work_ped", "work_quick_drop_ped", "work_tired_ped" } },
-    { { "scripted@activities@gym@dips@approach" }, { "bb_enter_00l_ped", "bb_enter_00r_ped", "stand_enter_-135l_ped", "stand_enter_-135r_ped", "stand_enter_-45l_ped", "stand_enter_-45r_ped", "stand_enter_-90l_ped", "stand_enter_-90r_ped", "stand_enter_00l_ped", "stand_enter_00r_ped", "stand_enter_135l_ped", "stand_enter_135r_ped", "stand_enter_45l_ped", "stand_enter_45r_ped", "stand_enter_90l_ped", "stand_enter_90r_ped" } },
-    { { "scripted@activities@gym@dips@base" }, { "add_work_end_ped", "add_work_start_ped", "add_work_tired_end_ped", "add_work_tired_start_ped", "enter_162_ped", "enter_202_ped", "enter_idle_ped", "enter_ped", "exit_162_ped", "exit_202_ped", "exit_idle_ped", "exit_low_ped", "exit_ped", "mid_quick_exit_ped", "quick_exit_ped", "work_difficult_ped", "work_end_rep_low_ped", "work_ped", "work_tired_ped" } },
-    { { "scripted@activities@gym@dips@idle_variations" }, { "idle_var_01_ped", "idle_var_02_ped", "idle_var_03_ped", "idle_var_04_ped", "idle_var_05_ped", "idle_var_06_ped", "idle_var_07_ped" } },
-    { { "scripted@activities@gym@dumbbell@arm_curls@stand@base" }, { "add_high_effort_end_both_ped", "add_high_effort_end_l_ped", "add_high_effort_end_r_ped", "add_high_effort_start_ped", "add_low_effort_end_both_ped", "add_low_effort_end_l_ped", "add_low_effort_end_r_ped", "add_low_effort_start_ped", "add_tired_end_both_ped", "add_tired_end_l_ped", "add_tired_end_r_ped", "add_tired_start_ped", "exit_ped", "quick_exit_ped", "ready_ped", "stand_idle_dumbbells_ped", "tired_ped", "work_both_ped", "work_l_ped", "work_left_to_right_ped", "work_r_ped", "work_right_to_left_ped" } },
-    { { "scripted@activities@gym@dumbbell@general@stand@approach" }, { "enter_idle_ped", "enter_idle_short_ped", "exit_from_idle_carousel_ped", "exit_idle_ped", "stand_enter_high_0_rf_ped", "stand_enter_low_0_rf_ped", "stand_enter_mid_0_rf_ped", "stand_exit_high_0_rf_ped", "stand_exit_low_0_rf_ped", "stand_exit_mid_0_rf_ped" } },
-    { { "scripted@activities@gym@dumbbell@general@stand@idle" }, { "idle_grip_hold_ped", "idle_ped" } },
-    { { "scripted@activities@gym@dumbbell@general@stand@idle_variations" }, { "enter_rack_idle_dumbbells_a_ped", "enter_rack_idle_dumbbells_b_ped", "enter_rack_idle_dumbbells_c_ped", "enter_rack_idle_dumbbells_d_ped", "enter_rack_idle_dumbbells_e_ped", "enter_rack_idle_dumbbells_f_ped" } },
-    { { "scripted@activities@gym@dumbbell@shoulder_press@standing@base" }, { "add_difficult_end_l_ped", "add_difficult_end_ped", "add_difficult_end_r_ped", "add_difficult_start_l_ped", "add_difficult_start_ped", "add_difficult_start_r_ped", "add_easy_end_l_ped", "add_easy_end_ped", "add_easy_end_r_ped", "add_easy_start_l_ped", "add_easy_start_ped", "add_easy_start_r_ped", "add_tired_end_l_ped", "add_tired_end_ped", "add_tired_end_r_ped", "add_tired_start_l_ped", "add_tired_start_ped", "add_tired_start_r_ped", "idle_ped", "idle_to_ready_ped", "idle_to_standing_ped", "interrupt_ped", "ready_ped", "ready_tired_ped", "ready_to_idle_ped", "standing_idle_enter_ped", "standing_to_idle_ped", "work_l_ped", "work_l_to_r_ped", "work_ped", "work_r_ped", "work_r_to_l_ped" } },
-    { { "scripted@activities@gym@exercise_bike@approach" }, { "left_lf_45_enter_bwd_ped", "left_lf_45_enter_fwd_ped", "left_lf_enter_bwd_ped", "left_lf_enter_fwd_ped", "left_rf_45_enter_bwd_ped", "left_rf_45_enter_fwd_ped", "left_rf_enter_bwd_ped", "left_rf_enter_fwd_ped", "right_lf_45_enter_bwd_ped", "right_lf_45_enter_fwd_ped", "right_lf_enter_bwd_ped", "right_lf_enter_fwd_ped", "right_rf_45_enter_bwd_ped", "right_rf_45_enter_fwd_ped", "right_rf_enter_bwd_ped", "right_rf_enter_fwd_ped", "stand_enter_-00l_ped", "stand_enter_-00r_ped", "stand_enter_-135l_ped", "stand_enter_-135r_ped", "stand_enter_-180l_ped", "stand_enter_-180r_ped", "stand_enter_-45l_ped", "stand_enter_-45r_ped", "stand_enter_-90l_ped", "stand_enter_-90r_ped", "stand_enter_00l_ped", "stand_enter_00r_ped", "stand_enter_135l_ped", "stand_enter_135r_ped", "stand_enter_180l_ped", "stand_enter_180r_ped", "stand_enter_45l_ped", "stand_enter_45r_ped", "stand_enter_90l_ped", "stand_enter_90r_ped", "walk_enter_-00l_ped", "walk_enter_-00r_ped", "walk_enter_-135l_ped", "walk_enter_-135r_ped", "walk_enter_-180l_ped", "walk_enter_-180r_ped", "walk_enter_-45l_ped", "walk_enter_-45r_ped", "walk_enter_-90l_ped", "walk_enter_-90r_ped", "walk_enter_00l_ped", "walk_enter_00r_ped", "walk_enter_135l_ped", "walk_enter_135r_ped", "walk_enter_180l_ped", "walk_enter_180r_ped", "walk_enter_45l_ped", "walk_enter_45r_ped", "walk_enter_90l_ped", "walk_enter_90r_ped" } },
-    { { "scripted@activities@gym@exercise_bike@base" }, { "adjust_resistance_ped", "enter_ped", "exit_ped", "exit_right_ped", "exit_tired_ped", "exit_tired_right_ped", "interrupt_ped", "pedal_high_effort_ped", "pedal_normal_add_ped", "pedal_normal_ped", "pedal_tired_add_ped", "pedal_tired_ped", "ready_idle_ped", "ready_intro_ped", "ready_tired_idle_ped", "stand_pedal_enter_ped", "stand_pedal_exit_ped", "stand_pedal_ped" } },
-    { { "scripted@activities@gym@fly_machine@base" }, { "add_work_end_ped", "add_work_start_ped", "add_work_tired_end_ped", "add_work_tired_start_ped", "enter_idle_ped", "enter_ped", "exit_ped", "tired_exit_ped", "work_difficult_ped", "work_ped", "work_tired_ped" } },
-    { { "scripted@activities@gym@hip_thrusters@base" }, { "add_work_difficult_end_ped", "add_work_difficult_start_ped", "add_work_end_ped", "add_work_start_ped", "add_work_tired_end_ped", "add_work_tired_start_ped", "enter_idle_ped", "enter_idle_to_ready_ped", "enter_ped", "exit_from_enter_idle_ped", "ready_idle_to_enter_idle_ped", "tired_exit_ped", "work_difficult_ped", "work_end_rep_high_ped", "work_end_rep_low_ped", "work_ped", "work_quick_drop_ped", "work_tired_ped" } },
-    { { "scripted@activities@gym@hip_thrusters@idle_var" }, { "idle_var01_ped" } },
-    { { "scripted@activities@gym@kettle_bell@swings@approach" }, { "enter_lf_ped", "enter_rf_ped" } },
-    { { "scripted@activities@gym@kettle_bell@swings@base" }, { "enter_heavy_ped", "enter_idle_heavy_ped", "enter_idle_ped", "enter_idle_to_work_heavy_ped", "enter_idle_to_work_ped", "enter_ped", "exit_heavy_ped", "exit_ped", "exit_tired_heavy_ped", "exit_tired_ped", "pre_enter_ped", "ready_idle_heavy_ped", "ready_idle_ped", "ready_idle_to_enter_idle_heavy_ped", "ready_idle_to_enter_idle_ped", "ready_idle_to_work_heavy_ped", "ready_idle_to_work_ped", "work_difficult_high_heavy_ped", "work_difficult_high_ped", "work_difficult_low_heavy_ped", "work_difficult_low_ped", "work_difficult_mid_heavy_ped", "work_difficult_mid_ped", "work_high_heavy_ped", "work_high_ped", "work_high_to_enter_idle_heavy_ped", "work_high_to_enter_idle_ped", "work_high_to_enter_idle_tired_heavy_ped", "work_high_to_enter_idle_tired_ped", "work_low_heavy_ped", "work_low_ped", "work_low_to_enter_idle_heavy_ped", "work_low_to_enter_idle_ped", "work_low_to_enter_idle_tired_heavy_ped", "work_low_to_enter_idle_tired_ped", "work_mid_heavy_ped", "work_mid_ped", "work_mid_to_enter_idle_heavy_ped", "work_mid_to_enter_idle_ped", "work_mid_to_enter_idle_tired_heavy_ped", "work_mid_to_enter_idle_tired_ped", "work_swing_up_high_heavy_ped", "work_swing_up_high_ped", "work_swing_up_low_heavy_ped", "work_swing_up_low_ped", "work_swing_up_mid_heavy_ped", "work_swing_up_mid_ped", "work_tired_high_heavy_ped", "work_tired_high_ped", "work_tired_low_heavy_ped", "work_tired_low_ped", "work_tired_mid_heavy_ped", "work_tired_mid_ped", "work_to_enter_idle_heavy_ped", "work_to_enter_idle_ped", "work_to_enter_idle_tired_ped", "work_to_ready_idle_heavy_ped", "work_to_ready_idle_ped", "work_to_ready_idle_quick_heavy_ped", "work_to_ready_idle_quick_ped" } },
-    { { "scripted@activities@gym@lat_pulldown@base" }, { "add_work_end_ped", "add_work_start_ped", "add_work_tired_end_ped", "add_work_tired_start_ped", "enter_idle_ped", "enter_ped", "exit_ped", "tired_exit_ped", "work_difficult_ped", "work_end_rep_low_ped", "work_ped", "work_quick_drop_ped", "work_tired_ped" } },
-    { { "scripted@activities@gym@leg_extension@base" }, { "add_work_difficult_end_ped", "add_work_difficult_start_ped", "add_work_end_ped", "add_work_start_ped", "add_work_tired_end_ped", "add_work_tired_start_ped", "enter_idle_ped", "enter_ped", "exit_ped", "tired_exit_ped", "work_difficult_ped", "work_ped", "work_quick_drop_ped", "work_tired_ped" } },
-    { { "scripted@activities@gym@leg_extension@idle_var" }, { "idle_var01_ped", "idle_var02_ped" } },
-    { { "scripted@activities@gym@leg_press@approach" }, { "enter_left_lf_ped", "enter_left_ped", "enter_left_rf_ped", "enter_right_lf_ped", "enter_right_ped", "enter_right_rf_ped" } },
-    { { "scripted@activities@gym@leg_press@base" }, { "add_work_difficult_end_ped", "add_work_difficult_start_ped", "add_work_end_ped", "add_work_start_ped", "add_work_tired_end_ped", "add_work_tired_start_ped", "enter_idle_ped", "enter_ped", "exit_from_enter_idle_ped", "exit_from_enter_idle_right_ped", "exit_from_enter_idle_tired_ped", "exit_from_enter_idle_tired_right_ped", "idle_to_ready_ped", "ready_idle_to_enter_idle_ped", "work_difficult_ped", "work_ped", "work_quick_drop_ped", "work_tired_ped" } },
-    { { "scripted@activities@gym@pullups@approach" }, { "stand_enter_-45l_ped", "stand_enter_-45r_ped", "stand_enter_00l_ped", "stand_enter_00r_ped", "stand_enter_45l_ped", "stand_enter_45r_ped", "stand_enter_near_-45l_ped", "stand_enter_near_-45r_ped", "stand_enter_near_00l_ped", "stand_enter_near_00r_ped", "stand_enter_near_45l_ped", "stand_enter_near_45r_ped" } },
-    { { "scripted@activities@gym@pullups@male@base" }, { "add_work_end_ped", "add_work_start_ped", "add_work_tired_end_ped", "add_work_tired_start_ped", "enter_162_high_bar_ped", "enter_162_mid_bar_ped", "enter_202_high_bar_ped", "enter_202_mid_bar_ped", "enter_ped", "exit_162_high_bar_ped", "exit_162_mid_bar_ped", "exit_202_high_bar_ped", "exit_202_mid_bar_ped", "exit_ped", "from_top_exit_162_high_bar_ped", "from_top_exit_162_mid_bar_ped", "from_top_exit_202_high_bar_ped", "from_top_exit_202_mid_bar_ped", "mid_quick_exit_ped", "quick_exit_ped", "work_difficult_ped", "work_ped", "work_tired_ped" } },
-    { { "scripted@activities@gym@squat@base" }, { "add_work_difficult_end_ped", "add_work_difficult_start_ped", "add_work_end_ped", "add_work_start_ped", "add_work_tired_end_ped", "add_work_tired_start_ped", "enter_idle_ped", "enter_ped", "enter_to_ready_ped", "exit_from_rack_ped", "exit_ped", "exit_tired_ped", "qucik_exit_ped", "work_difficult_ped", "work_end_rep_high_ped", "work_end_rep_low_ped", "work_ped", "work_quick_drop_ped", "work_tired_ped" } },
-    { { "scripted@activities@gym@treadmill@base" }, { "button_press_to_ready_ped", "exit_run_fast_ped", "exit_run_slow_ped", "exit_walk_fast_ped", "exit_walk_slow_ped", "fast_difficult_ped", "fast_exit_ped", "fast_exit_to_walk_ped", "fast_fail_rhythm_ped", "fast_ped", "fast_tired_ped", "interrupt_work_fast_ped", "interrupt_work_ped", "interrupt_work_to_walk_ped", "jog_press_button_ped", "medium_difficult_ped", "medium_fail_rhythm_ped", "medium_ped", "medium_tired_ped", "ready_difficult_ped", "ready_enter_ped", "ready_exit_ped", "ready_idle_button_press_ped", "ready_idle_ped", "ready_idle_to_exit_ped", "ready_ped", "ready_press_button_ped", "ready_tired_ped", "run_ready_enter_ped", "slow_difficult_ped", "slow_fail_rhythm_ped", "slow_ped", "slow_tired_ped", "sprint_press_button_ped", "walk_fail_rhythm_ped", "walk_press_button_ped", "walk_slow_fail_rhythm_ped" } },
-    { { "scripted@activities@gym@tyre_lift@base" }, { "left_add_idle_end", "left_add_idle_start", "left_add_tired_end", "left_add_tired_start", "left_enter", "left_exit_high_no_push_over", "left_exit_high_reset", "left_exit_high_with_push_over", "left_exit_low", "left_exit_mid", "left_exit_mid_reset", "left_ready_idle", "left_work", "left_work_difficult", "left_work_tired", "right_add_idle_end", "right_add_idle_start", "right_add_tired_end", "right_add_tired_start", "right_enter", "right_exit_high_no_push_over", "right_exit_high_reset", "right_exit_high_with_push_over", "right_exit_low", "right_exit_mid", "right_exit_mid_reset", "right_ready_idle", "right_work", "right_work_difficult", "right_work_tired", "walk_fast_left_to_right", "walk_fast_right_to_left" } },
-    { { 0xC63D87E1 }, { 0x06BCB3FE, 0xEED62018, 0xCA4502BA, 0xD66540EA, 0x0194EB10, 0x1C23EB59, 0xF0D71DC4, 0xD5305B6F, 0xF6669538, 0x7AB81C9E, 0x5616B96E, 0xE420EB45, 0xCDFE06D5, 0x390101C3, 0xC3A300A9, 0x0439A80D, 0xE794C9FC, 0x67E89CB0, 0xA5AB0B29, 0xA28B7561, 0x48CCDF16, 0x36D3DE62, 0x71AE1EE1, 0xAE218277, 0xA824B2D1, 0xCF37B023, 0x94790E48, 0x20C89296, 0x4CEE7972, 0x8DE399D0, 0x7ABECD86, 0x96652A4E, 0x37FD4CEA } }, -- home workout
-    { { 0x24D4E43D }, { 0xBC264A82, 0x24ED08D8, 0xAF9BB880, 0xEF0416AD, 0x54473C76, 0x9D3710B2, 0x3A3F6260 } }, -- home workout
-    { { 0x3254B6B4 }, { 0xFA84C3FC, 0xBC264A82, 0x24ED08D8 } }, -- home workout
-    { { 0xAF9CC418 }, { 0xF580D42F, 0x692085F3, 0xA3EED520, 0xCAB6F877, 0x3E6A72B9, 0x349FFB5E, 0x0C84ACC8, 0x4DFE9D39, 0x39CBF242, 0x7DEC5335, 0xEA73C7BC, 0x510341EF, 0x6049629F, 0xAC5B1029, 0xA0653F9D } }, -- home workout
-})
-
--- Verified GTA VI 1.0.2.1 punching bag melee dicts (polled at 4 Hz so brief jabs count as Working Out)
-local PUNCHING_BAG_ANIMS: { AnimDictEntry } = build_anim_entries({
-    { { "gameplay@melee@unarmed@chr_base_female@vs_punching_bag" }, { "gym_bag_att_ra_frontkick_v1", "gym_bag_att_ra_hook_v1", "gym_bag_att_ra_hookbody_v1", "gym_bag_att_ra_jab_v1", "gym_bag_att_ra_jab_v1_followup_a", "gym_bag_att_ra_jab_v1_followup_b", "gym_bag_att_ra_jab_v1_followup_c", "gym_bag_att_ra_sidekick_v1", "gym_bag_att_ra_sidekick_v1_followup_a", "gym_bag_att_ra_straight_v1", "gym_bag_att_rb_hook_v1", "gym_bag_att_rb_hookbody_v1" } },
-    { { "gameplay@melee@unarmed@chr_base_male@vs_punching_bag" }, { "att_combo_d1_ra_hook_hook_mid_v1", "att_combo_d2_rb_jab_jab_high_v1", "att_combo_d2_rb_jab_straight_high_v1", "att_combo_d2_rb_jab_straight_high_v2", "att_d1_ra_elbow_high_v1", "att_d1_ra_hook_high_v1", "att_d1_ra_uppercut_high_v1", "att_d1_ra_uppercut_mid_v1", "att_d2_heavy_ra_hook_mid_v1", "att_d2_ra_hook_high_v1", "att_d2_ra_hook_mid_v1", "att_d2_ra_jumppunch_high_v1", "att_d2_ra_straight_high_v1", "att_d2_rb_combo_high_v1", "att_d2_rb_hook_high_v1", "att_d2_rb_hook_high_v2", "att_d2_rb_jab_high_v1", "att_d2_rb_jab_high_v2", "att_d2_rb_jab_high_v3", "att_d2_rb_uppercut_high_v1", "att_strafe_d2_left_hook_high_v1", "att_strafe_d2_left_hook_mid_v1", "att_strafe_d2_right_hook_high_v1", "att_strafe_d2_right_hook_mid_v1" } },
-})
-
--- Verified GTA VI 1.0.2.1 shop, grooming, wardrobe, gun locker, stash, and refueling animations
-local INTERACTION_ANIMS: { LabeledAnimEntry } = {}
-do
-    local raw_interactions: { { any } } = {
-        { "Getting a Tattoo", { "scripted@businesses@store@generic@tattoos@ho_par_tattoo_ig1_partner_switch" }, { "jason_enter_jason", "jason_enter_lucia", "jason_left_enter_jason", "jason_left_enter_lucia", "lucia_enter_jason", "lucia_enter_lucia", "lucia_right_enter_jason", "lucia_right_enter_lucia" } },
-        { "Getting a Tattoo", { "scripted@businesses@store@generic@tattoos@shp_ts_ig1_tattoo_sequence@jason" }, { "jason_idle_jason", "jason_idle_transition_jason", "jason_left_enter_jason", "jason_left_exit_jason", "jason_right_enter_jason", "jason_right_exit_jason" } },
-        { "Getting a Tattoo", { "scripted@businesses@store@generic@tattoos@shp_ts_ig1_tattoo_sequence@jason@arms" }, { "jason_left_arm_hand_transition_jason", "jason_left_arm_inner_transition_jason", "jason_left_arm_outer_transition_jason", "jason_right_arm_hand_transition_jason", "jason_right_arm_inner_transition_jason", "jason_right_arm_outer_transition_jason", "left_arm_hand_idle_jason", "left_arm_hand_jason", "left_arm_inner_idle_jason", "left_arm_inner_jason", "left_arm_outer_idle_jason", "left_arm_outer_jason", "left_arm_upper_idle_jason", "left_arm_upper_jason", "left_idle_to_upperarm_outer_jason", "right_arm_hand_idle_jason", "right_arm_hand_jason", "right_arm_inner_idle_jason", "right_arm_inner_jason", "right_arm_outer_idle_jason", "right_arm_outer_jason", "right_arm_upper_idle_jason", "right_arm_upper_jason", "right_idle_to_upperarm_outer_jason" } },
-        { "Getting a Tattoo", { "scripted@businesses@store@generic@tattoos@shp_ts_ig1_tattoo_sequence@jason@legs" }, { "jason_left_leg_inner_idle_jason", "jason_left_leg_inner_transition_jason", "jason_left_leg_outer_idle_jason", "jason_left_leg_outer_transition_jason", "jason_legs_down_transition_lucia", "jason_legs_up_idle_jason", "jason_legs_up_transition_jason", "jason_right_leg_inner_idle_jason", "jason_right_leg_inner_transition_jason", "jason_right_leg_outer_idle_jason", "jason_right_leg_outer_transition_jason", "jason_sits_up_transition_lucia", "left_leg_inner_jason", "left_leg_outer_jason", "legs_down_transition_f_jason", "legs_down_transition_f_lucia", "legs_down_transition_m_jason", "right_leg_inner_jason", "right_leg_outer_jason", "sits_up_transition_f_jason", "sits_up_transition_f_lucia", "sits_up_transition_m_jason" } },
-        { "Getting a Tattoo", { "scripted@businesses@store@generic@tattoos@shp_ts_ig1_tattoo_sequence@jason@torso" }, { "jason_back_idle_jason", "jason_back_transition_jason", "jason_left_side_idle_jason", "jason_left_side_transition_jason", "jason_lying_front_transition_jason", "jason_lying_idle_jason", "jason_right_side_idle_jason", "jason_right_side_transition_jason", "jason_torso_-90_jason", "jason_torso_90_jason", "jason_torso_jason" } },
-        { "Getting a Tattoo", { "scripted@businesses@store@generic@tattoos@shp_ts_ig1_tattoo_sequence@lucia" }, { "lucia_idle_lucia", "lucia_idle_transition_lucia", "lucia_left_enter_lucia", "lucia_left_exit_lucia", "lucia_right_enter_lucia", "lucia_right_exit_lucia" } },
-        { "Getting a Tattoo", { "scripted@businesses@store@generic@tattoos@shp_ts_ig1_tattoo_sequence@lucia@arms" }, { "left_arm_hand_idle_lucia", "left_arm_hand_lucia", "left_arm_inner_idle_lucia", "left_arm_inner_lucia", "left_arm_outer_idle_lucia", "left_arm_outer_lucia", "left_arm_upper_idle_lucia", "left_arm_upper_lucia", "lucia_left_arm_inner_to_forearm_outer_lucia", "lucia_left_arm_inner_to_upperarm_outer_lucia", "lucia_left_forearm_outer_to_arm_inner_lucia", "lucia_left_forearm_outer_to_upperarm_outer_lucia", "lucia_left_idle_to_arm_hand_lucia", "lucia_left_idle_to_arm_inner_lucia", "lucia_left_idle_to_forearm_outer_lucia", "lucia_left_idle_to_upperarm_outer_lucia", "lucia_left_upperarm_outer_to_arm_inner_lucia", "lucia_left_upperarm_outer_to_forearm_outer_lucia", "lucia_right_arm_inner_to_forearm_outer_lucia", "lucia_right_arm_inner_to_upperarm_outer_lucia", "lucia_right_forearm_outer_to_arm_inner_lucia", "lucia_right_forearm_outer_to_upperarm_outer_lucia", "lucia_right_idle_to_arm_hand_lucia", "lucia_right_idle_to_arm_inner_lucia", "lucia_right_idle_to_forearm_outer_lucia", "lucia_right_idle_to_upperarm_outer_lucia", "lucia_right_upperarm_outer_to_arm_inner_lucia", "lucia_right_upperarm_outer_to_forearm_outer_lucia", "right_arm_hand_idle_lucia", "right_arm_hand_lucia", "right_arm_inner_idle_lucia", "right_arm_inner_lucia", "right_arm_outer_idle_lucia", "right_arm_outer_lucia", "right_arm_upper_idle_lucia", "right_arm_upper_lucia" } },
-        { "Getting a Tattoo", { "scripted@businesses@store@generic@tattoos@shp_ts_ig1_tattoo_sequence@lucia@legs" }, { "left_inner_and_right_outer_lucia", "legs_down_transition_f_lucia", "legs_down_transition_m_lucia", "lucia_idle_lucia", "lucia_left_leg_inner_and_right_leg_outer_idle_lucia", "lucia_left_leg_inner_and_right_leg_outer_transition_lucia", "lucia_legs_down_transition_lucia", "lucia_legs_up_idle_lucia", "lucia_legs_up_transition_lucia", "lucia_right_leg_inne_and_left_leg_outer_transition_lucia", "lucia_right_leg_inner_and_left_leg_outer_idle_lucia", "lucia_right_leg_inner_and_left_leg_outer_transition_lucia", "lucia_sits_up_transition_lucia", "right_inner_and_left_outer_lucia", "sits_up_transition_f_lucia", "sits_up_transition_m_lucia" } },
-        { "Getting a Tattoo", { "scripted@businesses@store@generic@tattoos@shp_ts_ig1_tattoo_sequence@lucia@torso" }, { "back_transition_lucia", "front_transition_lucia", "left_side_transition_lucia", "lucia_back_idle_lucia", "lucia_idle_lucia", "lucia_left_side_idle_lucia", "lucia_lying_front_idle_lucia", "lucia_right_side_idle_lucia", "lucia_torso_-90_lucia", "lucia_torso_90_lucia", "lucia_torso_lucia", "right_side_transition_lucia" } },
-        { "Getting a Haircut", { "scripted@businesses@store@generic@hairdresser" }, { "jason_admiring_idle_jason", "jason_base_idle_jason", "jason_left_enter_jason", "jason_left_exit_jason", "jason_right_enter_jason", "jason_right_exit_jason", "lucia_admiring_idle_lucia", "lucia_base_idle_lucia", "lucia_left_enter_lucia", "lucia_left_exit_lucia", "lucia_right_enter_lucia", "lucia_right_exit_lucia" } },
-        { "Getting a Haircut", { "scripted@businesses@store@generic@hairdresser@inspect" }, { "jason_left_lower_to_right_upper_jason", "jason_right_lower_to_left_upper_jason", "lucia_left_lower_to_right_upper_lucia", "lucia_right_lower_to_left_upper_lucia" } },
-        { "Getting Nails Done", { "scripted@businesses@store@generic@nail" }, { "idle_lucia", "left_enter_lucia", "left_exit_lucia", "left_hand_down_lucia", "left_hand_left_to_right_lucia", "left_hand_turn_down_lucia", "left_hand_turn_up_lucia", "left_hand_up_lucia", "left_hand_up_to_down_lucia", "left_inspect_idle_lucia", "right_enter_lucia", "right_exit_lucia" } },
-        { "Getting Nails Done", { "scripted@businesses@store@generic@nail@prototype" }, { "nail_enter_lucia", "nail_exit_lucia", "nail_loop1_lucia", "nail_loop2_lucia" } },
-        { "Shopping for Clothes", { "scripted@businesses@shop@clothing_interaction@story000@jason@stand@lhand", "scripted@businesses@shop@clothing_interaction@story000@jason@stand@lhand_rf", "scripted@businesses@shop@clothing_interaction@story000@jason@stand@rhand", "scripted@businesses@shop@clothing_interaction@story000@jason@stand@rhand_lf", "scripted@businesses@shop@clothing_interaction@story000@lucia@stand@lhand", "scripted@businesses@shop@clothing_interaction@story000@lucia@stand@lhand_rf", "scripted@businesses@shop@clothing_interaction@story000@lucia@stand@rhand", "scripted@businesses@shop@clothing_interaction@story000@lucia@stand@rhand_lf" }, { "sweep", "sweep_high", "sweep_low" } },
-        { "Shopping for Clothes", { "scripted@businesses@shop@clothing_interaction@story000@jason@stand@back", "scripted@businesses@shop@clothing_interaction@story000@lucia@stand@back" }, { "sweep" } },
-        { "Shopping for Clothes", { "scripted@businesses@shop@clothing_interaction@story000@jason@stand@bl", "scripted@businesses@shop@clothing_interaction@story000@lucia@stand@bl" }, { "bl_to_br", "bl_to_fl", "bl_to_head", "bl_to_idle", "bl_to_larm", "bl_to_rarm", "bl_to_rfoot", "sweep" } },
-        { "Shopping for Clothes", { "scripted@businesses@shop@clothing_interaction@story000@jason@stand@fl", "scripted@businesses@shop@clothing_interaction@story000@lucia@stand@fl" }, { "fl_to_bl", "fl_to_fr", "fl_to_head", "fl_to_idle", "fl_to_larm", "fl_to_rarm", "fl_to_rfoot", "idle_to_fl", "sweep" } },
-        { "Shopping for Clothes", { "scripted@businesses@shop@clothing_interaction@story000@jason@stand@head", "scripted@businesses@shop@clothing_interaction@story000@lucia@stand@head" }, { "head_to_fr", "head_to_idle", "head_to_rfoot", "idle_to_head", "sweep", "sweep_high", "sweep_low" } },
-        { "Shopping for Clothes", { "scripted@businesses@shop@clothing_interaction@story000@jason@stand@idle", "scripted@businesses@shop@clothing_interaction@story000@lucia@stand@idle" }, { "idle" } },
-        { "Shopping for Clothes", { "scripted@businesses@shop@clothing_interaction@story000@jason@stand@larm_rf", "scripted@businesses@shop@clothing_interaction@story000@lucia@stand@larm_rf" }, { "larm_rf_to_idle", "larm_rf_to_larm", "larm_rf_to_rarm", "sweep", "sweep_high", "sweep_low" } },
-        { "Shopping for Clothes", { "scripted@businesses@shop@clothing_interaction@story000@jason@stand@rarm", "scripted@businesses@shop@clothing_interaction@story000@lucia@stand@rarm" }, { "idle_to_rarm", "rarm_to_fl", "rarm_to_fr", "rarm_to_idle", "rarm_to_larm_rf", "rarm_to_rfoot", "sweep", "sweep_high", "sweep_low" } },
-        { "Shopping for Clothes", { "scripted@businesses@shop@clothing_interaction@story000@jason@stand@rarm_lf", "scripted@businesses@shop@clothing_interaction@story000@lucia@stand@rarm_lf" }, { "rarm_lf_to_idle", "rarm_lf_to_larm", "rarm_lf_to_rarm", "sweep", "sweep_high", "sweep_low" } },
-        { "Shopping for Clothes", { "scripted@businesses@shop@clothing_interaction@story000@jason@stand@rfoot", "scripted@businesses@shop@clothing_interaction@story000@lucia@stand@rfoot" }, { "idle_to_rfoot", "rfoot_idle", "rfoot_idle_to_sweep", "rfoot_sweep_to_rfoot_idle", "rfoot_to_fl", "rfoot_to_fr", "rfoot_to_head", "rfoot_to_idle", "rfoot_to_larm", "rfoot_to_rarm", "sweep", "sweep_high", "sweep_low" } },
-        { "Shopping for Clothes", { "scripted@businesses@shop@clothing_interaction@story000@lucia@stand@rfoot_hh", "scripted@businesses@shop@clothing_interaction@story000@lucia@stand@rfoot_mh" }, { "rfoot_idle_to_sweep", "rfoot_sweep_to_rfoot_idle", "sweep" } },
-        { "Shopping for Clothes", { "scripted@businesses@shop@clothing_interaction@jason" }, { "base", "belt_jason", "enter_center_jason", "enter_left_jason", "enter_right_jason", "feet_left_back_jason", "feet_left_side_jason", "feet_right_back_jason", "feet_right_enter_jason", "feet_right_idle_jason", "feet_right_side_jason", "feet_right_sweep_jason", "fullbody_inspect_-180_back_jason", "fullbody_inspect_-90_back_jason", "fullbody_inspect_-90_front_jason", "fullbody_inspect_-90_jason", "fullbody_inspect_180_back_full_jason", "fullbody_inspect_180_back_jason", "fullbody_inspect_180_partial_jason", "fullbody_inspect_90_back_jason", "fullbody_inspect_90_front_jason", "fullbody_inspect_90_jason", "fullbody_inspect_enter_left_back_-45_jason", "fullbody_inspect_enter_left_back_-45_look_left_jason", "fullbody_inspect_enter_left_back_-45_look_right_jason", "fullbody_inspect_enter_left_back_-90_jason", "fullbody_inspect_enter_left_back_-90_look_left_jason", "fullbody_inspect_enter_left_back_-90_look_right_jason", "fullbody_inspect_enter_left_front_-45_jason", "fullbody_inspect_enter_left_front_-90_jason", "fullbody_inspect_enter_right_back_45_jason", "fullbody_inspect_enter_right_back_45_look_left_jason", "fullbody_inspect_enter_right_back_45_look_right_jason", "fullbody_inspect_enter_right_back_90_jason", "fullbody_inspect_enter_right_back_90_look_left_jason", "fullbody_inspect_enter_right_back_90_look_right_jason", "fullbody_inspect_enter_right_front_45_jason", "fullbody_inspect_enter_right_front_90_jason", "fullbody_inspect_exit_left_back_-45_jason", "fullbody_inspect_exit_left_back_-90_jason", "fullbody_inspect_exit_left_front_-45_jason", "fullbody_inspect_exit_left_front_-90_jason", "fullbody_inspect_exit_right_back_45_jason", "fullbody_inspect_exit_right_back_90_jason", "fullbody_inspect_exit_right_front_45_jason", "fullbody_inspect_exit_right_front_90_jason", "fullbody_inspect_idle_back_jason", "fullbody_inspect_idle_back_look_left_jason", "fullbody_inspect_idle_back_look_neutral_jason", "fullbody_inspect_idle_back_look_right_jason", "fullbody_inspect_idle_front_jason", "fullbody_inspect_idle_left_back_-45_jason", "fullbody_inspect_idle_left_back_-90_jason", "fullbody_inspect_idle_left_front_-45_jason", "fullbody_inspect_idle_left_front_-90_jason", "fullbody_inspect_idle_right_back_45_jason", "fullbody_inspect_idle_right_back_90_jason", "fullbody_inspect_idle_right_front_45_jason", "fullbody_inspect_idle_right_front_90_jason", "fullbody_inspect_intro_-180_jason", "fullbody_inspect_intro_-90_jason", "fullbody_inspect_intro_180_back_jason", "fullbody_inspect_intro_90_back_jason", "fullbody_inspect_shift_to_-0_front_jason", "fullbody_inspect_shift_to_-180_back_jason", "fullbody_inspect_shift_to_-90_back_jason", "fullbody_inspect_shift_to_-90_front_jason", "fullbody_inspect_shift_to_0_front_jason", "fullbody_inspect_shift_to_180_back_jason", "fullbody_inspect_shift_to_90_back_jason", "fullbody_inspect_shift_to_90_front_jason", "fullbody_inspect_turn_180_back_jason", "fullbody_inspect_turn_180_front_jason", "fullbody_inspect_turn_180_front_look_left_jason", "fullbody_inspect_turn_180_front_look_right_jason", "fullbody_inspect_turn_full_back_look_left_jason", "fullbody_inspect_turn_full_back_look_right_jason", "fullbody_inspect_turn_full_front_jason", "hat_jason", "head_down_left_jason", "head_down_right_jason", "head_up_left_jason", "head_up_right_jason", "idle_jason", "necklace_jason", "pant_jason", "phone_jason", "ring_lefthand_jason", "ring_righthand_jason", "shirt_jason", "shoes_jason", "watch_enter_lefthand_jason", "watch_enter_righthand_jason", "watch_exit_back_lefthand_jason", "watch_exit_back_righthand_jason", "watch_exit_front_lefthand_jason", "watch_exit_front_righthand_jason", "watch_idle_01_lefthand_jason", "watch_idle_01_righthand_jason", "watch_idle_02_lefthand_jason", "watch_idle_02_righthand_jason", "watch_idle_03_lefthand_jason", "watch_idle_03_righthand_jason", "watch_lefthand_jason", "watch_righthand_jason", "watch_turn_back_lefthand_jason", "watch_turn_back_righthand_jason", "watch_turn_front_lefthand_jason", "watch_turn_front_righthand_jason", "watch_turn_lefthand_jason", "watch_turn_righthand_jason" } },
-        { "Shopping for Clothes", { "scripted@businesses@shop@clothing_interaction@lucia" }, { "base", "belt_lucia", "earring_lucia", "enter_center_lucia", "enter_left_lucia", "enter_right_lucia", "feet_left_back_lucia", "feet_left_side_lucia", "feet_right_back_lucia", "feet_right_enter_lucia", "feet_right_idle_lucia", "feet_right_side_lucia", "feet_right_sweep_lucia", "fullbody_inspect_enter_left_back_-45_lucia", "fullbody_inspect_enter_left_back_-90_lucia", "fullbody_inspect_enter_left_front_-45_lucia", "fullbody_inspect_enter_left_front_-90_lucia", "fullbody_inspect_enter_right_back_45_lucia", "fullbody_inspect_enter_right_back_90_lucia", "fullbody_inspect_enter_right_front_45_lucia", "fullbody_inspect_enter_right_front_90_lucia", "fullbody_inspect_exit_left_back_-45_lucia", "fullbody_inspect_exit_left_back_-90_lucia", "fullbody_inspect_exit_left_front_-45_lucia", "fullbody_inspect_exit_left_front_-90_lucia", "fullbody_inspect_exit_right_back_45_lucia", "fullbody_inspect_exit_right_back_90_lucia", "fullbody_inspect_exit_right_front_45_lucia", "fullbody_inspect_exit_right_front_90_lucia", "fullbody_inspect_idle_back_look_left_lucia", "fullbody_inspect_idle_back_look_right_lucia", "fullbody_inspect_idle_back_lucia", "fullbody_inspect_idle_front_lucia", "fullbody_inspect_idle_left_back_-45_lucia", "fullbody_inspect_idle_left_back_-90_lucia", "fullbody_inspect_idle_left_front_-45_lucia", "fullbody_inspect_idle_left_front_-90_lucia", "fullbody_inspect_idle_right_back_45_lucia", "fullbody_inspect_idle_right_back_90_lucia", "fullbody_inspect_idle_right_front_45_lucia", "fullbody_inspect_idle_right_front_90_lucia", "fullbody_inspect_turn_180_back_lucia", "fullbody_inspect_turn_180_front_look_left_lucia", "fullbody_inspect_turn_180_front_look_right_lucia", "fullbody_inspect_turn_180_front_lucia", "fullbody_inspect_turn_full_back_look_left_lucia", "fullbody_inspect_turn_full_back_look_right_lucia", "fullbody_inspect_turn_full_front_lucia", "hat_lucia", "head_down_left_lucia", "head_down_right_lucia", "head_up_left_lucia", "head_up_right_lucia", "idle_lucia", "necklace_lucia", "pant_lucia", "phone_lucia", "ring_lefthand_lucia", "ring_righthand_lucia", "shirt_lucia", "shoes_lucia", "watch_enter_lefthand_lucia", "watch_enter_righthand_lucia", "watch_exit_back_lefthand_lucia", "watch_exit_back_righthand_lucia", "watch_exit_front_lefthand_lucia", "watch_exit_front_righthand_lucia", "watch_idle_01_lefthand_lucia", "watch_idle_01_righthand_lucia", "watch_idle_02_lefthand_lucia", "watch_idle_02_righthand_lucia", "watch_idle_03_leftthand_lucia", "watch_idle_03_righthand_lucia", "watch_lefthand_lucia", "watch_righthand_lucia", "watch_turn_back_lefthand_lucia", "watch_turn_back_righthand_lucia", "watch_turn_front_lefthand_lucia", "watch_turn_front_righthand_lucia", "watch_turn_lefthand_lucia", "watch_turn_lefthand_lucia_lucia", "watch_turn_righthand_lucia", "watch_turn_righthand_lucia_lucia" } },
-        { "Shopping for Clothes", { "scripted@businesses@shop@clothing_interaction@story000@jason@stand@br" }, { "base", "br_to_bl", "br_to_fr", "br_to_head", "br_to_idle", "br_to_larm", "br_to_rarm", "br_to_rfoot", "sweep", "turn_ccw", "turn_cw" } },
-        { "Shopping for Clothes", { "scripted@businesses@shop@clothing_interaction@story000@jason@stand@f" }, { "base", "idle", "idle_to_fl", "idle_to_fr", "turn_ccw", "turn_cw", "turn_f_to_fr" } },
-        { "Shopping for Clothes", { "scripted@businesses@shop@clothing_interaction@story000@jason@stand@fr" }, { "fr_to_br", "fr_to_fl", "fr_to_head", "fr_to_idle", "fr_to_larm", "fr_to_rarm", "fr_to_rfoot", "idle_to_fr", "sweep" } },
-        { "Shopping for Clothes", { "scripted@businesses@shop@clothing_interaction@story000@jason@stand@larm" }, { "idle_to_larm", "larm_to_fl", "larm_to_fr", "larm_to_idle", "larm_to_rarm_lf", "larm_to_rfoot", "sweep", "sweep_high", "sweep_low" } },
-        { "Shopping for Clothes", { "scripted@businesses@shop@clothing_interaction@story000@lucia@stand@br" }, { "br_to_bl", "br_to_fr", "br_to_head", "br_to_idle", "br_to_larm", "br_to_rarm", "br_to_rfoot", "sweep" } },
-        { "Shopping for Clothes", { "scripted@businesses@shop@clothing_interaction@story000@lucia@stand@fr" }, { "action_01", "action_02", "action_03", "big_action_01", "big_action_02", "big_action_03", "big_action_04", "fr_to_br", "fr_to_fl", "fr_to_head", "fr_to_idle", "fr_to_larm", "fr_to_rarm", "fr_to_rfoot", "idle_to_fr", "sweep" } },
-        { "Shopping for Clothes", { "scripted@businesses@shop@clothing_interaction@story000@lucia@stand@larm" }, { "idle_to_larm", "larm_to_fl", "larm_to_idle", "larm_to_rarm_lf", "larm_to_rfoot", "sweep", "sweep_high", "sweep_low" } },
-        { "Changing Clothes", { "gameplay@interaction_prop@ambient@outfit_swap@gym_locker_01@door_lft@lh", "gameplay@interaction_prop@ambient@outfit_swap@gym_locker_01@door_rht@rh", "gameplay@interaction_prop@ambient@outfit_swap@gym_locker_01@partner@door_lft@lh", "gameplay@interaction_prop@ambient@outfit_swap@gym_locker_01@partner@door_rht@rh", "gameplay@interaction_prop@ambient@outfit_swap@scuba@ground@rh", "gameplay@interaction_prop@ambient@outfit_swap@scuba@low@rh", "gameplay@interaction_prop@ambient@outfit_swap@scuba@mid@rh", "gameplay@interaction_prop@ambient@outfit_swap@swimbag", "gameplay@interaction_prop@veh_storage@car_sedan@outfit_swap@default@stand@2h@mid", "gameplay@interaction_prop@veh_storage@car_sedan@outfit_swap@default@stand@lh@mid", "gameplay@interaction_prop@veh_storage@car_sedan@outfit_swap@default@stand@rh@mid", "gameplay@interaction_prop@veh_storage@pickup_classic@item@tailgate_down@outfit_swap@default@stand@2h@mid", "gameplay@interaction_prop@veh_storage@pickup_classic@item@tailgate_down@outfit_swap@default@stand@lh@mid", "gameplay@interaction_prop@veh_storage@pickup_classic@item@tailgate_down@outfit_swap@default@stand@rh@mid", "gameplay@interaction_prop@veh_storage@pickup_classic@item@tailgate_up@outfit_swap@default@stand@2h@mid", "gameplay@interaction_prop@veh_storage@pickup_classic@item@tailgate_up@outfit_swap@default@stand@lh@mid", "gameplay@interaction_prop@veh_storage@pickup_classic@item@tailgate_up@outfit_swap@default@stand@rh@mid", "gameplay@interaction_prop@veh_storage@storage@no_tg_60cm@outfit_swap@crouch@2h", "gameplay@interaction_prop@veh_storage@storage@no_tg_60cm@outfit_swap@crouch@lh", "gameplay@interaction_prop@veh_storage@storage@no_tg_60cm@outfit_swap@crouch@rh", "gameplay@interaction_prop@veh_storage@storage@no_tg_60cm@outfit_swap@crouch_rw@lh", "gameplay@interaction_prop@veh_storage@storage@no_tg_60cm@outfit_swap@crouch_rw@rh", "gameplay@interaction_prop@veh_storage@storage@tg_down_90cm@outfit_swap@crouch@2h", "gameplay@interaction_prop@veh_storage@storage@tg_down_90cm@outfit_swap@crouch@lh", "gameplay@interaction_prop@veh_storage@storage@tg_down_90cm@outfit_swap@crouch@rh", "gameplay@interaction_prop@veh_storage@storage@tg_down_90cm@outfit_swap@crouch_rw@lh", "gameplay@interaction_prop@veh_storage@storage@tg_down_90cm@outfit_swap@crouch_rw@rh", "gameplay@interaction_prop@veh_storage@storage@tg_down_90cm@outfit_swap@stand@2h", "gameplay@interaction_prop@veh_storage@storage@tg_down_90cm@outfit_swap@stand@lh", "gameplay@interaction_prop@veh_storage@storage@tg_down_90cm@outfit_swap@stand@rh", "gameplay@interaction_prop@veh_storage@storage@tg_up_60cm@outfit_swap@crouch@2h", "gameplay@interaction_prop@veh_storage@storage@tg_up_60cm@outfit_swap@crouch@lh", "gameplay@interaction_prop@veh_storage@storage@tg_up_60cm@outfit_swap@crouch@rh", "gameplay@interaction_prop@veh_storage@storage@tg_up_60cm@outfit_swap@crouch_rw@lh", "gameplay@interaction_prop@veh_storage@storage@tg_up_60cm@outfit_swap@crouch_rw@rh" }, { "lf_base", "lf_enter", "rf_base", "rf_enter" } },
-        { "Changing Clothes", { "gameplay@interaction_prop@ambient@outfit_swap@gym_locker_01@partner@buddy" }, { "outfit_swap" } },
-        { "Changing Clothes", { "gameplay@interaction_prop@ambient@outfit_swap@scuba@partial_body" }, { "equip" } },
-        { "Changing Clothes", { "scripted@safehouse@wardrobe@prototype" }, { "adjust_jason", "adjust_lucia", "checkout_boot_left_jason", "checkout_boot_left_lucia", "checkout_boot_right_jason", "checkout_boot_right_lucia", "checkout_gloves_both_jason", "checkout_gloves_both_lucia", "checkout_hat_jason", "checkout_hat_lucia", "checkout_pants_v1_jason", "checkout_pants_v1_lucia", "checkout_pants_v2_jason", "checkout_pants_v2_lucia", "checkout_right_glove_jason", "checkout_right_glove_lucia", "checkout_side_jason", "checkout_side_lucia", "checkout_v1_jason", "checkout_v1_lucia", "checkout_v2_jason", "checkout_v2_lucia", "checkout_v3_jason", "checkout_v3_lucia", "different_fit_jason", "different_fit_lucia", "handout_linger_long_jason", "handout_linger_long_lucia", "idle_0_jason", "idle_0_lucia", "idle_180_jason", "idle_180_lucia", "idle_270_jason", "idle_270_lucia", "idle_90_jason", "idle_90_lucia", "idle_v1_jason", "idle_v1_lucia", "idle_v2_jason", "idle_v2_lucia", "new_look_jason", "new_look_lucia", "new_look_v1_jason", "new_look_v1_lucia", "shoulder_roll_double_jason", "shoulder_roll_double_lucia", "shoulder_roll_jason", "shoulder_roll_lucia" } },
-        { "In the Gun Locker", { "gameplay@interaction_prop@veh_storage@loadout@car_sedan@wep_handgun@polymer", "gameplay@interaction_prop@veh_storage@loadout@car_sedan@wep_heavy@rpg", "gameplay@interaction_prop@veh_storage@loadout@car_sedan@wep_longarm@carbine", "gameplay@interaction_prop@veh_storage@loadout@car_sedan@wep_longarm@pump" }, { "remove_01", "swap_01" } },
-        { "In the Gun Locker", { "gameplay@interaction_prop@veh_storage@loadout@car_sedan@wep_handgun@base", "gameplay@interaction_prop@veh_storage@loadout@car_sedan@wep_heavy@base" }, { "exit", "exit_close", "lf_enter", "lf_open_base", "lf_open_enter", "rf_enter", "rf_open_base", "rf_open_enter" } },
-        { "In the Gun Locker", { "gameplay@interaction_prop@ambient@weapon_drawer@drawers_unit_01e" }, { "enter_lf", "enter_rf", "exit", "idle", "pistol_holster", "pistol_holster_exit" } },
-        { "In the Gun Locker", { "gameplay@interaction_prop@veh_storage@loadout@car_sedan@action" }, { "exit", "exit_close", "idle", "lf_enter", "lf_open_base", "lf_open_enter", "remove_handgun", "remove_longarm", "remove_rpg", "rf_enter", "rf_open_base", "rf_open_enter" } },
-        { "In the Gun Locker", { "gameplay@interaction_prop@veh_storage@loadout@car_sedan@base" }, { "exit", "exit_close", "idle", "lf_enter", "lf_open_base", "lf_open_enter", "rf_enter", "rf_open_base", "rf_open_enter" } },
-        { "In the Gun Locker", { "gameplay@interaction_prop@veh_storage@loadout@car_sedan@wep_handgun@action@rh" }, { "exit", "exit_close", "idle", "lf_enter", "lf_open_base", "lf_open_enter", "remove_longarm", "remove_rpg", "rf_enter", "rf_open_base", "rf_open_enter", "stow", "swap_handgun", "swap_longarm" } },
-        { "In the Gun Locker", { "gameplay@interaction_prop@veh_storage@loadout@car_sedan@wep_heavy@action@rh" }, { "exit", "exit_close", "idle", "lf_enter", "lf_open_base", "lf_open_enter", "remove_handgun", "remove_longarm", "rf_enter", "rf_open_base", "rf_open_enter", "stow", "swap_handgun", "swap_heavy", "swap_longarm" } },
-        { "In the Gun Locker", { "gameplay@interaction_prop@veh_storage@loadout@car_sedan@wep_longarm@action@rh" }, { "exit", "exit_close", "idle", "lf_enter", "lf_open_base", "lf_open_enter", "remove_handgun", "remove_heavy", "rf_enter", "rf_open_base", "rf_open_enter", "stow", "swap_handgun", "swap_longarm" } },
-        { "In the Gun Locker", { "gameplay@interaction_prop@veh_storage@loadout@car_sedan@wep_longarm@base" }, { "exit", "exit_close", "lf_enter", "lf_open_enter", "open_base", "rf_enter", "rf_open_enter" } },
-        { "Refueling", { "scripted@businesses@shop@gas_refuel@jason" }, { "enter_jason", "enter_jason_02_jason", "exit_jason", "exit_jason_02_jason", "idle_bike_jason", "idle_bike_l_jason", "idle_bike_r_jason", "idle_sedan_jason", "idle_sedan_l_jason", "idle_sedan_r_jason", "idle_suv_jason", "idle_suv_l_jason", "idle_suv_r_jason", "put_nozzle_bike_jason", "put_nozzle_bike_l_jason", "put_nozzle_bike_r_jason", "put_nozzle_sedan_jason", "put_nozzle_sedan_l_jason", "put_nozzle_sedan_r_jason", "put_nozzle_suv_jason", "put_nozzle_suv_l_jason", "put_nozzle_suv_r_jason" } },
-        { "Refueling", { "scripted@businesses@shop@gas_refuel@lucia" }, { "enter_lucia", "enter_lucia_02_lucia", "exit_lucia", "exit_lucia_02_lucia", "idle_bike_l_lucia", "idle_bike_lucia", "idle_bike_r_lucia", "idle_sedan_l_lucia", "idle_sedan_left_lucia", "idle_sedan_lucia", "idle_sedan_r_lucia", "idle_suv_l_lucia", "idle_suv_lucia", "idle_suv_r_lucia", "put_nozzle_bike_l_lucia", "put_nozzle_bike_lucia", "put_nozzle_bike_r_lucia", "put_nozzle_sedan_l_lucia", "put_nozzle_sedan_left_lucia", "put_nozzle_sedan_lucia", "put_nozzle_sedan_r_lucia", "put_nozzle_suv_l_lucia", "put_nozzle_suv_lucia", "put_nozzle_suv_r_lucia" } },
-        { "Refueling", { "scripted@businesses@shop@gas_refuel@vintagepumps" }, { "jasongrabsnozzlevintage01aleft_jason", "jasongrabsnozzlevintage01aright_jason", "jasongrabsnozzlevintage02aleft_jason", "jasongrabsnozzlevintage02aright_jason", "jasonreplacesnozzlevintage01aleft_jason", "jasonreplacesnozzlevintage01aright_jason", "jasonreplacesnozzlevintage02aleft_jason", "jasonreplacesnozzlevintage02aright_jason", "luciagrabsnozzlevintage01aleft_lucia", "luciagrabsnozzlevintage01aright_lucia", "luciagrabsnozzlevintage02aleft_lucia", "luciagrabsnozzlevintage02aright_lucia", "luciareplacesnozzlevintage01aleft_lucia", "luciareplacesnozzlevintage01aright_lucia", "luciareplacesnozzlevintage02aleft_lucia", "luciareplacesnozzlevintage02aright_lucia" } },
-        { "At the Stash", { 0xF88F482A }, { 0x0D21A8B4, 0x3361119A, 0x7D4C3DCE, 0x7377BFD6, 0x0512D563, 0xA661B90B, 0x20278FFE, 0x3CA0211C, 0x478883AC, 0x52615F2E, 0x5F27063A, 0xEB500F7A, 0x0E3A8D40, 0x1621A690, 0x5B594F4A, 0x89A9C8E8, 0xC9BC7589, 0xF7388FD6, 0xB7B3468E, 0x961AFF61, 0x5346A4AC, 0xD477217F, 0x411BDE94, 0x4FD0BACC, 0xCE328DB0, 0x012A751E, 0x18B105DE, 0x4D0D7274, 0x32412542, 0xBF60E2D7 } },
-        { "At the Stash", { 0x26FC9585 }, { 0xD9DD195A, 0x70393E7C, 0xF8C4D2A3, 0x50E74461, 0xB6F31CBD, 0x7EC14F2F, 0x227072CC, 0xD5C84B4D, 0x1375122F, 0xEEB378B9, 0x2A2EEF93, 0x6A391791, 0x740DAB42, 0x19E5AC54, 0xC3B42A1F, 0x4C964F76, 0xD155403C, 0x090C0487, 0xE33019E2, 0x2759131F } },
-        { "At the Stash", { 0x472C6BC8 }, { 0x74764DAE, 0xAEF7F14F, 0x1D9C0FE8, 0x9E31E3BF, 0x192B5F36, 0xBABEF8A5, 0x1F247C43, 0x1867F35D, 0x363E27CC, 0x8221108B, 0xD93E51B4, 0x8296CC1A, 0x0C0D3F8D, 0xDAB73ADA, 0x10E863D2, 0x459DE027, 0x27E016B1 } },
-        { "At the Stash", { 0xC4732101 }, { 0xF8F01152, 0x74764DAE, 0x9E31E3BF, 0xEA9E8C6C, 0xC4B16A48, 0x536E29F7, 0x8221108B, 0xD93E51B4, 0xDAB73ADA, 0x10E863D2, 0x282AA2B5, 0xA8A782A2, 0x4D7DA0B8, 0x8E188FB0, 0xF3193B4E } },
-        { "At the Stash", { 0x3D7E7D76 }, { 0xA1C2482C, 0x92C879A3, 0x6440B8D6, 0xAB77B1E4, 0x9E31E3BF, 0x94CAFCAE, 0xAF34CEFF, 0x8221108B, 0xD93E51B4, 0x084495DF, 0x7790031B, 0xDAB73ADA, 0x459DE027, 0x27E016B1 } },
-    }
-    for _, grp in ipairs(raw_interactions) do
-        local lbl = grp[1] :: string
-        local dlist = grp[2] :: { any }
-        local chashes = hash_list(grp[3] :: { any })
-        for _, dv in ipairs(dlist) do
-            local dh = if type(dv) == "number" then (dv :: number) else vise.joaat(dv :: string)
-            table.insert(INTERACTION_ANIMS, { label = lbl, dict = dh, clips = chashes })
-        end
-    end
-end
+-- Verified GTA VI 1.0.2.1 gym, punching bag & interaction animation tables (loaded from discord_rpc_data)
+local GYM_WORKOUT_ANIMS: { AnimDictEntry } = if PreviewData ~= nil and type(PreviewData.GYM_WORKOUT_ANIMS) == "table"
+    then PreviewData.GYM_WORKOUT_ANIMS
+    else {}
+local PUNCHING_BAG_ANIMS: { AnimDictEntry } = if PreviewData ~= nil and type(PreviewData.PUNCHING_BAG_ANIMS) == "table"
+    then PreviewData.PUNCHING_BAG_ANIMS
+    else {}
+local INTERACTION_ANIMS: { LabeledAnimEntry } = if PreviewData ~= nil and type(PreviewData.INTERACTION_ANIMS) == "table"
+    then PreviewData.INTERACTION_ANIMS
+    else {}
 
 local function is_playing_anim_group(ped: any, entries: { AnimDictEntry }): boolean
     for _, entry in ipairs(entries) do
@@ -465,8 +285,24 @@ local MINIGAME_PED_MODEL_BY_HASH: { [string]: string } = {
 -- 1. Persistent user configuration (stored in .data/discord_rpc.json)
 -- ---------------------------------------------------------------------------
 
+local saved_cfg_tbl: { [string]: any }? = (function(): { [string]: any }?
+    local t = vise.storage.get("cfg")
+    if type(t) == "table" then
+        return t :: { [string]: any }
+    end
+    return nil
+end)()
+
+local function read_cfg_val(field: string, legacy_key: string): any
+    if saved_cfg_tbl ~= nil and saved_cfg_tbl[field] ~= nil then
+        return saved_cfg_tbl[field]
+    end
+    return vise.storage.get(legacy_key)
+end
+
 local function load_bool(key: string, fallback: boolean): boolean
-    local v = vise.storage.get(key)
+    local field = string.gsub(key, "^cfg_", "")
+    local v = read_cfg_val(field, key)
     if type(v) == "boolean" then
         return v
     end
@@ -474,7 +310,18 @@ local function load_bool(key: string, fallback: boolean): boolean
 end
 
 local function load_icon_option(): number
-    local v = vise.storage.get("cfg_icon_option")
+    local v = read_cfg_val("icon_option", "cfg_icon_option")
+    if type(v) == "number" then
+        local n = math.floor(v)
+        if n >= 1 and n <= 5 then
+            return n
+        end
+    end
+    return 1
+end
+
+local function load_character_icon_style(): number
+    local v = read_cfg_val("character_icon_style", "cfg_character_icon_style")
     if type(v) == "number" then
         local n = math.floor(v)
         if n >= 1 and n <= 5 then
@@ -485,7 +332,7 @@ local function load_icon_option(): number
 end
 
 local function load_song_service(): number
-    local v = vise.storage.get("cfg_song_button_service")
+    local v = read_cfg_val("song_button_service", "cfg_song_button_service")
     if type(v) == "number" then
         local n = math.floor(v)
         if n >= 1 and n <= 5 then
@@ -498,12 +345,13 @@ end
 local cfg = {
     enabled = load_bool("cfg_enabled", true),
     show_mission = load_bool("cfg_show_mission", true),
-    show_chapter = load_bool("cfg_show_chapter", false),
+    show_chapter = load_bool("cfg_show_chapter", true),
     show_progress = load_bool("cfg_show_progress", false),
     show_location = load_bool("cfg_show_location", true),
     show_precise_location = load_bool("cfg_show_precise_location", true),
     show_character = load_bool("cfg_show_character", false),
     show_character_icon = load_bool("cfg_show_character_icon", true),
+    character_icon_style = load_character_icon_style(),
     icon_option = load_icon_option(),
     use_official_app_id = load_bool("cfg_use_official_app_id", false),
     show_runner_logo = load_bool("cfg_show_runner_logo", false),
@@ -528,6 +376,19 @@ local cfg = {
     show_elapsed = load_bool("cfg_show_elapsed", true),
     use_mph = load_bool("cfg_use_mph", true),
     check_updates = load_bool("cfg_check_updates", true),
+    show_phone_app = load_bool("cfg_show_phone_app", true),
+    phone_sounds = load_bool("cfg_phone_sounds", true),
+    phone_vibrate = load_bool("cfg_phone_vibrate", true),
+    phone_theme = (function(): number
+        local v = read_cfg_val("phone_theme", "cfg_phone_theme")
+        if type(v) == "number" then
+            local n = math.floor(v)
+            if n >= 1 and n <= 5 then
+                return n
+            end
+        end
+        return 1
+    end)(),
 }
 
 local PRESET_FIELDS: { string } = {
@@ -565,7 +426,7 @@ local PRESET_FIELDS: { string } = {
 local SETTINGS_PRESETS: { [string]: { [string]: any } } = {
     default = {
         show_mission = true,
-        show_chapter = false,
+        show_chapter = true,
         show_progress = false,
         show_location = true,
         show_precise_location = true,
@@ -713,7 +574,7 @@ local function snapshot_cfg(): { [string]: any }
 end
 
 local active_preset: string = (function()
-    local v = vise.storage.get("cfg_active_preset")
+    local v = read_cfg_val("active_preset", "cfg_active_preset")
     if v == "minimal" or v == "max" or v == "streamer" or v == "default" then
         return v
     end
@@ -722,7 +583,7 @@ end)()
 
 -- Stores the user's editable Default settings so switching to Minimal/Max/Streamer never overwrites them
 local user_default_cfg: { [string]: any } = (function()
-    local v = vise.storage.get("cfg_user_default")
+    local v = read_cfg_val("user_default", "cfg_user_default")
     if type(v) ~= "table" then
         v = vise.storage.get("cfg_custom_preset")
     end
@@ -770,6 +631,7 @@ local function restore_factory_defaults()
         end
     end
     cfg.use_official_app_id = false
+    cfg.character_icon_style = 1
     user_default_cfg = snapshot_cfg()
     active_preset = "default"
     reset_confirm_s = 0.0
@@ -793,41 +655,49 @@ local function active_preset_label(): string
     return "Default"
 end
 
+-- Single atomic vise.storage.set() call (replaces 34 separate synchronous disk writes; Issue #8)
 local function persist_config()
-    vise.storage.set("cfg_active_preset", active_preset)
-    vise.storage.set("cfg_user_default", user_default_cfg)
-    vise.storage.set("cfg_enabled", cfg.enabled)
-    vise.storage.set("cfg_show_mission", cfg.show_mission)
-    vise.storage.set("cfg_show_chapter", cfg.show_chapter)
-    vise.storage.set("cfg_show_progress", cfg.show_progress)
-    vise.storage.set("cfg_show_location", cfg.show_location)
-    vise.storage.set("cfg_show_precise_location", cfg.show_precise_location)
-    vise.storage.set("cfg_show_character", cfg.show_character)
-    vise.storage.set("cfg_show_character_icon", cfg.show_character_icon)
-    vise.storage.set("cfg_icon_option", cfg.icon_option)
-    vise.storage.set("cfg_use_official_app_id", cfg.use_official_app_id)
-    vise.storage.set("cfg_show_runner_logo", cfg.show_runner_logo)
-    vise.storage.set("cfg_show_activity", cfg.show_activity)
-    vise.storage.set("cfg_show_vehicle", cfg.show_vehicle)
-    vise.storage.set("cfg_show_menu_state", cfg.show_menu_state)
-    vise.storage.set("cfg_show_button_1", cfg.show_button_1)
-    vise.storage.set("cfg_show_button_2", cfg.show_button_2)
-    vise.storage.set("cfg_button_2_use_runner", cfg.button_2_use_runner)
-    vise.storage.set("cfg_show_wanted", cfg.show_wanted)
-    vise.storage.set("cfg_show_radio", cfg.show_radio)
-    vise.storage.set("cfg_radio_listening_mode", cfg.radio_listening_mode)
-    vise.storage.set("cfg_radio_station_icon", cfg.radio_station_icon)
-    vise.storage.set("cfg_show_song_cover_art", cfg.show_song_cover_art)
-    vise.storage.set("cfg_show_song_button", cfg.show_song_button)
-    vise.storage.set("cfg_song_button_service", cfg.song_button_service)
-    vise.storage.set("cfg_show_clock", cfg.show_clock)
-    vise.storage.set("cfg_use_12h_clock", cfg.use_12h_clock)
-    vise.storage.set("cfg_show_weather", cfg.show_weather)
-    vise.storage.set("cfg_show_money", cfg.show_money)
-    vise.storage.set("cfg_show_speed", cfg.show_speed)
-    vise.storage.set("cfg_show_elapsed", cfg.show_elapsed)
-    vise.storage.set("cfg_use_mph", cfg.use_mph)
-    vise.storage.set("cfg_check_updates", cfg.check_updates)
+    vise.storage.set("cfg", {
+        active_preset = active_preset,
+        user_default = user_default_cfg,
+        enabled = cfg.enabled,
+        show_mission = cfg.show_mission,
+        show_chapter = cfg.show_chapter,
+        show_progress = cfg.show_progress,
+        show_location = cfg.show_location,
+        show_precise_location = cfg.show_precise_location,
+        show_character = cfg.show_character,
+        show_character_icon = cfg.show_character_icon,
+        character_icon_style = cfg.character_icon_style,
+        icon_option = cfg.icon_option,
+        use_official_app_id = cfg.use_official_app_id,
+        show_runner_logo = cfg.show_runner_logo,
+        show_activity = cfg.show_activity,
+        show_vehicle = cfg.show_vehicle,
+        show_menu_state = cfg.show_menu_state,
+        show_button_1 = cfg.show_button_1,
+        show_button_2 = cfg.show_button_2,
+        button_2_use_runner = cfg.button_2_use_runner,
+        show_wanted = cfg.show_wanted,
+        show_radio = cfg.show_radio,
+        radio_listening_mode = cfg.radio_listening_mode,
+        radio_station_icon = cfg.radio_station_icon,
+        show_song_cover_art = cfg.show_song_cover_art,
+        show_song_button = cfg.show_song_button,
+        song_button_service = cfg.song_button_service,
+        show_clock = cfg.show_clock,
+        use_12h_clock = cfg.use_12h_clock,
+        show_weather = cfg.show_weather,
+        show_money = cfg.show_money,
+        show_speed = cfg.show_speed,
+        show_elapsed = cfg.show_elapsed,
+        use_mph = cfg.use_mph,
+        check_updates = cfg.check_updates,
+        show_phone_app = cfg.show_phone_app,
+        phone_sounds = cfg.phone_sounds,
+        phone_vibrate = cfg.phone_vibrate,
+        phone_theme = cfg.phone_theme,
+    })
 end
 
 -- ---------------------------------------------------------------------------
@@ -846,18 +716,36 @@ local live = {
     story_chapter = 0,
     save_write_count = "",
     in_vehicle = false,
+    is_passenger = false,
+    in_cutscene = false,
     vehicle_model = "",
+    vehicle_addon_name = "",
+    vehicle_addon_maker = "",
+    vehicle_addon_category = "",
     paused = false,
     loading = false,
     initial_loading = false,
     phone_open = false,
     on_call = false,
+    phone_ringing = false,
+    phone_app = "",
     switching_char = false,
     wasted = false,
     busted = false,
     in_shootout = false,
     in_melee = false,
+    in_race = false,
     minigame = "",
+    mod_source = "",
+    mod_details = "",
+    mod_state = "",
+    mod_activity = "",
+    mod_song = "",
+    mod_artist = "",
+    mod_station = "",
+    mod_song_elapsed = 0.0,
+    mod_song_duration = 0.0,
+    mod_song_url = "",
     weather_hash = 0,
     radio_station = "",
     radio_hash = 0,
@@ -880,9 +768,10 @@ local live = {
     speed_kph = 0,
     seq = 0,
     uptime_s = 0,
+    update_check_req = 0,
 }
 
-local poll_accum_s = POLL_INTERVAL_S
+local poll_accum_s = POLL_INTERVAL_S - 0.15
 local heartbeat_accum_s = 0.0
 local shoot_check_accum_s = 0.0
 local shootout_timer_s = 0.0
@@ -895,7 +784,21 @@ local last_interaction_y = 0.0
 local call_state_stale = false
 local cached_ped: any = nil
 local uptime_s = 0.0
+local online_uptime_s = 0.0
 local last_signature = ""
+
+-- Native GTA VI update toast state (written by gta6_rpc.py while idle; shown once per version)
+local pending_update_ver: string = (function(): string
+    local v = vise.storage.get("bridge_update_latest")
+    return if type(v) == "string" then v else ""
+end)()
+local toasted_update_ver: string = (function(): string
+    local v = vise.storage.get("bridge_update_toasted")
+    return if type(v) == "string" then v else ""
+end)()
+local update_toast_checked = false
+local pending_test_update_popup = false
+local pending_manual_update_check = false
 
 -- Dynamic VISE Story Flow catalog (populated at runtime from vise.story.list_missions; zero mission titles hardcoded)
 type StoryMissionEntry = {
@@ -966,6 +869,465 @@ local function reset_story_flow_tracking(clear_last_mission: boolean)
     live.story_chapter = 0
     if clear_last_mission then
         live.last_mission = ""
+    end
+end
+
+-- VISE runtime diagnostics (Luau runtime version, ABI, platform, periodic tick perf)
+local vise_luau_version_str = ""
+local vise_abi_str = ""
+local vise_platform_str = ""
+local script_avg_ms = -1.0
+local script_max_ms = -1.0
+local script_mem_kb = -1
+local perf_sample_accum_s = 10.0
+
+do
+    local v_any = vise :: any
+    if type(v_any.version) == "function" then
+        local ok_v, v_info = pcall(v_any.version)
+        if ok_v and type(v_info) == "table" then
+            if type(v_info.version) == "string" then
+                vise_luau_version_str = v_info.version
+            end
+            if type(v_info.abi_major) == "number" and type(v_info.abi_minor) == "number" then
+                vise_abi_str = string.format("%d.%d", math.floor(v_info.abi_major), math.floor(v_info.abi_minor))
+            end
+        end
+    end
+    if type(v_any.platform) == "function" then
+        local ok_p, plat = pcall(v_any.platform)
+        if ok_p and type(plat) == "string" then
+            vise_platform_str = plat
+        end
+    end
+end
+
+local function sample_script_perf()
+    local perf_api = (vise :: any).perf
+    if type(perf_api) ~= "table" or type(perf_api.stats) ~= "function" then
+        return
+    end
+    local ok_st, stats = pcall(perf_api.stats)
+    if not ok_st or type(stats) ~= "table" or type(stats.scripts) ~= "table" then
+        return
+    end
+    for i = 1, #stats.scripts do
+        local s = stats.scripts[i]
+        if type(s) == "table" and type(s.name) == "string" and string.find(string.lower(s.name), "discord_rpc", 1, true) ~= nil then
+            if type(s.avg_ms) == "number" then
+                script_avg_ms = math.floor(s.avg_ms * 100.0 + 0.5) / 100.0
+            end
+            if type(s.max_ms) == "number" then
+                script_max_ms = math.floor(s.max_ms * 100.0 + 0.5) / 100.0
+            end
+            if type(s.memory_kb) == "number" then
+                script_mem_kb = math.floor(s.memory_kb + 0.5)
+            end
+            break
+        end
+    end
+end
+
+-- Custom / Add-On Vehicle cache via vise.vehicle_addons.list() (VISE 0.9.5+)
+type AddonVehicleInfo = {
+    name: string,
+    maker: string,
+    category: string,
+}
+
+local addon_vehicles_by_hash: { [string]: AddonVehicleInfo } = {}
+local addon_vehicles_loaded = false
+local addon_vehicles_last_refresh_s = -999.0
+
+local function normalize_model_hash_key(raw: string): string
+    local s = string.upper(string.gsub(raw, "^0[xX]", ""))
+    s = string.gsub(s, "^0+", "")
+    return if s == "" then "0" else s
+end
+
+local function refresh_addon_vehicles(force: boolean)
+    local va_api = (vise :: any).vehicle_addons
+    if type(va_api) ~= "table" or type(va_api.list) ~= "function" then
+        addon_vehicles_loaded = true
+        return
+    end
+    if addon_vehicles_loaded and not force and (uptime_s - addon_vehicles_last_refresh_s) < 60.0 then
+        return
+    end
+    addon_vehicles_last_refresh_s = uptime_s
+    local ok_va, list = pcall(va_api.list)
+    if not ok_va or type(list) ~= "table" then
+        return
+    end
+    local map: { [string]: AddonVehicleInfo } = {}
+    for i = 1, #list do
+        local item = list[i]
+        if type(item) == "table" and type(item.hash) == "string" and item.hash ~= "" then
+            local nm = ""
+            if type(item.name) == "string" and item.name ~= "" then
+                nm = item.name
+            elseif type(item.model) == "string" and item.model ~= "" then
+                nm = item.model
+            elseif type(item.id) == "string" and item.id ~= "" then
+                nm = item.id
+            end
+            if nm ~= "" then
+                map[normalize_model_hash_key(item.hash)] = {
+                    name = nm,
+                    maker = if type(item.maker) == "string" then item.maker else "",
+                    category = if type(item.category) == "string" then item.category else "",
+                }
+            end
+        end
+    end
+    addon_vehicles_by_hash = map
+    addon_vehicles_loaded = true
+end
+
+local function lookup_addon_vehicle(model_hash: string): (string, string, string)
+    if model_hash == "" then
+        return "", "", ""
+    end
+    if not addon_vehicles_loaded then
+        refresh_addon_vehicles(true)
+    end
+    local key = normalize_model_hash_key(model_hash)
+    local hit = addon_vehicles_by_hash[key]
+    if hit == nil and (uptime_s - addon_vehicles_last_refresh_s) >= 60.0 then
+        refresh_addon_vehicles(false)
+        hit = addon_vehicles_by_hash[key]
+    end
+    if hit ~= nil then
+        return hit.name, hit.maker, hit.category
+    end
+    return "", "", ""
+end
+
+-- In-game Discord x VI logo texture (loaded lazily once after world load; retries with backoff if PNG not ready yet)
+local rpc_logo_attempts = 0
+local rpc_logo_next_try_s = 0.0
+local rpc_logo_pic_key: string? = nil
+
+local function ensure_rpc_logo_key(): string?
+    if rpc_logo_pic_key ~= nil then
+        return rpc_logo_pic_key
+    end
+    if rpc_logo_attempts >= 3 or uptime_s < rpc_logo_next_try_s then
+        return nil
+    end
+    if not live.online or live.initial_loading or live.loading then
+        return nil
+    end
+    rpc_logo_attempts += 1
+    rpc_logo_next_try_s = uptime_s + 5.0
+    local gui = (vise :: any).gameui
+    if type(gui) == "table" and type(gui.picture_load) == "function" then
+        local logo_paths = if (vise :: any).mod ~= nil
+            then { "@/assets/discord_rpc_logo.png", "discord_rpc_logo.png" }
+            else { "discord_rpc_logo.png", "@/assets/discord_rpc_logo.png" }
+        for _, lp in ipairs(logo_paths) do
+            local ok_pl, key = pcall(gui.picture_load, lp, "gta6_discord_rpc_logo")
+            if ok_pl and type(key) == "string" and key ~= "" then
+                rpc_logo_pic_key = key
+                break
+            end
+        end
+    end
+    return rpc_logo_pic_key
+end
+
+local function show_card_notice(body: string, seconds: number?): boolean
+    local gui = (vise :: any).gameui
+    if type(gui) ~= "table" or type(gui.notice) ~= "function" then
+        return false
+    end
+    local dur = seconds or 8.0
+    local icon_key = ensure_rpc_logo_key()
+    local ok_nt, nid = pcall(gui.notice, "card", "GTA VI Rich Presence", body, icon_key, dur)
+    if ok_nt and type(nid) == "number" then
+        return true
+    end
+    local ok_fb, nid_fb = pcall(gui.notice, "toast", "GTA VI Rich Presence", body, icon_key, dur)
+    return ok_fb and type(nid_fb) == "number"
+end
+
+local function show_update_notice(ver: string): boolean
+    return show_card_notice("v" .. ver .. " is out on GitHub, PortWatch & VISE!", 8.0)
+end
+
+-- Mod-to-Mod Rich Presence API (vise.exports + vise.events for Luau & C++ ASI mods)
+type ModActivityEntry = {
+    source: string,
+    details: string,
+    state: string,
+    activity: string,
+    song: string,
+    artist: string,
+    station: string,
+    song_elapsed: number,
+    song_duration: number,
+    song_started_at: number,
+    song_url: string,
+    priority: number,
+    expires_at: number,
+}
+
+local mod_activities: { [string]: ModActivityEntry } = {}
+local mod_activity_dirty = false
+local event_tokens: { number } = {}
+local PROVIDED_EXPORTS: { string } = {
+    "discord_rpc.set_activity",
+    "discord_rpc.clear_activity",
+    "discord_rpc.get_state",
+}
+
+local function sanitize_mod_text(val: any, max_len: number): string
+    if type(val) ~= "string" then
+        return ""
+    end
+    local s = string.gsub(val, "[%c]+", " ")
+    s = string.gsub(s, "^%s+", "")
+    s = string.gsub(s, "%s+$", "")
+    if #s > max_len then
+        s = string.sub(s, 1, max_len)
+    end
+    return s
+end
+
+local function sanitize_mod_url(val: any): string
+    local s = sanitize_mod_text(val, 200)
+    if string.sub(s, 1, 8) == "https://" and string.find(s, "%s") == nil then
+        return s
+    end
+    return ""
+end
+
+local function set_mod_activity(opts: any): boolean
+    if type(opts) ~= "table" then
+        return false
+    end
+    local src = sanitize_mod_text(opts.source, 48)
+    if src == "" then
+        src = "mod"
+    end
+    local details_txt = sanitize_mod_text(opts.details, 96)
+    local state_txt = sanitize_mod_text(opts.state, 96)
+    local act_txt = sanitize_mod_text(opts.activity, 48)
+    local song_txt = sanitize_mod_text(opts.song, 80)
+    local artist_txt = sanitize_mod_text(opts.artist, 80)
+    local station_txt = sanitize_mod_text(opts.station, 48)
+    local url_txt = sanitize_mod_url(opts.url)
+    if details_txt == "" and state_txt == "" and act_txt == "" and song_txt == "" and station_txt == "" then
+        mod_activities[src] = nil
+        mod_activity_dirty = true
+        return true
+    end
+    local prio = if type(opts.priority) == "number" then opts.priority else 0
+    local ttl = if type(opts.ttl_sec) == "number" then opts.ttl_sec else 30.0
+    if ttl < 1.0 then
+        ttl = 1.0
+    elseif ttl > 600.0 then
+        ttl = 600.0
+    end
+    local dur = if type(opts.duration_sec) == "number" and opts.duration_sec > 0.0 and opts.duration_sec < 86400.0 then opts.duration_sec else 0.0
+    local elap = if type(opts.elapsed_sec) == "number" and opts.elapsed_sec >= 0.0 and opts.elapsed_sec < 86400.0 then opts.elapsed_sec else 0.0
+    mod_activities[src] = {
+        source = src,
+        details = details_txt,
+        state = state_txt,
+        activity = act_txt,
+        song = song_txt,
+        artist = artist_txt,
+        station = station_txt,
+        song_elapsed = elap,
+        song_duration = dur,
+        song_started_at = uptime_s,
+        song_url = url_txt,
+        priority = prio,
+        expires_at = uptime_s + ttl,
+    }
+    mod_activity_dirty = true
+    return true
+end
+
+local function clear_mod_activity(source_or_opts: any): boolean
+    local src = ""
+    if type(source_or_opts) == "string" then
+        src = sanitize_mod_text(source_or_opts, 48)
+    elseif type(source_or_opts) == "table" and type(source_or_opts.source) == "string" then
+        src = sanitize_mod_text(source_or_opts.source, 48)
+    end
+    if src ~= "" then
+        mod_activities[src] = nil
+    else
+        mod_activities = {}
+    end
+    mod_activity_dirty = true
+    return true
+end
+
+local function resolve_active_mod_activity(): (string, string, string, string, string, string, string, number, number, string)
+    local best: ModActivityEntry? = nil
+    for k, entry in pairs(mod_activities) do
+        if entry.expires_at <= uptime_s then
+            mod_activities[k] = nil
+        elseif best == nil or entry.priority > best.priority or (entry.priority == best.priority and entry.expires_at > best.expires_at) then
+            best = entry
+        end
+    end
+    if best ~= nil then
+        local live_elap = best.song_elapsed
+        if best.song ~= "" and best.song_duration > 0.0 then
+            live_elap = math.min(best.song_duration, best.song_elapsed + math.max(0.0, uptime_s - best.song_started_at))
+        end
+        return best.source, best.details, best.state, best.activity, best.song, best.artist, best.station, live_elap, best.song_duration, best.song_url
+    end
+    return "", "", "", "", "", "", "", 0.0, 0.0, ""
+end
+
+local function get_rpc_public_state(): { [string]: any }
+    return {
+        enabled = cfg.enabled,
+        active_preset = active_preset,
+        online = live.online,
+        protagonist = live.protagonist,
+        together = live.together,
+        in_mission = live.in_mission,
+        active_mission = live.active_mission,
+        story_chapter = live.story_chapter,
+        in_vehicle = live.in_vehicle,
+        is_passenger = live.is_passenger,
+        in_cutscene = live.in_cutscene,
+        vehicle_model = live.vehicle_model,
+        vehicle_addon_name = live.vehicle_addon_name,
+        activity = live.activity,
+        in_race = live.in_race,
+        region = live.region,
+        wanted_level = live.wanted_level,
+        on_call = live.on_call,
+        phone_ringing = live.phone_ringing,
+        phone_app = live.phone_app,
+    }
+end
+
+-- Hot-reload state preservation (vise.hot.take / keep) + exports & lifecycle events
+do
+    local v_any = vise :: any
+    local hot_api = v_any.hot
+    if type(hot_api) == "table" and type(hot_api.take) == "function" then
+        local ok_ht, saved = pcall(hot_api.take)
+        if ok_ht and type(saved) == "table" then
+            if type(saved.freeroam_flow_nodes) == "table" then
+                freeroam_flow_nodes = saved.freeroam_flow_nodes
+            end
+            if type(saved.has_freeroam_baseline) == "boolean" then
+                has_freeroam_baseline = saved.has_freeroam_baseline
+            end
+            if type(saved.was_in_mission) == "boolean" then
+                was_in_mission = saved.was_in_mission
+            end
+            if type(saved.prev_active_mission) == "string" then
+                prev_active_mission = saved.prev_active_mission
+            end
+            if type(saved.active_mission) == "string" then
+                live.active_mission = saved.active_mission
+            end
+            if type(saved.last_mission) == "string" then
+                live.last_mission = saved.last_mission
+            end
+            if type(saved.story_chapter) == "number" then
+                live.story_chapter = saved.story_chapter
+            end
+            if type(saved.workout_timer_s) == "number" then
+                workout_timer_s = math.max(0.0, saved.workout_timer_s)
+            end
+            if type(saved.basketball_timer_s) == "number" then
+                basketball_timer_s = math.max(0.0, saved.basketball_timer_s)
+            end
+            if type(saved.online_uptime_s) == "number" then
+                online_uptime_s = math.max(0.0, saved.online_uptime_s)
+            end
+            if type(saved.update_toast_checked) == "boolean" then
+                update_toast_checked = saved.update_toast_checked
+            end
+            if type(saved.mod_activities) == "table" then
+                local saved_up = if type(saved.uptime_s) == "number" then saved.uptime_s else 0.0
+                for k, entry in pairs(saved.mod_activities) do
+                    if type(k) == "string" and type(entry) == "table" and type(entry.expires_at) == "number" then
+                        local rem = entry.expires_at - saved_up
+                        if rem > 0.5 then
+                            local s_dur = if type(entry.song_duration) == "number" then entry.song_duration else 0.0
+                            local s_elap = if type(entry.song_elapsed) == "number" then entry.song_elapsed else 0.0
+                            local s_start = if type(entry.song_started_at) == "number" then entry.song_started_at else saved_up
+                            if s_dur > 0.0 then
+                                s_elap = math.min(s_dur, s_elap + math.max(0.0, saved_up - s_start))
+                            end
+                            mod_activities[k] = {
+                                source = if type(entry.source) == "string" then entry.source else k,
+                                details = if type(entry.details) == "string" then entry.details else "",
+                                state = if type(entry.state) == "string" then entry.state else "",
+                                activity = if type(entry.activity) == "string" then entry.activity else "",
+                                song = if type(entry.song) == "string" then entry.song else "",
+                                artist = if type(entry.artist) == "string" then entry.artist else "",
+                                station = if type(entry.station) == "string" then entry.station else "",
+                                song_elapsed = s_elap,
+                                song_duration = s_dur,
+                                song_started_at = 0.0,
+                                song_url = if type(entry.song_url) == "string" then entry.song_url else "",
+                                priority = if type(entry.priority) == "number" then entry.priority else 0,
+                                expires_at = rem,
+                            }
+                        end
+                    end
+                end
+            end
+        end
+    end
+    if type(hot_api) == "table" and type(hot_api.keep) == "function" then
+        pcall(hot_api.keep, function()
+            return {
+                freeroam_flow_nodes = freeroam_flow_nodes,
+                has_freeroam_baseline = has_freeroam_baseline,
+                was_in_mission = was_in_mission,
+                prev_active_mission = prev_active_mission,
+                active_mission = live.active_mission,
+                last_mission = live.last_mission,
+                story_chapter = live.story_chapter,
+                workout_timer_s = workout_timer_s,
+                basketball_timer_s = basketball_timer_s,
+                online_uptime_s = online_uptime_s,
+                update_toast_checked = update_toast_checked,
+                mod_activities = mod_activities,
+                uptime_s = uptime_s,
+            }
+        end)
+    end
+    local exports_api = v_any.exports
+    if type(exports_api) == "table" and type(exports_api.provide) == "function" then
+        pcall(exports_api.provide, "discord_rpc.set_activity", set_mod_activity)
+        pcall(exports_api.provide, "discord_rpc.clear_activity", clear_mod_activity)
+        pcall(exports_api.provide, "discord_rpc.get_state", get_rpc_public_state)
+    end
+    local events_api = v_any.events
+    if type(events_api) == "table" and type(events_api.on) == "function" then
+        local ok_ng, tok_ng = pcall(events_api.on, "vise.save.new_game", function()
+            reset_story_flow_tracking(true)
+        end)
+        if ok_ng and type(tok_ng) == "number" then
+            table.insert(event_tokens, tok_ng)
+        end
+        local ok_sa, tok_sa = pcall(events_api.on, "discord_rpc:set_activity", function(payload: any)
+            set_mod_activity(payload)
+        end)
+        if ok_sa and type(tok_sa) == "number" then
+            table.insert(event_tokens, tok_sa)
+        end
+        local ok_ca, tok_ca = pcall(events_api.on, "discord_rpc:clear_activity", function(payload: any)
+            clear_mod_activity(payload)
+        end)
+        if ok_ca and type(tok_ca) == "number" then
+            table.insert(event_tokens, tok_ca)
+        end
     end
 end
 
@@ -1065,7 +1427,7 @@ local DEMO_PRESETS: { DemoPreset } = {
         show_radio = true,
     },
     {
-        label = "Jason & Lucia • Mission + Char Text (Cover Art)",
+        label = "Jason & Lucia • Mission + Character (Cover Art)",
         short = "Duo",
         protagonist = "Jason",
         together = true,
@@ -1090,7 +1452,7 @@ local DEMO_PRESETS: { DemoPreset } = {
         show_clock = true,
     },
     {
-        label = "Shootout • Port Gellhorn (LarpCity Logo + 2 Btns)",
+        label = "Shootout • Port Gellhorn (LarpCity Logo + 2 Buttons)",
         short = "Larp",
         protagonist = "Jason",
         together = false,
@@ -1307,18 +1669,36 @@ local function current_view()
             story_chapter = 0,
             save_write_count = "",
             in_vehicle = d.in_vehicle,
+            is_passenger = false,
+            in_cutscene = false,
             vehicle_model = d.vehicle_model or "",
+            vehicle_addon_name = "",
+            vehicle_addon_maker = "",
+            vehicle_addon_category = "",
             paused = d.paused,
             loading = d.loading,
             initial_loading = false,
             phone_open = d.phone_open == true,
             on_call = d.on_call == true,
+            phone_ringing = false,
+            phone_app = "",
             switching_char = false,
             wasted = d.wasted == true,
             busted = d.busted == true,
             in_shootout = d.in_shootout == true,
             in_melee = false,
+            in_race = false,
             minigame = d.minigame or "",
+            mod_source = "",
+            mod_details = "",
+            mod_state = "",
+            mod_activity = "",
+            mod_song = "",
+            mod_artist = "",
+            mod_station = "",
+            mod_song_elapsed = 0.0,
+            mod_song_duration = 0.0,
+            mod_song_url = "",
             weather_hash = d.weather_hash or 0,
             radio_station = d.radio_station or "",
             radio_hash = 0,
@@ -1424,7 +1804,7 @@ end
 
 local function format_preview(): (string, string)
     if not cfg.enabled then
-        return "(RPC Paused)", "Disabled in VISE menu"
+        return "(RPC Paused)", "Turn on Discord RPC above"
     end
 
     local v = current_view()
@@ -1434,6 +1814,38 @@ local function format_preview(): (string, string)
     local eff_speed = cfg.show_speed or ((v :: any).demo_show_speed == true)
     local eff_radio = cfg.show_radio or ((v :: any).demo_show_radio == true)
     local eff_listening = cfg.radio_listening_mode or ((v :: any).demo_listening_mode == true)
+
+    -- Exact precise place & vehicle parity with gta6_rpc.py via companion discord_rpc_data module
+    local loc_prep = "in "
+    local loc_name = v.region
+    if cfg.show_location and cfg.show_precise_location and PreviewData ~= nil and type(PreviewData.lookup_place) == "function"
+        and type(v.x) == "number" and type(v.y) == "number" and type(v.z) == "number" then
+        local place = PreviewData.lookup_place(v.x, v.y, v.z)
+        if type(place) == "string" and place ~= "" then
+            loc_name = place
+            loc_prep = "at "
+        end
+    end
+    local function with_loc(prefix: string): string
+        if cfg.show_location and loc_name ~= "" then
+            return prefix .. " " .. loc_prep .. loc_name
+        end
+        return prefix
+    end
+    local veh_name: string? = nil
+    local veh_verb: string? = nil
+    if cfg.show_vehicle and v.in_vehicle then
+        if type((v :: any).vehicle_addon_name) == "string" and (v :: any).vehicle_addon_name ~= "" then
+            veh_name = (v :: any).vehicle_addon_name
+        elseif PreviewData ~= nil and type(PreviewData.lookup_vehicle) == "function" and type(v.vehicle_model) == "string" and v.vehicle_model ~= "" then
+            veh_name, veh_verb = PreviewData.lookup_vehicle(v.vehicle_model)
+        end
+    end
+    local function veh_article(name: string): string
+        local c = string.lower(string.sub(name, 1, 1))
+        return if c == "a" or c == "e" or c == "i" or c == "o" or c == "u" then ("an " .. name) else ("a " .. name)
+    end
+
     local line1 = "Exploring Leonida"
     local is_menu_override = false
     if cfg.show_menu_state and (not v.online or v.initial_loading) then
@@ -1448,45 +1860,87 @@ local function format_preview(): (string, string)
     elseif cfg.show_activity and v.switching_char then
         line1 = "Switching Characters"
         is_menu_override = true
+    elseif cfg.show_activity and v.in_cutscene then
+        line1 = "In a Cutscene"
+    elseif eff_listening and v.online and not v.paused and not v.loading and not v.initial_loading and not v.wasted and not v.busted and v.mod_song ~= "" then
+        return v.mod_song, (if v.mod_artist ~= "" then v.mod_artist elseif v.mod_station ~= "" then v.mod_station else "Custom Radio")
     elseif eff_listening and v.online and not v.paused and not v.loading and not v.initial_loading and not v.wasted and not v.busted and v.radio_station ~= "" and (v.radio_track_hash ~= 0 or v.radio_song_text_hash ~= 0) then
         return "Listening to Radio Song", v.radio_station .. " (live track on Discord)"
+    elseif cfg.show_activity and v.mod_details ~= "" then
+        line1 = v.mod_details
     elseif cfg.show_activity and v.wasted then
-        line1 = if cfg.show_location and v.region ~= "" then ("Wasted in " .. v.region) else "Wasted"
+        line1 = with_loc("Wasted")
         if eff_character and v.protagonist ~= "Unknown" then
             line1 = line1 .. " as " .. (if v.together then "Jason & Lucia" else v.protagonist)
         end
     elseif cfg.show_activity and v.busted then
-        line1 = if cfg.show_location and v.region ~= "" then ("Busted in " .. v.region) else "Busted"
+        line1 = with_loc("Busted")
         if eff_character and v.protagonist ~= "Unknown" then
             line1 = line1 .. " as " .. (if v.together then "Jason & Lucia" else v.protagonist)
         end
     elseif cfg.show_activity and v.minigame ~= "" then
         line1 = v.minigame
     elseif cfg.show_activity and v.in_shootout then
-        line1 = if cfg.show_location and v.region ~= "" then ("In a Shootout in " .. v.region) else "In a Shootout"
+        line1 = with_loc("In a Shootout")
         if eff_character and v.protagonist ~= "Unknown" then
             line1 = line1 .. " as " .. (if v.together then "Jason & Lucia" else v.protagonist)
         end
     elseif cfg.show_activity and v.in_melee then
-        line1 = if cfg.show_location and v.region ~= "" then ("In a Fight in " .. v.region) else "In a Fight"
+        line1 = with_loc("In a Fight")
         if eff_character and v.protagonist ~= "Unknown" then
             line1 = line1 .. " as " .. (if v.together then "Jason & Lucia" else v.protagonist)
         end
     elseif cfg.show_activity and v.on_call then
-        line1 = if cfg.show_location and v.region ~= "" then ("On a Phone Call in " .. v.region) else "On a Phone Call"
+        line1 = with_loc("On a Phone Call")
+        if eff_character and v.protagonist ~= "Unknown" then
+            line1 = line1 .. " as " .. (if v.together then "Jason & Lucia" else v.protagonist)
+        end
+    elseif cfg.show_activity and v.phone_ringing then
+        line1 = with_loc("Incoming Call")
         if eff_character and v.protagonist ~= "Unknown" then
             line1 = line1 .. " as " .. (if v.together then "Jason & Lucia" else v.protagonist)
         end
     elseif cfg.show_activity and v.phone_open then
-        line1 = if cfg.show_location and v.region ~= "" then ("On the Phone in " .. v.region) else "On the Phone"
+        local p_lbl = if v.phone_app ~= "" then ("Using " .. v.phone_app) else "On the Phone"
+        line1 = with_loc(p_lbl)
+        if eff_character and v.protagonist ~= "Unknown" then
+            line1 = line1 .. " as " .. (if v.together then "Jason & Lucia" else v.protagonist)
+        end
+    elseif cfg.show_activity and v.mod_activity ~= "" then
+        line1 = with_loc(v.mod_activity)
+        if eff_character and v.protagonist ~= "Unknown" then
+            line1 = line1 .. " as " .. (if v.together then "Jason & Lucia" else v.protagonist)
+        end
+    elseif cfg.show_activity and v.in_race then
+        local r_base = if veh_name ~= nil then ("Racing " .. veh_article(veh_name)) else "Racing"
+        line1 = with_loc(r_base)
         if eff_character and v.protagonist ~= "Unknown" then
             line1 = line1 .. " as " .. (if v.together then "Jason & Lucia" else v.protagonist)
         end
     else
         if cfg.show_mission and v.in_mission then
-            line1 = if cfg.show_location and v.region ~= "" then ("On a Mission in " .. v.region) else "On a Mission"
+            line1 = with_loc("On a Mission")
         elseif cfg.show_activity then
-            if cfg.show_location and v.region ~= "" then
+            if v.in_vehicle and veh_name ~= nil then
+                local vbase: string
+                if (v :: any).is_passenger == true then
+                    vbase = "Riding in " .. veh_article(veh_name)
+                elseif v.activity == "Flying" or veh_verb == "Flying" then
+                    vbase = "Flying " .. veh_article(veh_name)
+                elseif v.activity == "Boating" or veh_verb == "Boating" then
+                    vbase = "Boating in " .. veh_article(veh_name)
+                elseif veh_verb == "Riding" then
+                    vbase = "Riding " .. veh_article(veh_name)
+                else
+                    vbase = "Driving " .. veh_article(veh_name)
+                end
+                if cfg.show_location and v.region ~= "" then
+                    local vp = if v.activity == "Flying" or veh_verb == "Flying" then " over " else " in "
+                    line1 = vbase .. vp .. v.region
+                else
+                    line1 = vbase
+                end
+            elseif cfg.show_location and loc_name ~= "" then
                 if v.activity == "Flying" then
                     line1 = "Flying over " .. v.region
                 elseif v.activity == "Skydiving" then
@@ -1501,14 +1955,16 @@ local function format_preview(): (string, string)
                     line1 = if v.region == "Leonida" then "Swimming in the Ocean" else ("Swimming in " .. v.region)
                 elseif v.activity == "Driving" then
                     line1 = "Driving in " .. v.region
+                elseif loc_prep == "at " then
+                    line1 = "Hanging Out at " .. loc_name
                 else
-                    line1 = "Exploring " .. v.region
+                    line1 = "Exploring " .. loc_name
                 end
             else
                 line1 = if v.activity == "On Foot" then "Exploring Leonida" else v.activity
             end
-        elseif cfg.show_location and v.region ~= "" then
-            line1 = "In " .. v.region
+        elseif cfg.show_location and loc_name ~= "" then
+            line1 = (if loc_prep == "at " then "At " else "In ") .. loc_name
         end
         if eff_character and v.protagonist ~= "Unknown" then
             line1 = line1 .. " as " .. (if v.together then "Jason & Lucia" else v.protagonist)
@@ -1520,14 +1976,25 @@ local function format_preview(): (string, string)
     end
 
     local bot_parts: { string } = {}
-    if cfg.show_chapter and v.story_chapter >= 1 and v.story_chapter <= 5 then
-        table.insert(bot_parts, "Chapter " .. tostring(v.story_chapter))
+    if not is_menu_override and cfg.show_activity and v.mod_state ~= "" then
+        table.insert(bot_parts, v.mod_state)
     end
-    if cfg.show_mission then
-        local m_txt = if v.in_mission and v.active_mission ~= "" then v.active_mission elseif v.last_mission ~= "" then v.last_mission else ""
-        if m_txt ~= "" then
-            table.insert(bot_parts, m_txt)
+    local money_str = ""
+    if v.online and not v.initial_loading and not v.loading and cfg.show_money and type(v.money) == "number" and v.money >= 0 then
+        local digits = tostring(math.floor(v.money))
+        local with_commas = string.reverse((string.gsub(string.reverse(digits), "(%d%d%d)", "%1,")))
+        if string.sub(with_commas, 1, 1) == "," then
+            with_commas = string.sub(with_commas, 2)
         end
+        money_str = "$" .. with_commas
+    end
+    local m_txt = if cfg.show_mission then (if v.in_mission and v.active_mission ~= "" then v.active_mission elseif v.last_mission ~= "" then v.last_mission else "") else ""
+    if cfg.show_chapter and v.story_chapter >= 1 and v.story_chapter <= 5 then
+        local ch_prefix = if (#bot_parts > 0 or m_txt ~= "" or money_str ~= "") then "Ch. " else "Chapter "
+        table.insert(bot_parts, ch_prefix .. tostring(v.story_chapter))
+    end
+    if m_txt ~= "" then
+        table.insert(bot_parts, m_txt)
     end
     if not is_menu_override and cfg.show_wanted and v.wanted_level > 0 then
         table.insert(bot_parts, string.rep("*", math.min(5, v.wanted_level)) .. " Wanted")
@@ -1541,8 +2008,14 @@ local function format_preview(): (string, string)
     if not is_menu_override and eff_weather and v.weather_hash ~= 0 then
         table.insert(bot_parts, "Weather")
     end
-    if not is_menu_override and cfg.show_money and type(v.money) == "number" and v.money >= 0 then
-        table.insert(bot_parts, "$" .. tostring(math.floor(v.money)))
+    if money_str ~= "" then
+        local cand_l2 = if #bot_parts > 0 then (table.concat(bot_parts, " | ") .. " | " .. money_str) else money_str
+        local cand_l1 = line1 .. " | " .. money_str
+        if #cand_l2 > 34 and #cand_l1 <= 33 then
+            line1 = cand_l1
+        else
+            table.insert(bot_parts, money_str)
+        end
     end
     local line2 = if #bot_parts > 0 then table.concat(bot_parts, " | ") else "Story Progress"
     return line1, line2
@@ -1578,18 +2051,42 @@ local function write_live_snapshot()
         story_chapter = v.story_chapter,
         save_write_count = v.save_write_count,
         in_vehicle = v.in_vehicle,
+        is_passenger = v.is_passenger,
+        in_cutscene = v.in_cutscene,
         vehicle_model = v.vehicle_model,
+        vehicle_addon_name = v.vehicle_addon_name,
+        vehicle_addon_maker = v.vehicle_addon_maker,
+        vehicle_addon_category = v.vehicle_addon_category,
         paused = v.paused,
         loading = v.loading,
         initial_loading = v.initial_loading,
         phone_open = v.phone_open,
         on_call = v.on_call,
+        phone_ringing = v.phone_ringing,
+        phone_app = v.phone_app,
         switching_char = v.switching_char,
         wasted = v.wasted,
         busted = v.busted,
         in_shootout = v.in_shootout,
         in_melee = v.in_melee,
+        in_race = v.in_race,
         minigame = v.minigame,
+        mod_source = v.mod_source,
+        mod_details = v.mod_details,
+        mod_state = v.mod_state,
+        mod_activity = v.mod_activity,
+        mod_song = v.mod_song,
+        mod_artist = v.mod_artist,
+        mod_station = v.mod_station,
+        mod_song_elapsed = math.floor(v.mod_song_elapsed * 10.0 + 0.5) / 10.0,
+        mod_song_duration = math.floor(v.mod_song_duration * 10.0 + 0.5) / 10.0,
+        mod_song_url = v.mod_song_url,
+        vise_luau_version = vise_luau_version_str,
+        vise_abi = vise_abi_str,
+        vise_platform = vise_platform_str,
+        script_avg_ms = script_avg_ms,
+        script_max_ms = script_max_ms,
+        script_mem_kb = script_mem_kb,
         weather_hash = v.weather_hash,
         radio_station = v.radio_station,
         radio_hash = v.radio_hash,
@@ -1612,6 +2109,8 @@ local function write_live_snapshot()
         speed_kph = v.speed_kph,
         seq = live.seq,
         uptime_s = live.uptime_s,
+        update_check_req = live.update_check_req,
+        heartbeat_s = HEARTBEAT_INTERVAL_S,
     })
 end
 
@@ -1627,6 +2126,7 @@ local menu_page = bridge:add_menu(
 )
 
 local ICON_LABELS: { string } = { "Full Logo", "VI Logo", "Cover Art", "Mono VI", "Postcard" }
+local CHARACTER_ICON_LABELS: { string } = { "Default", "Alternate", "Cutesie", "Mog", "Aesthetic" }
 local SONG_SERVICE_LABELS: { string } = { "Spotify", "YouTube Music", "Apple Music", "YouTube", "SoundCloud" }
 
 local function demo_label(): string
@@ -1639,6 +2139,8 @@ end
 local last_synced_locked: boolean? = nil
 local all_menu_items: { any } = {}
 local locked_menu_items: { any } = {}
+local sync_native_ui: (() -> ())? = nil
+local invalidate_phone_preview: (() -> ())? = nil
 
 local function sync_menu_bridge()
     menu_page:set_toggle("enabled", cfg.enabled)
@@ -1658,6 +2160,7 @@ local function sync_menu_bridge()
         if reset_confirm_s > 0.0 then "CONFIRM: Click Again to Reset All Defaults" else "Restore Factory Defaults..."
     )
     menu_page:set_label("cycle_icon", "GTA VI Icon: " .. (ICON_LABELS[cfg.icon_option] or ("Option " .. tostring(cfg.icon_option))) .. " (Cycle)")
+    menu_page:set_label("cycle_char_icon", "Character Portrait: " .. (CHARACTER_ICON_LABELS[cfg.character_icon_style] or "Default") .. " (Cycle)")
     menu_page:set_label("cycle_demo", "Demo / Test Mode: " .. demo_label())
     menu_page:set_toggle("show_activity", cfg.show_activity)
     menu_page:set_toggle("show_vehicle", cfg.show_vehicle)
@@ -1680,6 +2183,7 @@ local function sync_menu_bridge()
     menu_page:set_toggle("show_elapsed", cfg.show_elapsed)
     menu_page:set_toggle("use_mph", cfg.use_mph)
     menu_page:set_toggle("check_updates", cfg.check_updates)
+    menu_page:set_toggle("show_phone_app", cfg.show_phone_app)
     local is_locked = active_preset ~= "default"
     local force_sync = false
     if #all_menu_items > 0 and last_synced_locked ~= is_locked then
@@ -1688,11 +2192,14 @@ local function sync_menu_bridge()
         force_sync = true
     end
     bridge:sync(force_sync)
+    if sync_native_ui ~= nil then
+        sync_native_ui()
+    end
 end
 
 local function make_toggle(id: string, label: string, desc: string, field: string)
     menu_page:add_toggle(id, label, desc, (cfg :: any)[field] == true, function(on: boolean)
-        if field == "enabled" or field == "use_official_app_id" or field == "check_updates" then
+        if field == "enabled" or field == "use_official_app_id" or field == "check_updates" or field == "show_phone_app" then
             (cfg :: any)[field] = on
             pending_save_cfg = true
         elseif active_preset == "default" then
@@ -1710,6 +2217,7 @@ end
 make_toggle("enabled", "Enable Discord RPC", "Master switch for Discord / Equibop Rich Presence.", "enabled")
 make_toggle("use_official_app_id", "Official Discord GTA VI Entry", "Use Discord's official Grand Theft Auto VI game entry (for Recent Activity & Library; hides custom icons/portraits, keeps all live text & Song Cover Art).", "use_official_app_id")
 make_toggle("check_updates", "Auto-Check for Updates", "Quietly check GitHub Releases for new mod updates every 12 hours.", "check_updates")
+make_toggle("show_phone_app", "In-Game Phone App", "Show the Discord RPC app on Jason & Lucia's smartphone (on by default; disable to free a phone grid slot).", "show_phone_app")
 menu_page:add_action(
     "cycle_preset",
     "Settings Preset: " .. active_preset_label() .. " (Cycle)",
@@ -1730,7 +2238,7 @@ menu_page:add_action(
 
 make_section("sec_core", "CORE DISPLAY", "Mission, location, character, vehicle, and activity settings.")
 make_toggle("show_mission", "Show Mission / Free Roam", "Show live active mission title (via VISE Story Flow) and latest story mission.", "show_mission")
-make_toggle("show_chapter", "Show Story Chapter", "Show current GTA VI story chapter (Chapter 1-5) live from VISE Story Flow (spoiler-free; default off).", "show_chapter")
+make_toggle("show_chapter", "Show Story Chapter", "Show current GTA VI story chapter (Chapter 1-5) live from VISE Story Flow (spoiler-free).", "show_chapter")
 make_toggle("show_progress", "Show Story Progress %", "Show story completion percentage from save header.", "show_progress")
 make_toggle("show_location", "Show World Location", "Show current Leonida region (Vice City, Vice Keys, etc.).", "show_location")
 make_toggle("show_precise_location", "Precise Location (Houses & Shops)", "Show exact safehouses, shops, and landmarks when nearby (e.g. Jason's House).", "show_precise_location")
@@ -1751,6 +2259,16 @@ menu_page:add_action(
         end
         cfg.icon_option = (cfg.icon_option % 5) + 1
         on_manual_cfg_change()
+        sync_menu_bridge()
+    end
+)
+menu_page:add_action(
+    "cycle_char_icon",
+    "Character Portrait: " .. (CHARACTER_ICON_LABELS[cfg.character_icon_style] or "Default") .. " (Cycle)",
+    "Cycle Jason, Lucia & Together portrait style: Default, Alternate, Cutesie, Mog, Aesthetic.",
+    function()
+        cfg.character_icon_style = (cfg.character_icon_style % #CHARACTER_ICON_LABELS) + 1
+        pending_save_cfg = true
         sync_menu_bridge()
     end
 )
@@ -1806,6 +2324,22 @@ menu_page:add_action(
     end
 )
 menu_page:add_action(
+    "check_updates_now",
+    "Check for Updates Now",
+    "Ask the companion bridge to check GitHub Releases & data hotfixes right now (shows result on desktop).",
+    function()
+        pending_manual_update_check = true
+    end
+)
+menu_page:add_action(
+    "test_update_popup",
+    "Test Update Notification Popup",
+    "Show a sample native GTA VI update notification card with the mod icon right now.",
+    function()
+        pending_test_update_popup = true
+    end
+)
+menu_page:add_action(
     "restore_factory",
     "Restore Factory Defaults...",
     "Requires clicking twice within 5 seconds to reset all Default settings back to factory defaults.",
@@ -1836,7 +2370,7 @@ do
             table.insert(all_menu_items, item)
         end
     end
-    local locked_ids = { "enabled", "use_official_app_id", "check_updates", "cycle_preset", "preset_locked_notice", "sec_demo", "cycle_demo" }
+    local locked_ids = { "enabled", "use_official_app_id", "check_updates", "show_phone_app", "cycle_preset", "cycle_char_icon", "preset_locked_notice", "sec_demo", "cycle_demo", "check_updates_now", "test_update_popup" }
     for _, id in ipairs(locked_ids) do
         if by_id[id] ~= nil then
             table.insert(locked_menu_items, by_id[id])
@@ -1847,8 +2381,8 @@ do
     ;(menu_page :: any)._items = if is_locked then locked_menu_items else all_menu_items
 end
 
--- Only persist defaults on first-ever run (avoids 28 synchronous disk writes on every game boot)
-if vise.storage.get("cfg_enabled") == nil then
+-- Only persist defaults on first-ever run (single atomic write)
+if saved_cfg_tbl == nil and vise.storage.get("cfg_enabled") == nil then
     persist_config()
 end
 bridge:sync(true)
@@ -1888,9 +2422,17 @@ local function sample_state()
         end
         live.interior_id = 0
         live.in_vehicle = false
+        live.is_passenger = false
+        live.in_cutscene = false
         live.vehicle_model = ""
+        live.vehicle_addon_name = ""
+        live.vehicle_addon_maker = ""
+        live.vehicle_addon_category = ""
+        live.phone_ringing = false
+        live.phone_app = ""
         live.in_shootout = false
         live.in_melee = false
+        live.in_race = false
         live.minigame = ""
         live.radio_station = ""
         live.radio_track_hash = 0
@@ -1913,9 +2455,17 @@ local function sample_state()
         live.online = false
         live.interior_id = 0
         live.in_vehicle = false
+        live.is_passenger = false
+        live.in_cutscene = false
         live.vehicle_model = ""
+        live.vehicle_addon_name = ""
+        live.vehicle_addon_maker = ""
+        live.vehicle_addon_category = ""
+        live.phone_ringing = false
+        live.phone_app = ""
         live.in_shootout = false
         live.in_melee = false
+        live.in_race = false
         live.minigame = ""
         live.activity = "Main Menu / Loading"
         return
@@ -1939,31 +2489,62 @@ local function sample_state()
     local ok_int, int_id = pcall(vise.native.call, "INTERIOR::GET_INTERIOR_FROM_ENTITY", "h->i32", ped)
     live.interior_id = if ok_int and type(int_id) == "number" and int_id > 0 then int_id else 0
 
-    -- Vehicle, water & air activity detection (binary-verified single-handle 1.0.2.1 natives)
+    -- Vehicle, seat, water & air activity detection (binary-verified 1.0.2.1 natives)
+    local ok_cut, in_cut = pcall(vise.native.call, "ANIMSCENE::_IS_CUTSCENE_PLAYING", "->b")
+    live.in_cutscene = ok_cut and in_cut == true
+
     local veh = ViseHelpers.current_vehicle(ped)
     if veh ~= nil then
         live.in_vehicle = true
+        live.is_passenger = false
         if cfg.show_vehicle then
             local ok_vm, vmodel = pcall(vise.native.call, "ENTITY::GET_ENTITY_MODEL", "h->u64", veh)
             live.vehicle_model = if ok_vm and type(vmodel) == "string" then string.upper(vmodel) else ""
+            local aname, amaker, acat = lookup_addon_vehicle(live.vehicle_model)
+            live.vehicle_addon_name = aname
+            live.vehicle_addon_maker = amaker
+            live.vehicle_addon_category = acat
         else
             live.vehicle_model = ""
+            live.vehicle_addon_name = ""
+            live.vehicle_addon_maker = ""
+            live.vehicle_addon_category = ""
         end
         local ok_sp, spd = pcall(vise.native.call, "ENTITY::GET_ENTITY_SPEED", "h->f32", veh)
         local mps = if ok_sp and type(spd) == "number" then math.max(0.0, spd) else 0.0
         live.speed_mph = math.floor(VehicleHelpers.mps_to_mph(mps) + 0.5)
         live.speed_kph = math.floor(VehicleHelpers.mps_to_kmh(mps) + 0.5)
-        local ok_bt, in_boat = pcall(vise.native.call, "PED::IS_PED_IN_ANY_BOAT", "h->b", ped)
-        if ok_bt and in_boat == true then
-            live.activity = "Boating"
-        elseif live.z > 95.0 and live.speed_mph >= 25 then
-            live.activity = "Flying"
+
+        local ok_dr, driver_ped = pcall(vise.native.call, "VEHICLE::GET_PED_IN_VEHICLE_SEAT", "h,i32->h", veh, -1)
+        if ok_dr and driver_ped ~= nil and driver_ped ~= ped and ViseHelpers.entity_exists(driver_ped) then
+            live.is_passenger = true
+            live.activity = "Riding as Passenger"
         else
-            live.activity = "Driving"
+            local ok_vc, vclass = pcall(vise.native.call, "VEHICLE::GET_VEHICLE_CLASS", "h->i32", veh)
+            local vc = if ok_vc and type(vclass) == "number" then vclass else -1
+            local ok_bt, in_boat = pcall(vise.native.call, "PED::IS_PED_IN_ANY_BOAT", "h->b", ped)
+            local ok_bk, on_bike = pcall(vise.native.call, "PED::IS_PED_ON_ANY_BIKE", "h->b", ped)
+            if vc == 15 or vc == 16 then
+                live.activity = "Flying"
+            elseif vc == 14 or (ok_bt and in_boat == true) then
+                live.activity = "Boating"
+            elseif vc == 13 then
+                live.activity = "Cycling"
+            elseif vc == 8 or (ok_bk and on_bike == true) then
+                live.activity = "Riding"
+            elseif live.z > 95.0 and live.speed_mph >= 25 then
+                live.activity = "Flying"
+            else
+                live.activity = "Driving"
+            end
         end
     else
         live.in_vehicle = false
+        live.is_passenger = false
         live.vehicle_model = ""
+        live.vehicle_addon_name = ""
+        live.vehicle_addon_maker = ""
+        live.vehicle_addon_category = ""
         live.speed_mph = 0
         live.speed_kph = 0
         local ok_uw, is_uw = pcall(vise.native.call, "PED::IS_PED_SWIMMING_UNDER_WATER", "h->b", ped)
@@ -2293,6 +2874,8 @@ local function sample_state()
     -- immediately when the phone is put away.
     live.phone_open = false
     live.on_call = false
+    live.phone_ringing = false
+    live.phone_app = ""
     local ped_phone_active = false
     local ped_phone_checked = false
     do
@@ -2331,8 +2914,13 @@ local function sample_state()
         end
         if type(vise.gameui.phone.call_state) == "function" then
             local ok_cs, cs = pcall(vise.gameui.phone.call_state)
-            local raw_on_call = ok_cs and type(cs) == "table" and (cs :: any).is_on_call == true and (cs :: any).screen_registered ~= false
-            if not raw_on_call then
+            local cs_state = if ok_cs and type(cs) == "table" and type((cs :: any).state) == "string" then string.lower((cs :: any).state) else ""
+            local cs_registered = ok_cs and type(cs) == "table" and (cs :: any).screen_registered ~= false
+            local raw_on_call = cs_registered and (cs :: any).is_on_call == true
+            if cs_registered and cs_state == "ringing" then
+                call_state_stale = false
+                live.phone_ringing = true
+            elseif not raw_on_call then
                 call_state_stale = false
             elseif ped_phone_checked and not ped_phone_active and not live.phone_open then
                 -- Phone was closed while VISE's cached call_state stayed true (cancelled pre-connect call).
@@ -2350,14 +2938,22 @@ local function sample_state()
                 live.on_call = true
             end
         end
+        if live.phone_open and not live.on_call and not live.phone_ringing and type((vise.gameui.phone :: any).screen_state) == "function" then
+            local ok_ss, ss = pcall((vise.gameui.phone :: any).screen_state)
+            if ok_ss and type(ss) == "table" and (ss :: any).native_overlay_busy == true and type((ss :: any).overlay_label) == "string" then
+                local lbl = sanitize_mod_text((ss :: any).overlay_label, 40)
+                if lbl ~= "Discord RPC" then
+                    live.phone_app = lbl
+                end
+            end
+        end
     end
     -- Real character-switch detection: RAGE also sets IS_PLAYER_SWITCH_IN_PROGRESS during short camera/repair/garage
     -- transitions (e.g. Pay 'n' Spray car repair). Filter by switch type (1=long, 2=multi, 4=inter-char, 5=handoff,
     -- or 3=short only when Jason & Lucia are together) and ignore active animscene cutscenes.
     local sw_active = ViseHelpers.is_player_switch_in_progress()
     if sw_active then
-        local ok_cs, in_cs = pcall(vise.native.call, "ANIMSCENE::_IS_CUTSCENE_PLAYING", "->b")
-        if ok_cs and in_cs == true then
+        if live.in_cutscene then
             live.switching_char = false
         else
             local ok_st, sw_type = pcall(vise.native.call, "STREAMING::GET_PLAYER_SWITCH_TYPE", "->i32")
@@ -2388,6 +2984,20 @@ local function sample_state()
         live.busted = ok_ar and is_arr == true
     end
 
+    -- Live race detection (read-only verified GTA VI 1.0.2.1 script-hash checks; zero thread-iterator mutation)
+    -- 0x3B87E6A5 = vehicleracing (only active while in a vehicle to prevent start-marker false positives on foot)
+    if live.paused or not cfg.show_activity or live.loading or live.initial_loading or live.wasted or live.busted or veh == nil then
+        live.in_race = false
+    else
+        local ok_vr, vr_loaded = pcall(vise.native.call, "SCRIPT::HAS_SCRIPT_WITH_NAME_HASH_LOADED", "u32->b", 0x3B87E6A5)
+        if ok_vr and vr_loaded == true then
+            live.in_race = true
+        else
+            local ok_es, ent_scr = pcall(vise.native.call, "ENTITY::GET_ENTITY_SCRIPT", "h->u32", veh)
+            live.in_race = ok_es and type(ent_scr) == "number" and ent_scr == 0x3B87E6A5
+        end
+    end
+
     -- Minigame, JoySystem, sports, workouts, grooming & shop interaction detection (read-only; never mutates global script iterators)
     -- Preserves grace timers across brief pauses so pausing/alt-tabbing never cancels a workout or basketball safe window.
     if live.paused then
@@ -2407,6 +3017,13 @@ local function sample_state()
             -- while still parked in the off-map Gulf arcade pocket (x < -8800, y in [-4500, -1500]).
             if live.minigame == "" and live.x < -8800.0 and live.y > -4500.0 and live.y < -1500.0 then
                 live.minigame = "Playing Tenebrae Lux (JoySystem)"
+            end
+            -- Verified GTA VI 1.0.2.1 drone racing script (0x77F08DCA = dronerace)
+            if live.minigame == "" then
+                local ok_dr, dr_loaded = pcall(vise.native.call, "SCRIPT::HAS_SCRIPT_WITH_NAME_HASH_LOADED", "u32->b", 0x77F08DCA)
+                if ok_dr and dr_loaded == true then
+                    live.minigame = "Drone Racing"
+                end
             end
         end
         if live.minigame == "" and veh == nil then
@@ -2487,14 +3104,19 @@ local function sample_state()
                 end
             end
         end
-        if live.minigame == "" and veh == nil and live.activity == "On Foot" then
-            -- Playable gym, home workout & punching bag animations (~0ms when away thanks to HAS_ANIM_DICT_LOADED)
-            if is_playing_anim_group(ped, GYM_WORKOUT_ANIMS) or is_playing_anim_group(ped, PUNCHING_BAG_ANIMS) then
-                live.minigame = "Working Out"
+        local ped_moving_fast = false
+        if live.minigame == "" and veh == nil and live.activity == "On Foot" and not live.phone_open and not live.on_call then
+            local ok_spd, ped_spd = pcall(vise.native.call, "ENTITY::GET_ENTITY_SPEED", "h->f32", ped)
+            ped_moving_fast = ok_spd and type(ped_spd) == "number" and ped_spd > 1.8
+            if not ped_moving_fast then
+                -- Playable gym, home workout & punching bag animations (skipped while moving fast or on phone)
+                if is_playing_anim_group(ped, GYM_WORKOUT_ANIMS) or is_playing_anim_group(ped, PUNCHING_BAG_ANIMS) then
+                    live.minigame = "Working Out"
+                end
             end
         end
         local matched_interaction: string? = nil
-        if live.minigame == "" and veh == nil and live.activity == "On Foot" and shootout_timer_s <= 0.0 and not live.in_melee then
+        if live.minigame == "" and veh == nil and live.activity == "On Foot" and not ped_moving_fast and not live.phone_open and not live.on_call and shootout_timer_s <= 0.0 and not live.in_melee then
             matched_interaction = find_playing_interaction(ped)
             if matched_interaction ~= nil then
                 live.minigame = matched_interaction
@@ -2707,6 +3329,34 @@ vise.on_tick(function(dt: number)
     uptime_s += safe_dt
     poll_accum_s += safe_dt
     heartbeat_accum_s += safe_dt
+    if live.online and not live.loading and not live.initial_loading and not live.paused then
+        online_uptime_s += safe_dt
+        if not update_toast_checked and online_uptime_s >= 6.0 then
+            update_toast_checked = true
+            if cfg.check_updates and pending_update_ver ~= "" and pending_update_ver ~= toasted_update_ver then
+                if show_update_notice(pending_update_ver) then
+                    toasted_update_ver = pending_update_ver
+                    vise.storage.set("bridge_update_toasted", pending_update_ver)
+                end
+            end
+        end
+        if pending_manual_update_check then
+            pending_manual_update_check = false
+            live.update_check_req += 1
+            write_live_snapshot()
+            heartbeat_accum_s = 0.0
+            if pending_update_ver ~= "" then
+                show_update_notice(pending_update_ver)
+            else
+                show_card_notice("Checking for updates... Result on desktop.", 5.0)
+            end
+        end
+        if pending_test_update_popup then
+            pending_test_update_popup = false
+            local demo_ver = if pending_update_ver ~= "" then pending_update_ver else "1.3.0"
+            show_update_notice(demo_ver)
+        end
+    end
     -- Freeze activity grace timers while paused so pausing/alt-tabbing never expires a safe window
     if not live.paused then
         if shootout_timer_s > 0.0 then
@@ -2735,7 +3385,7 @@ vise.on_tick(function(dt: number)
     if shoot_check_accum_s >= 0.25 then
         shoot_check_accum_s = 0.0
         if cfg.enabled and cfg.show_activity and live.online and not live.paused and not live.loading and not live.wasted and not live.busted and cached_ped ~= nil and vise.native.available() then
-            if not live.in_vehicle and (live.minigame == "" or live.minigame == "Working Out") then
+            if not live.in_vehicle and not live.phone_open and not live.on_call and (live.minigame == "" or live.minigame == "Working Out") then
                 if is_playing_anim_group(cached_ped, PUNCHING_BAG_ANIMS) then
                     workout_timer_s = 20.0
                     basketball_timer_s = 0.0
@@ -2771,12 +3421,46 @@ vise.on_tick(function(dt: number)
         heartbeat_accum_s = 0.0
     end
 
+    perf_sample_accum_s += safe_dt
+    if perf_sample_accum_s >= 10.0 then
+        perf_sample_accum_s = 0.0
+        sample_script_perf()
+    end
+
+    if mod_activity_dirty then
+        mod_activity_dirty = false
+        poll_accum_s = POLL_INTERVAL_S
+    end
+
     if poll_accum_s >= POLL_INTERVAL_S then
         poll_accum_s = 0.0
         sample_state()
+        local ms, md, mst, ma, msong, mart, mstat, melap, mdur, murl = resolve_active_mod_activity()
+        live.mod_source = ms
+        live.mod_details = md
+        live.mod_state = mst
+        live.mod_activity = ma
+        live.mod_song = msong
+        live.mod_artist = mart
+        live.mod_station = mstat
+        live.mod_song_elapsed = melap
+        live.mod_song_duration = mdur
+        live.mod_song_url = murl
+        if invalidate_phone_preview ~= nil then
+            invalidate_phone_preview()
+        end
 
+        -- Coarser 200m grid step while driving above 5 mph or when precise places are disabled,
+        -- and omit x/y entirely when locations are off (Issue #8).
+        local pos_x = 0
+        local pos_y = 0
+        if cfg.show_location then
+            local pos_step = if (live.in_vehicle and live.speed_mph > 5) or not cfg.show_precise_location then 200.0 else 20.0
+            pos_x = math.floor(live.x / pos_step)
+            pos_y = math.floor(live.y / pos_step)
+        end
         local sig = string.format(
-            "%s|%s|%s|%s|%s|%s|%d|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%u|%s|%s|%u|%u|%s|%s|%d|%d|%d|%d|%d|%d|%d|%d",
+            "%s|%s|%s|%s|%s|%s|%d|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%u|%s|%s|%s|%u|%u|%s|%s|%d|%d|%d|%d|%d|%d|%d|%d",
             tostring(live.online),
             live.protagonist,
             tostring(live.together),
@@ -2788,24 +3472,37 @@ vise.on_tick(function(dt: number)
             tostring(live.paused),
             tostring(live.loading),
             tostring(live.initial_loading),
+            tostring(live.in_cutscene),
+            tostring(live.is_passenger),
             tostring(live.phone_open),
             tostring(live.on_call),
+            tostring(live.phone_ringing),
+            live.phone_app,
             tostring(live.switching_char),
             tostring(live.wasted),
             tostring(live.busted),
             tostring(live.in_shootout),
             tostring(live.in_melee),
+            tostring(live.in_race),
             live.minigame,
+            live.mod_source,
+            live.mod_details,
+            live.mod_state,
+            live.mod_activity,
+            live.mod_song,
+            live.mod_artist,
+            live.mod_station,
             if cfg.show_weather then live.weather_hash else 0,
             if cfg.show_vehicle then live.vehicle_model else "",
+            if cfg.show_vehicle then live.vehicle_addon_name else "",
             if cfg.show_radio or cfg.radio_listening_mode or cfg.show_song_cover_art or cfg.show_song_button then live.radio_station else "",
             if cfg.radio_listening_mode or cfg.show_song_cover_art or cfg.show_song_button then live.radio_track_hash else 0,
             if cfg.radio_listening_mode or cfg.show_song_cover_art or cfg.show_song_button then live.radio_song_text_hash else 0,
             live.activity,
             live.region,
             live.interior_id,
-            math.floor(live.x / 20.0),
-            math.floor(live.y / 20.0),
+            pos_x,
+            pos_y,
             live.wanted_level,
             if cfg.show_money then live.money else -1,
             if cfg.show_clock then live.clock_h * 60 + live.clock_m else 0,
@@ -2829,7 +3526,7 @@ local function ui_toggle(label: string, field: string)
     local next_v, changed = vise.ui.checkbox(label, (cfg :: any)[field] == true)
     if changed then
         (cfg :: any)[field] = next_v
-        if field == "enabled" or field == "use_official_app_id" or field == "check_updates" then
+        if field == "enabled" or field == "use_official_app_id" or field == "check_updates" or field == "show_phone_app" then
             pending_save_cfg = true
         else
             on_manual_cfg_change()
@@ -2849,6 +3546,14 @@ if vise.ui and vise.ui.on_menu then
             ui_toggle("Enable Discord RPC", "enabled")
             ui_toggle("Official Discord GTA VI Entry (Recent Activity)", "use_official_app_id")
             ui_toggle("Auto-Check for Updates (GitHub)", "check_updates")
+            ui_toggle("In-Game Phone App", "show_phone_app")
+            if vise.ui.button("Check for Updates") then
+                pending_manual_update_check = true
+            end
+            vise.ui.same_line()
+            if vise.ui.button("Test Update Popup") then
+                pending_test_update_popup = true
+            end
             vise.ui.separator()
 
             vise.ui.text("Settings Preset: " .. active_preset_label())
@@ -2896,6 +3601,21 @@ if vise.ui and vise.ui.on_menu then
                         if cfg.icon_option ~= opt or demo_preset_index > 0 then
                             cfg.icon_option = opt
                             on_manual_cfg_change()
+                            sync_menu_bridge()
+                        end
+                    end
+                end
+                vise.ui.text("Character Portrait: " .. (CHARACTER_ICON_LABELS[cfg.character_icon_style] or "Default"))
+                for c_idx = 1, #CHARACTER_ICON_LABELS do
+                    if c_idx > 1 then
+                        vise.ui.same_line()
+                    end
+                    local cname = CHARACTER_ICON_LABELS[c_idx]
+                    local clbl = if cfg.character_icon_style == c_idx then ("[" .. cname .. "]") else cname
+                    if vise.ui.button(clbl) then
+                        if cfg.character_icon_style ~= c_idx then
+                            cfg.character_icon_style = c_idx
+                            pending_save_cfg = true
                             sync_menu_bridge()
                         end
                     end
@@ -3017,7 +3737,1880 @@ if vise.ui and vise.ui.on_menu then
     end)
 end
 
+-- ---------------------------------------------------------------------------
+-- 7. In-Game 3D Smartphone App (On by default; toggleable via VISE F4 / System)
+-- ---------------------------------------------------------------------------
+
+local UIKitDraw: any = nil
+do
+    local ok_ud, mod_ud = pcall(require, "ui_kit_draw")
+    if ok_ud and type(mod_ud) == "table" and type(mod_ud.begin_frame) == "function" then
+        UIKitDraw = mod_ud
+    end
+end
+
+-- Renders directly onto GTA VI's 3D in-hand phone display via a 690x1206 script render target
+-- (GRAPHICS::_ALLOCATE_RENDER_TARGET / _UPDATE_RENDER_TARGET_ON_ENTITY / HUD::SET_TEXT_RENDER_ID,
+-- technique pioneered by vise-trailer & Palmshift) so it moves/tilts naturally with the handset
+-- and aligns identically on 16:9, 21:9 ultrawide, and 4K displays with zero extra mods required.
+-- Isolated in its own function frame so top-level chunk registers stay well below Luau's 200 limit.
+local PhoneAppRT = (function()
+local PHONE_OVERLAY_TOKEN = 0x52504301 -- "RPC\x01"
+local PHONE_RT_W = 690
+local PHONE_RT_H = 1206
+local phone_app_tile_id: number? = nil
+local phone_app_overlay_active = false
+local phone_app_block_grace_s = 0.0
+local phone_app_block_max_s = 0.0
+
+-- Render target display lifecycle state
+local phone_rt_active = false
+local phone_rt_closing = false
+local phone_rt_id: number? = nil
+local phone_rt_entity: string? = nil
+local phone_rt_original: number? = nil
+local phone_rt_reset: number? = nil
+local phone_rt_attached = false
+local phone_rt_confirmed = false
+local phone_rt_restoring = false
+local phone_rt_restore_ticks = 0
+local phone_rt_age = 0.0
+local phone_rt_warm = 0
+local phone_rt_open_settle = false
+local phone_rt_err_logged = false
+
+-- Phone app navigation state (Home + category subpages + Phone Settings)
+local phone_rt_mode = "home"
+local phone_rt_row = 1
+local phone_rt_scroll = 0
+local phone_rt_home_row = 1
+local phone_rt_home_scroll = 0
+
+-- Only block hidden phone navigation + actions directly bound to D-Pad / A / B
+-- (sprint, jump, melee, reload, radio, character wheel, phone close) so players
+-- can still walk, drive, steer, look around, and move freely like a stock phone app!
+local PHONE_APP_BLOCK_CONTROLS: { number } = {
+    -- Hidden phone home screen & menu navigation (disabled right after sampling)
+    0x4CF871D0, -- phone open/close
+    0x911CB09E, 0x0DC15ADD, 0x6319DB71, -- menu up
+    0x4403F97F, 0xB1DA5574, 0x05CA7C52, -- menu down
+    0xAD7FCC5B, 0x1AF81D9E, 0xA65EBAB4, -- menu left
+    0x65F9EC5B, 0x82A9B758, 0xDEB34313, -- menu right
+    0x43DBF61F, 0x37933367, 0xC7B5340A, -- menu accept
+    0x308588E6, 0x22A3B800, 0x156F7119, -- menu cancel
+    0xFB56DD5B, 0x091178D0, 0x3D23549A, 0xEB4130DF, 0x1F8EEF84, 0x5418D8AB, -- frontend/script axes
+    0xD2EE3B1E, 0x82196002, 0x3ABBE990, 0xD25EFDCD, 0xDC264018, 0xDD833287, 0xD2C28BB4, 0xBE354011, -- cellphone_*
+    0x68F04D71, 0x03136198, 0x7CDDBE3E, 0xA1A6ECB5, 0xEC186E99, 0x4FA6140C, 0xB5380F59, -- phone_*
+    -- D-Pad / A / B gameplay collisions only (keeps movement, steering, driving & camera free!)
+    0x0F39B3D4, 0x972F8D1E, 0xE8342FF2, 0x580C4473, 0xF1301666, -- radar, char wheel, HUD, headlight
+    0xD9D0E1C0, 0x8FFC75D6, 0x65D24C98, -- jump, sprint, handbrake (A / Space)
+    0xB2F377E8, 0x215BD5F2, 0x72C288E6, 0xE30CD707, 0xDB096B85, 0x06052D11, -- melee, reload, duck, dive (B)
+    0x7DCA9C75, 0xB73BCA77, 0xF19BE385, 0xF6BB7378, 0x424BD2D2, -- talk, context, interact
+    0xD0842EDF, 0xF78D7337, 0x1DFC62AF, 0x038AC8CF, 0x22E0F7E7, 0x9785CE13, -- weapon/HUD/radio D-Pad
+    0x9D2AEA88, 0x27568539, 0x8DDDC16E, 0xB28245D7, -- cursor/map accept & cancel
+}
+
+local PHONE_NAV_PAD_HASHES: { [string]: { number } } = {
+    up = { 0x911CB09E, 0x0DC15ADD, 0x6319DB71 },
+    down = { 0x4403F97F, 0xB1DA5574, 0x05CA7C52 },
+    left = { 0xAD7FCC5B, 0x1AF81D9E, 0xA65EBAB4 },
+    right = { 0x65F9EC5B, 0x82A9B758, 0xDEB34313 },
+    accept = { 0x43DBF61F, 0x37933367, 0xC7B5340A },
+    back = { 0x308588E6, 0x22A3B800, 0x156F7119 },
+}
+local PHONE_NAV_KEYS: { [string]: { string } } = {
+    up = { "UP" },
+    down = { "DOWN" },
+    left = { "LEFT" },
+    right = { "RIGHT" },
+    accept = { "ENTER", "RETURN" },
+    back = { "BACKSPACE", "BACK", "ESCAPE" },
+}
+local PHONE_NAV_PADS: { [string]: { string } } = {
+    up = { "DPAD_UP" },
+    down = { "DPAD_DOWN" },
+    left = { "DPAD_LEFT" },
+    right = { "DPAD_RIGHT" },
+    accept = { "A", "CROSS" },
+    back = { "B", "CIRCLE" },
+}
+local PHONE_NAV_ORDER = { "up", "down", "left", "right", "accept", "back" }
+local PHONE_NAV_REPEATS: { [string]: boolean } = { up = true, down = true, left = true, right = true }
+local phone_nav_held: { [string]: number } = {}
+local phone_nav_next: { [string]: number } = {}
+local phone_nav_pressed: { [string]: boolean } = {}
+local phone_nav_last_kb = false
+local phone_sfx_prefix: string? = nil
+local phone_sfx_probed = false
+local hide_confirm_s = 0.0
+
+-- Light, brief micro-pulses tuned to match GTA VI's built-in phone menu haptics
+local PHONE_HAPTICS: { [string]: { number } } = {
+    nav = { 20, 32 },
+    select = { 28, 48 },
+    toggle_on = { 28, 48 },
+    toggle_off = { 24, 38 },
+    back = { 24, 42 },
+    locked = { 45, 72 },
+}
+
+local PHONE_SFX_CUE: { [string]: string } = {
+    nav = "nav",
+    select = "select",
+    toggle_on = "select",
+    toggle_off = "toggle_off",
+    back = "back",
+    locked = "back",
+}
+
+local PHONE_SFX_OPTS = { volume = 0.65, near = 100.0, far = 200.0 }
+
+local function phone_rt_feedback(kind: string)
+    if cfg.phone_vibrate and not phone_nav_last_kb and vise.native.available() then
+        local h = PHONE_HAPTICS[kind]
+        if h ~= nil then
+            pcall(vise.native.call, "PAD::SET_CONTROL_SHAKE", "i32,i32,i32->", 0, h[1], h[2])
+        end
+    end
+    if not cfg.phone_sounds then
+        return
+    end
+    local cue = PHONE_SFX_CUE[kind]
+    if cue == nil then
+        return
+    end
+    local audio = (vise :: any).audio
+    -- Use XAudio2 (play_at, 32 overlapping voices, zero winmm/PlaySoundW thread stall).
+    -- With no listener set on this script, play_at plays centered at full volume.
+    if type(audio) ~= "table" or type(audio.play_at) ~= "function" then
+        return
+    end
+    if phone_sfx_prefix ~= nil then
+        pcall(audio.play_at, phone_sfx_prefix .. cue .. ".wav", 0.0, 0.0, 0.0, PHONE_SFX_OPTS)
+    elseif not phone_sfx_probed then
+        phone_sfx_probed = true
+        local prefixes = if type((vise :: any).mod) == "table"
+            then { "@/assets/discord_rpc_sfx/", "discord_rpc_sfx/" }
+            else { "discord_rpc_sfx/", "@/assets/discord_rpc_sfx/" }
+        for i = 1, #prefixes do
+            local ok_s, sid = pcall(audio.play_at, prefixes[i] .. cue .. ".wav", 0.0, 0.0, 0.0, PHONE_SFX_OPTS)
+            if ok_s and type(sid) == "number" then
+                phone_sfx_prefix = prefixes[i]
+                break
+            end
+        end
+    end
+end
+
+local function enable_phone_nav_controls()
+    if not vise.native.available() then
+        return
+    end
+    for i = 1, #PHONE_NAV_ORDER do
+        local hashes = PHONE_NAV_PAD_HASHES[PHONE_NAV_ORDER[i]]
+        if hashes ~= nil then
+            for j = 1, #hashes do
+                pcall(vise.native.call, "PAD::ENABLE_CONTROL_ACTION", "i32,u32->", 0, hashes[j])
+            end
+        end
+    end
+end
+
+local function enable_all_phone_blocked_controls()
+    if not vise.native.available() then
+        return
+    end
+    for i = 1, #PHONE_APP_BLOCK_CONTROLS do
+        pcall(vise.native.call, "PAD::ENABLE_CONTROL_ACTION", "i32,u32->", 0, PHONE_APP_BLOCK_CONTROLS[i])
+    end
+end
+
+local function phone_action_is_down(action: string): boolean
+    if vise.input ~= nil then
+        if type(vise.input.is_down) == "function" then
+            local keys = PHONE_NAV_KEYS[action]
+            if keys ~= nil then
+                for i = 1, #keys do
+                    local ok, d = pcall(vise.input.is_down, keys[i])
+                    if ok and d == true then
+                        phone_nav_last_kb = true
+                        return true
+                    end
+                end
+            end
+        end
+        if type(vise.input.pad_is_down) == "function" or type(vise.input.pad_just_pressed) == "function" then
+            local pads = PHONE_NAV_PADS[action]
+            if pads ~= nil then
+                for i = 1, #pads do
+                    if type(vise.input.pad_is_down) == "function" then
+                        local ok, d = pcall(vise.input.pad_is_down, pads[i])
+                        if ok and d == true then
+                            phone_nav_last_kb = false
+                            return true
+                        end
+                    end
+                    if type(vise.input.pad_just_pressed) == "function" then
+                        local ok_j, dj = pcall(vise.input.pad_just_pressed, pads[i])
+                        if ok_j and dj == true then
+                            phone_nav_last_kb = false
+                            return true
+                        end
+                    end
+                end
+            end
+        end
+    end
+    if vise.native.available() then
+        local hashes = PHONE_NAV_PAD_HASHES[action]
+        if hashes ~= nil then
+            for i = 1, #hashes do
+                local ok, d = pcall(vise.native.call, "PAD::IS_CONTROL_PRESSED", "i32,u32->b", 0, hashes[i])
+                if ok and d == true then
+                    phone_nav_last_kb = false
+                    return true
+                end
+            end
+        end
+    end
+    return false
+end
+
+local function sample_phone_nav(dt: number)
+    table.clear(phone_nav_pressed)
+    for i = 1, #PHONE_NAV_ORDER do
+        local action = PHONE_NAV_ORDER[i]
+        if phone_action_is_down(action) then
+            local t = phone_nav_held[action]
+            if t == nil then
+                phone_nav_held[action] = 0.0
+                phone_nav_pressed[action] = true
+                phone_nav_next[action] = 0.36
+            else
+                t += dt
+                phone_nav_held[action] = t
+                if PHONE_NAV_REPEATS[action] and t >= (phone_nav_next[action] or 0.36) then
+                    phone_nav_pressed[action] = true
+                    phone_nav_next[action] = t + 0.09
+                end
+            end
+        else
+            phone_nav_held[action] = nil
+            phone_nav_next[action] = nil
+        end
+    end
+end
+
+-- Lightweight check via vise.input only (does not re-enable disabled PAD controls during close grace)
+local function any_phone_close_input_held(): boolean
+    if vise.input == nil then
+        return false
+    end
+    if type(vise.input.is_down) == "function" then
+        local keys = PHONE_NAV_KEYS.back
+        for i = 1, #keys do
+            local ok, d = pcall(vise.input.is_down, keys[i])
+            if ok and d == true then
+                return true
+            end
+        end
+    end
+    if type(vise.input.pad_is_down) == "function" then
+        local pads = PHONE_NAV_PADS.back
+        for i = 1, #pads do
+            local ok, d = pcall(vise.input.pad_is_down, pads[i])
+            if ok and d == true then
+                return true
+            end
+        end
+    end
+    return false
+end
+
+local function debounce_phone_close_controls()
+    if not vise.native.available() then
+        return
+    end
+    pcall(vise.native.call, "PAD::_DEBOUNCE_CONTROL_ACTION", "i32,u32->", 0, 0x4CF871D0) -- phone open/close
+    local back_hashes = PHONE_NAV_PAD_HASHES.back
+    for i = 1, #back_hashes do
+        pcall(vise.native.call, "PAD::_DEBOUNCE_CONTROL_ACTION", "i32,u32->", 0, back_hashes[i])
+    end
+end
+
+local function block_phone_app_controls()
+    if not vise.native.available() then
+        return
+    end
+    for i = 1, #PHONE_APP_BLOCK_CONTROLS do
+        pcall(vise.native.call, "PAD::DISABLE_CONTROL_ACTION", "i32,u32,b->", 0, PHONE_APP_BLOCK_CONTROLS[i], false)
+    end
+end
+
+local function set_phone_app_overlay(active: boolean, force_send: boolean?)
+    if active == phone_app_overlay_active and not force_send then
+        return
+    end
+    phone_app_overlay_active = active
+    local gui = (vise :: any).gameui
+    local phone = if type(gui) == "table" then gui.phone else nil
+    if type(phone) == "table" and type(phone.overlay_set) == "function" then
+        if active then
+            pcall(phone.overlay_set, PHONE_OVERLAY_TOKEN, true, "Discord RPC")
+        else
+            pcall(phone.overlay_set, PHONE_OVERLAY_TOKEN, false)
+        end
+    end
+end
+
+local function phone_rt_valid_entity(e: any): boolean
+    return type(e) == "string" and vise.native.available() and vise.native.handle_valid(e)
+end
+
+local PHONE_HAND_NATIVES: { string } = {
+    "ENTITY::_GET_ENTITY_ATTACHED_TO_PED_RIGHT_HAND",
+    "ENTITY::_GET_ENTITY_ATTACHED_TO_PED_LEFT_HAND",
+}
+
+local function phone_rt_get_handset(): string?
+    if not vise.native.available() then
+        return nil
+    end
+    local ok_p, ped = pcall(vise.native.call, "PLAYER::PLAYER_PED_ID", "->h")
+    if not ok_p or not phone_rt_valid_entity(ped) then
+        return nil
+    end
+    local ok_m, model = pcall(vise.native.call, "MOBILE::_GET_MOBILE_PHONE_MODEL_FOR_PED", "h->u32", ped)
+    if not ok_m or type(model) ~= "number" or model == 0 then
+        return nil
+    end
+    for i = 1, #PHONE_HAND_NATIVES do
+        local ok_e, ent = pcall(vise.native.call, PHONE_HAND_NATIVES[i], "h->h", ped)
+        if ok_e and phone_rt_valid_entity(ent) then
+            local ok_em, em = pcall(vise.native.call, "ENTITY::GET_ENTITY_MODEL", "h->u32", ent)
+            if ok_em and em == model then
+                return ent :: string
+            end
+        end
+    end
+    return nil
+end
+
+local function phone_rt_get_id(e: string): number?
+    local ok, id = pcall(vise.native.call, "HUD::_GET_ENTITY_RENDER_TARGET_ID", "h,i32->i32", e, 0)
+    return if ok and type(id) == "number" then id else nil
+end
+
+local function phone_rt_put_id(e: string, id: number): number?
+    -- Calls impl 0x143C21A80 and returns hardcoded 1 in 1.0.2.1
+    local ok, res = pcall(vise.native.call, "GRAPHICS::_UPDATE_RENDER_TARGET_ON_ENTITY", "h,i32,i32->i32", e, 0, id) -- vise-validate: ignore
+    return if ok and type(res) == "number" then res else nil
+end
+
+local function phone_rt_select(id: number)
+    pcall(vise.native.call, "HUD::SET_TEXT_RENDER_ID", "i32->", id)
+end
+
+local function phone_rt_clean(force_now: boolean?)
+    if phone_rt_reset ~= nil then
+        phone_rt_select(phone_rt_reset)
+        phone_rt_reset = nil
+    end
+    if phone_rt_id ~= nil then
+        if phone_rt_attached and phone_rt_entity ~= nil and phone_rt_original ~= nil and phone_rt_valid_entity(phone_rt_entity) then
+            local current = phone_rt_get_id(phone_rt_entity)
+            if not phone_rt_restoring and (current == phone_rt_id or current == phone_rt_original or type(current) ~= "number" or current <= 0) then
+                phone_rt_put_id(phone_rt_entity, phone_rt_original)
+                phone_rt_restoring = true
+                current = phone_rt_get_id(phone_rt_entity)
+            end
+            if phone_rt_restoring and not force_now then
+                phone_rt_restore_ticks += 1
+                if current ~= phone_rt_original and phone_rt_restore_ticks < 30 then
+                    return
+                end
+            end
+        end
+        pcall(vise.native.call, "GRAPHICS::_DEALLOCATE_RENDER_TARGET", "i32->", phone_rt_id)
+    end
+    phone_rt_confirmed = false
+    phone_rt_restoring = false
+    phone_rt_restore_ticks = 0
+    phone_rt_id = nil
+    phone_rt_entity = nil
+    phone_rt_original = nil
+    phone_rt_attached = false
+    phone_rt_closing = false
+end
+
+local function close_phone_app(force_now: boolean?)
+    local was_open = phone_rt_active
+    phone_rt_active = false
+    phone_rt_open_settle = false
+    hide_confirm_s = 0.0
+    reset_confirm_s = 0.0
+    table.clear(phone_nav_held)
+    table.clear(phone_nav_next)
+    table.clear(phone_nav_pressed)
+    if was_open or phone_rt_id ~= nil then
+        phone_rt_closing = true
+        if vise.native.available() then
+            pcall(phone_rt_clean, force_now)
+        else
+            phone_rt_closing = false
+        end
+    end
+    if was_open and not force_now then
+        -- Hold phone overlay + block B/phone-close until B is released so closing the app
+        -- returns cleanly to the stock phone home screen instead of putting the phone away.
+        debounce_phone_close_controls()
+        block_phone_app_controls()
+        phone_app_block_grace_s = 0.22
+        phone_app_block_max_s = 0.55
+    else
+        phone_app_block_grace_s = 0.0
+        phone_app_block_max_s = 0.0
+        set_phone_app_overlay(false, true)
+        enable_all_phone_blocked_controls()
+    end
+end
+
+local PHONE_THEME_NAMES: { string } = { "Raindrops", "Dark", "Light", "Vice Sunset", "Discord" }
+local rain_bg_attempts = 0
+local rain_bg_next_try_s = 0.0
+local rain_bg_pic_key: string? = nil
+local rain_blur_pic_key: string? = nil
+local preview_atlas_attempts = 0
+local preview_atlas_next_try_s = 0.0
+local preview_atlas_key: string? = nil
+local phone_app_add_next_try_s = 0.0
+
+local function load_pkg_or_flat_pic(gui: any, filename: string, tex_name: string): string?
+    local paths = if (vise :: any).mod ~= nil
+        then { "@/assets/" .. filename, filename }
+        else { filename, "@/assets/" .. filename }
+    for _, bp in ipairs(paths) do
+        local ok_pl, key = pcall(gui.picture_load, bp, tex_name)
+        if ok_pl and type(key) == "string" and key ~= "" then
+            return key
+        end
+    end
+    return nil
+end
+
+local function ensure_rain_bg_keys(): (string?, string?)
+    if rain_bg_pic_key ~= nil and rain_blur_pic_key ~= nil then
+        return rain_bg_pic_key, rain_blur_pic_key
+    end
+    if rain_bg_attempts >= 3 or uptime_s < rain_bg_next_try_s then
+        return rain_bg_pic_key, rain_blur_pic_key
+    end
+    if not live.online or live.initial_loading or live.loading then
+        return nil, nil
+    end
+    rain_bg_attempts += 1
+    rain_bg_next_try_s = uptime_s + 5.0
+    local gui = (vise :: any).gameui
+    if type(gui) == "table" and type(gui.picture_load) == "function" then
+        if rain_bg_pic_key == nil then
+            rain_bg_pic_key = load_pkg_or_flat_pic(gui, "discord_rpc_bg_rain.png", "gta6_discord_rpc_rain")
+        end
+        if rain_blur_pic_key == nil then
+            rain_blur_pic_key = load_pkg_or_flat_pic(gui, "discord_rpc_bg_rain_blur.png", "gta6_discord_rpc_rain_blur")
+        end
+    end
+    return rain_bg_pic_key, rain_blur_pic_key
+end
+
+local function ensure_preview_atlas_key(): string?
+    if preview_atlas_key ~= nil then
+        return preview_atlas_key
+    end
+    if preview_atlas_attempts >= 3 or uptime_s < preview_atlas_next_try_s then
+        return nil
+    end
+    if not live.online or live.initial_loading or live.loading then
+        return nil
+    end
+    preview_atlas_attempts += 1
+    preview_atlas_next_try_s = uptime_s + 5.0
+    local gui = (vise :: any).gameui
+    if type(gui) == "table" and type(gui.picture_load) == "function" then
+        preview_atlas_key = load_pkg_or_flat_pic(gui, "discord_rpc_preview.png", "gta6_discord_rpc_preview")
+    end
+    return preview_atlas_key
+end
+
+local function release_phone_rt_assets()
+    local gui = (vise :: any).gameui
+    local can_rel = type(gui) == "table" and type(gui.picture_release) == "function"
+    if rain_bg_pic_key ~= nil then
+        if can_rel then
+            pcall(gui.picture_release, rain_bg_pic_key)
+        end
+        rain_bg_pic_key = nil
+    end
+    if rain_blur_pic_key ~= nil then
+        if can_rel then
+            pcall(gui.picture_release, rain_blur_pic_key)
+        end
+        rain_blur_pic_key = nil
+    end
+    if preview_atlas_key ~= nil then
+        if can_rel then
+            pcall(gui.picture_release, preview_atlas_key)
+        end
+        preview_atlas_key = nil
+    end
+    rain_bg_attempts = 0
+    rain_bg_next_try_s = 0.0
+    preview_atlas_attempts = 0
+    preview_atlas_next_try_s = 0.0
+end
+
+local function teardown_phone_app()
+    close_phone_app(true)
+    enable_all_phone_blocked_controls()
+    if phone_app_tile_id ~= nil then
+        local gui = (vise :: any).gameui
+        local phone = if type(gui) == "table" then gui.phone else nil
+        if type(phone) == "table" and type(phone.app_remove) == "function" then
+            pcall(phone.app_remove, phone_app_tile_id)
+        end
+        phone_app_tile_id = nil
+    end
+end
+
+type PhoneRtRow = {
+    kind: "toggle" | "choice" | "sub" | "action" | "danger",
+    label: string,
+    desc: string?,
+    field: string?,
+    unlocked: boolean?,
+    target: string?,
+    value_text: string?,
+    toggle_val: boolean?,
+    on_delta: ((number) -> ())?,
+    on_select: (() -> ())?,
+}
+
+local PHONE_RT_PAGE_TITLES: { [string]: string } = {
+    story = "Story & Character",
+    world = "World & Action",
+    radio = "Radio & Music",
+    icons = "Icons & Links",
+    extra = "HUD & Extras",
+    app = "System",
+    phone = "Phone Settings",
+}
+
+local PHONE_RT_ICON_SHORT: { string } = { "Full", "VI", "Cover", "Mono", "Cards" }
+
+local PRT_GROUP_FIELDS: { [string]: { string } } = {
+    story = { "show_mission", "show_chapter", "show_progress", "show_character", "show_character_icon", "show_menu_state" },
+    world = { "show_location", "show_precise_location", "show_activity", "show_vehicle", "show_wanted", "show_weather" },
+    radio = { "show_radio", "radio_listening_mode", "radio_station_icon", "show_song_cover_art", "show_song_button" },
+    icons = { "show_runner_logo", "show_button_1", "show_button_2" },
+    extra = { "show_clock", "use_12h_clock", "show_money", "show_speed", "use_mph", "show_elapsed" },
+}
+
+local function prt_count_on(fields: { string }): (number, number)
+    local on_n = 0
+    for i = 1, #fields do
+        if (cfg :: any)[fields[i]] == true then
+            on_n += 1
+        end
+    end
+    return on_n, #fields
+end
+
+local function prt_page_subtitle(mode: string): string
+    if mode == "home" then
+        if not cfg.enabled then
+            return "Rich Presence Paused"
+        end
+        if cfg.use_official_app_id then
+            return active_preset_label() .. "  |  Official GTA VI"
+        end
+        return active_preset_label() .. " Preset"
+    elseif mode == "app" then
+        return "Mod, Updates & Danger Zone"
+    elseif mode == "phone" then
+        return "Theme, Sound & Haptics"
+    elseif active_preset ~= "default" then
+        return "Locked by " .. active_preset_label()
+    end
+    local list = PRT_GROUP_FIELDS[mode]
+    if list ~= nil then
+        local on_n, tot = prt_count_on(list)
+        return tostring(on_n) .. " of " .. tostring(tot) .. " enabled"
+    end
+    return "Settings"
+end
+
+local function build_phone_rt_rows(mode: string): { PhoneRtRow }
+    local locked = active_preset ~= "default"
+    local function mk_toggle(label: string, field: string, unlocked: boolean, desc: string): PhoneRtRow
+        local on = (cfg :: any)[field] == true
+        return {
+            kind = "toggle",
+            label = label,
+            desc = desc,
+            field = field,
+            unlocked = unlocked,
+            toggle_val = on,
+            on_select = function()
+                if not unlocked and active_preset ~= "default" then
+                    return
+                end
+                (cfg :: any)[field] = not ((cfg :: any)[field] == true)
+                if unlocked then
+                    pending_save_cfg = true
+                else
+                    on_manual_cfg_change()
+                end
+                sync_menu_bridge()
+            end,
+        }
+    end
+
+    if mode == "home" then
+        local preset_idx = 1
+        for i = 1, #PRESET_ORDER do
+            if PRESET_ORDER[i].id == active_preset then
+                preset_idx = i
+                break
+            end
+        end
+        local function cycle_preset(delta: number)
+            local next_i = ((preset_idx - 1 + delta) % #PRESET_ORDER) + 1
+            local p = PRESET_ORDER[next_i]
+            if p ~= nil then
+                apply_settings_preset(p.id)
+                sync_menu_bridge()
+            end
+        end
+        local st_on, st_tot = prt_count_on(PRT_GROUP_FIELDS.story)
+        local wo_on, wo_tot = prt_count_on(PRT_GROUP_FIELDS.world)
+        local ra_on, ra_tot = prt_count_on(PRT_GROUP_FIELDS.radio)
+        local ex_on, ex_tot = prt_count_on(PRT_GROUP_FIELDS.extra)
+        local icon_short = PHONE_RT_ICON_SHORT[math.clamp(cfg.icon_option, 1, #PHONE_RT_ICON_SHORT)] or "Full"
+        local theme_idx = math.clamp(math.floor(tonumber(cfg.phone_theme) or 1), 1, #PHONE_THEME_NAMES)
+        return {
+            mk_toggle("Discord RPC", "enabled", true, "Master switch for Discord Rich Presence"),
+            {
+                kind = "choice",
+                label = "Preset",
+                desc = "Switch between Default, Minimal, Detailed & Streamer",
+                unlocked = true,
+                value_text = active_preset_label(),
+                on_delta = cycle_preset,
+                on_select = function()
+                    cycle_preset(1)
+                end,
+            },
+            { kind = "sub", label = "Story & Character", unlocked = true, target = "story", value_text = tostring(st_on) .. "/" .. tostring(st_tot) },
+            { kind = "sub", label = "World & Action", unlocked = true, target = "world", value_text = tostring(wo_on) .. "/" .. tostring(wo_tot) },
+            { kind = "sub", label = "Radio & Music", unlocked = true, target = "radio", value_text = tostring(ra_on) .. "/" .. tostring(ra_tot) },
+            { kind = "sub", label = "Icons & Links", unlocked = true, target = "icons", value_text = icon_short },
+            { kind = "sub", label = "HUD & Extras", unlocked = true, target = "extra", value_text = tostring(ex_on) .. "/" .. tostring(ex_tot) },
+            { kind = "sub", label = "Phone Settings", unlocked = true, target = "phone", value_text = PHONE_THEME_NAMES[theme_idx] or "Raindrops" },
+            { kind = "sub", label = "System", unlocked = true, target = "app", value_text = if demo_preset_index > 0 then (DEMO_PRESETS[demo_preset_index].short or "Test") else "" },
+        }
+    elseif mode == "story" then
+        return {
+            mk_toggle("Mission Name", "show_mission", false, "Live active mission via VISE Story Flow"),
+            mk_toggle("Story Chapter", "show_chapter", false, "Shows Chapter 1-5 on your Discord card"),
+            mk_toggle("Progress %", "show_progress", false, "Story completion percentage from save"),
+            mk_toggle("Character Text", "show_character", false, "Show Jason or Lucia name in status line"),
+            mk_toggle("Portrait Badge", "show_character_icon", false, "Small corner portrait of active character"),
+            mk_toggle("Menu / Loading", "show_menu_state", false, "Show In Menu & Loading Screen states"),
+        }
+    elseif mode == "world" then
+        return {
+            mk_toggle("Leonida Region", "show_location", false, "Show current neighborhood or waterway"),
+            mk_toggle("Precise Places", "show_precise_location", false, "Nearby safehouses, shops, gyms & spots"),
+            mk_toggle("Activities", "show_activity", false, "Combat, sports, workouts & minigames"),
+            mk_toggle("Vehicle Name", "show_vehicle", false, "Exact car, bike, boat or aircraft model"),
+            mk_toggle("Wanted Stars", "show_wanted", false, "Live police wanted level on your card"),
+            mk_toggle("Live Weather", "show_weather", false, "Current Leonida sky & storm conditions"),
+        }
+    elseif mode == "radio" then
+        local svc_idx = math.clamp(cfg.song_button_service, 1, #SONG_SERVICE_LABELS)
+        local function cycle_svc(delta: number)
+            if active_preset ~= "default" then
+                return
+            end
+            cfg.song_button_service = ((svc_idx - 1 + delta) % #SONG_SERVICE_LABELS) + 1
+            on_manual_cfg_change()
+            sync_menu_bridge()
+        end
+        return {
+            mk_toggle("Radio Station", "show_radio", false, "Show active Leonida radio station name"),
+            mk_toggle("Listening Mode", "radio_listening_mode", false, "Discord Listening card + song progress"),
+            mk_toggle("Station Logo", "radio_station_icon", false, "Show station art as the big Discord icon"),
+            mk_toggle("Song Cover Art", "show_song_cover_art", false, "Show track album art when music plays"),
+            mk_toggle("Song Link Button", "show_song_button", false, "Clickable link to playing track on card"),
+            {
+                kind = "choice",
+                label = "Music App",
+                desc = "Service opened by the Song Link button",
+                unlocked = false,
+                value_text = SONG_SERVICE_LABELS[svc_idx] or "Spotify",
+                on_delta = cycle_svc,
+                on_select = function()
+                    cycle_svc(1)
+                end,
+            },
+        }
+    elseif mode == "icons" then
+        local icon_idx = math.clamp(cfg.icon_option, 1, #ICON_LABELS)
+        local function cycle_icon(delta: number)
+            if active_preset ~= "default" then
+                return
+            end
+            cfg.icon_option = ((icon_idx - 1 + delta) % #ICON_LABELS) + 1
+            on_manual_cfg_change()
+            sync_menu_bridge()
+        end
+        local cstyle_idx = math.clamp(cfg.character_icon_style, 1, #CHARACTER_ICON_LABELS)
+        local function cycle_cstyle(delta: number)
+            cfg.character_icon_style = ((cstyle_idx - 1 + delta) % #CHARACTER_ICON_LABELS) + 1
+            pending_save_cfg = true
+            sync_menu_bridge()
+        end
+        local btn2_idx = if not cfg.show_button_2 then 1 elseif cfg.button_2_use_runner then 2 else 3
+        local BTN2_LABELS = { "Off", "Runner", "VISE" }
+        local function cycle_btn2(delta: number)
+            if active_preset ~= "default" then
+                return
+            end
+            local next_i = ((btn2_idx - 1 + delta) % 3) + 1
+            if next_i == 1 then
+                cfg.show_button_2 = false
+            elseif next_i == 2 then
+                cfg.show_button_2 = true
+                cfg.button_2_use_runner = true
+            else
+                cfg.show_button_2 = true
+                cfg.button_2_use_runner = false
+            end
+            on_manual_cfg_change()
+            sync_menu_bridge()
+        end
+        return {
+            {
+                kind = "choice",
+                label = "GTA VI Icon",
+                desc = "Large Discord artwork (Full, VI, Cover, Cards)",
+                unlocked = false,
+                value_text = ICON_LABELS[icon_idx] or "Full Logo",
+                on_delta = cycle_icon,
+                on_select = function()
+                    cycle_icon(1)
+                end,
+            },
+            {
+                kind = "choice",
+                label = "Character Portrait",
+                desc = "Jason, Lucia & Together badge style (Default, Alternate, Cutesie, Mog, Aesthetic)",
+                unlocked = true,
+                value_text = CHARACTER_ICON_LABELS[cstyle_idx] or "Default",
+                on_delta = cycle_cstyle,
+                on_select = function()
+                    cycle_cstyle(1)
+                end,
+            },
+            mk_toggle("Runner Logo", "show_runner_logo", false, "Use detected runner logo as main icon"),
+            mk_toggle("Mod Link Button", "show_button_1", false, "Show Get GTA VI RPC Mod button on Discord"),
+            {
+                kind = "choice",
+                label = "Runner / VISE",
+                desc = "2nd Discord button: Off, your Runner, or VISE (separate from Song Link)",
+                unlocked = false,
+                value_text = BTN2_LABELS[btn2_idx] or "Off",
+                on_delta = cycle_btn2,
+                on_select = function()
+                    cycle_btn2(1)
+                end,
+            },
+        }
+    elseif mode == "extra" then
+        return {
+            mk_toggle("In-Game Clock", "show_clock", false, "Show current Leonida time of day"),
+            mk_toggle("12-Hour Clock", "use_12h_clock", false, "Use AM/PM format instead of 24-hour"),
+            mk_toggle("Cash Balance", "show_money", false, "Show active character wallet cash"),
+            mk_toggle("Vehicle Speed", "show_speed", false, "Show live driving speed on Discord"),
+            mk_toggle("Use MPH", "use_mph", false, "Display speed in MPH instead of KM/H"),
+            mk_toggle("Elapsed Timer", "show_elapsed", false, "Show total session play timer"),
+        }
+    elseif mode == "phone" then
+        local theme_idx = math.clamp(math.floor(tonumber(cfg.phone_theme) or 1), 1, #PHONE_THEME_NAMES)
+        local function cycle_theme(delta: number)
+            cfg.phone_theme = ((theme_idx - 1 + delta) % #PHONE_THEME_NAMES) + 1
+            pending_save_cfg = true
+            sync_menu_bridge()
+        end
+        return {
+            {
+                kind = "choice",
+                label = "App Theme",
+                desc = "Switch look: Raindrops, Dark, Light, Vice Sunset, Discord",
+                unlocked = true,
+                value_text = PHONE_THEME_NAMES[theme_idx] or "Raindrops",
+                on_delta = cycle_theme,
+                on_select = function()
+                    cycle_theme(1)
+                end,
+            },
+            mk_toggle("App Sounds", "phone_sounds", true, "Play subtle click and toggle sounds inside the phone app"),
+            mk_toggle("App Vibration", "phone_vibrate", true, "Subtle controller haptic pulses when navigating the phone app"),
+        }
+    else -- "app" (System)
+        local function cycle_demo(delta: number)
+            local total = #DEMO_PRESETS + 1
+            demo_preset_index = (demo_preset_index + delta) % total
+            if demo_preset_index > 0 then
+                demo_icon_override = DEMO_PRESETS[demo_preset_index].icon_option or cfg.icon_option
+                demo_radio_icon_override = DEMO_PRESETS[demo_preset_index].radio_station_icon == true
+            else
+                demo_icon_override = nil
+                demo_radio_icon_override = nil
+            end
+            pending_save_cfg = true
+            sync_menu_bridge()
+        end
+        local demo_short = if demo_preset_index > 0 and DEMO_PRESETS[demo_preset_index] ~= nil
+            then DEMO_PRESETS[demo_preset_index].short
+            else "Live"
+        return {
+            mk_toggle("Official GTA VI", "use_official_app_id", true, "Use Discord verified GTA VI entry (hides art)"),
+            mk_toggle("Auto Updates", "check_updates", true, "Check GitHub every 12h for mod updates"),
+            {
+                kind = "action",
+                label = "Check for Updates",
+                desc = "Check GitHub for new releases & hotfixes now",
+                unlocked = true,
+                value_text = "Check",
+                on_select = function()
+                    pending_manual_update_check = true
+                end,
+            },
+            {
+                kind = "choice",
+                label = "Test Presence",
+                desc = if demo_preset_index == 0
+                    then "Cycle sample Discord cards (Live = off)"
+                    else demo_label(),
+                unlocked = true,
+                value_text = demo_short,
+                on_delta = cycle_demo,
+                on_select = function()
+                    cycle_demo(1)
+                end,
+            },
+            {
+                kind = "action",
+                label = "Test Update Popup",
+                desc = "Preview the native GTA VI update notification card",
+                unlocked = true,
+                value_text = "Show",
+                on_select = function()
+                    pending_test_update_popup = true
+                end,
+            },
+            {
+                kind = "danger",
+                label = if reset_confirm_s > 0.0 then "Are you sure? Reset" else "Reset Defaults",
+                desc = if locked then "Switch Preset to Default to reset"
+                    elseif reset_confirm_s > 0.0 then "Press A again within 5s to reset all Default toggles"
+                    else "Restore factory Default display toggles (asks to confirm)",
+                unlocked = false,
+                value_text = if locked then "" elseif reset_confirm_s > 0.0 then "Reset" else "",
+                on_select = function()
+                    if active_preset ~= "default" then
+                        return
+                    end
+                    hide_confirm_s = 0.0
+                    if reset_confirm_s > 0.0 then
+                        restore_factory_defaults()
+                    else
+                        reset_confirm_s = 5.0
+                    end
+                    sync_menu_bridge()
+                end,
+            },
+            {
+                kind = "danger",
+                label = if hide_confirm_s > 0.0 then "Are you sure? Hide" else "Hide Phone App",
+                desc = if hide_confirm_s > 0.0
+                    then "Press A again within 5s to hide (re-enable in VISE F4)"
+                    else "Remove tile from phone (asks to confirm; re-enable in F4)",
+                unlocked = true,
+                value_text = if hide_confirm_s > 0.0 then "Hide" else "",
+                on_select = function()
+                    reset_confirm_s = 0.0
+                    if hide_confirm_s > 0.0 then
+                        hide_confirm_s = 0.0
+                        cfg.show_phone_app = false
+                        pending_save_cfg = true
+                        teardown_phone_app()
+                    else
+                        hide_confirm_s = 5.0
+                    end
+                    sync_menu_bridge()
+                end,
+            },
+        }
+    end
+end
+
+local phone_rt_rows_cache: { PhoneRtRow } = {}
+local phone_rt_rows_mode = ""
+local phone_rt_rows_dirty = true
+local prt_preview_dirty = true
+local prt_prev_l1 = "Exploring Leonida"
+local prt_prev_l2 = ""
+local prt_prev_large = 0
+local prt_prev_small: number? = nil
+local prt_prev_listening = false
+local prt_prev_elapsed_sec = -1
+local prt_prev_elapsed_str = "00:00"
+
+local function get_phone_rt_rows(mode: string): { PhoneRtRow }
+    if phone_rt_rows_dirty or phone_rt_rows_mode ~= mode then
+        phone_rt_rows_cache = build_phone_rt_rows(mode)
+        phone_rt_rows_mode = mode
+        phone_rt_rows_dirty = false
+    end
+    return phone_rt_rows_cache
+end
+
+local function invalidate_prt_preview()
+    prt_preview_dirty = true
+end
+
+local function refresh_phone_app_rows()
+    phone_rt_rows_dirty = true
+    prt_preview_dirty = true
+    if not phone_rt_active then
+        return
+    end
+    local rows = get_phone_rt_rows(phone_rt_mode)
+    if #rows > 0 then
+        phone_rt_row = math.clamp(phone_rt_row, 1, #rows)
+    end
+end
+
+local function handle_phone_rt_input()
+    local rows = get_phone_rt_rows(phone_rt_mode)
+    local count = #rows
+    if count == 0 then
+        return
+    end
+    phone_rt_row = math.clamp(phone_rt_row, 1, count)
+    if phone_nav_pressed.up then
+        phone_rt_row = if phone_rt_row <= 1 then count else (phone_rt_row - 1)
+        if reset_confirm_s > 0.0 or hide_confirm_s > 0.0 then
+            reset_confirm_s = 0.0
+            hide_confirm_s = 0.0
+            phone_rt_rows_dirty = true
+        end
+        if count > 1 then
+            phone_rt_feedback("nav")
+        end
+    elseif phone_nav_pressed.down then
+        phone_rt_row = if phone_rt_row >= count then 1 else (phone_rt_row + 1)
+        if reset_confirm_s > 0.0 or hide_confirm_s > 0.0 then
+            reset_confirm_s = 0.0
+            hide_confirm_s = 0.0
+            phone_rt_rows_dirty = true
+        end
+        if count > 1 then
+            phone_rt_feedback("nav")
+        end
+    end
+    local r = rows[phone_rt_row]
+    if r ~= nil then
+        local row_locked = (r.unlocked ~= true) and (active_preset ~= "default")
+        local function fire_toggle()
+            if row_locked then
+                phone_rt_feedback("locked")
+                return
+            end
+            if r.on_select ~= nil then
+                r.on_select()
+                phone_rt_rows_dirty = true
+                prt_preview_dirty = true
+                local is_on = if r.field ~= nil then ((cfg :: any)[r.field] == true) else true
+                phone_rt_feedback(if is_on then "toggle_on" else "toggle_off")
+            end
+        end
+        if phone_nav_pressed.left then
+            if r.kind == "choice" and r.on_delta ~= nil then
+                if row_locked then
+                    phone_rt_feedback("locked")
+                else
+                    r.on_delta(-1)
+                    phone_rt_rows_dirty = true
+                    prt_preview_dirty = true
+                    phone_rt_feedback("select")
+                end
+            elseif r.kind == "toggle" then
+                fire_toggle()
+            end
+        elseif phone_nav_pressed.right then
+            if r.kind == "choice" and r.on_delta ~= nil then
+                if row_locked then
+                    phone_rt_feedback("locked")
+                else
+                    r.on_delta(1)
+                    phone_rt_rows_dirty = true
+                    prt_preview_dirty = true
+                    phone_rt_feedback("select")
+                end
+            elseif r.kind == "sub" and r.target ~= nil then
+                phone_rt_home_row = phone_rt_row
+                phone_rt_mode = r.target
+                phone_rt_row = 1
+                phone_rt_scroll = 0
+                phone_rt_rows_dirty = true
+                phone_rt_feedback("select")
+            elseif r.kind == "toggle" then
+                fire_toggle()
+            end
+        elseif phone_nav_pressed.accept then
+            if r.kind == "sub" and r.target ~= nil then
+                phone_rt_home_row = phone_rt_row
+                phone_rt_mode = r.target
+                phone_rt_row = 1
+                phone_rt_scroll = 0
+                phone_rt_rows_dirty = true
+                phone_rt_feedback("select")
+            elseif r.kind == "toggle" then
+                fire_toggle()
+            elseif r.on_select ~= nil then
+                if row_locked then
+                    phone_rt_feedback("locked")
+                else
+                    r.on_select()
+                    phone_rt_rows_dirty = true
+                    prt_preview_dirty = true
+                    phone_rt_feedback("select")
+                end
+            end
+        end
+    end
+    if phone_nav_pressed.back then
+        reset_confirm_s = 0.0
+        hide_confirm_s = 0.0
+        phone_rt_rows_dirty = true
+        if phone_rt_mode ~= "home" then
+            phone_rt_mode = "home"
+            phone_rt_row = phone_rt_home_row
+            phone_rt_scroll = phone_rt_home_scroll
+        else
+            close_phone_app(false)
+        end
+        phone_rt_feedback("back")
+    end
+end
+
+-- 5 native GTA VI phone app themes (618x1080 handset UI units; Raindrops is default)
+local PHONE_THEMES: { { [string]: any } } = {
+    -- 1: Raindrops (Default — PortWatch dark wet-glass wallpaper + frosted blurred plum cards)
+    {
+        kind = "rain",
+        bg = { 12, 8, 18, 1 },
+        gap = { 10, 7, 16, 1 },
+        top_fade = { 68, 44, 92, 0.55 },
+        card = { 26, 18, 38, 0.58 },
+        card_sel = { 46, 30, 66, 0.72 },
+        border = { 252, 236, 248, 1 },
+        card_danger = { 46, 18, 30, 0.64 },
+        card_danger_sel = { 68, 24, 38, 0.78 },
+        panel = { 18, 12, 28, 0.56 },
+        ink = { 248, 246, 254, 1 },
+        muted = { 186, 174, 212, 1 },
+        accent = { 252, 142, 190, 1 },
+        hdr_accent = { 252, 142, 190, 1 },
+        coral = { 255, 168, 118, 1 },
+        green = { 74, 226, 134, 1 },
+        danger = { 255, 96, 112, 1 },
+        sw_on = { 64, 214, 128, 1 },
+        sw_off = { 46, 36, 62, 1 },
+        sw_lock = { 36, 28, 48, 1 },
+        sw_knob = { 255, 255, 255, 1 },
+        white = { 255, 255, 255, 1 },
+    },
+    -- 2: Dark (GTA VI My Vehicles / Fitness native dark)
+    {
+        kind = "solid",
+        bg = { 7, 8, 12, 1 },
+        gap = { 7, 8, 12, 1 },
+        top_fade = { 46, 54, 82, 0.58 },
+        card = { 44, 50, 74, 1 },
+        card_sel = { 56, 64, 94, 1 },
+        border = { 255, 255, 255, 1 },
+        card_danger = { 48, 28, 38, 1 },
+        card_danger_sel = { 66, 30, 42, 1 },
+        panel = { 24, 28, 42, 1 },
+        ink = { 245, 247, 252, 1 },
+        muted = { 166, 174, 198, 1 },
+        accent = { 130, 216, 255, 1 },
+        hdr_accent = { 248, 140, 186, 1 },
+        coral = { 255, 166, 110, 1 },
+        green = { 74, 226, 134, 1 },
+        danger = { 255, 94, 106, 1 },
+        sw_on = { 64, 214, 128, 1 },
+        sw_off = { 24, 28, 42, 1 },
+        sw_lock = { 32, 36, 50, 1 },
+        sw_knob = { 255, 255, 255, 1 },
+        white = { 255, 255, 255, 1 },
+    },
+    -- 3: Light (GTA VI Messages clean white + sky-blue outline)
+    {
+        kind = "solid",
+        bg = { 241, 243, 247, 1 },
+        gap = { 241, 243, 247, 1 },
+        top_fade = { 255, 255, 255, 0.65 },
+        card = { 255, 255, 255, 1 },
+        card_sel = { 248, 251, 255, 1 },
+        border = { 112, 174, 248, 1 },
+        card_danger = { 255, 242, 244, 1 },
+        card_danger_sel = { 255, 234, 238, 1 },
+        panel = { 228, 232, 240, 1 },
+        ink = { 28, 32, 42, 1 },
+        muted = { 108, 116, 134, 1 },
+        accent = { 46, 126, 224, 1 },
+        hdr_accent = { 212, 62, 132, 1 },
+        coral = { 212, 102, 34, 1 },
+        green = { 30, 168, 84, 1 },
+        danger = { 218, 46, 62, 1 },
+        sw_on = { 46, 190, 98, 1 },
+        sw_off = { 196, 202, 214, 1 },
+        sw_lock = { 210, 214, 224, 1 },
+        sw_knob = { 255, 255, 255, 1 },
+        white = { 255, 255, 255, 1 },
+    },
+    -- 4: Vice Sunset (GTA VI twilight purple backdrop + neon pink/coral)
+    {
+        kind = "backdrop",
+        bg = { 15, 10, 28, 0.72 },
+        gap = { 20, 14, 34, 1 },
+        top_fade = { 185, 48, 128, 0.28 },
+        card = { 40, 28, 62, 1 },
+        card_sel = { 56, 38, 86, 1 },
+        border = { 253, 138, 180, 1 },
+        card_danger = { 52, 24, 38, 1 },
+        card_danger_sel = { 72, 28, 44, 1 },
+        panel = { 24, 16, 40, 1 },
+        ink = { 250, 248, 255, 1 },
+        muted = { 178, 166, 208, 1 },
+        accent = { 255, 168, 118, 1 },
+        hdr_accent = { 253, 138, 180, 1 },
+        coral = { 255, 168, 118, 1 },
+        green = { 74, 226, 134, 1 },
+        danger = { 255, 92, 108, 1 },
+        sw_on = { 64, 214, 128, 1 },
+        sw_off = { 24, 16, 40, 1 },
+        sw_lock = { 34, 24, 52, 1 },
+        sw_knob = { 255, 255, 255, 1 },
+        white = { 255, 255, 255, 1 },
+    },
+    -- 5: Discord (Official Discord dark charcoal + Blurple)
+    {
+        kind = "solid",
+        bg = { 30, 31, 34, 1 },
+        gap = { 30, 31, 34, 1 },
+        top_fade = { 88, 101, 242, 0.26 },
+        card = { 43, 45, 49, 1 },
+        card_sel = { 56, 58, 64, 1 },
+        border = { 88, 101, 242, 1 },
+        card_danger = { 52, 34, 38, 1 },
+        card_danger_sel = { 70, 36, 42, 1 },
+        panel = { 24, 25, 28, 1 },
+        ink = { 242, 243, 245, 1 },
+        muted = { 154, 160, 170, 1 },
+        accent = { 126, 138, 255, 1 },
+        hdr_accent = { 126, 138, 255, 1 },
+        coral = { 240, 178, 50, 1 },
+        green = { 35, 165, 90, 1 },
+        danger = { 242, 63, 67, 1 },
+        sw_on = { 35, 165, 90, 1 },
+        sw_off = { 108, 112, 122, 1 },
+        sw_lock = { 72, 75, 84, 1 },
+        sw_knob = { 255, 255, 255, 1 },
+        white = { 255, 255, 255, 1 },
+    },
+}
+
+local function active_phone_theme(): { [string]: any }
+    local idx = math.clamp(math.floor(tonumber(cfg.phone_theme) or 1), 1, #PHONE_THEMES)
+    return PHONE_THEMES[idx]
+end
+
+local function prt_text(D: any, s: string, x: number, y: number, size: number, color: { number }, max_w: number, right: boolean?, bold: boolean?)
+    D.text(s, x, y, {
+        size = size,
+        color = color,
+        max_width = max_w,
+        align = if right then "right" else "left",
+        face = if bold then "bold" else "plain",
+        capline = true,
+    })
+end
+
+local function prt_text_mid(D: any, s: string, x: number, mid_y: number, size: number, color: { number }, max_w: number, right: boolean?, bold: boolean?)
+    local face = if bold then "bold" else "plain"
+    local ch = D.cap_height(size, face)
+    D.text(s, x, mid_y - ch / 2, {
+        size = size,
+        color = color,
+        max_width = max_w,
+        align = if right then "right" else "left",
+        face = face,
+        capline = true,
+    })
+end
+
+local function prt_pill_switch(D: any, T: { [string]: any }, right_x: number, mid_y: number, on: boolean, locked_row: boolean)
+    local h = 30
+    local w = 54
+    local x = right_x - w
+    local y = mid_y - h / 2
+    local track_col = if locked_row then T.sw_lock elseif on then T.sw_on else T.sw_off
+    -- Opaque capsule: circles first, center bar on top -> zero alpha-overlap seams
+    D.shape("circle", x, y, h, h, track_col)
+    D.shape("circle", x + w - h, y, h, h, track_col)
+    D.rect(x + h / 2, y, w - h, h, track_col)
+    local knob_d = 22
+    local pad = (h - knob_d) / 2
+    local kx = if on then (x + w - pad - knob_d) else (x + pad)
+    D.shape("circle", kx, y + pad, knob_d, knob_d, if locked_row then T.muted else T.sw_knob)
+end
+
+-- Pre-baked anti-aliased rounded card mask & hollow spaced focus ring in bottom strip of discord_rpc_preview.png (640x800)
+-- Cuts per-row card + focus ring cost from 21 sprites down to 2 sprites and lets wallpaper show through the focus gap.
+local PREVIEW_CARD_UV = { 43 / 640, 644 / 800, 597 / 640, 712 / 800 }
+local PREVIEW_RING_UV = { 37 / 640, 716 / 800, 603 / 640, 796 / 800 }
+
+-- Draws a rounded card with real screen-aligned Gaussian-blurred backdrop
+local function prt_draw_card_box(D: any, T: { [string]: any }, blur_key: string?, p_key: string?, sw: number, cx: number, y: number, cw: number, h: number, rad: number, fill: { number }, use_mask: boolean)
+    if blur_key ~= nil and sw > 0 then
+        local ins = 3.5
+        local bx, by, bw, bh = cx + ins, y + ins, cw - ins * 2, h - ins * 2
+        D.image(
+            { key = blur_key, name = "gta6_discord_rpc_rain_blur" },
+            bx, by, bw, bh,
+            T.white,
+            { bx / sw, by / 1080, (bx + bw) / sw, (by + bh) / 1080 }
+        )
+    end
+    if use_mask and p_key ~= nil then
+        D.image({ key = p_key, name = "gta6_discord_rpc_preview" }, cx, y, cw, h, fill, PREVIEW_CARD_UV)
+    else
+        D.round_rect(cx, y, cw, h, rad, fill)
+    end
+end
+
+-- Preview atlas (8x6 grid of 80x80 cells with 2px gutter in top 640x480 of 640x640 sheet)
+local PREVIEW_RADIO_SLOT: { [string]: number } = {
+    ["afrobank fm"] = 21, ["back country radio"] = 22, ["the chamber 106.6"] = 23,
+    ["circoloco records radio"] = 24, ["cocoteo fm"] = 25, ["dirty south classics"] = 26,
+    ["emotion 98.3"] = 27, ["flash fm"] = 28, ["gloriana blues radio"] = 29,
+    ["honey fm"] = 30, ["kaleidoscope fm"] = 31, ["radio la ola"] = 32,
+    ["leonida jazz radio"] = 33, ["thrillbilly mud club radio"] = 34, ["radio on-u"] = 35,
+    ["stockyard fm"] = 36, ["symphony fm"] = 37, ["the vault"] = 38,
+    ["the wipe"] = 39, ["vcrr"] = 40, ["vice city fm"] = 41,
+    ["v-rock"] = 42, ["wktt"] = 43, ["worldwide fm"] = 44,
+    ["media player"] = 45, ["the sniper of la perle"] = 45,
+}
+
+local PREVIEW_CHAR_SLOTS: { { number } } = {
+    { 4, 5, 6 }, -- 1: Default (Jason, Lucia, Together)
+    { 48, 49, 50 }, -- 2: Alternate
+    { 51, 52, 53 }, -- 3: Cutesie
+    { 54, 55, 56 }, -- 4: Mog
+    { 57, 58, 59 }, -- 5: Aesthetic
+}
+
+local function prt_preview_slots(): (number, number?)
+    local v = current_view()
+    local eff_icon = if (v :: any).demo == true and demo_icon_override ~= nil then demo_icon_override else cfg.icon_option
+    local eff_radio_icon = (cfg.show_radio and cfg.radio_listening_mode and cfg.radio_station_icon) or ((v :: any).demo_radio_station_icon == true)
+    local eff_runner = cfg.show_runner_logo or ((v :: any).demo_show_runner_logo == true)
+    local large = 0
+    if cfg.use_official_app_id then
+        return 7, nil
+    end
+    local mg = string.lower(tostring(v.minigame or ""))
+    if cfg.show_activity and string.find(mg, "tenebrae lux", 1, true) ~= nil then
+        large = 18
+    elseif cfg.show_activity and string.find(mg, "street trash", 1, true) ~= nil then
+        large = 19
+    elseif cfg.show_activity and string.find(mg, "time jackers", 1, true) ~= nil then
+        large = 20
+    elseif eff_radio_icon and type(v.radio_station) == "string" and v.radio_station ~= "" then
+        local rs = PREVIEW_RADIO_SLOT[string.lower(v.radio_station)]
+        if rs ~= nil then
+            large = rs
+        end
+    end
+    if large == 0 then
+        if eff_runner then
+            large = 14 -- LarpCity runner badge
+        elseif eff_icon == 5 then
+            local rg = string.lower(tostring(v.region or ""))
+            if string.find(rg, "key", 1, true) ~= nil then
+                large = 9
+            elseif string.find(rg, "grass", 1, true) ~= nil or string.find(rg, "swamp", 1, true) ~= nil then
+                large = 10
+            elseif string.find(rg, "gellhorn", 1, true) ~= nil or string.find(rg, "port", 1, true) ~= nil then
+                large = 11
+            elseif string.find(rg, "ambrosia", 1, true) ~= nil then
+                large = 12
+            elseif string.find(rg, "kalaga", 1, true) ~= nil or string.find(rg, "north", 1, true) ~= nil then
+                large = 13
+            else
+                large = 8 -- Vice City postcard
+            end
+        else
+            large = math.clamp(eff_icon, 1, 4) - 1
+        end
+    end
+    local small: number? = nil
+    if cfg.show_character_icon and v.online and not v.initial_loading and not v.loading then
+        local cset = PREVIEW_CHAR_SLOTS[math.clamp(cfg.character_icon_style, 1, #PREVIEW_CHAR_SLOTS)] or PREVIEW_CHAR_SLOTS[1]
+        if v.together then
+            small = cset[3]
+        elseif v.protagonist == "Jason" then
+            small = cset[1]
+        elseif v.protagonist == "Lucia" then
+            small = cset[2]
+        end
+    end
+    return large, small
+end
+
+local function prt_draw_preview_tile(D: any, key: string, slot: number, x: number, y: number, sz: number, tint: { number })
+    local col = slot % 8
+    local row = math.floor(slot / 8)
+    local u1 = (col * 80 + 2) / 640
+    local v1 = (row * 80 + 2) / 800
+    local u2 = (col * 80 + 78) / 640
+    local v2 = (row * 80 + 78) / 800
+    D.image({ key = key, name = "gta6_discord_rpc_preview" }, x, y, sz, sz, tint, { u1, v1, u2, v2 })
+end
+
+local function prt_format_elapsed(secs: number): string
+    local s = math.max(0, math.floor(secs))
+    local h = math.floor(s / 3600)
+    local m = math.floor((s % 3600) / 60)
+    local r = s % 60
+    if h > 0 then
+        return string.format("%d:%02d:%02d", h, m, r)
+    end
+    return string.format("%02d:%02d", m, r)
+end
+
+local function draw_phone_rt_row(D: any, T: { [string]: any }, blur_key: string?, p_key: string?, sw: number, r: PhoneRtRow, y: number, row_h: number, is_sel: boolean, locked: boolean)
+    local is_locked_row = locked and r.unlocked ~= true
+    local is_danger = r.kind == "danger"
+    local cx, cw, rad = 32, 554, 12
+    local fill = if is_danger and not is_locked_row
+        then (if is_sel then T.card_danger_sel else T.card_danger)
+        else (if is_sel then T.card_sel else T.card)
+
+    -- Spaced-out native GTA VI focus outline (2.5 px hollow ring with transparent 3.5 px gap)
+    if is_sel then
+        local border = if is_danger and not is_locked_row then T.danger else T.border
+        if p_key ~= nil then
+            D.image({ key = p_key, name = "gta6_discord_rpc_preview" }, cx - 6, y - 6, cw + 12, row_h + 12, border, PREVIEW_RING_UV)
+        else
+            D.round_rect(cx - 6, y - 6, cw + 12, row_h + 12, rad + 6, border)
+            D.round_rect(cx - 3.5, y - 3.5, cw + 7, row_h + 7, rad + 3.5, T.gap)
+        end
+    end
+    prt_draw_card_box(D, T, blur_key, p_key, sw, cx, y, cw, row_h, rad, fill, true)
+
+    local mid_y = y + row_h / 2
+    local label_col = if is_locked_row then T.muted
+        elseif is_danger then T.danger
+        else T.ink
+    local label_max_w = if r.kind == "choice" then 265 else 365
+    prt_text_mid(D, r.label, cx + 22, mid_y, 24, label_col, label_max_w, false, true)
+
+    local right_x = cx + cw - 22
+    if is_locked_row then
+        D.shape("lock", right_x - 20, mid_y - 10, 20, 20, T.muted)
+        right_x -= 30
+    end
+
+    if r.kind == "toggle" then
+        prt_pill_switch(D, T, right_x, mid_y, r.toggle_val == true, is_locked_row)
+    elseif r.kind == "choice" then
+        local arrow_col = if is_locked_row then T.muted elseif is_sel then T.border else T.accent
+        local val_col = if is_locked_row then T.muted else T.ink
+        local val_txt = r.value_text or ""
+        D.shape("chevron_right", right_x - 18, mid_y - 9, 18, 18, arrow_col)
+        local tw = D.measure(val_txt, 22, if is_sel then "bold" else "plain")
+        local tx = right_x - 24
+        prt_text_mid(D, val_txt, tx, mid_y, 22, val_col, 205, true, is_sel)
+        D.shape("chevron_left", tx - math.min(tw, 205) - 24, mid_y - 9, 18, 18, arrow_col)
+    elseif r.kind == "sub" then
+        local chev_col = if is_sel then T.ink else T.muted
+        D.shape("chevron_right", right_x - 18, mid_y - 9, 18, 18, chev_col)
+        if r.value_text ~= nil and r.value_text ~= "" then
+            prt_text_mid(D, r.value_text, right_x - 26, mid_y, 21, if is_sel then T.ink else T.muted, 150, true, is_sel)
+        end
+    elseif r.value_text ~= nil and r.value_text ~= "" then
+        local val_col = if is_locked_row then T.muted elseif is_danger then T.danger else T.accent
+        prt_text_mid(D, r.value_text, right_x, mid_y, 21, val_col, 150, true, true)
+    end
+end
+
+local function draw_phone_rt_page(D: any, dt: number)
+    local w = D.width()
+    local T = active_phone_theme()
+    local blur_key: string? = nil
+    if T.kind == "rain" then
+        local rain_key, b_key = ensure_rain_bg_keys()
+        blur_key = b_key
+        if rain_key ~= nil then
+            D.image({ key = rain_key, name = "gta6_discord_rpc_rain" }, 0, 0, w, 1080, T.white)
+        else
+            D.rect(0, 0, w, 1080, T.bg)
+            D.shape("fade_down", 0, 0, w, 160, T.top_fade)
+        end
+    elseif T.kind == "backdrop" then
+        D.backdrop(0, 0, w, 1080)
+        D.rect(0, 0, w, 1080, T.bg)
+        D.shape("fade_down", 0, 0, w, 175, T.top_fade)
+    else
+        D.rect(0, 0, w, 1080, T.bg)
+        D.shape("fade_down", 0, 0, w, 160, T.top_fade)
+    end
+
+    local logo_key = ensure_rpc_logo_key()
+    local p_key = ensure_preview_atlas_key()
+    local sub_txt = prt_page_subtitle(phone_rt_mode)
+    if phone_rt_mode == "home" then
+        prt_text(D, "Discord RPC", 32, 32, 34, T.ink, 445, false, true)
+        local st_label = if not cfg.enabled then "Paused"
+            elseif demo_preset_index > 0 then ("Test Mode \226\128\162 " .. (DEMO_PRESETS[demo_preset_index].short or "Demo"))
+            else ("Live \226\128\162 " .. active_preset_label())
+        local st_col = if not cfg.enabled then T.muted
+            elseif demo_preset_index > 0 then T.coral
+            else T.green
+        prt_text(D, st_label, 32, 72, 22, st_col, 445, false, false)
+        if logo_key ~= nil then
+            D.image({ key = logo_key, name = "gta6_discord_rpc_logo" }, 518, 26, 68, 68, T.white)
+        end
+    else
+        D.shape("chevron_left", 24, 37, 24, 24, T.muted)
+        prt_text(D, PHONE_RT_PAGE_TITLES[phone_rt_mode] or "Settings", 56, 32, 32, T.ink, 445, false, true)
+        local sub_col = if active_preset ~= "default" and phone_rt_mode ~= "app" and phone_rt_mode ~= "phone" then T.coral else T.muted
+        prt_text(D, sub_txt, 56, 72, 21, sub_col, 445, false, false)
+        if logo_key ~= nil then
+            D.image({ key = logo_key, name = "gta6_discord_rpc_logo" }, 528, 30, 58, 58, T.white)
+        end
+    end
+
+    local rows = get_phone_rt_rows(phone_rt_mode)
+    local count = #rows
+    if count > 0 then
+        phone_rt_row = math.clamp(phone_rt_row, 1, count)
+    end
+    local locked = active_preset ~= "default"
+
+    if phone_rt_mode == "home" then
+        -- Keep full-sized native cards and smoothly scroll when selecting the bottom row
+        local target_sy = if phone_rt_row >= 9 then 84.0 else 0.0
+        local lerp_k = math.min(1.0, math.max(0.0, dt) * 16.0)
+        phone_rt_home_scroll += (target_sy - phone_rt_home_scroll) * lerp_k
+        if math.abs(target_sy - phone_rt_home_scroll) < 0.5 then
+            phone_rt_home_scroll = target_sy
+        end
+        local sy = math.floor(phone_rt_home_scroll + 0.5)
+        D.clip({ 0, 108, w, 972 })
+
+        -- Refresh cached preview text/slots only when telemetry or config changes (avoids per-frame place lookup & string churn)
+        if prt_preview_dirty then
+            prt_preview_dirty = false
+            local l1, l2 = format_preview()
+            prt_prev_l1 = l1
+            prt_prev_l2 = string.gsub(l2, " | ", " \226\128\162 ")
+            prt_prev_large, prt_prev_small = prt_preview_slots()
+            local pv = current_view()
+            local demo_listen = (pv :: any).demo_listening_mode == true
+            prt_prev_listening = cfg.enabled
+                and ((cfg.show_radio and cfg.radio_listening_mode) or demo_listen)
+                and type(pv.radio_station) == "string"
+                and pv.radio_station ~= ""
+        end
+
+        -- Frosted Discord Rich Presence live card with real artwork, character portrait badge & elapsed timer
+        prt_draw_card_box(D, T, blur_key, p_key, w, 32, 118 - sy, 554, 116, 13, T.panel, false)
+        local tx = 54
+        local tw = 510
+        if p_key ~= nil then
+            prt_draw_preview_tile(D, p_key, prt_prev_large, 48, 134 - sy, 82, T.white)
+            if prt_prev_small ~= nil then
+                prt_draw_preview_tile(D, p_key, prt_prev_small, 102, 188 - sy, 32, T.white)
+            end
+            tx = 148
+            tw = 420
+        end
+        local card_hdr = if not cfg.enabled then "Discord RPC Paused"
+            elseif prt_prev_listening then "Listening on Discord"
+            elseif demo_preset_index > 0 then "Test Presence Active"
+            else "Playing Grand Theft Auto VI"
+        local card_hdr_col = if not cfg.enabled then T.muted
+            elseif prt_prev_listening then T.green
+            elseif demo_preset_index > 0 then T.coral
+            else T.hdr_accent
+        prt_text(D, card_hdr, tx, 130 - sy, 16, card_hdr_col, tw, false, true)
+        prt_text(D, prt_prev_l1, tx, 152 - sy, 21, T.ink, tw, false, true)
+        prt_text(D, prt_prev_l2, tx, 180 - sy, 18, T.muted, tw, false, false)
+        if cfg.enabled and cfg.show_elapsed then
+            local cur_sec = math.max(0, math.floor(uptime_s))
+            if cur_sec ~= prt_prev_elapsed_sec then
+                prt_prev_elapsed_sec = cur_sec
+                prt_prev_elapsed_str = prt_format_elapsed(cur_sec)
+            end
+            D.shape("circle", tx, 209 - sy, 8, 8, T.green)
+            prt_text_mid(D, prt_prev_elapsed_str, tx + 15, 213 - sy, 16, T.green, tw - 20, false, true)
+        end
+
+        -- Section 1: Quick Controls (Rows 1-2; full 64 px height, 14 px vertical gap)
+        prt_text(D, "Quick Controls", 32, 250 - sy, 23, T.ink, 360, false, true)
+        for i = 1, math.min(2, count) do
+            draw_phone_rt_row(D, T, blur_key, p_key, w, rows[i], 286 + (i - 1) * 78 - sy, 64, i == phone_rt_row, locked)
+        end
+
+        -- Section 2: Settings (Rows 3-9; full 70 px height, 14 px vertical gap)
+        prt_text(D, "Settings", 32, 456 - sy, 23, T.ink, 360, false, true)
+        for i = 3, count do
+            draw_phone_rt_row(D, T, blur_key, p_key, w, rows[i], 492 + (i - 3) * 84 - sy, 70, i == phone_rt_row, locked)
+        end
+        D.clip(nil)
+    elseif phone_rt_mode == "app" then
+        prt_text(D, "General & Updates", 32, 122, 23, T.ink, 360, false, true)
+        for i = 1, math.min(5, count) do
+            draw_phone_rt_row(D, T, blur_key, p_key, w, rows[i], 156 + (i - 1) * 80, 66, i == phone_rt_row, locked)
+        end
+        if count > 5 then
+            prt_text(D, "Danger Zone", 32, 574, 23, T.danger, 360, false, true)
+            for i = 6, count do
+                draw_phone_rt_row(D, T, blur_key, p_key, w, rows[i], 608 + (i - 6) * 80, 66, i == phone_rt_row, locked)
+            end
+        end
+    else
+        local list_top = 132
+        if locked and phone_rt_mode ~= "phone" then
+            prt_draw_card_box(D, T, blur_key, p_key, w, 32, 122, 554, 52, 12, T.panel, true)
+            D.shape("lock", 54, 138, 20, 20, T.coral)
+            prt_text_mid(D, "Locked by " .. active_preset_label() .. " \226\128\162 switch Preset to Default", 84, 148, 19, T.coral, 480, false, false)
+            list_top = 194
+        end
+        for i = 1, count do
+            draw_phone_rt_row(D, T, blur_key, p_key, w, rows[i], list_top + (i - 1) * 94, 78, i == phone_rt_row, locked)
+        end
+    end
+
+    if phone_rt_mode ~= "home" then
+        local cur_row = rows[phone_rt_row]
+        if cur_row ~= nil and cur_row.desc ~= nil and cur_row.desc ~= "" then
+            prt_draw_card_box(D, T, blur_key, p_key, w, 32, 932, 554, 102, 13, T.panel, false)
+            prt_text(D, cur_row.label, 54, 954, 20, if cur_row.kind == "danger" then T.danger else T.accent, 510, false, true)
+            prt_text(D, cur_row.desc, 54, 988, 20, T.muted, 510, false, false)
+        end
+    end
+end
+
+local function render_phone_rt(dt: number)
+    if UIKitDraw == nil then
+        close_phone_app(true)
+        return
+    end
+    local e = phone_rt_get_handset()
+    if e == nil and phone_rt_entity == nil and phone_rt_age < 1.0 then
+        return
+    end
+    if e == nil or (phone_rt_entity ~= nil and phone_rt_entity ~= e) then
+        close_phone_app(false)
+        return
+    end
+    if phone_rt_id == nil then
+        local ok_a, id = pcall(vise.native.call, "GRAPHICS::_ALLOCATE_RENDER_TARGET", "i32,i32,i32,b->i32", PHONE_RT_W, PHONE_RT_H, 28, false)
+        if not ok_a or type(id) ~= "number" or id <= 0 then
+            if not phone_rt_err_logged then
+                phone_rt_err_logged = true
+                vise.log("discord_rpc: phone RT allocation failed")
+            end
+            close_phone_app(true)
+            return
+        end
+        phone_rt_id = id
+        phone_rt_entity = e
+    end
+    if phone_rt_warm >= 3 then
+        if not phone_rt_attached then
+            local orig = phone_rt_get_id(e)
+            if type(orig) ~= "number" or orig <= 0 or orig == phone_rt_id then
+                if not phone_rt_err_logged then
+                    phone_rt_err_logged = true
+                    vise.log("discord_rpc: invalid original phone display RT (" .. tostring(orig) .. ")")
+                end
+                close_phone_app(true)
+                return
+            end
+            phone_rt_original = orig
+            phone_rt_attached = true
+            phone_rt_put_id(e, phone_rt_id :: number)
+        else
+            local current = phone_rt_get_id(e)
+            if current == phone_rt_id then
+                phone_rt_confirmed = true
+            elseif phone_rt_confirmed then
+                -- Game switched away from our display (e.g. incoming story call)
+                close_phone_app(false)
+                return
+            end
+        end
+    end
+
+    -- Returns default HUD RT ID (0 on 1.0.2.1)
+    local ok_def, default_rt = pcall(vise.native.call, "HUD::GET_DEFAULT_SCRIPT_RENDERTARGET_RENDER_ID", "->i32") -- vise-validate: ignore
+    if not ok_def or type(default_rt) ~= "number" or default_rt < 0 or default_rt == phone_rt_id then
+        close_phone_app(true)
+        return
+    end
+    UIKitDraw.begin_frame(dt)
+    if UIKitDraw.backend() ~= "game" then
+        UIKitDraw.end_frame()
+        if not phone_rt_err_logged then
+            phone_rt_err_logged = true
+            vise.log("discord_rpc: phone RT requires ui_kit_draw game backend (got " .. tostring(UIKitDraw.backend()) .. ")")
+        end
+        close_phone_app(true)
+        return
+    end
+    local old_w, old_h = UIKitDraw.width(), UIKitDraw.height()
+    UIKitDraw.set_screen(PHONE_RT_W, PHONE_RT_H)
+    phone_rt_reset = default_rt
+    local ok_draw, err_draw = pcall(function()
+        phone_rt_select(phone_rt_id :: number)
+        draw_phone_rt_page(UIKitDraw, dt)
+    end)
+    UIKitDraw.clip(nil)
+    UIKitDraw.set_screen(old_w, old_h)
+    phone_rt_select(default_rt)
+    phone_rt_reset = nil
+    UIKitDraw.end_frame()
+    if not ok_draw then
+        if not phone_rt_err_logged then
+            phone_rt_err_logged = true
+            vise.log("discord_rpc: phone RT draw error: " .. tostring(err_draw))
+        end
+        close_phone_app(true)
+        return
+    end
+    phone_rt_warm += 1
+end
+
+local function ensure_phone_app_registered()
+    if not cfg.show_phone_app then
+        if phone_app_tile_id ~= nil or phone_app_overlay_active or phone_rt_active or phone_rt_id ~= nil then
+            teardown_phone_app()
+        end
+        return
+    end
+    if not live.online or live.initial_loading or live.loading then
+        return
+    end
+    if UIKitDraw == nil then
+        return
+    end
+    if phone_app_tile_id == nil then
+        -- Stagger registration 350ms past script load so PNG decode + Story Flow scan don't stack on Tick 1
+        if uptime_s < 0.35 or uptime_s < phone_app_add_next_try_s then
+            return
+        end
+        phone_app_add_next_try_s = uptime_s + 1.0
+        local gui = (vise :: any).gameui
+        local phone = if type(gui) == "table" then gui.phone else nil
+        if type(phone) == "table" and type(phone.app_add) == "function" then
+            local ok_add, tid = pcall(phone.app_add, "discord_rpc", "Discord RPC", ensure_rpc_logo_key())
+            if ok_add and type(tid) == "number" then
+                phone_app_tile_id = tid
+            end
+        end
+    end
+end
+
+local function tick_phone_app_rt(safe_dt: number)
+    ensure_phone_app_registered()
+    if hide_confirm_s > 0.0 then
+        hide_confirm_s = math.max(0.0, hide_confirm_s - safe_dt)
+        if hide_confirm_s == 0.0 then
+            phone_rt_rows_dirty = true
+        end
+    end
+    if phone_rt_closing then
+        if vise.native.available() then
+            pcall(phone_rt_clean, false)
+        end
+    end
+    if phone_app_block_grace_s > 0.0 then
+        phone_app_block_grace_s = math.max(0.0, phone_app_block_grace_s - safe_dt)
+        phone_app_block_max_s = math.max(0.0, phone_app_block_max_s - safe_dt)
+        if phone_app_block_max_s > 0.0 and any_phone_close_input_held() then
+            phone_app_block_grace_s = math.max(phone_app_block_grace_s, 0.08)
+        end
+        if phone_app_block_grace_s > 0.0 then
+            debounce_phone_close_controls()
+            block_phone_app_controls()
+        else
+            set_phone_app_overlay(false, true)
+            enable_all_phone_blocked_controls()
+        end
+    end
+    if phone_app_tile_id == nil then
+        return
+    end
+    local gui = (vise :: any).gameui
+    local phone = if type(gui) == "table" then gui.phone else nil
+    local api_open: boolean? = nil
+    if type(phone) == "table" and type(phone.is_open) == "function" then
+        local ok_o, is_o = pcall(phone.is_open)
+        if ok_o and type(is_o) == "boolean" then
+            api_open = is_o
+        end
+    end
+    -- Never gate app_poll on phone.is_open() (after hot-reload or home-page rebuilds, is_open()
+    -- can lag behind the live handset). Only close an active app when BOTH is_open() is false
+    -- AND the 3D handset entity is gone (after initial attach settle).
+    if phone_rt_active and api_open == false and phone_rt_age > 0.35 and phone_rt_get_handset() == nil then
+        close_phone_app(true)
+        return
+    end
+    if not phone_rt_active and not phone_rt_closing and phone_app_block_grace_s <= 0.0 and type(phone) == "table" and type(phone.app_poll) == "function" then
+        local ok_pl, clicks, poll_err = pcall(phone.app_poll, phone_app_tile_id)
+        if ok_pl and poll_err == "not_found" then
+            phone_app_tile_id = nil
+        elseif ok_pl and type(clicks) == "number" and clicks > 0 then
+            phone_rt_active = true
+            phone_rt_age = 0.0
+            phone_rt_warm = 0
+            phone_rt_mode = "home"
+            phone_rt_row = 1
+            phone_rt_scroll = 0
+            phone_rt_home_row = 1
+            phone_rt_home_scroll = 0
+            phone_rt_open_settle = true
+            phone_rt_err_logged = false
+            phone_rt_rows_dirty = true
+            prt_preview_dirty = true
+            table.clear(phone_nav_held)
+            table.clear(phone_nav_next)
+            table.clear(phone_nav_pressed)
+            phone_nav_last_kb = false
+            if vise.input ~= nil and type(vise.input.is_down) == "function" then
+                local ok_e1, d_e1 = pcall(vise.input.is_down, "ENTER")
+                local ok_e2, d_e2 = pcall(vise.input.is_down, "RETURN")
+                if (ok_e1 and d_e1 == true) or (ok_e2 and d_e2 == true) then
+                    phone_nav_last_kb = true
+                end
+            end
+            set_phone_app_overlay(true, true)
+            block_phone_app_controls()
+            render_phone_rt(safe_dt)
+            return
+        end
+    end
+    if phone_rt_active then
+        phone_rt_age += safe_dt
+        -- Re-enable ONLY the 18 nav hashes for this brief read so PAD::IS_CONTROL_PRESSED
+        -- sees the controller even when disabled on the previous tick, then immediately
+        -- disable all gameplay + hidden phone menu controls before returning to GTA VI.
+        enable_phone_nav_controls()
+        sample_phone_nav(safe_dt)
+        if phone_rt_open_settle then
+            if not phone_action_is_down("accept") then
+                phone_rt_open_settle = false
+                table.clear(phone_nav_pressed)
+            end
+        elseif phone_rt_attached and phone_rt_age > 0.18 then
+            handle_phone_rt_input()
+        end
+        if phone_rt_active or phone_app_block_grace_s > 0.0 then
+            block_phone_app_controls()
+        end
+        if phone_rt_active then
+            render_phone_rt(safe_dt)
+        end
+    end
+end
+
+return {
+    tick = tick_phone_app_rt,
+    refresh = refresh_phone_app_rows,
+    invalidate_preview = invalidate_prt_preview,
+    teardown = teardown_phone_app,
+    release_assets = release_phone_rt_assets,
+    close = close_phone_app,
+    is_active = function(): boolean
+        return phone_rt_active
+    end,
+    is_busy = function(): boolean
+        return phone_rt_active or phone_rt_closing
+    end,
+}
+end)()
+
+-- 3D smartphone app render-target tick
+vise.on_tick(function(dt: number)
+    local safe_dt = ViseHelpers.safe_dt(dt, 0.25)
+    if live.online and not live.initial_loading and not live.loading then
+        PhoneAppRT.tick(safe_dt)
+    elseif PhoneAppRT.is_busy() then
+        PhoneAppRT.close(true)
+    end
+end)
+
+sync_native_ui = function()
+    PhoneAppRT.refresh()
+end
+
+invalidate_phone_preview = function()
+    PhoneAppRT.invalidate_preview()
+end
+
 vise.on_unload(function(reason: string)
+    if reason ~= "shutdown" then
+        PhoneAppRT.teardown()
+    end
+    PhoneAppRT.release_assets()
+    local v_any = vise :: any
+    if rpc_logo_pic_key ~= nil and type(v_any.gameui) == "table" and type(v_any.gameui.picture_release) == "function" then
+        pcall(v_any.gameui.picture_release, rpc_logo_pic_key)
+    end
+    rpc_logo_pic_key = nil
+    local exports_api = v_any.exports
+    if type(exports_api) == "table" and type(exports_api.revoke) == "function" then
+        for i = 1, #PROVIDED_EXPORTS do
+            pcall(exports_api.revoke, PROVIDED_EXPORTS[i])
+        end
+    end
+    local events_api = v_any.events
+    if type(events_api) == "table" and type(events_api.off) == "function" then
+        for i = 1, #event_tokens do
+            pcall(events_api.off, event_tokens[i])
+        end
+    end
+    event_tokens = {}
     live.active = false
     pcall(write_live_snapshot)
     vise.log("discord_rpc: unloaded (" .. tostring(reason) .. ")")

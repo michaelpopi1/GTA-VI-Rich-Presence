@@ -46,9 +46,13 @@ jobs:
       - name: Package & smoke-test Windows release zip
         shell: pwsh
         run: |
-          New-Item -ItemType Directory -Force dist-win\scripts | Out-Null
-          Copy-Item gta6_rpc.py, gta6_rpc.cmd, install.cmd, uninstall.cmd, config.json, places.json, radio_tracks.json, vehicles.json, map_regions.json, README.md, LICENSE dist-win\
-          Copy-Item scripts\discord_rpc.luau dist-win\scripts\
+          New-Item -ItemType Directory -Force dist-win\scripts\discord_rpc_sfx, dist-win\scripts\lib, dist-win\assets\discord_rpc_sfx | Out-Null
+          Copy-Item gta6_rpc.py, gta6_rpc.cmd, install.cmd, uninstall.cmd, config.json, places.json, radio_tracks.json, vehicles.json, map_regions.json, vise.mod.json, README.md, LICENSE dist-win\
+          Copy-Item scripts\discord_rpc.luau, scripts\discord_rpc_logo.png, scripts\discord_rpc_bg_rain.png, scripts\discord_rpc_bg_rain_blur.png, scripts\discord_rpc_preview.png dist-win\scripts\
+          Copy-Item scripts\lib\discord_rpc_data.luau dist-win\scripts\lib\
+          Copy-Item scripts\discord_rpc_sfx\*.wav dist-win\scripts\discord_rpc_sfx\
+          Copy-Item assets\discord_rpc_logo.png, assets\discord_rpc_bg_rain.png, assets\discord_rpc_bg_rain_blur.png, assets\discord_rpc_preview.png dist-win\assets\
+          Copy-Item assets\discord_rpc_sfx\*.wav dist-win\assets\discord_rpc_sfx\
 
           # Smoke-test bundled signed Python runtime (stdlib, SSL store, and gta6_rpc.py)
           & dist-win\python\python.exe dist-win\gta6_rpc.py --version
@@ -78,9 +82,13 @@ jobs:
 
       - name: Package Linux / SteamOS release archive
         run: |
-          mkdir -p dist-linux/scripts
-          cp gta6_rpc.py install.sh uninstall.sh config.json places.json radio_tracks.json vehicles.json map_regions.json README.md LICENSE dist-linux/
-          cp scripts/discord_rpc.luau dist-linux/scripts/
+          mkdir -p dist-linux/scripts/discord_rpc_sfx dist-linux/scripts/lib dist-linux/assets/discord_rpc_sfx
+          cp gta6_rpc.py install.sh uninstall.sh config.json places.json radio_tracks.json vehicles.json map_regions.json vise.mod.json README.md LICENSE dist-linux/
+          cp scripts/discord_rpc.luau scripts/discord_rpc_logo.png scripts/discord_rpc_bg_rain.png scripts/discord_rpc_bg_rain_blur.png scripts/discord_rpc_preview.png dist-linux/scripts/
+          cp scripts/lib/discord_rpc_data.luau dist-linux/scripts/lib/
+          cp scripts/discord_rpc_sfx/*.wav dist-linux/scripts/discord_rpc_sfx/
+          cp assets/discord_rpc_logo.png assets/discord_rpc_bg_rain.png assets/discord_rpc_bg_rain_blur.png assets/discord_rpc_preview.png dist-linux/assets/
+          cp assets/discord_rpc_sfx/*.wav dist-linux/assets/discord_rpc_sfx/
           chmod +x dist-linux/gta6_rpc.py dist-linux/install.sh dist-linux/uninstall.sh
           tar -czf gta6-discord-rpc-linux.tar.gz -C dist-linux .
 

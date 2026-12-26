@@ -3,6 +3,50 @@
 All notable changes to **GTA VI Rich Presence** are documented here.
 GitHub Releases automatically publish the matching version section below as the release description.
 
+## v1.3.0
+
+### Added
+- **In-Game 3D Smartphone App (`Discord RPC` — Default On):**
+  - Renders directly onto Jason & Lucia's 3D in-hand smartphone display via a `690×1206` script render target (aligns cleanly across 16:9, 21:9 ultrawide, and 4K while letting you keep walking and driving like a stock GTA VI app; toggleable anytime via VISE `F4` or `System → Danger Zone → Hide Phone App`).
+  - **Live Discord Rich Presence Preview Card:** Displays your live artwork (all 46 Discord assets including GTA VI icons, Leonida postcards, runner logos, JoySystem cover art, and all 25 radio stations), circular character portrait badge, green elapsed session timer (`MM:SS` / `H:MM:SS`), and full 2,051-place + 323-vehicle preview parity via the companion `scripts/lib/discord_rpc_data.luau` module.
+  - **5 Built-In Phone App Themes:** **Raindrops** *(default, with custom dark wet-glass wallpaper and screen-aligned frosted card blur)*, **Dark**, **Light**, **Vice Sunset**, and **Discord**, with spaced native GTA VI focus borders and smooth scrolling.
+  - **Custom XAudio2 UI Sounds & Controller Haptics:** 4 custom warm UI sound cues played via XAudio2 (`vise.audio.play_at`, zero Wine/Proton stalls) paired with subtle controller micro-pulses — both toggleable in **Phone Settings** on the main screen.
+  - **Clean Menu Organization & Safety:** Combined `Runner / VISE` 3-way Button 2 selector, **Test Presence** and **Test Update Popup** in `System`, and **Danger Zone** with 5-second two-tap confirmations for **Reset Defaults** and **Hide Phone App**.
+- **5 Unified Character Portrait Presets (`Default`, `Alternate`, `Cutesie`, `Mog`, `Aesthetic`):**
+  - Switch Jason, Lucia, and Together portrait badges as one unified set from the 3D Phone App (**Icons & Links → Character Portrait**), VISE `F4`, `Insert` overlay, or `--config` (`[E]`), with live circular preview updates on the phone app (editable even on Minimal / Max / Streamer presets).
+- **Live Race Detection:**
+  - Detects active street/vehicle races (`0x3B87E6A5`) and drone races (`0x77F08DCA`) with richer Line 1 phrasing (e.g., `Racing a Banshee in Bayside`).
+- **Native GTA VI Update Notification Cards & In-Game Check for Updates:**
+  - Shows a crisp native GTA VI card with the circular PortWatch icon mentioning **GitHub, PortWatch & VISE** when a new release is available, plus **Check for Updates** and **Test Update Popup** buttons (never opens a browser automatically).
+- **VISE `v1.0.0` Mod Package Support & Mod-to-Mod Rich Presence API:**
+  - Ships `vise.mod.json` (`vise.mod.v1`) and `@/assets/` + `@/discord_rpc_data` package paths alongside full flat `scripts/` backward compatibility.
+  - Exposes `vise.exports` (`discord_rpc.set_activity`, `discord_rpc.clear_activity`, `discord_rpc.get_state`) and `vise.events` so other Luau/C++ VISE mods (such as custom radio/music mods) can push live Rich Presence or Listening overrides safely.
+- **Expanded Runner Support (20+ Runners) & Richer Activity Detection:**
+  - Added detection for `minixs`, `larpsandwich`, `darner`, `hustler`, `coroq`, `cointosser`, `kestrel`, `bandaid`, `ravana`, and `sandbar`, plus real VISE version detection from `vise-bundle.json`.
+  - Added incoming phone call (`Incoming Call`), active phone call, custom VISE phone app, passenger, cutscene, and custom VISE add-on vehicle name/category detection, and froze activity grace timers while paused.
+- **Automated CI & Test Suite:**
+  - Added GitHub Actions CI (`.github/workflows/ci.yml`), 18 Python unit tests (`tests/test_rpc.py`), and Luau strict validation (`tests/discord_rpc.test.luau`).
+
+### Improved & Changed
+- **Major Performance & Frame-Pacing Overhaul (Special thanks to [Yorik06](https://github.com/Yorik06) for [#8](https://github.com/michaelpopi1/GTA-VI-Rich-Presence/issues/8)):**
+  - Consolidated 34 separate `vise.storage.set()` writes into a single atomic `cfg` table write, eliminated redundant JSON disk writes, scaled pause-detection timing from `heartbeat_s`, and coarsened coordinate signatures while driving.
+  - Staggered startup/reload Story Flow + texture init to eliminate first-frame hitches, skipped ~101 animation-dict native checks while moving fast or holding the phone, cached Phone App rows & Home preview state to cut per-frame GC churn by ~80%, and used 1-sprite pre-baked card & focus-ring masks (~65+ sprites/frame saved).
+  - Upgraded `gta6_rpc.py` with a `(mtime_ns, size)` stat cache for `discord_rpc.json` & `.update_state.json` plus an O(1) 64 m spatial hash grid for all 2,051 precise places.
+- **Story Chapter Enabled by Default (`show_chapter: true`):**
+  - Spoiler-free Story Chapter (`Chapter 1`–`5`) is now enabled out of the box alongside the 3D In-Game Phone App (`show_phone_app: true`).
+- **Smart Cash Balance Placement:**
+  - Cash always stays last on the Discord status line and remains visible while paused (`In Menu`).
+- **Removed Standalone `LB + D-Pad Up` Overlay:**
+  - Replaced the old standalone native overlay with the full 3D In-Game Smartphone App alongside VISE `F4` and `Insert` menus.
+
+### Fixed
+- **Windows Installer Relative Path Bug ([#7](https://github.com/michaelpopi1/GTA-VI-Rich-Presence/issues/7)):**
+  - Fixed `install.cmd` creating bogus relative `Larp\bin\scripts` folders inside the download directory when users typed the example path; now validates absolute paths, warns if `vise_core.dll` is misplaced, and `gta6_rpc.py` ignores saved relative paths.
+- **Phone App Close/Reopen & Hot-Reload Reliability:**
+  - Fixed closing the phone app accidentally putting away the 3D smartphone, and fixed the app tile failing to reopen after a VISE script hot-reload.
+
+---
+
 ## v1.2.1
 
 ### Fixed

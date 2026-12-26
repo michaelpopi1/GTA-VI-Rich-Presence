@@ -30,7 +30,9 @@ except Exception:
 PY
 )"
   if [[ -n "$LUAU_INSTALLED" && -f "$LUAU_INSTALLED" ]]; then
-    rm -f "$LUAU_INSTALLED"
+    SCRIPTS_INSTALLED="$(dirname "$LUAU_INSTALLED")"
+    rm -f "$LUAU_INSTALLED" "$SCRIPTS_INSTALLED/discord_rpc_logo.png" "$SCRIPTS_INSTALLED/discord_rpc_bg_rain.png" "$SCRIPTS_INSTALLED/discord_rpc_bg_rain_blur.png" "$SCRIPTS_INSTALLED/discord_rpc_preview.png" "$SCRIPTS_INSTALLED/lib/discord_rpc_data.luau"
+    rm -rf "$SCRIPTS_INSTALLED/discord_rpc_sfx"
     printf '[ok] Removed %s\n' "$LUAU_INSTALLED"
   fi
 fi
