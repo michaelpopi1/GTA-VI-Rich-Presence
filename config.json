@@ -281,5 +281,6 @@
   },
   "prefer_ingame_menu_toggles": true,
   "check_updates": true,
-  "auto_hotfixes": true
+  "auto_hotfixes": true,
+  "feedback_url": ""
 }

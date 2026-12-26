@@ -351,6 +351,7 @@ This mod is **100% free, open-source (GPL-3.0), zero-dependency, strictly read-o
   - **Optional GitHub update check** (`api.github.com`, once every 12h — disable via `--config` → `[W]` or `"check_updates": false`).
   - **Optional data-only hotfixes** (`raw.githubusercontent.com/.../main/hotfix.json`, once every 12h — strictly passive validated JSON for runner links, process names, places, vehicles, and radio metadata; **never downloads or executes code**, publicly tracked in [`HOTFIXES.md`](HOTFIXES.md), disable anytime via `--config` → `[H]` or `"auto_hotfixes": false`).
   - **Optional Song Cover Art** (`itunes.apple.com` / `api.deezer.com` — **OFF by default**, only queried for the playing radio song if you enable `show_song_cover_art`).
+  - **Manual In-Game Issue Reports** (Cloudflare Worker relay — **strictly manual**, only fires when you explicitly confirm a report under `Phone App → System → Report Issue & Debug`; sends only preset category + game coords, vehicle/radio hashes, runner, and mod/VISE version with zero personal data; full Worker source is open-source in [`worker/feedback-worker.js`](worker/feedback-worker.js)).
   - **Optional PS5 LAN Bridge** (local network only — **OFF by default**, only connects to the PS5 IP you explicitly enter).
 - **Already have Python 3 installed and want the tiny source-only download?**
   1. Download the **Source code (zip)** from the [Releases](https://github.com/michaelpopi1/GTA-VI-Rich-Presence/releases/latest) page (or clone this repo).

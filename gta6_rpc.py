@@ -344,6 +344,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "prefer_ingame_menu_toggles": True,
     "check_updates": True,
     "auto_hotfixes": True,
+    "feedback_url": "",
 }
 
 ANSI_RE = re.compile(r"\x1b\[[0-9;]*m")
@@ -3994,6 +3995,250 @@ def _format_manual_update_notice(
     )
 
 
+FEEDBACK_CATEGORIES: tuple[str, ...] = (
+    "wrong_location",
+    "missing_vehicle",
+    "missing_song",
+    "wrong_activity",
+)
+
+
+def _copy_text_to_clipboard(text: str) -> bool:
+    """Best-effort clipboard copy on Windows/Linux without external Python dependencies."""
+    if sys.platform == "win32":
+        clip = shutil.which("clip.exe") or shutil.which("clip")
+        if clip:
+            try:
+                creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+                subprocess.run(
+                    [clip],
+                    input=text.encode("utf-16le"),
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                    timeout=3,
+                    check=True,
+                    creationflags=creationflags,
+                )
+                return True
+            except Exception:
+                return False
+        return False
+    for cmd in (
+        ["wl-copy"],
+        ["xclip", "-selection", "clipboard"],
+        ["xsel", "--clipboard", "--input"],
+    ):
+        if shutil.which(cmd[0]):
+            try:
+                subprocess.run(
+                    cmd,
+                    input=text.encode("utf-8"),
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                    timeout=3,
+                    check=True,
+                )
+                return True
+            except Exception:
+                continue
+    return False
+
+
+def build_feedback_payload(
+    category: str,
+    vise_live: Optional[dict[str, Any]],
+    activity: Optional[dict[str, Any]],
+    places: list[tuple[str, int, float, float, float]],
+    vehicles: dict[str, tuple[str, str]],
+    radio_tracks: Optional[tuple[list[tuple[str, str, float]], dict[int, int]]],
+    detected_runner: Optional[str] = None,
+    vise_path: Optional[Path] = None,
+) -> dict[str, Any]:
+    """Build a strictly structured, zero-personal-data feedback payload from live game telemetry."""
+    vl = vise_live if isinstance(vise_live, dict) else {}
+    x_raw, y_raw, z_raw = vl.get("x"), vl.get("y"), vl.get("z")
+    coords: Optional[list[float]] = None
+    place = ""
+    if all(isinstance(v, (int, float)) for v in (x_raw, y_raw, z_raw)):
+        fx, fy, fz = float(x_raw), float(y_raw), float(z_raw)
+        if abs(fx) > 0.1 or abs(fy) > 0.1 or abs(fz) > 0.1:
+            coords = [round(fx, 1), round(fy, 1), round(fz, 1)]
+            found_place = lookup_precise_place(places, fx, fy, fz)
+            if found_place:
+                place = found_place
+    if not place:
+        lm = str(vl.get("landmark") or "").strip()
+        if lm and lm.lower() != "leonida":
+            place = lm
+
+    region = str(vl.get("region") or "").strip()[:64]
+    veh_model = str(vl.get("vehicle_model") or "").strip()[:20]
+    veh_name = ""
+    if veh_model:
+        veh_entry = vehicles.get(veh_model.upper())
+        if veh_entry:
+            veh_name = str(veh_entry[0])[:64]
+        elif vl.get("vehicle_name"):
+            veh_name = str(vl.get("vehicle_name") or "").strip()[:64]
+
+    radio_station = str(vl.get("radio_station") or "").strip()[:64]
+    raw_th = vl.get("radio_track_hash") or 0
+    raw_sh = vl.get("radio_song_text_hash") or 0
+    song_hash = ""
+    try:
+        h_int = int(raw_th or raw_sh or 0) & 0xFFFFFFFF
+        if h_int:
+            song_hash = str(h_int)
+    except (TypeError, ValueError):
+        pass
+    radio_song = ""
+    tr_info = lookup_radio_track(radio_tracks, raw_th, raw_sh)
+    if tr_info:
+        radio_song = f"{tr_info[0]} — {tr_info[1]}" if tr_info[1] else tr_info[0]
+
+    vise_ver = read_vise_bundle_version(vise_path) or str(vl.get("vise_luau_version") or "").strip()
+    rpc_l1 = str((activity or {}).get("details") or "").strip()[:128]
+    rpc_l2 = str((activity or {}).get("state") or "").strip()[:128]
+
+    return {
+        "category": category,
+        "mod_version": APP_VERSION,
+        "vise_version": vise_ver[:32],
+        "runner": str(detected_runner or "").strip().lower()[:32],
+        "coords": coords,
+        "region": region,
+        "place": place[:64],
+        "vehicle_model": veh_model,
+        "vehicle_name": veh_name,
+        "radio_station": radio_station,
+        "radio_song_hash": song_hash,
+        "radio_song": radio_song[:96],
+        "activity": str(vl.get("activity") or "").strip()[:64],
+        "rpc_line1": rpc_l1,
+        "rpc_line2": rpc_l2,
+    }
+
+
+def format_debug_snapshot_text(payload: dict[str, Any]) -> str:
+    """Format a clean, paste-ready debug snapshot for Discord or GitHub Issues."""
+    lines = [
+        f"GTA VI Rich Presence Debug Snapshot (v{payload.get('mod_version', APP_VERSION)})",
+        f"- Category : {payload.get('category', 'copy_debug')}",
+    ]
+    if payload.get("vise_version"):
+        lines.append(f"- VISE     : {payload['vise_version']}")
+    if payload.get("runner"):
+        lines.append(f"- Runner   : {payload['runner']}")
+    if payload.get("region") or payload.get("place"):
+        lines.append(f"- Location : {payload.get('place') or '-'} ({payload.get('region') or '-'})")
+    if payload.get("coords"):
+        c = payload["coords"]
+        lines.append(f"- Coords   : {c[0]}, {c[1]}, {c[2]}")
+    if payload.get("vehicle_model") or payload.get("vehicle_name"):
+        lines.append(f"- Vehicle  : {payload.get('vehicle_name') or 'Unknown'} ({payload.get('vehicle_model') or '-'})")
+    if payload.get("radio_station") or payload.get("radio_song") or payload.get("radio_song_hash"):
+        lines.append(
+            f"- Radio    : {payload.get('radio_station') or '-'} | "
+            f"{payload.get('radio_song') or 'Unknown'} | hash={payload.get('radio_song_hash') or '-'}"
+        )
+    if payload.get("activity"):
+        lines.append(f"- Activity : {payload['activity']}")
+    if payload.get("rpc_line1") or payload.get("rpc_line2"):
+        lines.append(f"- RPC Card : {payload.get('rpc_line1') or '-'}  ||  {payload.get('rpc_line2') or '-'}")
+    return "\n".join(lines) + "\n"
+
+
+def start_feedback_action(
+    category: str,
+    cfg: dict[str, Any],
+    vise_live: Optional[dict[str, Any]],
+    activity: Optional[dict[str, Any]],
+    places: list[tuple[str, int, float, float, float]],
+    vehicles: dict[str, tuple[str, str]],
+    radio_tracks: Optional[tuple[list[tuple[str, str, float]], dict[int, int]]],
+    detected_runner: Optional[str] = None,
+    vise_path: Optional[Path] = None,
+    out_dir: Optional[Path] = None,
+) -> None:
+    """Handle an explicit player-triggered Report Issue or Copy Debug Info action from the 3D Phone App."""
+    payload = build_feedback_payload(
+        category, vise_live, activity, places, vehicles, radio_tracks, detected_runner, vise_path
+    )
+    debug_text = format_debug_snapshot_text(payload)
+    save_path = (out_dir or SCRIPT_DIR) / "last_debug_report.txt"
+
+    def _save_local() -> None:
+        try:
+            save_path.parent.mkdir(parents=True, exist_ok=True)
+            save_path.write_text(debug_text, encoding="utf-8")
+        except OSError:
+            pass
+
+    if category == "copy_debug":
+        _save_local()
+        copied = _copy_text_to_clipboard(debug_text)
+        msg = (
+            f"Debug info copied to clipboard & saved to {save_path.name}."
+            if copied
+            else f"Debug info saved to {save_path}."
+        )
+        print(f"[feedback] {msg}")
+        _send_desktop_notice("GTA VI Rich Presence", msg)
+        return
+
+    if category not in FEEDBACK_CATEGORIES:
+        return
+
+    url = str(cfg.get("feedback_url") or "").strip()
+
+    def _worker() -> None:
+        _save_local()
+        if not url.startswith("https://"):
+            copied = _copy_text_to_clipboard(debug_text)
+            msg = (
+                f"Feedback endpoint not configured yet — report copied & saved to {save_path.name}."
+                if copied
+                else f"Feedback endpoint not configured yet — report saved to {save_path}."
+            )
+            print(f"[feedback] {msg}")
+            _send_desktop_notice("GTA VI Rich Presence", msg)
+            return
+        body_bytes = json.dumps(payload).encode("utf-8")
+        req = urllib.request.Request(
+            url,
+            data=body_bytes,
+            method="POST",
+            headers={
+                "Content-Type": "application/json",
+                "Accept": "application/json",
+                "User-Agent": f"GTA-VI-Rich-Presence/{APP_VERSION}",
+            },
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=10.0) as resp:
+                if 200 <= resp.status < 300:
+                    print(f"[feedback] Sent {category} report successfully.")
+                    _send_desktop_notice("GTA VI Rich Presence", "Report sent — thank you!")
+                    return
+                print(f"[feedback] Unexpected HTTP {resp.status} from feedback server.")
+        except urllib.error.HTTPError as exc:
+            if exc.code == 429:
+                msg = "Report rate limit reached — please wait a bit before sending another."
+                print(f"[feedback] {msg}")
+                _send_desktop_notice("GTA VI Rich Presence", msg)
+                return
+            print(f"[feedback] HTTP {exc.code} sending {category} report.")
+        except Exception as exc:
+            print(f"[feedback] Failed to send {category} report: {exc}")
+        _copy_text_to_clipboard(debug_text)
+        _send_desktop_notice(
+            "GTA VI Rich Presence",
+            f"Could not reach feedback server — report saved to {save_path.name}.",
+        )
+
+    threading.Thread(target=_worker, name="gta6-rpc-feedback", daemon=True).start()
+
+
 def start_manual_update_check(
     cfg: dict[str, Any],
     on_hotfix: Optional[Any] = None,
@@ -4221,11 +4466,14 @@ def _sanitize_hotfix(raw: Any) -> Optional[dict[str, Any]]:
             if erev >= 0 and changes:
                 clean_changelog.append({"revision": erev, "date": edate, "changes": changes})
 
+    clean_feedback_url = _safe_https_url(raw.get("feedback_url")) if "feedback_url" in raw else ""
+
     return {
         "schema": 1,
         "revision": rev,
         "updated_at": str(raw.get("updated_at") or "")[:32],
         "changelog": clean_changelog,
+        "feedback_url": clean_feedback_url,
         "runners": clean_runners,
         "process_names_add": clean_procs,
         "ps5_title_ids_add": clean_tids,
@@ -4303,6 +4551,7 @@ def fetch_data_hotfix(timeout: float = 5.0, force: bool = False) -> Optional[dic
 
 
 _HOTFIX_APPLIED_RUNNER_VALUES: dict[tuple[str, str], str] = {}
+_HOTFIX_APPLIED_FEEDBACK_URL: Optional[str] = None
 
 
 def apply_data_hotfix(
@@ -4319,7 +4568,17 @@ def apply_data_hotfix(
     """
     if not hotfix:
         return 0
+    global _HOTFIX_APPLIED_FEEDBACK_URL
     rev = int(hotfix.get("revision", 0) or 0)
+
+    # 0. Optional feedback relay URL (never overwrites user-customized feedback_url)
+    hf_fb_url = str(hotfix.get("feedback_url") or "").strip()
+    if hf_fb_url.startswith("https://"):
+        cur_fb = str(cfg.get("feedback_url") or "").strip()
+        def_fb = str(DEFAULT_CONFIG.get("feedback_url") or "").strip()
+        if not cur_fb or cur_fb == def_fb or (_HOTFIX_APPLIED_FEEDBACK_URL is not None and cur_fb == _HOTFIX_APPLIED_FEEDBACK_URL):
+            cfg["feedback_url"] = hf_fb_url
+            _HOTFIX_APPLIED_FEEDBACK_URL = hf_fb_url
 
     # 1. Runner links / icons / labels (never overwrite user-customized button_url)
     runners_dst = cfg.setdefault("runners", {})
@@ -5092,6 +5351,7 @@ def main() -> int:
     VISE_PATH_CACHE_SEC: float = 10.0
     last_synced_update_hint: Optional[tuple[Optional[Path], str]] = None
     last_update_check_req: Optional[int] = None
+    last_feedback_req: Optional[int] = None
     config_mtime = args.config_file.stat().st_mtime if args.config_file.exists() else 0.0
 
     def _resolve_vise_path(r_dirs: list[Path], force: bool = False) -> Optional[Path]:
@@ -5226,6 +5486,7 @@ def main() -> int:
                     missed_game_polls = 0
                     last_synced_update_hint = None
                     last_update_check_req = None
+                    last_feedback_req = None
                 if cfg.get("check_updates", True):
                     cached_upd = read_cached_update()
                     hint_ver = str(cached_upd["latest"]) if (cached_upd and cached_upd.get("update_available")) else ""
@@ -5331,6 +5592,29 @@ def main() -> int:
                 detected_runner=detected_runner,
                 runners_cfg=cfg.get("runners"),
             )
+
+            if not using_ps5 and vise_live and isinstance(vise_live.get("feedback_req"), (int, float)):
+                cur_fbreq = int(vise_live["feedback_req"])
+                if last_feedback_req is None:
+                    last_feedback_req = cur_fbreq
+                elif cur_fbreq > last_feedback_req:
+                    last_feedback_req = cur_fbreq
+                    fb_cat = str(vise_live.get("feedback_cat") or "").strip().lower()
+                    if fb_cat:
+                        start_feedback_action(
+                            fb_cat,
+                            cfg,
+                            vise_live,
+                            activity,
+                            places,
+                            vehicles,
+                            radio_tracks,
+                            detected_runner=detected_runner,
+                            vise_path=vise_path,
+                            out_dir=args.config_file.parent,
+                        )
+                elif cur_fbreq < last_feedback_req:
+                    last_feedback_req = cur_fbreq
 
             # Detect crashed/closed Equibop/Discord immediately even when paused/idle
             if ipc.connected and not ipc.check_connection():

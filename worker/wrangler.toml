@@ -1,0 +1,3 @@
+name = "gta6-rpc-feedback"
+main = "feedback-worker.js"
+compatibility_date = "2026-12-01"

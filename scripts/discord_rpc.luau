@@ -769,6 +769,8 @@ local live = {
     seq = 0,
     uptime_s = 0,
     update_check_req = 0,
+    feedback_req = 0,
+    feedback_cat = "",
 }
 
 local poll_accum_s = POLL_INTERVAL_S - 0.15
@@ -799,6 +801,7 @@ end)()
 local update_toast_checked = false
 local pending_test_update_popup = false
 local pending_manual_update_check = false
+local pending_feedback_cat = ""
 
 -- Dynamic VISE Story Flow catalog (populated at runtime from vise.story.list_missions; zero mission titles hardcoded)
 type StoryMissionEntry = {
@@ -2110,6 +2113,8 @@ local function write_live_snapshot()
         seq = live.seq,
         uptime_s = live.uptime_s,
         update_check_req = live.update_check_req,
+        feedback_req = live.feedback_req,
+        feedback_cat = live.feedback_cat,
         heartbeat_s = HEARTBEAT_INTERVAL_S,
     })
 end
@@ -3356,6 +3361,19 @@ vise.on_tick(function(dt: number)
             local demo_ver = if pending_update_ver ~= "" then pending_update_ver else "1.3.0"
             show_update_notice(demo_ver)
         end
+        if pending_feedback_cat ~= "" then
+            local cat = pending_feedback_cat
+            pending_feedback_cat = ""
+            live.feedback_req += 1
+            live.feedback_cat = cat
+            write_live_snapshot()
+            heartbeat_accum_s = 0.0
+            if cat == "copy_debug" then
+                show_card_notice("Debug snapshot copied & saved locally!", 5.0)
+            else
+                show_card_notice("Sending report... Confirmation on desktop.", 5.0)
+            end
+        end
     end
     -- Freeze activity grace timers while paused so pausing/alt-tabbing never expires a safe window
     if not live.paused then
@@ -3843,6 +3861,9 @@ local phone_nav_last_kb = false
 local phone_sfx_prefix: string? = nil
 local phone_sfx_probed = false
 local hide_confirm_s = 0.0
+local report_confirm_cat = ""
+local report_confirm_s = 0.0
+local phone_rt_app_row = 1
 
 -- Light, brief micro-pulses tuned to match GTA VI's built-in phone menu haptics
 local PHONE_HAPTICS: { [string]: { number } } = {
@@ -4149,6 +4170,8 @@ local function close_phone_app(force_now: boolean?)
     phone_rt_open_settle = false
     hide_confirm_s = 0.0
     reset_confirm_s = 0.0
+    report_confirm_cat = ""
+    report_confirm_s = 0.0
     table.clear(phone_nav_held)
     table.clear(phone_nav_next)
     table.clear(phone_nav_pressed)
@@ -4302,6 +4325,7 @@ local PHONE_RT_PAGE_TITLES: { [string]: string } = {
     extra = "HUD & Extras",
     app = "System",
     phone = "Phone Settings",
+    report = "Report Issue",
 }
 
 local PHONE_RT_ICON_SHORT: { string } = { "Full", "VI", "Cover", "Mono", "Cards" }
@@ -4337,6 +4361,8 @@ local function prt_page_subtitle(mode: string): string
         return "Mod, Updates & Danger Zone"
     elseif mode == "phone" then
         return "Theme, Sound & Haptics"
+    elseif mode == "report" then
+        return "Send coords & hashes (no personal info)"
     elseif active_preset ~= "default" then
         return "Locked by " .. active_preset_label()
     end
@@ -4566,6 +4592,47 @@ local function build_phone_rt_rows(mode: string): { PhoneRtRow }
             mk_toggle("App Sounds", "phone_sounds", true, "Play subtle click and toggle sounds inside the phone app"),
             mk_toggle("App Vibration", "phone_vibrate", true, "Subtle controller haptic pulses when navigating the phone app"),
         }
+    elseif mode == "report" then
+        local function mk_report(cat: string, label: string, confirm_lbl: string, desc: string): PhoneRtRow
+            local confirming = report_confirm_s > 0.0 and report_confirm_cat == cat
+            return {
+                kind = "action",
+                label = if confirming then confirm_lbl else label,
+                desc = if confirming
+                    then "Sends coords, hashes & versions only (no personal info). Press A to send"
+                    else desc,
+                unlocked = true,
+                value_text = if confirming then "Send" else "Report",
+                on_select = function()
+                    if report_confirm_s > 0.0 and report_confirm_cat == cat then
+                        report_confirm_cat = ""
+                        report_confirm_s = 0.0
+                        pending_feedback_cat = cat
+                    else
+                        report_confirm_cat = cat
+                        report_confirm_s = 5.0
+                    end
+                end,
+            }
+        end
+        return {
+            mk_report("wrong_location", "Wrong / Missing Location", "Send Location Report?", "Report an incorrect or missing Leonida place at your current coords"),
+            mk_report("missing_vehicle", "Missing / Wrong Vehicle", "Send Vehicle Report?", "Report an unnamed or mislabeled vehicle hash you are currently in"),
+            mk_report("missing_song", "Missing / Wrong Song", "Send Radio Report?", "Report a missing or mismatched radio station or track hash"),
+            mk_report("wrong_activity", "Wrong / Stuck Activity", "Send Activity Report?", "Report an incorrect or stuck Discord activity status"),
+            {
+                kind = "action",
+                label = "Copy & Save Debug Info",
+                desc = "Copy coords, hashes & versions to clipboard and save locally (offline)",
+                unlocked = true,
+                value_text = "Copy",
+                on_select = function()
+                    report_confirm_cat = ""
+                    report_confirm_s = 0.0
+                    pending_feedback_cat = "copy_debug"
+                end,
+            },
+        }
     else -- "app" (System)
         local function cycle_demo(delta: number)
             local total = #DEMO_PRESETS + 1
@@ -4618,6 +4685,14 @@ local function build_phone_rt_rows(mode: string): { PhoneRtRow }
                 on_select = function()
                     pending_test_update_popup = true
                 end,
+            },
+            {
+                kind = "sub",
+                label = "Report Issue & Debug",
+                desc = "Report wrong location, vehicle, song, or copy debug info",
+                unlocked = true,
+                target = "report",
+                value_text = "",
             },
             {
                 kind = "danger",
@@ -4711,9 +4786,11 @@ local function handle_phone_rt_input()
     phone_rt_row = math.clamp(phone_rt_row, 1, count)
     if phone_nav_pressed.up then
         phone_rt_row = if phone_rt_row <= 1 then count else (phone_rt_row - 1)
-        if reset_confirm_s > 0.0 or hide_confirm_s > 0.0 then
+        if reset_confirm_s > 0.0 or hide_confirm_s > 0.0 or report_confirm_s > 0.0 then
             reset_confirm_s = 0.0
             hide_confirm_s = 0.0
+            report_confirm_cat = ""
+            report_confirm_s = 0.0
             phone_rt_rows_dirty = true
         end
         if count > 1 then
@@ -4721,9 +4798,11 @@ local function handle_phone_rt_input()
         end
     elseif phone_nav_pressed.down then
         phone_rt_row = if phone_rt_row >= count then 1 else (phone_rt_row + 1)
-        if reset_confirm_s > 0.0 or hide_confirm_s > 0.0 then
+        if reset_confirm_s > 0.0 or hide_confirm_s > 0.0 or report_confirm_s > 0.0 then
             reset_confirm_s = 0.0
             hide_confirm_s = 0.0
+            report_confirm_cat = ""
+            report_confirm_s = 0.0
             phone_rt_rows_dirty = true
         end
         if count > 1 then
@@ -4770,7 +4849,11 @@ local function handle_phone_rt_input()
                     phone_rt_feedback("select")
                 end
             elseif r.kind == "sub" and r.target ~= nil then
-                phone_rt_home_row = phone_rt_row
+                if phone_rt_mode == "app" then
+                    phone_rt_app_row = phone_rt_row
+                else
+                    phone_rt_home_row = phone_rt_row
+                end
                 phone_rt_mode = r.target
                 phone_rt_row = 1
                 phone_rt_scroll = 0
@@ -4781,7 +4864,11 @@ local function handle_phone_rt_input()
             end
         elseif phone_nav_pressed.accept then
             if r.kind == "sub" and r.target ~= nil then
-                phone_rt_home_row = phone_rt_row
+                if phone_rt_mode == "app" then
+                    phone_rt_app_row = phone_rt_row
+                else
+                    phone_rt_home_row = phone_rt_row
+                end
                 phone_rt_mode = r.target
                 phone_rt_row = 1
                 phone_rt_scroll = 0
@@ -4804,8 +4891,14 @@ local function handle_phone_rt_input()
     if phone_nav_pressed.back then
         reset_confirm_s = 0.0
         hide_confirm_s = 0.0
+        report_confirm_cat = ""
+        report_confirm_s = 0.0
         phone_rt_rows_dirty = true
-        if phone_rt_mode ~= "home" then
+        if phone_rt_mode == "report" then
+            phone_rt_mode = "app"
+            phone_rt_row = phone_rt_app_row
+            phone_rt_scroll = 0
+        elseif phone_rt_mode ~= "home" then
             phone_rt_mode = "home"
             phone_rt_row = phone_rt_home_row
             phone_rt_scroll = phone_rt_home_scroll
@@ -5210,7 +5303,7 @@ local function draw_phone_rt_page(D: any, dt: number)
     else
         D.shape("chevron_left", 24, 37, 24, 24, T.muted)
         prt_text(D, PHONE_RT_PAGE_TITLES[phone_rt_mode] or "Settings", 56, 32, 32, T.ink, 445, false, true)
-        local sub_col = if active_preset ~= "default" and phone_rt_mode ~= "app" and phone_rt_mode ~= "phone" then T.coral else T.muted
+        local sub_col = if active_preset ~= "default" and phone_rt_mode ~= "app" and phone_rt_mode ~= "phone" and phone_rt_mode ~= "report" then T.coral else T.muted
         prt_text(D, sub_txt, 56, 72, 21, sub_col, 445, false, false)
         if logo_key ~= nil then
             D.image({ key = logo_key, name = "gta6_discord_rpc_logo" }, 528, 30, 58, 58, T.white)
@@ -5296,19 +5389,19 @@ local function draw_phone_rt_page(D: any, dt: number)
         end
         D.clip(nil)
     elseif phone_rt_mode == "app" then
-        prt_text(D, "General & Updates", 32, 122, 23, T.ink, 360, false, true)
-        for i = 1, math.min(5, count) do
-            draw_phone_rt_row(D, T, blur_key, p_key, w, rows[i], 156 + (i - 1) * 80, 66, i == phone_rt_row, locked)
+        prt_text(D, "General & Updates", 32, 120, 23, T.ink, 360, false, true)
+        for i = 1, math.min(6, count) do
+            draw_phone_rt_row(D, T, blur_key, p_key, w, rows[i], 152 + (i - 1) * 74, 62, i == phone_rt_row, locked)
         end
-        if count > 5 then
-            prt_text(D, "Danger Zone", 32, 574, 23, T.danger, 360, false, true)
-            for i = 6, count do
-                draw_phone_rt_row(D, T, blur_key, p_key, w, rows[i], 608 + (i - 6) * 80, 66, i == phone_rt_row, locked)
+        if count > 6 then
+            prt_text(D, "Danger Zone", 32, 610, 23, T.danger, 360, false, true)
+            for i = 7, count do
+                draw_phone_rt_row(D, T, blur_key, p_key, w, rows[i], 642 + (i - 7) * 74, 62, i == phone_rt_row, locked)
             end
         end
     else
         local list_top = 132
-        if locked and phone_rt_mode ~= "phone" then
+        if locked and phone_rt_mode ~= "phone" and phone_rt_mode ~= "report" then
             prt_draw_card_box(D, T, blur_key, p_key, w, 32, 122, 554, 52, 12, T.panel, true)
             D.shape("lock", 54, 138, 20, 20, T.coral)
             prt_text_mid(D, "Locked by " .. active_preset_label() .. " \226\128\162 switch Preset to Default", 84, 148, 19, T.coral, 480, false, false)
@@ -5455,6 +5548,13 @@ local function tick_phone_app_rt(safe_dt: number)
     if hide_confirm_s > 0.0 then
         hide_confirm_s = math.max(0.0, hide_confirm_s - safe_dt)
         if hide_confirm_s == 0.0 then
+            phone_rt_rows_dirty = true
+        end
+    end
+    if report_confirm_s > 0.0 then
+        report_confirm_s = math.max(0.0, report_confirm_s - safe_dt)
+        if report_confirm_s == 0.0 then
+            report_confirm_cat = ""
             phone_rt_rows_dirty = true
         end
     end

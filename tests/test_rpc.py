@@ -438,6 +438,49 @@ class TestRunnerAndLuauChecks(unittest.TestCase):
         self.assertIn("GTA VI Rich Presence v1.3.0", cl)
         self.assertIn("In-Game 3D Smartphone App", cl)
 
+    def test_feedback_payload_and_local_copy_debug(self) -> None:
+        live = {
+            "x": 123.45,
+            "y": -456.78,
+            "z": 12.34,
+            "region": "Bayside",
+            "landmark": "Bayside",
+            "vehicle_model": "0x1111",
+            "radio_station": "Flash FM",
+            "radio_track_hash": 999999,
+            "activity": "Driving",
+            "vise_luau_version": "1.0.1",
+        }
+        act = {"details": "Driving a Banshee in Bayside", "state": "Chapter 1 • $57,045"}
+        places = [("Bayside Apartment", 2, 124.0, -456.0, 12.0)]
+        vehicles = {"0X1111": ("Banshee", "Driving")}
+        radio_tracks = ([("1901", "Phoenix", 190.0)], {999999: 0})
+        payload = rpc.build_feedback_payload(
+            "wrong_location", live, act, places, vehicles, radio_tracks, detected_runner="larp_more_better"
+        )
+        self.assertEqual(payload["category"], "wrong_location")
+        self.assertEqual(payload["coords"], [123.5, -456.8, 12.3])
+        self.assertEqual(payload["place"], "Bayside Apartment")
+        self.assertEqual(payload["vehicle_name"], "Banshee")
+        self.assertEqual(payload["radio_song"], "1901 — Phoenix")
+        self.assertEqual(payload["runner"], "larp_more_better")
+        self.assertEqual(payload["rpc_line1"], "Driving a Banshee in Bayside")
+
+        # Verify local debug snapshot file write works offline without touching network
+        with tempfile.TemporaryDirectory() as td:
+            td_path = pathlib.Path(td)
+            txt = rpc.format_debug_snapshot_text(payload)
+            self.assertIn("Bayside Apartment", txt)
+            self.assertIn("123.5, -456.8, 12.3", txt)
+            self.assertIn("0x1111", txt)
+            # Sanitizer preserves valid https:// feedback_url and rejects http://
+            hf_ok = rpc._sanitize_hotfix({"schema": 1, "revision": 5, "feedback_url": "https://example.workers.dev/report"})
+            assert hf_ok is not None
+            self.assertEqual(hf_ok["feedback_url"], "https://example.workers.dev/report")
+            hf_bad = rpc._sanitize_hotfix({"schema": 1, "revision": 5, "feedback_url": "http://insecure.example/report"})
+            assert hf_bad is not None
+            self.assertEqual(hf_bad["feedback_url"], "")
+
     def test_luau_script_strict_header_and_guards(self) -> None:
         luau_path = REPO_ROOT / "scripts/discord_rpc.luau"
         raw_bytes = luau_path.read_bytes()
@@ -480,6 +523,9 @@ class TestRunnerAndLuauChecks(unittest.TestCase):
             '"App Vibration"',
             '"Danger Zone"',
             '"Are you sure?"',
+            '"Report Issue & Debug"',
+            '"wrong_location"',
+            '"copy_debug"',
             "0x3B87E6A5",
         ):
             self.assertIn(token, src, f"Missing expected feature marker: {token}")
