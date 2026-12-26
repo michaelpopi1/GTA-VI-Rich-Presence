@@ -6,6 +6,9 @@ This log tracks **data-only hotfixes** pushed to [`hotfix.json`](hotfix.json). E
 
 ---
 
+## Revision 5 — 2026-12-26
+- Configured the open-source Cloudflare Worker feedback relay endpoint (`feedback_url`) for the in-game Phone App's manual **System → Report Issue & Debug** flow.
+
 ## Revision 4 — 2026-12-26
 - Added **9 official runner logos** hosted in `assets/runners/` (**Kelvaroq**, **Clancy**, **Coroq**, **Darner**, **Vodka Continued**, **Jaxe**, **LarpSandwich**, **PS5 Leonida SDK**, and **PS5 etaHEN**) plus official runner links for **CNF-Larp**, **CoinTosser**, and **Fidelity**.
 - Added **53 GTA VI runner executables** synced with **VISE v1.0.1** (`lmb.exe`, `larpmorebetter.exe`, `fidelity-hustler.exe`, Windows `pengvin.exe` / `xmem.exe` / `xmem-win.exe` / `vesper.exe`, `revive-runtime.exe`, `nvictory.exe`, `revictory.exe`, `victory-amd.exe`, plus newer community runners) so existing `v1.2.0`–`v1.3.0` installations auto-detect them immediately with no reinstall required.

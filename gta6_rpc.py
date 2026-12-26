@@ -344,7 +344,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "prefer_ingame_menu_toggles": True,
     "check_updates": True,
     "auto_hotfixes": True,
-    "feedback_url": "",
+    "feedback_url": "https://gta6-rpc-feedback.creeperclaw22.workers.dev/report",
 }
 
 ANSI_RE = re.compile(r"\x1b\[[0-9;]*m")

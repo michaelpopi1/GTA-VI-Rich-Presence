@@ -1,8 +1,16 @@
 {
   "schema": 1,
-  "revision": 4,
+  "revision": 5,
   "updated_at": "2026-12-26",
+  "feedback_url": "https://gta6-rpc-feedback.creeperclaw22.workers.dev/report",
   "changelog": [
+    {
+      "revision": 5,
+      "date": "2026-12-26",
+      "changes": [
+        "Configured the open-source Cloudflare Worker feedback relay endpoint for the in-game Phone App (System -> Report Issue & Debug)."
+      ]
+    },
     {
       "revision": 4,
       "date": "2026-12-26",

@@ -391,12 +391,16 @@ class TestRunnerAndLuauChecks(unittest.TestCase):
             detected = rpc.detect_vise_json("auto", runner_dirs=[host_root])
             self.assertEqual(detected, hook_json)
 
-        # Verify hotfix.json Revision 4 sanitizes cleanly and preserves all added runner processes
+        # Verify hotfix.json sanitizes cleanly and preserves all added runner processes & feedback_url
         raw_hf = json.loads((REPO_ROOT / "hotfix.json").read_text(encoding="utf-8"))
         sanitized = rpc._sanitize_hotfix(raw_hf)
         self.assertIsNotNone(sanitized)
         assert sanitized is not None
-        self.assertEqual(sanitized["revision"], 4)
+        self.assertGreaterEqual(sanitized["revision"], 5)
+        self.assertEqual(
+            sanitized["feedback_url"],
+            "https://gta6-rpc-feedback.creeperclaw22.workers.dev/report",
+        )
         self.assertEqual(len(sanitized["process_names_add"]), len(raw_hf["process_names_add"]))
         self.assertLessEqual(len(sanitized["process_names_add"]), 64)
         self.assertIn("fidelity-hustler.exe", sanitized["process_names_add"])

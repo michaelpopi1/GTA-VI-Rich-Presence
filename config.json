@@ -282,5 +282,5 @@
   "prefer_ingame_menu_toggles": true,
   "check_updates": true,
   "auto_hotfixes": true,
-  "feedback_url": ""
+  "feedback_url": "https://gta6-rpc-feedback.creeperclaw22.workers.dev/report"
 }
