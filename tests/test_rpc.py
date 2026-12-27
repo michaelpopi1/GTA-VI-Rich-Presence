@@ -530,6 +530,7 @@ class TestRunnerAndLuauChecks(unittest.TestCase):
             '"Report Issue & Debug"',
             '"wrong_location"',
             '"copy_debug"',
+            "prt_text_wrap",
             "0x3B87E6A5",
         ):
             self.assertIn(token, src, f"Missing expected feature marker: {token}")

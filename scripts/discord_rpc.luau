@@ -5054,6 +5054,19 @@ local function prt_text(D: any, s: string, x: number, y: number, size: number, c
     })
 end
 
+local function prt_text_wrap(D: any, s: string, x: number, y: number, size: number, color: { number }, wrap_w: number, line_gap: number?, bold: boolean?, measure: boolean?): (number, number)
+    return D.text(s, x, y, {
+        size = size,
+        color = color,
+        wrap = wrap_w,
+        line_gap = line_gap or 3,
+        align = "left",
+        face = if bold then "bold" else "plain",
+        capline = true,
+        measure = measure == true,
+    })
+end
+
 local function prt_text_mid(D: any, s: string, x: number, mid_y: number, size: number, color: { number }, max_w: number, right: boolean?, bold: boolean?)
     local face = if bold then "bold" else "plain"
     local ch = D.cap_height(size, face)
@@ -5415,9 +5428,12 @@ local function draw_phone_rt_page(D: any, dt: number)
     if phone_rt_mode ~= "home" then
         local cur_row = rows[phone_rt_row]
         if cur_row ~= nil and cur_row.desc ~= nil and cur_row.desc ~= "" then
-            prt_draw_card_box(D, T, blur_key, p_key, w, 32, 932, 554, 102, 13, T.panel, false)
-            prt_text(D, cur_row.label, 54, 954, 20, if cur_row.kind == "danger" then T.danger else T.accent, 510, false, true)
-            prt_text(D, cur_row.desc, 54, 988, 20, T.muted, 510, false, false)
+            local _, desc_h = prt_text_wrap(D, cur_row.desc, 54, 0, 20, T.muted, 510, 3, false, true)
+            local box_h = math.max(102, math.ceil(56 + desc_h + 18))
+            local box_y = 1034 - box_h
+            prt_draw_card_box(D, T, blur_key, p_key, w, 32, box_y, 554, box_h, 13, T.panel, false)
+            prt_text(D, cur_row.label, 54, box_y + 22, 20, if cur_row.kind == "danger" then T.danger else T.accent, 510, false, true)
+            prt_text_wrap(D, cur_row.desc, 54, box_y + 56, 20, T.muted, 510, 3, false, false)
         end
     end
 end
