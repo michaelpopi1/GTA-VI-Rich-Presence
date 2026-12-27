@@ -255,6 +255,7 @@
     "show_character": false,
     "show_character_icon": true,
     "character_icon_style": 1,
+    "solo_character_icon": false,
     "icon_option": 1,
     "use_official_app_id": false,
     "show_runner_logo": false,

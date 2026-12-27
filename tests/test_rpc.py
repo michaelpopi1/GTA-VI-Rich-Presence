@@ -530,6 +530,8 @@ class TestRunnerAndLuauChecks(unittest.TestCase):
             '"Report Issue & Debug"',
             '"wrong_location"',
             '"copy_debug"',
+            '"Solo Portrait Only"',
+            "solo_character_icon",
             "prt_text_wrap",
             "0x3B87E6A5",
         ):
@@ -684,6 +686,29 @@ class TestRunnerAndLuauChecks(unittest.TestCase):
                 {}, None, 1000, [], None, vise_installed=True, session_age_s=60.0,
             )
             self.assertEqual(act_t["assets"]["small_image"], t_key)
+            self.assertIn("Jason & Lucia together", act_t["assets"]["small_text"])
+
+            # Solo Portrait Only: hides Together portrait & shows active character portrait while keeping Character Text intact
+            disp_solo = dict(disp)
+            disp_solo["solo_character_icon"] = True
+            disp_solo["show_character"] = True
+            act_solo_j = rpc.build_activity(
+                disp_solo, assets,
+                {"online": True, "protagonist": "Jason", "together": True, "region": "Bayside"},
+                {}, None, 1000, [], None, vise_installed=True, session_age_s=60.0,
+            )
+            self.assertEqual(act_solo_j["assets"]["small_image"], j_key)
+            self.assertIn("Playing as Jason", act_solo_j["assets"]["small_text"])
+            self.assertIn("Jason & Lucia", act_solo_j["details"])
+
+            act_solo_l = rpc.build_activity(
+                disp_solo, assets,
+                {"online": True, "protagonist": "Lucia", "together": True, "region": "Bayside"},
+                {}, None, 1000, [], None, vise_installed=True, session_age_s=60.0,
+            )
+            self.assertEqual(act_solo_l["assets"]["small_image"], l_key)
+            self.assertIn("Playing as Lucia", act_solo_l["assets"]["small_text"])
+        self.assertFalse(rpc.DEFAULT_CONFIG["display"]["solo_character_icon"])
 
 
 if __name__ == "__main__":

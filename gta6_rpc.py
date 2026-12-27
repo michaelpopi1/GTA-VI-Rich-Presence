@@ -317,6 +317,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
         "show_character": False,
         "show_character_icon": True,
         "character_icon_style": 1,
+        "solo_character_icon": False,
         "icon_option": 1,
         "use_official_app_id": False,
         "show_runner_logo": False,
@@ -1233,6 +1234,7 @@ def read_vise_state(path: Optional[Path], min_mtime: Optional[float] = None) -> 
             "cfg_show_precise_location": "show_precise_location",
             "cfg_show_character": "show_character",
             "cfg_show_character_icon": "show_character_icon",
+            "cfg_solo_character_icon": "solo_character_icon",
             "cfg_use_official_app_id": "use_official_app_id",
             "cfg_show_runner_logo": "show_runner_logo",
             "cfg_show_activity": "show_activity",
@@ -3468,7 +3470,8 @@ def build_activity(
     small_txt = ""
     if not use_official_app and show_character_icon and protagonist.lower() in ("jason", "lucia"):
         p_low = protagonist.lower()
-        if together:
+        solo_character_icon = bool(display_cfg.get("solo_character_icon", False))
+        if together and not solo_character_icon:
             duo_img = str(char_imgs.get("together" + char_style_suffix) or char_imgs.get("together") or "").strip()
             if duo_img:
                 small_img = duo_img
@@ -3592,6 +3595,7 @@ def run_config_menu(config_path: Path) -> None:
         ("show_precise_location", "Show Precise Location (Houses, Shops & Landmarks)"),
         ("show_character", "Show Character Text (Jason / Lucia)"),
         ("show_character_icon", "Show Character Small Icon (Jason / Lucia)"),
+        ("solo_character_icon", "Solo Portrait Only (Hide Together Portrait)"),
         ("show_runner_logo", "Use Runner Logo as Big Icon (If Available)"),
         ("show_activity", "Show Activity (Driving / On Foot / Flying / Minigames)"),
         ("show_vehicle", "Show Vehicle Name (e.g. Driving a Banshee)"),

@@ -352,6 +352,7 @@ local cfg = {
     show_character = load_bool("cfg_show_character", false),
     show_character_icon = load_bool("cfg_show_character_icon", true),
     character_icon_style = load_character_icon_style(),
+    solo_character_icon = load_bool("cfg_solo_character_icon", false),
     icon_option = load_icon_option(),
     use_official_app_id = load_bool("cfg_use_official_app_id", false),
     show_runner_logo = load_bool("cfg_show_runner_logo", false),
@@ -632,6 +633,7 @@ local function restore_factory_defaults()
     end
     cfg.use_official_app_id = false
     cfg.character_icon_style = 1
+    cfg.solo_character_icon = false
     user_default_cfg = snapshot_cfg()
     active_preset = "default"
     reset_confirm_s = 0.0
@@ -669,6 +671,7 @@ local function persist_config()
         show_character = cfg.show_character,
         show_character_icon = cfg.show_character_icon,
         character_icon_style = cfg.character_icon_style,
+        solo_character_icon = cfg.solo_character_icon,
         icon_option = cfg.icon_option,
         use_official_app_id = cfg.use_official_app_id,
         show_runner_logo = cfg.show_runner_logo,
@@ -2156,6 +2159,7 @@ local function sync_menu_bridge()
     menu_page:set_toggle("show_precise_location", cfg.show_precise_location)
     menu_page:set_toggle("show_character", cfg.show_character)
     menu_page:set_toggle("show_character_icon", cfg.show_character_icon)
+    menu_page:set_toggle("solo_character_icon", cfg.solo_character_icon)
     menu_page:set_toggle("use_official_app_id", cfg.use_official_app_id)
     menu_page:set_toggle("show_runner_logo", cfg.show_runner_logo)
     menu_page:set_label("cycle_preset", "Settings Preset: " .. active_preset_label() .. " (Cycle)")
@@ -2204,7 +2208,7 @@ end
 
 local function make_toggle(id: string, label: string, desc: string, field: string)
     menu_page:add_toggle(id, label, desc, (cfg :: any)[field] == true, function(on: boolean)
-        if field == "enabled" or field == "use_official_app_id" or field == "check_updates" or field == "show_phone_app" then
+        if field == "enabled" or field == "use_official_app_id" or field == "check_updates" or field == "show_phone_app" or field == "solo_character_icon" then
             (cfg :: any)[field] = on
             pending_save_cfg = true
         elseif active_preset == "default" then
@@ -2277,6 +2281,7 @@ menu_page:add_action(
         sync_menu_bridge()
     end
 )
+make_toggle("solo_character_icon", "Solo Portrait Only", "Always show your active character's portrait instead of the Jason & Lucia Together badge.", "solo_character_icon")
 make_toggle("show_runner_logo", "Use Runner Logo as Big Icon (If Available)", "Show the detected runner's logo (LarpCity, VODKA, Project ReVIve, PengVIn) as the main Discord image when available; otherwise uses your GTA VI icon.", "show_runner_logo")
 make_toggle("show_button_1", "Show Button 1 (Mod Link)", "Show the first clickable profile button on your Discord card.", "show_button_1")
 make_toggle("show_button_2", "Show Button 2 (Runner / VISE)", "Show the second clickable profile button on your Discord card.", "show_button_2")
@@ -2375,7 +2380,7 @@ do
             table.insert(all_menu_items, item)
         end
     end
-    local locked_ids = { "enabled", "use_official_app_id", "check_updates", "show_phone_app", "cycle_preset", "cycle_char_icon", "preset_locked_notice", "sec_demo", "cycle_demo", "check_updates_now", "test_update_popup" }
+    local locked_ids = { "enabled", "use_official_app_id", "check_updates", "show_phone_app", "cycle_preset", "cycle_char_icon", "solo_character_icon", "preset_locked_notice", "sec_demo", "cycle_demo", "check_updates_now", "test_update_popup" }
     for _, id in ipairs(locked_ids) do
         if by_id[id] ~= nil then
             table.insert(locked_menu_items, by_id[id])
@@ -3544,7 +3549,7 @@ local function ui_toggle(label: string, field: string)
     local next_v, changed = vise.ui.checkbox(label, (cfg :: any)[field] == true)
     if changed then
         (cfg :: any)[field] = next_v
-        if field == "enabled" or field == "use_official_app_id" or field == "check_updates" or field == "show_phone_app" then
+        if field == "enabled" or field == "use_official_app_id" or field == "check_updates" or field == "show_phone_app" or field == "solo_character_icon" then
             pending_save_cfg = true
         else
             on_manual_cfg_change()
@@ -3638,6 +3643,7 @@ if vise.ui and vise.ui.on_menu then
                         end
                     end
                 end
+                ui_toggle("Solo Portrait Only (Hide Together Badge)", "solo_character_icon")
                 ui_toggle("Use Runner Logo as Big Icon (If Available)", "show_runner_logo")
                 ui_toggle("Profile Button 1 (Mod Link)", "show_button_1")
                 ui_toggle("Profile Button 2 (Runner / VISE Link)", "show_button_2")
@@ -4547,6 +4553,7 @@ local function build_phone_rt_rows(mode: string): { PhoneRtRow }
                     cycle_cstyle(1)
                 end,
             },
+            mk_toggle("Solo Portrait Only", "solo_character_icon", true, "Always show your active character instead of the Together portrait"),
             mk_toggle("Runner Logo", "show_runner_logo", false, "Use detected runner logo as main icon"),
             mk_toggle("Mod Link Button", "show_button_1", false, "Show Get GTA VI RPC Mod button on Discord"),
             {
@@ -5188,7 +5195,7 @@ local function prt_preview_slots(): (number, number?)
     local small: number? = nil
     if cfg.show_character_icon and v.online and not v.initial_loading and not v.loading then
         local cset = PREVIEW_CHAR_SLOTS[math.clamp(cfg.character_icon_style, 1, #PREVIEW_CHAR_SLOTS)] or PREVIEW_CHAR_SLOTS[1]
-        if v.together then
+        if v.together and not cfg.solo_character_icon then
             small = cset[3]
         elseif v.protagonist == "Jason" then
             small = cset[1]
