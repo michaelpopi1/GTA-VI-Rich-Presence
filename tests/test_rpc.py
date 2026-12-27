@@ -1122,6 +1122,37 @@ class TestRunnerAndLuauChecks(unittest.TestCase):
         self.assertGreaterEqual(sanitized["revision"], 12)
         self.assertIn("PPSA01547", sanitized["ps5_title_ids_add"])
 
+    def test_json_file_cache_invalidation_and_audit_regressions(self) -> None:
+        # _read_json_file_cached reuses identical object while unchanged, invalidates on edit/delete
+        with tempfile.TemporaryDirectory() as td:
+            p = pathlib.Path(td) / "launcher-config.json"
+            p.write_text(json.dumps({"paths": {"dataDir": "/tmp/a"}}), encoding="utf-8")
+            first = rpc._read_json_file_cached(p)
+            second = rpc._read_json_file_cached(p)
+            self.assertIsNotNone(first)
+            self.assertIs(first, second)
+
+            p.write_text(json.dumps({"paths": {"dataDir": "/tmp/changed_longer"}}), encoding="utf-8")
+            third = rpc._read_json_file_cached(p)
+            self.assertIsNotNone(third)
+            assert third is not None
+            self.assertEqual(third["paths"]["dataDir"], "/tmp/changed_longer")
+
+            p.unlink()
+            self.assertIsNone(rpc._read_json_file_cached(p))
+
+        # Luau audit regressions: precomputed preview UVs, shared preview cache, cached tex descriptors, guarded vehicle_shop
+        luau_src = (REPO_ROOT / "scripts/discord_rpc.luau").read_text(encoding="utf-8")
+        self.assertIn("local PREVIEW_TILE_UVS", luau_src)
+        self.assertIn("local function prt_ensure_preview_cache()", luau_src)
+        self.assertIn("local function prt_tex(", luau_src)
+        self.assertIn("if live.online and cfg.show_activity then\n                mod_shop_last_ts = uptime_s", luau_src)
+
+        # run_status_diagnostics only emits one VISE < 1.0.0 tip (via _inspect_vise_install_health)
+        rpc_src = (REPO_ROOT / "gta6_rpc.py").read_text(encoding="utf-8")
+        self.assertEqual(rpc_src.count("VISE v1.0.0+ is recommended"), 0)
+        self.assertIn("cached_vise_existed", rpc_src)
+
 
 if __name__ == "__main__":
     unittest.main()

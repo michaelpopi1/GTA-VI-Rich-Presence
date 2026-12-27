@@ -83,24 +83,36 @@ PY
     "$SRC_DIR/../bin/scripts" \
     "${XDG_DATA_HOME:-$HOME/.local/share}/PengVIn/mods"/*/scripts \
     "${XDG_DATA_HOME:-$HOME/.local/share}/PengVIn/scripts" \
+    "${XDG_DATA_HOME:-$HOME/.local/share}/warp-hustler/program/scripts" \
     "${XDG_DATA_HOME:-$HOME/.local/share}/vesper/scripts" \
     "${XDG_DATA_HOME:-$HOME/.local/share}/xmem/scripts" \
     "/opt/xmem/scripts" \
     "$HOME/Games"/*/LarpMoreBetter*/bin/scripts \
     "$HOME/Games"/*/Larp/bin/scripts \
     "$HOME/Games"/*/*/Larp/bin/scripts \
+    "$HOME/Games"/*/Anachronic*/bin/scripts \
     "$HOME/Games"/*/Clancy/bin/scripts \
     "$HOME/Games"/*/clancy/bin/scripts \
+    "$HOME/Games"/*/Coroq*/VISE-Hook/scripts \
+    "$HOME/Games"/*/Kelvaroq*/VISE-Hook/scripts \
     "$HOME/Games"/*/Kelvaroq/bin/native/scripts \
-    "$HOME/Games"/*/Coroq/bin/scripts \
+    "$HOME/Games"/*/Polka*/bin/scripts \
+    "$HOME/Games"/*/Nerr*/runtime/bin/scripts \
+    "$HOME/Games"/*/HustlerAMD*/amd/scripts \
     "$HOME/Games"/*/Hustler*/bin/scripts \
     "$HOME/Games"/*/LarpSandwich*/bin/scripts \
+    "$HOME/Games"/*/Darner*/native/scripts \
+    "$HOME/Games"/*/Darner*/scripts \
+    "$HOME/Games"/*/vodka-continued*/scripts \
+    "$HOME/Games"/*/VodkaContinued*/scripts \
+    "$HOME/Games"/*/tequila*/scripts \
+    "$HOME/Games"/*/Tequila*/scripts \
     "$HOME/Games"/*/CoinTosser*/bin/scripts \
     "$HOME/Games"/*/VIctory/bin/scripts \
     "$HOME/Games"/*/Vesper/scripts \
     "$HOME/Games"/*/xmem/scripts \
     "$HOME/Games"/*/bin/scripts; do
-    if [[ -d "$p" && ( -f "$p/../vise_core.dll" || -f "$p/../libvise_core.so" || -f "$p/../libvise.so" || -d "$p/lib" ) ]]; then
+    if [[ -d "$p" && ( -f "$p/../vise_core.dll" || -f "$p/../vise_kelvaroq_hook.dll" || -f "$p/../libvise_core.so" || -f "$p/../libvise.so" || -d "$p/lib" ) ]]; then
       CANDIDATES+=("$(cd "$p" && pwd -P)")
     fi
   done
@@ -177,14 +189,30 @@ fi
 VISE_JSON_PATH="auto"
 if [[ "$NO_VISE" -eq 0 && -n "$SCRIPTS_DIR" ]]; then
   SCRIPTS_DIR="${SCRIPTS_DIR%/}"
-  if [[ -d "$SCRIPTS_DIR/bin/scripts" ]]; then
+  if [[ -d "$SCRIPTS_DIR/VISE-Hook/scripts" || -f "$SCRIPTS_DIR/VISE-Hook/vise_kelvaroq_hook.dll" ]]; then
+    SCRIPTS_DIR="$SCRIPTS_DIR/VISE-Hook/scripts"
+  elif [[ -f "$SCRIPTS_DIR/vise_kelvaroq_hook.dll" || -f "$SCRIPTS_DIR/vise_core.dll" ]]; then
+    SCRIPTS_DIR="$SCRIPTS_DIR/scripts"
+  elif [[ -d "$SCRIPTS_DIR/bin/scripts" ]]; then
     SCRIPTS_DIR="$SCRIPTS_DIR/bin/scripts"
   elif [[ -d "$SCRIPTS_DIR/bin/native/scripts" ]]; then
     SCRIPTS_DIR="$SCRIPTS_DIR/bin/native/scripts"
-  elif [[ -f "$SCRIPTS_DIR/bin/clancy.exe" || -f "$SCRIPTS_DIR/bin/larp.exe" || -f "$SCRIPTS_DIR/bin/larp-znver5.exe" || -f "$SCRIPTS_DIR/bin/vise_core.dll" ]]; then
+  elif [[ -f "$SCRIPTS_DIR/Coroq.exe" || -f "$SCRIPTS_DIR/native/coroq-engine.exe" || -f "$SCRIPTS_DIR/native/coroq-engine-znver4.exe" || -f "$SCRIPTS_DIR/native/coroq-engine-znver5.exe" ]]; then
+    SCRIPTS_DIR="$SCRIPTS_DIR/VISE-Hook/scripts"
+  elif [[ -f "$SCRIPTS_DIR/coroq-engine.exe" || -f "$SCRIPTS_DIR/coroq-engine-znver4.exe" || -f "$SCRIPTS_DIR/coroq-engine-znver5.exe" ]]; then
+    SCRIPTS_DIR="$SCRIPTS_DIR/../VISE-Hook/scripts"
+  elif [[ -f "$SCRIPTS_DIR/Nerr.exe" || -f "$SCRIPTS_DIR/runtime/bin/hustler_game.dll" ]]; then
+    SCRIPTS_DIR="$SCRIPTS_DIR/runtime/bin/scripts"
+  elif [[ -f "$SCRIPTS_DIR/HustlerAMD.exe" || -f "$SCRIPTS_DIR/amd/hustler_game.dll" ]]; then
+    SCRIPTS_DIR="$SCRIPTS_DIR/amd/scripts"
+  elif [[ -f "$SCRIPTS_DIR/Anachronic.exe" || -f "$SCRIPTS_DIR/LarpSandwich.exe" || -f "$SCRIPTS_DIR/Polka.exe" || -f "$SCRIPTS_DIR/bin/clancy.exe" || -f "$SCRIPTS_DIR/bin/larp.exe" || -f "$SCRIPTS_DIR/bin/larp-znver5.exe" || -f "$SCRIPTS_DIR/bin/hustler_game.dll" || -f "$SCRIPTS_DIR/bin/polka_native.dll" || -f "$SCRIPTS_DIR/bin/darner_native.dll" || -f "$SCRIPTS_DIR/bin/vise_core.dll" ]]; then
     SCRIPTS_DIR="$SCRIPTS_DIR/bin/scripts"
   elif [[ -f "$SCRIPTS_DIR/bin/native/kelvaroq-engine.exe" || -f "$SCRIPTS_DIR/bin/native/vise_core.dll" ]]; then
     SCRIPTS_DIR="$SCRIPTS_DIR/bin/native/scripts"
+  elif [[ -f "$SCRIPTS_DIR/darner.exe" && ( -f "$SCRIPTS_DIR/native/darner_native.dll" || -d "$SCRIPTS_DIR/native/scripts" ) ]]; then
+    SCRIPTS_DIR="$SCRIPTS_DIR/native/scripts"
+  elif [[ -f "$SCRIPTS_DIR/vodka-continued.exe" || -f "$SCRIPTS_DIR/vodka-continued-launcher.exe" || -f "$SCRIPTS_DIR/vodka.exe" || -f "$SCRIPTS_DIR/tequila.exe" || -f "$SCRIPTS_DIR/darner.exe" ]]; then
+    SCRIPTS_DIR="$SCRIPTS_DIR/scripts"
   elif [[ -d "$SCRIPTS_DIR/scripts" && "${SCRIPTS_DIR##*/}" != "scripts" ]]; then
     SCRIPTS_DIR="$SCRIPTS_DIR/scripts"
   fi
@@ -216,9 +244,14 @@ if [[ "$NO_VISE" -eq 0 && -n "$SCRIPTS_DIR" ]]; then
     mkdir -p "$SCRIPTS_ABS/discord_rpc_sfx"
     cp "$SRC_DIR/scripts/discord_rpc_sfx/"*.wav "$SCRIPTS_ABS/discord_rpc_sfx/" 2>/dev/null || true
   fi
-  if [[ ! -f "$SCRIPTS_ABS/../vise_core.dll" && ! -f "$SCRIPTS_ABS/../libvise_core.so" ]]; then
+  if [[ ! -f "$SCRIPTS_ABS/../vise_core.dll" && ! -f "$SCRIPTS_ABS/../vise_kelvaroq_hook.dll" && ! -f "$SCRIPTS_ABS/../libvise_core.so" && ! -f "$SCRIPTS_ABS/../libvise.so" ]]; then
     printf '[note] vise_core.dll / libvise_core.so was not found in %s/..\n' "$SCRIPTS_ABS"
     printf '       Make sure VISE is extracted next to your runner exe (e.g. Clancy/bin/ or Larp/bin/), not next to the launcher.\n'
+    printf '       For Coroq / Kelvaroq: use your VISE-Hook folder and register vise_kelvaroq_hook.dll in Coroq'\''s Mods tab.\n'
+  elif [[ -f "$SCRIPTS_ABS/../.vodka-quit-game" && ! -f "$SCRIPTS_ABS/../plugins/vise-luau.asi" ]]; then
+    printf '[warn] Detected Vodka Continued'\''s stripped VISE 0.9.10 (installed by "Quit Game in pause menu").\n'
+    printf '       That stripped bundle does NOT include vise-luau.asi or the 3D Phone App!\n'
+    printf '       Install full VISE v1.1.0+ into %s/.. so the mod and Phone App load.\n' "$SCRIPTS_ABS"
   fi
   VISE_JSON_PATH="$SCRIPTS_ABS/.data/discord_rpc.json"
 fi

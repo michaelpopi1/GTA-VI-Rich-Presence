@@ -591,6 +591,34 @@ def _script_hook_settings_files(runner_dirs: Optional[list[Path]] = None) -> lis
     return files
 
 
+_JSON_FILE_CACHE: dict[str, tuple[int, int, dict[str, Any]]] = {}
+
+
+def _read_json_file_cached(path: Path) -> Optional[dict[str, Any]]:
+    """Read and parse a small JSON dict file, reusing the parsed dict while (mtime_ns, size) are unchanged."""
+    key = str(path)
+    try:
+        st = path.stat()
+    except OSError:
+        _JSON_FILE_CACHE.pop(key, None)
+        return None
+    cached = _JSON_FILE_CACHE.get(key)
+    if cached is not None and cached[0] == st.st_mtime_ns and cached[1] == st.st_size:
+        return cached[2]
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError):
+        _JSON_FILE_CACHE.pop(key, None)
+        return None
+    if not isinstance(raw, dict):
+        _JSON_FILE_CACHE.pop(key, None)
+        return None
+    if len(_JSON_FILE_CACHE) >= 64:
+        _JSON_FILE_CACHE.clear()
+    _JSON_FILE_CACHE[key] = (st.st_mtime_ns, st.st_size, raw)
+    return raw
+
+
 def _read_script_hook_host_settings(
     settings_files: Optional[list[Path]] = None,
     runner_dirs: Optional[list[Path]] = None,
@@ -637,13 +665,8 @@ def _read_script_hook_host_settings(
             data_dirs.append(p)
 
     for sf in settings_files:
-        try:
-            if not sf.is_file():
-                continue
-            raw = json.loads(sf.read_text(encoding="utf-8-sig"))
-        except (OSError, ValueError):
-            continue
-        if not isinstance(raw, dict):
+        raw = _read_json_file_cached(sf)
+        if raw is None:
             continue
         is_coroq_file = "coroq" in str(sf).lower()
         if is_coroq_file and coroq_discord_active is None and (
@@ -720,13 +743,8 @@ def _read_vodka_family_launcher_configs() -> tuple[list[Path], list[Path], Optio
     for base in roots:
         for ldir_name in _VODKA_FAMILY_APP_DIRS:
             lcfg = base / ldir_name / "launcher-config.json"
-            if not lcfg.is_file():
-                continue
-            try:
-                raw_lc = json.loads(lcfg.read_text(encoding="utf-8-sig"))
-            except (OSError, ValueError):
-                continue
-            if not isinstance(raw_lc, dict):
+            raw_lc = _read_json_file_cached(lcfg)
+            if raw_lc is None:
                 continue
             if ldir_name == "app.tequila.launcher" and tequila_discord_active is None:
                 for dk in ("discordRpc", "discord_rpc", "discordRichPresence", "discordPresence"):
@@ -4896,14 +4914,18 @@ def start_feedback_action(
 
     if category == "copy_debug":
         _save_local()
-        copied = _copy_text_to_clipboard(debug_text)
-        msg = (
-            f"Debug info copied to clipboard & saved to {save_path.name}."
-            if copied
-            else f"Debug info saved to {save_path}."
-        )
-        print(f"[feedback] {msg}")
-        _send_desktop_notice("GTA VI Rich Presence", msg)
+
+        def _copy_worker() -> None:
+            copied = _copy_text_to_clipboard(debug_text)
+            msg = (
+                f"Debug info copied to clipboard & saved to {save_path.name}."
+                if copied
+                else f"Debug info saved to {save_path}."
+            )
+            print(f"[feedback] {msg}")
+            _send_desktop_notice("GTA VI Rich Presence", msg)
+
+        threading.Thread(target=_copy_worker, name="gta6-rpc-copy-debug", daemon=True).start()
         return
 
     if category not in FEEDBACK_CATEGORIES:
@@ -5601,8 +5623,6 @@ def run_status_diagnostics(config_path: Path, ps5_override: Optional[dict[str, A
                     perf_bits.append(f"mem={int(mem_kb)}KB")
                 perf_txt = f" | discord_rpc tick {', '.join(perf_bits)}" if perf_bits else ""
                 print(f"  VISE info : {ver_txt}{perf_txt}")
-                if bundle_ver and parse_version(bundle_ver) < (1, 0, 0):
-                    print("  [tip] VISE v1.0.0+ is recommended (frame-pacing overhaul, DX12 FG & phone GC fixes, and VISE Manager packages): https://github.com/letilav0/VISE/releases/latest")
         print(f"  live state: {vise_live}")
         print(f"  overrides : {len(vise_overrides)} keys (prefer_ingame={cfg.get('prefer_ingame_menu_toggles', True)})")
     else:
@@ -6083,6 +6103,7 @@ def main() -> int:
     missed_game_polls: int = 0
     CLOSE_GRACE_POLLS = 3
     cached_vise_path: Optional[Path] = init_vise
+    cached_vise_existed: bool = bool(init_vise and init_vise.is_file())
     cached_vise_dirs: tuple[str, ...] = ()
     cached_vise_at: float = time.monotonic()
     VISE_PATH_CACHE_SEC: float = 10.0
@@ -6092,17 +6113,18 @@ def main() -> int:
     config_mtime = args.config_file.stat().st_mtime if args.config_file.exists() else 0.0
 
     def _resolve_vise_path(r_dirs: list[Path], force: bool = False) -> Optional[Path]:
-        nonlocal cached_vise_path, cached_vise_dirs, cached_vise_at
+        nonlocal cached_vise_path, cached_vise_existed, cached_vise_dirs, cached_vise_at
         now_m = time.monotonic()
         dirs_key = tuple(str(d) for d in r_dirs)
         if (
             not force
             and dirs_key == cached_vise_dirs
             and (now_m - cached_vise_at) < VISE_PATH_CACHE_SEC
-            and (cached_vise_path is None or cached_vise_path.is_file())
+            and (not cached_vise_existed or (cached_vise_path is not None and cached_vise_path.is_file()))
         ):
             return cached_vise_path
         cached_vise_path = detect_vise_json(cfg["paths"].get("vise_json", "auto"), r_dirs or None)
+        cached_vise_existed = bool(cached_vise_path and cached_vise_path.is_file())
         cached_vise_dirs = dirs_key
         cached_vise_at = now_m
         return cached_vise_path
@@ -6190,6 +6212,7 @@ def main() -> int:
 
             using_ps5 = False
             ps5_live: Optional[dict[str, Any]] = None
+            fb_vise: Optional[Path] = None
             if not game_up:
                 fb_vise = _resolve_vise_path([])
                 if _check_vise_active_fallback(fb_vise):
@@ -6230,7 +6253,7 @@ def main() -> int:
                 if cfg.get("check_updates", True):
                     cached_upd = read_cached_update()
                     hint_ver = str(cached_upd["latest"]) if (cached_upd and cached_upd.get("update_available")) else ""
-                    idle_vise = _resolve_vise_path([])
+                    idle_vise = fb_vise
                     hint_key = (idle_vise, hint_ver)
                     if hint_key != last_synced_update_hint:
                         _sync_update_hint_to_vise_json(idle_vise, hint_ver, APP_VERSION)

@@ -1306,10 +1306,12 @@ do
     local events_api = (vise :: any).events
     if type(events_api) == "table" and type(events_api.on) == "function" then
         local ok_vs, tok_vs = pcall(events_api.on, "vise:vehicle_shop", function(_payload: any)
-            mod_shop_last_ts = uptime_s
-            mod_shop_x = live.x
-            mod_shop_y = live.y
-            live.in_mod_shop = true
+            if live.online and cfg.show_activity then
+                mod_shop_last_ts = uptime_s
+                mod_shop_x = live.x
+                mod_shop_y = live.y
+                live.in_mod_shop = true
+            end
         end)
         if ok_vs and type(tok_vs) == "number" then
             table.insert(event_tokens, tok_vs)
@@ -4889,20 +4891,57 @@ local PREVIEW_SQ_RING_UV = { 324 / 640, 562 / 800, 400 / 640, 638 / 800 }
 local PREVIEW_TH_RING_UV = { 408 / 640, 562 / 800, 506 / 640, 638 / 800 }
 local PREVIEW_CIRC_RING_UV = { 516 / 640, 562 / 800, 592 / 640, 638 / 800 }
 
+local PRT_TEX: { [string]: { key: string, name: string } } = {}
+local function prt_tex(slot: string, key: string, name: string): { key: string, name: string }
+    local t = PRT_TEX[slot]
+    if t == nil or t.key ~= key or t.name ~= name then
+        t = { key = key, name = name }
+        PRT_TEX[slot] = t
+    end
+    return t
+end
+
+local PREVIEW_TILE_UVS: { [number]: { number } } = {}
+for slot = 0, 63 do
+    local col = slot % 8
+    local row = math.floor(slot / 8)
+    PREVIEW_TILE_UVS[slot] = { (col * 80 + 2) / 640, (row * 80 + 2) / 800, (col * 80 + 78) / 640, (row * 80 + 78) / 800 }
+end
+
+local PRT_UI = {
+    char_labels = { "Jason", "Lucia", "Together" },
+    dim_28 = { 255, 255, 255, 0.28 },
+    dim_32 = { 255, 255, 255, 0.32 },
+    dim_34 = { 255, 255, 255, 0.34 },
+    dim_48 = { 255, 255, 255, 0.48 },
+    light_dim_48 = { 28, 32, 42, 0.48 },
+    photo_scrim = { 10, 10, 18, 0.24 },
+    region_slots = { 8, 9, 10, 11, 12, 13 },
+    region_labels = { "Vice", "Keys", "Grass", "Port", "Ambr.", "Kalaga" },
+    icon_slots = { 0, 1, 2, 3, 8 },
+    icon_labels = { "Full", "VI", "Cover", "Mono", "Cards" },
+    runner_slots = { 14, 15, 16, 17 },
+    runner_labels = { "Larp", "VODKA", "ReVIve", "PengVIn" },
+    radio_slots = { 38, 34, 29, 28, 41, 32 },
+    theme_labels = { "Rain", "Dark", "Light", "Sunset", "Discord", "Photo" },
+    rain_thumb_uv = { 0.15, 0.12, 0.85, 0.52 },
+    wp_thumb_uv = { 0.12, 0.10, 0.88, 0.55 },
+}
+
 -- Draws a rounded card with real screen-aligned Gaussian-blurred backdrop
 local function prt_draw_card_box(D: any, T: { [string]: any }, blur_key: string?, p_key: string?, sw: number, cx: number, y: number, cw: number, h: number, rad: number, fill: { number }, use_mask: boolean)
     if blur_key ~= nil and sw > 0 then
         local ins = 3.5
         local bx, by, bw, bh = cx + ins, y + ins, cw - ins * 2, h - ins * 2
         D.image(
-            { key = blur_key, name = "gta6_discord_rpc_rain_blur" },
+            prt_tex("rain_blur", blur_key, "gta6_discord_rpc_rain_blur"),
             bx, by, bw, bh,
             T.white,
             { bx / sw, by / 1080, (bx + bw) / sw, (by + bh) / 1080 }
         )
     end
     if use_mask and p_key ~= nil then
-        D.image({ key = p_key, name = "gta6_discord_rpc_preview" }, cx, y, cw, h, fill, PREVIEW_CARD_UV)
+        D.image(prt_tex("preview", p_key, "gta6_discord_rpc_preview"), cx, y, cw, h, fill, PREVIEW_CARD_UV)
     else
         D.round_rect(cx, y, cw, h, rad, fill)
     end
@@ -4987,14 +5026,31 @@ local function prt_preview_slots(): (number, number?)
     return large, small
 end
 
+local function prt_ensure_preview_cache()
+    if not prt_preview_dirty then
+        return
+    end
+    prt_preview_dirty = false
+    local l1, l2 = format_preview()
+    prt_prev_l1 = l1
+    prt_prev_l2 = string.gsub(l2, " | ", " \226\128\162 ")
+    prt_prev_large, prt_prev_small = prt_preview_slots()
+    local pv = current_view()
+    local demo_listen = (pv :: any).demo_listening_mode == true
+    prt_prev_listening = cfg.enabled
+        and ((cfg.show_radio and cfg.radio_listening_mode) or demo_listen)
+        and type(pv.radio_station) == "string"
+        and pv.radio_station ~= ""
+end
+
 local function prt_draw_preview_tile(D: any, key: string, slot: number, x: number, y: number, sz: number, tint: { number })
-    local col = slot % 8
-    local row = math.floor(slot / 8)
-    local u1 = (col * 80 + 2) / 640
-    local v1 = (row * 80 + 2) / 800
-    local u2 = (col * 80 + 78) / 640
-    local v2 = (row * 80 + 78) / 800
-    D.image({ key = key, name = "gta6_discord_rpc_preview" }, x, y, sz, sz, tint, { u1, v1, u2, v2 })
+    local uv = PREVIEW_TILE_UVS[slot]
+    if uv == nil then
+        local col = slot % 8
+        local row = math.floor(slot / 8)
+        uv = { (col * 80 + 2) / 640, (row * 80 + 2) / 800, (col * 80 + 78) / 640, (row * 80 + 78) / 800 }
+    end
+    D.image(prt_tex("preview", key, "gta6_discord_rpc_preview"), x, y, sz, sz, tint, uv)
 end
 
 local function prt_format_elapsed(secs: number): string
@@ -5020,7 +5076,7 @@ local function draw_phone_rt_row(D: any, T: { [string]: any }, blur_key: string?
     if is_sel then
         local border = if is_danger and not is_locked_row then T.danger else T.border
         if p_key ~= nil then
-            D.image({ key = p_key, name = "gta6_discord_rpc_preview" }, cx - 6, y - 6, cw + 12, row_h + 12, border, PREVIEW_RING_UV)
+            D.image(prt_tex("preview", p_key, "gta6_discord_rpc_preview"), cx - 6, y - 6, cw + 12, row_h + 12, border, PREVIEW_RING_UV)
         else
             D.round_rect(cx - 6, y - 6, cw + 12, row_h + 12, rad + 6, border)
             D.round_rect(cx - 3.5, y - 3.5, cw + 7, row_h + 7, rad + 3.5, T.gap)
@@ -5074,22 +5130,20 @@ local function prt_draw_footer_card(D: any, T: { [string]: any }, blur_key: stri
 
     -- Compact side-by-side live demo Discord card preview on System -> Test Presence
     if pv == "test_presence" and demo_preset_index > 0 and p_key ~= nil then
-        local l1, l2 = format_preview()
-        local l2_fmt = string.gsub(l2, " | ", " \226\128\162 ")
-        local pv_large, pv_small = prt_preview_slots()
+        prt_ensure_preview_cache()
         local box_h = 118
         local box_y = 1034 - box_h
         prt_draw_card_box(D, T, blur_key, p_key, sw, 32, box_y, 554, box_h, 13, T.panel, false)
-        prt_draw_preview_tile(D, p_key, pv_large, 48, box_y + 18, 82, T.white)
-        if pv_small ~= nil then
-            prt_draw_preview_tile(D, p_key, pv_small, 102, box_y + 72, 32, T.white)
+        prt_draw_preview_tile(D, p_key, prt_prev_large, 48, box_y + 18, 82, T.white)
+        if prt_prev_small ~= nil then
+            prt_draw_preview_tile(D, p_key, prt_prev_small, 102, box_y + 72, 32, T.white)
         end
         prt_text(D, "Test Preview", 148, box_y + 16, 17, T.coral, 240, false, true)
         if cur_row.value_text ~= nil and cur_row.value_text ~= "" then
             prt_text(D, cur_row.value_text, 564, box_y + 16, 17, T.ink, 180, true, true)
         end
-        prt_text(D, l1, 148, box_y + 42, 20, T.ink, 418, false, true)
-        prt_text(D, l2_fmt, 148, box_y + 72, 18, T.muted, 418, false, false)
+        prt_text(D, prt_prev_l1, 148, box_y + 42, 20, T.ink, 418, false, true)
+        prt_text(D, prt_prev_l2, 148, box_y + 72, 18, T.muted, 418, false, false)
         return
     end
 
@@ -5123,18 +5177,17 @@ local function prt_draw_footer_card(D: any, T: { [string]: any }, blur_key: stri
         local cset = PREVIEW_CHAR_SLOTS[math.clamp(cfg.character_icon_style, 1, #PREVIEW_CHAR_SLOTS)] or PREVIEW_CHAR_SLOTS[1]
         local sz, gap = 84, 56
         local sx = 54 + (510 - (3 * sz + 2 * gap)) / 2
-        local p_labels = { "Jason", "Lucia", "Together" }
+        local p_labels = PRT_UI.char_labels
         local solo_on = cfg.solo_character_icon
         local badge_on = cfg.show_character_icon
-        local dim_tint = { 255, 255, 255, 0.28 }
         for i = 1, 3 do
             local tx = sx + (i - 1) * (sz + gap)
             local is_dim = (pv == "portrait_badge" and not badge_on) or (i == 3 and solo_on)
             local is_hi = (pv == "solo_portrait") and ((solo_on and i <= 2) or (not solo_on and i == 3))
             if is_hi then
-                D.image({ key = p_key :: string, name = "gta6_discord_rpc_preview" }, tx - 6, sy - 6, sz + 12, sz + 12, T.border, PREVIEW_CIRC_RING_UV)
+                D.image(prt_tex("preview", p_key :: string, "gta6_discord_rpc_preview"), tx - 6, sy - 6, sz + 12, sz + 12, T.border, PREVIEW_CIRC_RING_UV)
             end
-            prt_draw_preview_tile(D, p_key :: string, cset[i], tx, sy, sz, if is_dim then dim_tint else T.white)
+            prt_draw_preview_tile(D, p_key :: string, cset[i], tx, sy, sz, if is_dim then PRT_UI.dim_28 else T.white)
             local lbl = if i == 3 and solo_on and pv == "solo_portrait" then "Hidden"
                 elseif i == 3 and solo_on then "Solo On"
                 else p_labels[i]
@@ -5142,8 +5195,8 @@ local function prt_draw_footer_card(D: any, T: { [string]: any }, blur_key: stri
         end
     elseif pv == "gtavi_icon" then
         if cfg.icon_option == 5 then
-            local r_slots = { 8, 9, 10, 11, 12, 13 }
-            local r_labels = { "Vice", "Keys", "Grass", "Port", "Ambr.", "Kalaga" }
+            local r_slots = PRT_UI.region_slots
+            local r_labels = PRT_UI.region_labels
             local sz, gap = 74, 12
             local sx = 54 + (510 - (6 * sz + 5 * gap)) / 2
             for i = 1, 6 do
@@ -5152,33 +5205,32 @@ local function prt_draw_footer_card(D: any, T: { [string]: any }, blur_key: stri
                 prt_text_center(D, r_labels[i], tx + sz / 2, sy + sz + 12, 16, T.ink, false)
             end
         else
-            local i_slots = { 0, 1, 2, 3, 8 }
-            local i_labels = { "Full", "VI", "Cover", "Mono", "Cards" }
+            local i_slots = PRT_UI.icon_slots
+            local i_labels = PRT_UI.icon_labels
             local sz, gap = 76, 26
             local sx = 54 + (510 - (5 * sz + 4 * gap)) / 2
             local is_light = (T == PHONE_THEMES[3])
-            local dim_tint = { 255, 255, 255, 0.48 }
             for i = 1, 5 do
                 local tx = sx + (i - 1) * (sz + gap)
                 local is_sel = (i == cfg.icon_option)
                 if is_sel then
-                    D.image({ key = p_key :: string, name = "gta6_discord_rpc_preview" }, tx - 6, sy - 6, sz + 12, sz + 12, T.border, PREVIEW_SQ_RING_UV)
+                    D.image(prt_tex("preview", p_key :: string, "gta6_discord_rpc_preview"), tx - 6, sy - 6, sz + 12, sz + 12, T.border, PREVIEW_SQ_RING_UV)
                 end
                 local tile_tint = if i == 4 and is_light
-                    then (if is_sel then T.ink else { 28, 32, 42, 0.48 })
+                    then (if is_sel then T.ink else PRT_UI.light_dim_48)
                     elseif is_sel then T.white
-                    else dim_tint
+                    else PRT_UI.dim_48
                 prt_draw_preview_tile(D, p_key :: string, i_slots[i], tx, sy, sz, tile_tint)
                 prt_text_center(D, i_labels[i], tx + sz / 2, sy + sz + 12, 17, if is_sel then T.ink else T.muted, is_sel)
             end
         end
     elseif pv == "runner_logo" then
-        local r_slots = { 14, 15, 16, 17 }
-        local r_labels = { "Larp", "VODKA", "ReVIve", "PengVIn" }
+        local r_slots = PRT_UI.runner_slots
+        local r_labels = PRT_UI.runner_labels
         local sz, gap = 76, 38
         local sx = 54 + (510 - (4 * sz + 3 * gap)) / 2
         local on = cfg.show_runner_logo
-        local tint = if on then T.white else { 255, 255, 255, 0.34 }
+        local tint = if on then T.white else PRT_UI.dim_34
         local lcol = if on then T.ink else T.muted
         for i = 1, 4 do
             local tx = sx + (i - 1) * (sz + gap)
@@ -5186,18 +5238,18 @@ local function prt_draw_footer_card(D: any, T: { [string]: any }, blur_key: stri
             prt_text_center(D, r_labels[i], tx + sz / 2, sy + sz + 12, 17, lcol, false)
         end
     elseif pv == "radio_logos" then
-        local st_slots = { 38, 34, 29, 28, 41, 32 }
+        local st_slots = PRT_UI.radio_slots
         local sz, gap = 74, 12
         local sx = 54 + (510 - (6 * sz + 5 * gap)) / 2
         local on = cfg.radio_station_icon
-        local tint = if on then T.white else { 255, 255, 255, 0.32 }
+        local tint = if on then T.white else PRT_UI.dim_32
         for i = 1, 6 do
             local tx = sx + (i - 1) * (sz + gap)
             prt_draw_preview_tile(D, p_key :: string, st_slots[i], tx, sy, sz, tint)
         end
     elseif pv == "phone_theme" then
         local cur_theme = math.clamp(math.floor(tonumber(cfg.phone_theme) or 1), 1, #PHONE_THEMES)
-        local t_labels = { "Rain", "Dark", "Light", "Sunset", "Discord", "Photo" }
+        local t_labels = PRT_UI.theme_labels
         local n_th = #PHONE_THEMES
         local tw, th, gap = if n_th >= 6 then 74 else 88, if n_th >= 6 then 58 else 66, if n_th >= 6 then 12 else 15
         local sx = 54 + (510 - (n_th * tw + (n_th - 1) * gap)) / 2
@@ -5209,15 +5261,15 @@ local function prt_draw_footer_card(D: any, T: { [string]: any }, blur_key: stri
             local th_t = PHONE_THEMES[i]
             if is_sel then
                 if p_key ~= nil then
-                    D.image({ key = p_key, name = "gta6_discord_rpc_preview" }, tx - 6, sy - 6, tw + 12, th + 12, T.border, PREVIEW_TH_RING_UV)
+                    D.image(prt_tex("preview", p_key, "gta6_discord_rpc_preview"), tx - 6, sy - 6, tw + 12, th + 12, T.border, PREVIEW_TH_RING_UV)
                 else
                     D.round_rect(tx - 5, sy - 5, tw + 10, th + 10, 8, T.border)
                 end
             end
             if i == 1 and rain_thumb ~= nil then
-                D.image({ key = rain_thumb, name = "gta6_discord_rpc_rain" }, tx, sy, tw, th, T.white, { 0.15, 0.12, 0.85, 0.52 })
+                D.image(prt_tex("rain", rain_thumb, "gta6_discord_rpc_rain"), tx, sy, tw, th, T.white, PRT_UI.rain_thumb_uv)
             elseif i == 6 and wp_thumb ~= nil then
-                D.image({ key = wp_thumb, name = wp_tname }, tx, sy, tw, th, T.white, { 0.12, 0.10, 0.88, 0.55 })
+                D.image(prt_tex("wp", wp_thumb, wp_tname), tx, sy, tw, th, T.white, PRT_UI.wp_thumb_uv)
             else
                 D.rect(tx, sy, tw, th, th_t.bg)
                 D.rect(tx, sy, tw, 16, th_t.top_fade)
@@ -5240,7 +5292,7 @@ local function draw_phone_rt_page(D: any, dt: number)
         local rain_key, b_key = ensure_rain_bg_keys()
         blur_key = b_key
         if rain_key ~= nil then
-            D.image({ key = rain_key, name = "gta6_discord_rpc_rain" }, 0, 0, w, 1080, T.white)
+            D.image(prt_tex("rain", rain_key, "gta6_discord_rpc_rain"), 0, 0, w, 1080, T.white)
         else
             D.rect(0, 0, w, 1080, T.bg)
             D.shape("fade_down", 0, 0, w, 160, T.top_fade)
@@ -5248,14 +5300,14 @@ local function draw_phone_rt_page(D: any, dt: number)
     elseif T.kind == "photo" then
         local wp_key, wp_tname = ensure_custom_wp_key()
         if wp_key ~= nil then
-            D.image({ key = wp_key, name = wp_tname }, 0, 0, w, 1080, T.white)
-            D.rect(0, 0, w, 1080, { 10, 10, 18, 0.24 })
+            D.image(prt_tex("wp", wp_key, wp_tname), 0, 0, w, 1080, T.white)
+            D.rect(0, 0, w, 1080, PRT_UI.photo_scrim)
             D.shape("fade_down", 0, 0, w, 180, T.top_fade)
         else
             local rain_key, b_key = ensure_rain_bg_keys()
             blur_key = b_key
             if rain_key ~= nil then
-                D.image({ key = rain_key, name = "gta6_discord_rpc_rain" }, 0, 0, w, 1080, T.white)
+                D.image(prt_tex("rain", rain_key, "gta6_discord_rpc_rain"), 0, 0, w, 1080, T.white)
             else
                 D.rect(0, 0, w, 1080, T.bg)
             end
@@ -5283,7 +5335,7 @@ local function draw_phone_rt_page(D: any, dt: number)
             else T.green
         prt_text(D, st_label, 32, 72, 22, st_col, 445, false, false)
         if logo_key ~= nil then
-            D.image({ key = logo_key, name = "gta6_discord_rpc_logo" }, 518, 26, 68, 68, T.white)
+            D.image(prt_tex("logo", logo_key, "gta6_discord_rpc_logo"), 518, 26, 68, 68, T.white)
         end
     else
         D.shape("chevron_left", 24, 37, 24, 24, T.muted)
@@ -5291,7 +5343,7 @@ local function draw_phone_rt_page(D: any, dt: number)
         local sub_col = if active_preset ~= "default" and phone_rt_mode ~= "app" and phone_rt_mode ~= "phone" and phone_rt_mode ~= "report" then T.coral else T.muted
         prt_text(D, sub_txt, 56, 72, 21, sub_col, 445, false, false)
         if logo_key ~= nil then
-            D.image({ key = logo_key, name = "gta6_discord_rpc_logo" }, 528, 30, 58, 58, T.white)
+            D.image(prt_tex("logo", logo_key, "gta6_discord_rpc_logo"), 528, 30, 58, 58, T.white)
         end
     end
 
@@ -5313,20 +5365,8 @@ local function draw_phone_rt_page(D: any, dt: number)
         local sy = math.floor(phone_rt_home_scroll + 0.5)
         D.clip({ 0, 108, w, 972 })
 
-        -- Refresh cached preview text/slots only when telemetry or config changes (avoids per-frame place lookup & string churn)
-        if prt_preview_dirty then
-            prt_preview_dirty = false
-            local l1, l2 = format_preview()
-            prt_prev_l1 = l1
-            prt_prev_l2 = string.gsub(l2, " | ", " \226\128\162 ")
-            prt_prev_large, prt_prev_small = prt_preview_slots()
-            local pv = current_view()
-            local demo_listen = (pv :: any).demo_listening_mode == true
-            prt_prev_listening = cfg.enabled
-                and ((cfg.show_radio and cfg.radio_listening_mode) or demo_listen)
-                and type(pv.radio_station) == "string"
-                and pv.radio_station ~= ""
-        end
+        -- Refresh cached preview text/slots only when telemetry or config changes
+        prt_ensure_preview_cache()
 
         -- Frosted Discord Rich Presence live card with real artwork, character portrait badge & elapsed timer
         prt_draw_card_box(D, T, blur_key, p_key, w, 32, 118 - sy, 554, 116, 13, T.panel, false)
