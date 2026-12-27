@@ -4319,6 +4319,7 @@ type PhoneRtRow = {
     target: string?,
     value_text: string?,
     toggle_val: boolean?,
+    preview: string?,
     on_delta: ((number) -> ())?,
     on_select: (() -> ())?,
 }
@@ -4382,7 +4383,7 @@ end
 
 local function build_phone_rt_rows(mode: string): { PhoneRtRow }
     local locked = active_preset ~= "default"
-    local function mk_toggle(label: string, field: string, unlocked: boolean, desc: string): PhoneRtRow
+    local function mk_toggle(label: string, field: string, unlocked: boolean, desc: string, preview: string?): PhoneRtRow
         local on = (cfg :: any)[field] == true
         return {
             kind = "toggle",
@@ -4391,6 +4392,7 @@ local function build_phone_rt_rows(mode: string): { PhoneRtRow }
             field = field,
             unlocked = unlocked,
             toggle_val = on,
+            preview = preview,
             on_select = function()
                 if not unlocked and active_preset ~= "default" then
                     return
@@ -4455,7 +4457,7 @@ local function build_phone_rt_rows(mode: string): { PhoneRtRow }
             mk_toggle("Story Chapter", "show_chapter", false, "Shows Chapter 1-5 on your Discord card"),
             mk_toggle("Progress %", "show_progress", false, "Story completion percentage from save"),
             mk_toggle("Character Text", "show_character", false, "Show Jason or Lucia name in status line"),
-            mk_toggle("Portrait Badge", "show_character_icon", false, "Small corner portrait of active character"),
+            mk_toggle("Portrait Badge", "show_character_icon", false, "Small corner portrait of active character", "portrait_badge"),
             mk_toggle("Menu / Loading", "show_menu_state", false, "Show In Menu & Loading Screen states"),
         }
     elseif mode == "world" then
@@ -4480,7 +4482,7 @@ local function build_phone_rt_rows(mode: string): { PhoneRtRow }
         return {
             mk_toggle("Radio Station", "show_radio", false, "Show active Leonida radio station name"),
             mk_toggle("Listening Mode", "radio_listening_mode", false, "Discord Listening card + song progress"),
-            mk_toggle("Station Logo", "radio_station_icon", false, "Show station art as the big Discord icon"),
+            mk_toggle("Station Logo", "radio_station_icon", false, "Show station art as the big Discord icon", "radio_logos"),
             mk_toggle("Song Cover Art", "show_song_cover_art", false, "Show track album art when music plays"),
             mk_toggle("Song Link Button", "show_song_button", false, "Clickable link to playing track on card"),
             {
@@ -4534,9 +4536,10 @@ local function build_phone_rt_rows(mode: string): { PhoneRtRow }
             {
                 kind = "choice",
                 label = "GTA VI Icon",
-                desc = "Large Discord artwork (Full, VI, Cover, Cards)",
+                desc = "Large Discord artwork (Full, VI, Cover, Mono, Postcards)",
                 unlocked = false,
                 value_text = ICON_LABELS[icon_idx] or "Full Logo",
+                preview = "gtavi_icon",
                 on_delta = cycle_icon,
                 on_select = function()
                     cycle_icon(1)
@@ -4545,16 +4548,17 @@ local function build_phone_rt_rows(mode: string): { PhoneRtRow }
             {
                 kind = "choice",
                 label = "Character Portrait",
-                desc = "Jason, Lucia & Together badge style (Default, Alternate, Cutesie, Mog, Aesthetic)",
+                desc = "Jason, Lucia & Together portrait badge style",
                 unlocked = true,
                 value_text = CHARACTER_ICON_LABELS[cstyle_idx] or "Default",
+                preview = "char_portrait",
                 on_delta = cycle_cstyle,
                 on_select = function()
                     cycle_cstyle(1)
                 end,
             },
-            mk_toggle("Solo Portrait Only", "solo_character_icon", true, "Always show your active character instead of the Together portrait"),
-            mk_toggle("Runner Logo", "show_runner_logo", false, "Use detected runner logo as main icon"),
+            mk_toggle("Solo Portrait Only", "solo_character_icon", true, "Always show your active character instead of the Together portrait", "solo_portrait"),
+            mk_toggle("Runner Logo", "show_runner_logo", false, "Use detected runner logo as main icon", "runner_logo"),
             mk_toggle("Mod Link Button", "show_button_1", false, "Show Get GTA VI RPC Mod button on Discord"),
             {
                 kind = "choice",
@@ -4591,6 +4595,7 @@ local function build_phone_rt_rows(mode: string): { PhoneRtRow }
                 desc = "Switch look: Raindrops, Dark, Light, Vice Sunset, Discord",
                 unlocked = true,
                 value_text = PHONE_THEME_NAMES[theme_idx] or "Raindrops",
+                preview = "phone_theme",
                 on_delta = cycle_theme,
                 on_select = function()
                     cycle_theme(1)
@@ -4678,6 +4683,7 @@ local function build_phone_rt_rows(mode: string): { PhoneRtRow }
                     else demo_label(),
                 unlocked = true,
                 value_text = demo_short,
+                preview = "test_presence",
                 on_delta = cycle_demo,
                 on_select = function()
                     cycle_demo(1)
@@ -5074,6 +5080,16 @@ local function prt_text_wrap(D: any, s: string, x: number, y: number, size: numb
     })
 end
 
+local function prt_text_center(D: any, s: string, cx: number, y: number, size: number, color: { number }, bold: boolean?)
+    D.text(s, cx, y, {
+        size = size,
+        color = color,
+        align = "center",
+        face = if bold then "bold" else "plain",
+        capline = true,
+    })
+end
+
 local function prt_text_mid(D: any, s: string, x: number, mid_y: number, size: number, color: { number }, max_w: number, right: boolean?, bold: boolean?)
     local face = if bold then "bold" else "plain"
     local ch = D.cap_height(size, face)
@@ -5283,6 +5299,168 @@ local function draw_phone_rt_row(D: any, T: { [string]: any }, blur_key: string?
     end
 end
 
+local function prt_draw_footer_card(D: any, T: { [string]: any }, blur_key: string?, p_key: string?, sw: number, cur_row: PhoneRtRow)
+    local desc = cur_row.desc or ""
+    if desc == "" then
+        return
+    end
+    local pv = cur_row.preview
+    local title_col = if cur_row.kind == "danger" then T.danger else T.accent
+
+    -- Compact side-by-side live demo Discord card preview on System -> Test Presence
+    if pv == "test_presence" and demo_preset_index > 0 and p_key ~= nil then
+        local l1, l2 = format_preview()
+        local l2_fmt = string.gsub(l2, " | ", " \226\128\162 ")
+        local pv_large, pv_small = prt_preview_slots()
+        local box_h = 118
+        local box_y = 1034 - box_h
+        prt_draw_card_box(D, T, blur_key, p_key, sw, 32, box_y, 554, box_h, 13, T.panel, false)
+        prt_draw_preview_tile(D, p_key, pv_large, 48, box_y + 18, 82, T.white)
+        if pv_small ~= nil then
+            prt_draw_preview_tile(D, p_key, pv_small, 102, box_y + 72, 32, T.white)
+        end
+        prt_text(D, "Test Preview", 148, box_y + 16, 17, T.coral, 240, false, true)
+        if cur_row.value_text ~= nil and cur_row.value_text ~= "" then
+            prt_text(D, cur_row.value_text, 564, box_y + 16, 17, T.ink, 180, true, true)
+        end
+        prt_text(D, l1, 148, box_y + 42, 20, T.ink, 418, false, true)
+        prt_text(D, l2_fmt, 148, box_y + 72, 18, T.muted, 418, false, false)
+        return
+    end
+
+    local has_strip = (pv == "phone_theme")
+        or (p_key ~= nil and (pv == "char_portrait" or pv == "solo_portrait" or pv == "portrait_badge" or pv == "gtavi_icon" or pv == "runner_logo" or pv == "radio_logos"))
+    if not has_strip then
+        local _, desc_h = prt_text_wrap(D, desc, 54, 0, 20, T.muted, 510, 3, false, true)
+        local box_h = math.max(102, math.ceil(56 + desc_h + 18))
+        local box_y = 1034 - box_h
+        prt_draw_card_box(D, T, blur_key, p_key, sw, 32, box_y, 554, box_h, 13, T.panel, false)
+        prt_text(D, cur_row.label, 54, box_y + 22, 20, title_col, 510, false, true)
+        prt_text_wrap(D, desc, 54, box_y + 56, 20, T.muted, 510, 3, false, false)
+        return
+    end
+
+    local strip_h = if pv == "radio_logos" then 80
+        elseif pv == "phone_theme" then 94
+        elseif pv == "gtavi_icon" or pv == "runner_logo" then 104
+        else 110
+    local _, desc_h = prt_text_wrap(D, desc, 54, 0, 19, T.muted, 510, 2, false, true)
+    local box_h = math.ceil(52 + strip_h + 12 + desc_h + 18)
+    local box_y = 1034 - box_h
+    prt_draw_card_box(D, T, blur_key, p_key, sw, 32, box_y, 554, box_h, 13, T.panel, false)
+    prt_text(D, cur_row.label, 54, box_y + 20, 20, title_col, 340, false, true)
+    if cur_row.value_text ~= nil and cur_row.value_text ~= "" then
+        prt_text(D, cur_row.value_text, 564, box_y + 20, 18, T.ink, 190, true, true)
+    end
+
+    local sy = box_y + 52
+    if pv == "char_portrait" or pv == "solo_portrait" or pv == "portrait_badge" then
+        local cset = PREVIEW_CHAR_SLOTS[math.clamp(cfg.character_icon_style, 1, #PREVIEW_CHAR_SLOTS)] or PREVIEW_CHAR_SLOTS[1]
+        local sz, gap = 84, 56
+        local sx = 54 + (510 - (3 * sz + 2 * gap)) / 2
+        local p_labels = { "Jason", "Lucia", "Together" }
+        local solo_on = cfg.solo_character_icon
+        local badge_on = cfg.show_character_icon
+        local dim_tint = { 255, 255, 255, 0.28 }
+        for i = 1, 3 do
+            local tx = sx + (i - 1) * (sz + gap)
+            local is_dim = (pv == "portrait_badge" and not badge_on) or (i == 3 and solo_on)
+            local is_hi = (pv == "solo_portrait") and ((solo_on and i <= 2) or (not solo_on and i == 3))
+            if is_hi then
+                D.shape("circle", tx - 4, sy - 4, sz + 8, sz + 8, T.accent)
+            end
+            prt_draw_preview_tile(D, p_key :: string, cset[i], tx, sy, sz, if is_dim then dim_tint else T.white)
+            local lbl = if i == 3 and solo_on and pv == "solo_portrait" then "Hidden"
+                elseif i == 3 and solo_on then "Solo On"
+                else p_labels[i]
+            prt_text_center(D, lbl, tx + sz / 2, sy + sz + 10, 16, if is_hi then T.ink elseif is_dim then T.muted else T.ink, is_hi)
+        end
+    elseif pv == "gtavi_icon" then
+        if cfg.icon_option == 5 then
+            local r_slots = { 8, 9, 10, 11, 12, 13 }
+            local r_labels = { "Vice", "Keys", "Grass", "Port", "Ambr.", "Kalaga" }
+            local sz, gap = 74, 12
+            local sx = 54 + (510 - (6 * sz + 5 * gap)) / 2
+            for i = 1, 6 do
+                local tx = sx + (i - 1) * (sz + gap)
+                prt_draw_preview_tile(D, p_key :: string, r_slots[i], tx, sy, sz, T.white)
+                prt_text_center(D, r_labels[i], tx + sz / 2, sy + sz + 10, 15, T.ink, false)
+            end
+        else
+            local i_slots = { 0, 1, 2, 3, 8 }
+            local i_labels = { "Full", "VI", "Cover", "Mono", "Cards" }
+            local sz, gap = 76, 26
+            local sx = 54 + (510 - (5 * sz + 4 * gap)) / 2
+            local dim_tint = { 255, 255, 255, 0.48 }
+            for i = 1, 5 do
+                local tx = sx + (i - 1) * (sz + gap)
+                local is_sel = (i == cfg.icon_option)
+                if is_sel then
+                    D.round_rect(tx - 5, sy - 5, sz + 10, sz + 10, 10, T.accent)
+                end
+                if (is_sel and (i == 1 or i == 2 or i == 4)) or i == 4 then
+                    D.rect(tx, sy, sz, sz, { 18, 16, 28, if is_sel then 0.92 else 0.55 })
+                end
+                prt_draw_preview_tile(D, p_key :: string, i_slots[i], tx, sy, sz, if is_sel then T.white else dim_tint)
+                prt_text_center(D, i_labels[i], tx + sz / 2, sy + sz + 10, 16, if is_sel then T.ink else T.muted, is_sel)
+            end
+        end
+    elseif pv == "runner_logo" then
+        local r_slots = { 14, 15, 16, 17 }
+        local r_labels = { "Larp", "VODKA", "ReVIve", "PengVIn" }
+        local sz, gap = 76, 38
+        local sx = 54 + (510 - (4 * sz + 3 * gap)) / 2
+        local on = cfg.show_runner_logo
+        local tint = if on then T.white else { 255, 255, 255, 0.34 }
+        local lcol = if on then T.ink else T.muted
+        for i = 1, 4 do
+            local tx = sx + (i - 1) * (sz + gap)
+            prt_draw_preview_tile(D, p_key :: string, r_slots[i], tx, sy, sz, tint)
+            prt_text_center(D, r_labels[i], tx + sz / 2, sy + sz + 10, 16, lcol, false)
+        end
+    elseif pv == "radio_logos" then
+        local st_slots = { 28, 41, 42, 27, 38, 32 }
+        local sz, gap = 74, 12
+        local sx = 54 + (510 - (6 * sz + 5 * gap)) / 2
+        local on = cfg.radio_station_icon
+        local tint = if on then T.white else { 255, 255, 255, 0.32 }
+        local back_col = { 246, 246, 252, if on then 0.92 else 0.25 }
+        for i = 1, 6 do
+            local tx = sx + (i - 1) * (sz + gap)
+            if st_slots[i] ~= 38 then
+                D.rect(tx, sy, sz, sz, back_col)
+            end
+            prt_draw_preview_tile(D, p_key :: string, st_slots[i], tx + 2, sy + 2, sz - 4, tint)
+        end
+    elseif pv == "phone_theme" then
+        local cur_theme = math.clamp(math.floor(tonumber(cfg.phone_theme) or 1), 1, #PHONE_THEMES)
+        local t_labels = { "Rain", "Dark", "Light", "Sunset", "Discord" }
+        local tw, th, gap = 88, 66, 15
+        local sx = 54 + (510 - (5 * tw + 4 * gap)) / 2
+        local rain_thumb, _ = ensure_rain_bg_keys()
+        for i = 1, #PHONE_THEMES do
+            local tx = sx + (i - 1) * (tw + gap)
+            local is_sel = (i == cur_theme)
+            local th_t = PHONE_THEMES[i]
+            if is_sel then
+                D.round_rect(tx - 4, sy - 4, tw + 8, th + 8, 8, T.accent)
+            end
+            if i == 1 and rain_thumb ~= nil then
+                D.image({ key = rain_thumb, name = "gta6_discord_rpc_rain" }, tx, sy, tw, th, T.white, { 0.15, 0.12, 0.85, 0.52 })
+            else
+                D.rect(tx, sy, tw, th, th_t.bg)
+                D.rect(tx, sy, tw, 18, th_t.top_fade)
+            end
+            D.rect(tx + 8, sy + 9, 34, 5, th_t.accent)
+            D.rect(tx + 8, sy + 22, tw - 16, 15, th_t.card_sel)
+            D.rect(tx + 8, sy + 42, tw - 16, 15, th_t.card)
+            prt_text_center(D, t_labels[i] or PHONE_THEME_NAMES[i], tx + tw / 2, sy + th + 10, 15, if is_sel then T.ink else T.muted, is_sel)
+        end
+    end
+
+    prt_text_wrap(D, desc, 54, sy + strip_h + 12, 19, T.muted, 510, 2, false, false)
+end
+
 local function draw_phone_rt_page(D: any, dt: number)
     local w = D.width()
     local T = active_phone_theme()
@@ -5434,13 +5612,8 @@ local function draw_phone_rt_page(D: any, dt: number)
 
     if phone_rt_mode ~= "home" then
         local cur_row = rows[phone_rt_row]
-        if cur_row ~= nil and cur_row.desc ~= nil and cur_row.desc ~= "" then
-            local _, desc_h = prt_text_wrap(D, cur_row.desc, 54, 0, 20, T.muted, 510, 3, false, true)
-            local box_h = math.max(102, math.ceil(56 + desc_h + 18))
-            local box_y = 1034 - box_h
-            prt_draw_card_box(D, T, blur_key, p_key, w, 32, box_y, 554, box_h, 13, T.panel, false)
-            prt_text(D, cur_row.label, 54, box_y + 22, 20, if cur_row.kind == "danger" then T.danger else T.accent, 510, false, true)
-            prt_text_wrap(D, cur_row.desc, 54, box_y + 56, 20, T.muted, 510, 3, false, false)
+        if cur_row ~= nil then
+            prt_draw_footer_card(D, T, blur_key, p_key, w, cur_row)
         end
     end
 end

@@ -533,6 +533,10 @@ class TestRunnerAndLuauChecks(unittest.TestCase):
             '"Solo Portrait Only"',
             "solo_character_icon",
             "prt_text_wrap",
+            "prt_draw_footer_card",
+            '"char_portrait"',
+            '"gtavi_icon"',
+            '"phone_theme"',
             "0x3B87E6A5",
         ):
             self.assertIn(token, src, f"Missing expected feature marker: {token}")
