@@ -351,7 +351,10 @@ class TestRunnerAndLuauChecks(unittest.TestCase):
             "hustler.exe",
             "hustler-amd.exe",
             "fidelity-hustler.exe",
-            "coroq.exe",
+            "coroq-engine.exe",
+            "coroq-engine-znver4.exe",
+            "coroq-engine-znver5.exe",
+            "kelvaroq-engine.exe",
             "larpsandwich.exe",
             "cointosser.exe",
             "clancy.exe",
@@ -370,6 +373,13 @@ class TestRunnerAndLuauChecks(unittest.TestCase):
             self.assertTrue(rpc._matches_game_process(proc, target), f"Should match {proc}")
         for bad in (
             "clancy-launcher.exe",
+            "coroq.exe",
+            "coroq-desktop.exe",
+            "coroq-cli.exe",
+            "coroq-nvprofile.exe",
+            "coroq-watch.exe",
+            "coroqsetup.exe",
+            "kelvaroq.exe",
             "larp-updater.exe",
             "shadermaker.exe",
             "packtool.exe",
@@ -396,13 +406,15 @@ class TestRunnerAndLuauChecks(unittest.TestCase):
         sanitized = rpc._sanitize_hotfix(raw_hf)
         self.assertIsNotNone(sanitized)
         assert sanitized is not None
-        self.assertGreaterEqual(sanitized["revision"], 6)
+        self.assertGreaterEqual(sanitized["revision"], 7)
         self.assertEqual(
             sanitized["feedback_url"],
             "https://gta6-rpc-feedback.creeperclaw22.workers.dev/report",
         )
         self.assertEqual(len(sanitized["process_names_add"]), len(raw_hf["process_names_add"]))
         self.assertLessEqual(len(sanitized["process_names_add"]), 64)
+        self.assertIn("coroq-engine-znver4.exe", sanitized["process_names_add"])
+        self.assertIn("coroq-engine-znver5.exe", sanitized["process_names_add"])
         self.assertIn("fidelity-hustler.exe", sanitized["process_names_add"])
         self.assertIn("lmb.exe", sanitized["process_names_add"])
         self.assertIn("tequila.exe", sanitized["process_names_add"])
@@ -411,7 +423,9 @@ class TestRunnerAndLuauChecks(unittest.TestCase):
             self.assertIn(rk, sanitized["runners"])
             self.assertTrue(sanitized["runners"][rk]["image"].startswith("https://"))
             self.assertTrue((REPO_ROOT / "assets" / "runners" / f"runner_{rk}.png").is_file())
-        self.assertEqual(rpc.infer_runner_id({"coroq.exe"}), "coroq")
+        self.assertEqual(rpc.infer_runner_id({"coroq-engine.exe"}), "coroq")
+        self.assertEqual(rpc.infer_runner_id({"coroq-engine-znver4.exe"}), "coroq")
+        self.assertEqual(rpc.infer_runner_id({"coroq-engine-znver5.exe"}), "coroq")
         self.assertEqual(rpc.infer_runner_id({"darner.exe"}), "darner")
         self.assertEqual(rpc.infer_runner_id({"jaxe.exe"}), "jaxe")
         self.assertEqual(rpc.infer_runner_id({"larpsandwich.exe"}), "larpsandwich")
@@ -765,6 +779,89 @@ class TestRunnerAndLuauChecks(unittest.TestCase):
             {}, None, 1000, [], None, vise_installed=True, session_age_s=60.0, vehicles=vehicles,
         )
         self.assertEqual(act2["details"], "Customizing a Vehicle in Vice City")
+
+    def test_coroq_launcher_exclusion_and_settings_hook_discovery(self) -> None:
+        # Even if a legacy config.json still lists "coroq.exe", the launcher must never match
+        legacy_target = {"coroq.exe", "coroq-desktop.exe", "coroq-engine.exe"}
+        self.assertFalse(rpc._matches_game_process("coroq.exe", legacy_target))
+        self.assertFalse(rpc._matches_game_process("coroq-desktop.exe", legacy_target))
+        self.assertFalse(rpc._matches_game_process("coroq-nvprofile.exe", legacy_target))
+        self.assertFalse(rpc._matches_game_process("coroq-watch.exe", legacy_target))
+        self.assertFalse(rpc._matches_game_process("coroqsetup.exe", legacy_target))
+        self.assertTrue(rpc._matches_game_process("coroq-engine.exe", legacy_target))
+        self.assertTrue(rpc._matches_game_process("coroq-engine-znver4.exe", legacy_target))
+        self.assertTrue(rpc._matches_game_process("coroq-engine-znver5.exe", legacy_target))
+
+        with tempfile.TemporaryDirectory() as td:
+            root = pathlib.Path(td)
+            # Legacy config migration strips coroq.exe and adds Zen 4/5 engine binaries
+            cfg_path = root / "config.json"
+            cfg_path.write_text(json.dumps({"process_names": ["larp.exe", "coroq.exe"]}), encoding="utf-8")
+            loaded = rpc.load_config(cfg_path)
+            procs_low = [p.lower() for p in loaded["process_names"]]
+            self.assertNotIn("coroq.exe", procs_low)
+            self.assertIn("coroq-engine.exe", procs_low)
+            self.assertIn("coroq-engine-znver4.exe", procs_low)
+            self.assertIn("coroq-engine-znver5.exe", procs_low)
+
+            # Coroq portable / settings JSON discovery (scriptHooks + library[*].scriptHooks + profiles + discordHidden)
+            coroq_root = root / "Coroq"
+            coroq_native = coroq_root / "native"
+            coroq_native.mkdir(parents=True)
+            custom_hook = root / "CustomVISEHook"
+            hook_dll = custom_hook / "vise_kelvaroq_hook.dll"
+            hook_json = custom_hook / "scripts" / ".data" / "discord_rpc.json"
+            hook_json.parent.mkdir(parents=True)
+            hook_dll.write_bytes(b"MZ")
+            hook_json.write_text('{"live":{"online":true}}', encoding="utf-8")
+
+            lib_hook = root / "PerGameHook"
+            lib_dll = lib_hook / "vise_kelvaroq_hook.dll"
+            lib_hook.mkdir(parents=True)
+            lib_dll.write_bytes(b"MZ")
+
+            prof_dir = root / "CoroqSaves" / "profile_main"
+            data_dir = root / "CoroqSaves" / "default_data"
+            prof_dir.mkdir(parents=True)
+            data_dir.mkdir(parents=True)
+
+            settings_file = coroq_root / "settings"
+            settings_file.write_text(
+                json.dumps({
+                    "schema_version": 2,
+                    "discordHidden": False,
+                    "profile": "main",
+                    "profiles": [{"id": "main", "folder": str(prof_dir)}],
+                    "data": str(data_dir),
+                    "scriptHooks": [str(hook_dll)],
+                    "library": [{"ownMods": True, "scriptHooks": [str(lib_dll)]}],
+                }),
+                encoding="utf-8",
+            )
+
+            hdirs, ddirs, discord_on = rpc._read_script_hook_host_settings([settings_file])
+            self.assertEqual(hdirs, [custom_hook, lib_hook])
+            self.assertEqual(ddirs, [prof_dir, data_dir])
+            self.assertTrue(discord_on)
+
+            # Running native\coroq-engine.exe resolves custom scriptHook VISE JSON automatically
+            found = rpc.detect_vise_json("auto", runner_dirs=[coroq_native])
+            self.assertEqual(found, hook_json)
+
+            # Dead/wrong legacy explicit vise_json path self-heals to live scriptHook JSON
+            dead_legacy = str(coroq_root / "bin" / "scripts" / ".data" / "discord_rpc.json")
+            healed = rpc.detect_vise_json(dead_legacy, runner_dirs=[coroq_native])
+            self.assertEqual(healed, hook_json)
+
+            # Save data directories include Coroq's configured profile & data folders
+            found_saves = rpc.detect_larp_data_dirs("auto", runner_dirs=[coroq_native])
+            self.assertIn(prof_dir, found_saves)
+            self.assertIn(data_dir, found_saves)
+
+            # When discordHidden=True, coroq_discord_active reports False
+            settings_file.write_text(json.dumps({"schema_version": 2, "discordHidden": True}), encoding="utf-8")
+            _, _, discord_on2 = rpc._read_script_hook_host_settings([settings_file])
+            self.assertFalse(discord_on2)
 
 
 if __name__ == "__main__":

@@ -6,6 +6,9 @@ This log tracks **data-only hotfixes** pushed to [`hotfix.json`](hotfix.json). E
 
 ---
 
+## Revision 7 — 2026-12-26
+- Added **Coroq** game engine binaries (`coroq-engine.exe`, `coroq-engine-znver4.exe`, `coroq-engine-znver5.exe`) to runner auto-detection.
+
 ## Revision 6 — 2026-12-26
 - Added **VISE v1.1.0** runner support, official logos (`assets/runners/runner_tequila.png`, `runner_anachronic.png`), and links for **Tequila** (`tequila.exe`) and **Anachronic** (`anachronic.exe`).
 

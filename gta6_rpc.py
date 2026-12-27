@@ -74,8 +74,9 @@ DEFAULT_CONFIG: dict[str, Any] = {
         "cnf-larp.exe",
         "clancy.exe",
         "kelvaroq-engine.exe",
-        "coroq.exe",
         "coroq-engine.exe",
+        "coroq-engine-znver4.exe",
+        "coroq-engine-znver5.exe",
         "victory.exe",
         "victory-runtime.exe",
         "revive-runtime.exe",
@@ -389,9 +390,11 @@ def load_config(path: Path) -> dict[str, Any]:
         raw = json.loads(path.read_text(encoding="utf-8-sig"))
         if isinstance(raw, dict):
             merged = deep_merge(DEFAULT_CONFIG, raw)
-            # Ensure newly added default runner executables are recognized on existing configs
+            # Ensure newly added default runner executables are recognized on existing configs,
+            # and strip legacy launcher executables that must never trigger in-game RPC.
             procs = merged.get("process_names")
             if isinstance(procs, list):
+                procs[:] = [p for p in procs if _extract_basename(str(p)) not in _NON_GAME_LAUNCHER_EXES]
                 existing_low = {str(p).lower() for p in procs}
                 for dp in DEFAULT_CONFIG["process_names"]:
                     if dp.lower() not in existing_low:
@@ -445,10 +448,170 @@ def save_config(path: Path, cfg: dict[str, Any]) -> None:
 _VISE_JSON_NAMES: tuple[str, ...] = ("discord_rpc.json", "gta6-discord-rpc.json")
 
 
+def _script_hook_settings_files(runner_dirs: Optional[list[Path]] = None) -> list[Path]:
+    """Collect candidate Coroq / Kelvaroq JSON settings files (no file extension)."""
+    files: list[Path] = []
+    seen: set[str] = set()
+
+    def _add(p: Path) -> None:
+        key = str(p).lower()
+        if key not in seen:
+            seen.add(key)
+            files.append(p)
+
+    if runner_dirs:
+        for rd in runner_dirs:
+            for base in (rd, rd.parent):
+                _add(base / "settings")
+                _add(base / "settings.json")
+    if sys.platform == "win32":
+        for env_key in ("APPDATA", "LOCALAPPDATA"):
+            env_base = os.environ.get(env_key)
+            if not env_base:
+                continue
+            bp = Path(env_base)
+            for host in ("Coroq", "Kelvaroq"):
+                _add(bp / host / "settings")
+                _add(bp / host / "settings.json")
+    return files
+
+
+def _read_script_hook_host_settings(
+    settings_files: Optional[list[Path]] = None,
+    runner_dirs: Optional[list[Path]] = None,
+) -> tuple[list[Path], list[Path], Optional[bool]]:
+    """
+    Read Coroq / Kelvaroq launcher 'settings' JSON files strictly read-only.
+    Returns:
+      - hook_dirs: parent folders of registered script-hook DLLs (e.g. vise_kelvaroq_hook.dll)
+        from top-level 'scriptHooks' and per-game 'library[*].scriptHooks'
+      - data_dirs: configured save 'data' path and any player profile folders
+      - coroq_discord_active: True if a Coroq settings file has built-in Discord presence enabled
+        (discordHidden is False/absent), False if hidden, None if no Coroq settings file found.
+    """
+    if settings_files is None:
+        settings_files = _script_hook_settings_files(runner_dirs)
+    hook_dirs: list[Path] = []
+    data_dirs: list[Path] = []
+    seen_hooks: set[str] = set()
+    seen_data: set[str] = set()
+    coroq_discord_active: Optional[bool] = None
+
+    def _add_hook_dll(dll_str: Any) -> None:
+        if not isinstance(dll_str, str):
+            return
+        cleaned = dll_str.strip()
+        if not cleaned or not cleaned.lower().endswith(".dll"):
+            return
+        parent = Path(cleaned).parent
+        key = str(parent).lower()
+        if key and key not in seen_hooks:
+            seen_hooks.add(key)
+            hook_dirs.append(parent)
+
+    def _add_data_dir(dir_str: Any) -> None:
+        if not isinstance(dir_str, str):
+            return
+        cleaned = dir_str.strip()
+        if not cleaned:
+            return
+        p = Path(cleaned)
+        key = str(p).lower()
+        if key not in seen_data:
+            seen_data.add(key)
+            data_dirs.append(p)
+
+    for sf in settings_files:
+        try:
+            if not sf.is_file():
+                continue
+            raw = json.loads(sf.read_text(encoding="utf-8-sig"))
+        except (OSError, ValueError):
+            continue
+        if not isinstance(raw, dict):
+            continue
+        is_coroq_file = "coroq" in str(sf).lower()
+        if is_coroq_file and coroq_discord_active is None and (
+            "schema_version" in raw or "discordHidden" in raw or "scriptHooks" in raw
+        ):
+            coroq_discord_active = not bool(raw.get("discordHidden", False))
+
+        # Top-level enabled script hooks
+        top_hooks = raw.get("scriptHooks")
+        if isinstance(top_hooks, list):
+            for hp in top_hooks:
+                _add_hook_dll(hp)
+
+        # Per-game overrides in library[*].scriptHooks
+        library = raw.get("library")
+        if isinstance(library, list):
+            for entry in library:
+                if not isinstance(entry, dict):
+                    continue
+                gh = entry.get("scriptHooks")
+                if isinstance(gh, list):
+                    for hp in gh:
+                        _add_hook_dll(hp)
+
+        # Active player profile save folder (prioritized) + other profiles + top-level 'data'
+        active_prof = str(raw.get("profile") or "").strip()
+        profiles = raw.get("profiles")
+        if isinstance(profiles, list):
+            for prof in profiles:
+                if isinstance(prof, dict) and active_prof and str(prof.get("id") or "").strip() == active_prof:
+                    _add_data_dir(prof.get("folder"))
+            for prof in profiles:
+                if isinstance(prof, dict):
+                    _add_data_dir(prof.get("folder"))
+        _add_data_dir(raw.get("data"))
+
+    return hook_dirs, data_dirs, coroq_discord_active
+
+
+def _detect_vise_scripts_dir() -> Optional[Path]:
+    """Best-effort auto-detection of an installed VISE scripts directory for install.cmd."""
+    hook_dirs, _, _ = _read_script_hook_host_settings()
+    for hd in hook_dirs:
+        if (hd / "scripts").is_dir():
+            return hd / "scripts"
+    for hd in hook_dirs:
+        if hd.is_dir():
+            return hd / "scripts"
+    if sys.platform == "win32":
+        for env_key in ("LOCALAPPDATA", "APPDATA"):
+            env_base = os.environ.get(env_key)
+            if not env_base:
+                continue
+            bp = Path(env_base)
+            for ldir_name in ("app.tequila.launcher", "app.skuza.vodka", "app.vglalala.vodka-rdna", "vodka-continued"):
+                lcfg = bp / ldir_name / "launcher-config.json"
+                if not lcfg.is_file():
+                    continue
+                try:
+                    raw_lc = json.loads(lcfg.read_text(encoding="utf-8-sig"))
+                    paths_obj = raw_lc.get("paths") if isinstance(raw_lc, dict) else None
+                    larp_exe = paths_obj.get("larpExe") if isinstance(paths_obj, dict) else None
+                    if isinstance(larp_exe, str) and larp_exe.strip():
+                        exe_dir = Path(larp_exe.strip()).parent
+                        if (exe_dir / "scripts").is_dir():
+                            return exe_dir / "scripts"
+                except (OSError, ValueError):
+                    pass
+    return None
+
+
 def detect_vise_json(cfg_val: str, runner_dirs: Optional[list[Path]] = None) -> Optional[Path]:
+    explicit_path: Optional[Path] = None
     if cfg_val and cfg_val != "auto":
-        return Path(cfg_val).expanduser()
+        explicit_path = Path(cfg_val).expanduser()
+        if is_vise_installed(explicit_path):
+            return explicit_path
     candidates: list[Path] = []
+    hook_dirs, _, _ = _read_script_hook_host_settings(runner_dirs=runner_dirs)
+    is_script_hook_runner = bool(
+        runner_dirs
+        and any("coroq" in str(rd).lower() or "kelvaroq" in str(rd).lower() for rd in runner_dirs)
+    )
     if runner_dirs:
         runner_hits: list[tuple[float, Path]] = []
         for rd in runner_dirs:
@@ -472,9 +635,22 @@ def detect_vise_json(cfg_val: str, runner_dirs: Optional[list[Path]] = None) -> 
                             runner_hits.append((c.stat().st_mtime, c))
                     except OSError:
                         continue
+        if is_script_hook_runner:
+            for hd in hook_dirs:
+                for jname in _VISE_JSON_NAMES:
+                    c = hd / "scripts" / ".data" / jname
+                    candidates.append(c)
+                    try:
+                        if c.is_file():
+                            runner_hits.append((c.stat().st_mtime, c))
+                    except OSError:
+                        continue
         if runner_hits:
             runner_hits.sort(key=lambda item: item[0], reverse=True)
             return runner_hits[0][1]
+    for hd in hook_dirs:
+        for jname in _VISE_JSON_NAMES:
+            candidates.append(hd / "scripts" / ".data" / jname)
     for jname in _VISE_JSON_NAMES:
         candidates.extend([
             SCRIPT_DIR.parent / "bin" / "scripts" / ".data" / jname,
@@ -484,22 +660,33 @@ def detect_vise_json(cfg_val: str, runner_dirs: Optional[list[Path]] = None) -> 
     if sys.platform == "win32":
         local_app = os.environ.get("LOCALAPPDATA")
         app_data = os.environ.get("APPDATA")
-        if local_app:
+        prog_files = os.environ.get("ProgramFiles")
+        if local_app or app_data or prog_files:
             for mod_host in ("Kelvaroq", "Coroq"):
                 # VISE Manager v1.0.1+ 1-click Coroq/Kelvaroq hook bundle (<host>\VISE-Hook\)
-                for host_root in (Path(local_app) / mod_host, Path(os.environ.get("ProgramFiles", "")) / mod_host):
-                    if not str(host_root) or not host_root.is_dir():
+                host_roots: list[Path] = []
+                if local_app:
+                    host_roots.append(Path(local_app) / mod_host)
+                    host_roots.append(Path(local_app) / "Programs" / mod_host)
+                if app_data:
+                    host_roots.append(Path(app_data) / mod_host)
+                if prog_files:
+                    host_roots.append(Path(prog_files) / mod_host)
+                for host_root in host_roots:
+                    if not host_root.is_dir():
                         continue
                     hook_data = host_root / "VISE-Hook" / "scripts" / ".data"
                     if hook_data.is_dir():
                         for jname in _VISE_JSON_NAMES:
                             candidates.append(hook_data / jname)
-                host_mods = Path(local_app) / mod_host / "mods"
-                if host_mods.is_dir():
-                    for jname in _VISE_JSON_NAMES:
-                        for pat in (f"scripts/.data/{jname}", f"*/scripts/.data/{jname}", f"*/*/scripts/.data/{jname}"):
-                            for hit in host_mods.glob(pat):
-                                candidates.append(hit)
+                if local_app:
+                    host_mods = Path(local_app) / mod_host / "mods"
+                    if host_mods.is_dir():
+                        for jname in _VISE_JSON_NAMES:
+                            for pat in (f"scripts/.data/{jname}", f"*/scripts/.data/{jname}", f"*/*/scripts/.data/{jname}"):
+                                for hit in host_mods.glob(pat):
+                                    candidates.append(hit)
+        if local_app:
             vb_versions = Path(local_app) / "VIctoryBogdy" / "launcher" / "versions"
             if vb_versions.is_dir():
                 for jname in _VISE_JSON_NAMES:
@@ -592,6 +779,9 @@ def detect_vise_json(cfg_val: str, runner_dirs: Optional[list[Path]] = None) -> 
     if existing_hits:
         existing_hits.sort(key=lambda item: item[0], reverse=True)
         return existing_hits[0][1]
+    # Preserve explicit config path if nothing else was found on disk
+    if explicit_path is not None:
+        return explicit_path
     # Default expected path even before first game run
     return candidates[0]
 
@@ -643,6 +833,8 @@ def detect_larp_data_dirs(
         candidates.append(Path(larp_home).expanduser() / "data")
     if clancy_home:
         candidates.append(Path(clancy_home).expanduser() / "data")
+    _, hook_data_dirs, _ = _read_script_hook_host_settings(runner_dirs=runner_dirs)
+    candidates.extend(hook_data_dirs)
     if sys.platform == "win32":
         for env_key in ("APPDATA", "LOCALAPPDATA"):
             base = os.environ.get(env_key)
@@ -795,8 +987,9 @@ RUNNER_BY_PROCESS: dict[str, str] = {
     "cnf-larp.exe": "cnf_larp",
     "clancy.exe": "clancy",
     "kelvaroq-engine.exe": "kelvaroq",
-    "coroq.exe": "coroq",
     "coroq-engine.exe": "coroq",
+    "coroq-engine-znver4.exe": "coroq",
+    "coroq-engine-znver5.exe": "coroq",
     "darner.exe": "darner",
     "jaxe.exe": "jaxe",
     "larpsandwich.exe": "larpsandwich",
@@ -838,7 +1031,7 @@ RUNNER_WILDCARD_PATTERNS: tuple[str, ...] = (
     "darner*.exe",
     "hustler*.exe",
     "fidelity-hustler*.exe",
-    "coroq*.exe",
+    "coroq-engine*.exe",
     "cointosser*.exe",
     "kestrel*.exe",
     "bandaid*.exe",
@@ -919,12 +1112,31 @@ NOT_RUNNER_PATTERNS: tuple[str, ...] = (
     "play-series-*",
     "play-ps5-*",
     "tequila-native*",
+    "coroq.exe",
+    "coroq-desktop*",
+    "coroq-nvprofile*",
+    "coroqsetup*",
+    "kelvaroq.exe",
 )
+
+# Exact non-game launcher/helper binaries that must never trigger RPC even if present in an older config.json
+_NON_GAME_LAUNCHER_EXES: frozenset[str] = frozenset({
+    "coroq.exe",
+    "coroq-desktop.exe",
+    "coroq-cli.exe",
+    "coroq-nvprofile.exe",
+    "coroq-watch.exe",
+    "coroqsetup.exe",
+    "kelvaroq.exe",
+    "kelvaroq-launcher.exe",
+})
 
 
 def _matches_game_process(proc_name: str, target_set: set[str]) -> bool:
     """Match exact configured process names plus known runner-family wildcards, excluding launchers/helpers."""
     if not proc_name:
+        return False
+    if proc_name in _NON_GAME_LAUNCHER_EXES:
         return False
     if proc_name in target_set:
         return True
@@ -984,7 +1196,7 @@ def infer_runner_id(
     for proc_name in matched_procs:
         if proc_name.startswith("kelvaroq-engine"):
             return "kelvaroq"
-        if proc_name.startswith("coroq"):
+        if proc_name.startswith("coroq-engine"):
             return "coroq"
         if proc_name.startswith("clancy"):
             return "clancy"
@@ -4889,6 +5101,9 @@ def run_status_diagnostics(config_path: Path, ps5_override: Optional[dict[str, A
     if not detected_runner:
         detected_runner = infer_runner_id(set(), runner_dirs, vise_path)
     print(f"Game running: {game_up} (start_epoch={proc_start}, runner={detected_runner}, vise_fallback={vise_fallback_up}, runner_dirs={[str(d) for d in runner_dirs]})")
+    _, _, coroq_discord_on = _read_script_hook_host_settings(runner_dirs=runner_dirs)
+    if coroq_discord_on is True:
+        print("  [tip] Coroq's built-in Discord presence appears to be enabled; turn it off in Coroq Settings so it does not override GTA VI Rich Presence.")
     print(f"VISE JSON   : {vise_path} (exists={bool(vise_path and vise_path.is_file())})")
     if vise_path and vise_path.is_file():
         try:
@@ -5223,6 +5438,7 @@ def main() -> int:
     parser.add_argument("--install-startup", action="store_true", help="Create Windows Startup shortcut")
     parser.add_argument("--start", action="store_true", help="Start installed Windows background instance")
     parser.add_argument("--get-vise-dir", action="store_true", help="Print configured VISE scripts directory if present")
+    parser.add_argument("--detect-vise-dir", action="store_true", help="Auto-detect VISE scripts directory from runner settings if present")
     parser.add_argument("--set-vise-json", default=None, help="Update paths.vise_json in installed config.json")
     parser.add_argument("--ps5", default=None, metavar="IP", help="Enable PS5 Beta LAN Bridge targeting this PS5 IP (etaHEN + Leonida Menu)")
     parser.add_argument("--ps5-ftp-port", type=int, default=None, help="Override PS5 etaHEN FTP port (default: 1337, auto-falls back to 2121)")
@@ -5262,6 +5478,11 @@ def main() -> int:
         return _stop_installed_instance(_windows_install_dir())
     if args.get_vise_dir:
         sd = _get_vise_scripts_dir(_windows_install_dir() / "config.json")
+        if sd is not None:
+            print(sd)
+        return 0
+    if args.detect_vise_dir:
+        sd = _detect_vise_scripts_dir()
         if sd is not None:
             print(sd)
         return 0

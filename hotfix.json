@@ -1,9 +1,16 @@
 {
   "schema": 1,
-  "revision": 6,
+  "revision": 7,
   "updated_at": "2026-12-26",
   "feedback_url": "https://gta6-rpc-feedback.creeperclaw22.workers.dev/report",
   "changelog": [
+    {
+      "revision": 7,
+      "date": "2026-12-26",
+      "changes": [
+        "Added Coroq Zen 4/5 game engine executables (coroq-engine.exe, coroq-engine-znver4.exe, coroq-engine-znver5.exe) to runner auto-detection."
+      ]
+    },
     {
       "revision": 6,
       "date": "2026-12-26",
@@ -126,6 +133,9 @@
     }
   },
   "process_names_add": [
+    "coroq-engine.exe",
+    "coroq-engine-znver4.exe",
+    "coroq-engine-znver5.exe",
     "tequila.exe",
     "anachronic.exe",
     "lmb.exe",

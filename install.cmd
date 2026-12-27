@@ -48,6 +48,9 @@ set "DETECTED="
 if exist "%INSTALL_DIR%\config.json" (
     for /f "usebackq delims=" %%D in (`call "%BRIDGE_SRC%" --get-vise-dir 2^>nul`) do set "DETECTED=%%D"
 )
+if not defined DETECTED (
+    for /f "usebackq delims=" %%D in (`call "%BRIDGE_SRC%" --detect-vise-dir 2^>nul`) do set "DETECTED=%%D"
+)
 if not defined DETECTED if exist "%SRC_DIR%\..\bin\scripts" (
     for %%I in ("%SRC_DIR%\..\bin\scripts") do set "DETECTED=%%~fI"
 )
@@ -56,8 +59,14 @@ if not defined DETECTED if exist "%LOCALAPPDATA%\VIctoryBogdy\launcher\versions"
         if exist "%%~fV\bin\scripts" set "DETECTED=%%~fV\bin\scripts"
     )
 )
+if not defined DETECTED if exist "%LOCALAPPDATA%\Programs\Coroq\VISE-Hook\scripts" (
+    set "DETECTED=%LOCALAPPDATA%\Programs\Coroq\VISE-Hook\scripts"
+)
 if not defined DETECTED if exist "%LOCALAPPDATA%\Coroq\VISE-Hook\scripts" (
     set "DETECTED=%LOCALAPPDATA%\Coroq\VISE-Hook\scripts"
+)
+if not defined DETECTED if exist "%APPDATA%\Coroq\VISE-Hook\scripts" (
+    set "DETECTED=%APPDATA%\Coroq\VISE-Hook\scripts"
 )
 if not defined DETECTED if exist "%LOCALAPPDATA%\Kelvaroq\VISE-Hook\scripts" (
     set "DETECTED=%LOCALAPPDATA%\Kelvaroq\VISE-Hook\scripts"
@@ -127,6 +136,10 @@ if defined SCRIPTS_DIR (
         set "SCRIPTS_DIR=!SCRIPTS_DIR!\VISE-Hook\scripts"
     ) else if exist "!SCRIPTS_DIR!\VISE-Hook\vise_kelvaroq_hook.dll" (
         set "SCRIPTS_DIR=!SCRIPTS_DIR!\VISE-Hook\scripts"
+    ) else if exist "!SCRIPTS_DIR!\vise_kelvaroq_hook.dll" (
+        set "SCRIPTS_DIR=!SCRIPTS_DIR!\scripts"
+    ) else if exist "!SCRIPTS_DIR!\vise_core.dll" (
+        set "SCRIPTS_DIR=!SCRIPTS_DIR!\scripts"
     ) else if exist "!SCRIPTS_DIR!\bin\scripts" (
         set "SCRIPTS_DIR=!SCRIPTS_DIR!\bin\scripts"
     ) else if exist "!SCRIPTS_DIR!\bin\native\scripts" (
@@ -151,8 +164,20 @@ if defined SCRIPTS_DIR (
         set "SCRIPTS_DIR=!SCRIPTS_DIR!\bin\scripts"
     ) else if exist "!SCRIPTS_DIR!\bin\cointosser.exe" (
         set "SCRIPTS_DIR=!SCRIPTS_DIR!\bin\scripts"
-    ) else if exist "!SCRIPTS_DIR!\bin\coroq.exe" (
-        set "SCRIPTS_DIR=!SCRIPTS_DIR!\bin\scripts"
+    ) else if exist "!SCRIPTS_DIR!\Coroq.exe" (
+        set "SCRIPTS_DIR=!SCRIPTS_DIR!\VISE-Hook\scripts"
+    ) else if exist "!SCRIPTS_DIR!\native\coroq-engine.exe" (
+        set "SCRIPTS_DIR=!SCRIPTS_DIR!\VISE-Hook\scripts"
+    ) else if exist "!SCRIPTS_DIR!\native\coroq-engine-znver4.exe" (
+        set "SCRIPTS_DIR=!SCRIPTS_DIR!\VISE-Hook\scripts"
+    ) else if exist "!SCRIPTS_DIR!\native\coroq-engine-znver5.exe" (
+        set "SCRIPTS_DIR=!SCRIPTS_DIR!\VISE-Hook\scripts"
+    ) else if exist "!SCRIPTS_DIR!\coroq-engine.exe" (
+        set "SCRIPTS_DIR=!SCRIPTS_DIR!\..\VISE-Hook\scripts"
+    ) else if exist "!SCRIPTS_DIR!\coroq-engine-znver4.exe" (
+        set "SCRIPTS_DIR=!SCRIPTS_DIR!\..\VISE-Hook\scripts"
+    ) else if exist "!SCRIPTS_DIR!\coroq-engine-znver5.exe" (
+        set "SCRIPTS_DIR=!SCRIPTS_DIR!\..\VISE-Hook\scripts"
     ) else if exist "!SCRIPTS_DIR!\Anachronic.exe" (
         set "SCRIPTS_DIR=!SCRIPTS_DIR!\bin\scripts"
     ) else if exist "!SCRIPTS_DIR!\tequila.exe" (
@@ -259,10 +284,11 @@ if defined SCRIPTS_DIR (
         copy /y "%SRC_DIR%\scripts\discord_rpc_sfx\*.wav" "!SCRIPTS_DIR!\discord_rpc_sfx\" >nul
     )
     for %%P in ("!SCRIPTS_DIR!\..") do set "VISE_BIN_DIR=%%~fP"
-    if not exist "!VISE_BIN_DIR!\vise_core.dll" (
+    if not exist "!VISE_BIN_DIR!\vise_core.dll" if not exist "!VISE_BIN_DIR!\vise_kelvaroq_hook.dll" (
         echo [note] vise_core.dll was not found in !VISE_BIN_DIR!
         echo        Make sure VISE is extracted directly into !VISE_BIN_DIR! ^(right next to larp.exe / clancy.exe^),
-        echo        NOT inside the scripts\ subfolder, mods\, or next to Clancy Launcher.exe. ^(For Coroq / Kelvaroq, use VISE Manager 1.0.1's VISE-Hook folder.^)
+        echo        NOT inside the scripts\ subfolder, mods\, or next to Clancy Launcher.exe.
+        echo        For Coroq / Kelvaroq: use your VISE-Hook folder and register vise_kelvaroq_hook.dll in Coroq's Mods tab.
     )
     set "VISE_JSON=!SCRIPTS_DIR!\.data\discord_rpc.json"
 )
