@@ -6,6 +6,9 @@ This log tracks **data-only hotfixes** pushed to [`hotfix.json`](hotfix.json). E
 
 ---
 
+## Revision 11 — 2026-12-27
+- Added **6 more official runner logos** and links hosted in `assets/runners/` (**VCRR**, **Kestrel-Next**, **Yotikz**, **Mandy**, **VILocity**, and **X2Win**).
+
 ## Revision 10 — 2026-12-27
 - Added **7 new official runner logos** hosted in `assets/runners/` (**Polka**, **Warp**, **Suspect**, **Hustler AMD**, **Beer**, **larc Linux**, and **VIctory Bogdy**), plus upgraded **LarpSandwich** to its official `v0.2.0` illustrated sandwich icon.
 

@@ -96,6 +96,11 @@ DEFAULT_CONFIG: dict[str, Any] = {
         "suspect-native.exe",
         "beer.exe",
         "larc-linux",
+        "vcrr.exe",
+        "kestrel-next.exe",
+        "mandy.exe",
+        "vilocity.exe",
+        "x2win.exe",
         "pengvin",
         "pengvin.exe",
         "xmem",
@@ -354,6 +359,42 @@ DEFAULT_CONFIG: dict[str, Any] = {
             "button_label": "larc Runner",
             "button_url": "https://git.gtahub.st/Ritchietos/larc-linux",
         },
+        "vcrr": {
+            "name": "VCRR",
+            "image": "https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/runners/runner_vcrr.png",
+            "button_label": "VCRR Runner",
+            "button_url": "https://github.com/sh4rron/vcrr",
+        },
+        "kestrel_next": {
+            "name": "Kestrel-Next",
+            "image": "https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/runners/runner_kestrel_next.png",
+            "button_label": "Kestrel-Next",
+            "button_url": "https://github.com/niansi12580/kestrel-next",
+        },
+        "yotikz": {
+            "name": "Yotikz",
+            "image": "https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/runners/runner_yotikz.png",
+            "button_label": "Yotikz Runner",
+            "button_url": "https://github.com/Kosko4578/yotikz",
+        },
+        "mandy": {
+            "name": "Mandy",
+            "image": "https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/runners/runner_mandy.png",
+            "button_label": "Mandy Runner",
+            "button_url": "https://github.com/MandyFR/mandy",
+        },
+        "vilocity": {
+            "name": "VILocity",
+            "image": "https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/runners/runner_vilocity.png",
+            "button_label": "VILocity Runner",
+            "button_url": "https://gitlab.com/voidopcode0x/vilocity",
+        },
+        "x2win": {
+            "name": "X2Win",
+            "image": "https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/runners/runner_x2win.png",
+            "button_label": "X2Win Runner",
+            "button_url": "https://codefloe.com/X2Win-scarlett/X2Win",
+        },
         "ps5_leonida": {
             "name": "PS5 (Leonida Menu)",
             "image": "https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/runners/runner_ps5_leonida.png",
@@ -483,6 +524,7 @@ def load_config(path: Path) -> dict[str, Any]:
                 for rk in (
                     "kelvaroq", "clancy", "ps5_leonida", "ps5_etahen",
                     "hustler_amd", "polka", "warp", "suspect", "beer", "larc_linux", "victory_bogdy",
+                    "vcrr", "kestrel_next", "yotikz", "mandy", "vilocity", "x2win",
                 ):
                     rr = runners.get(rk)
                     if isinstance(rr, dict) and rr.get("image") == "":
@@ -1165,6 +1207,11 @@ RUNNER_BY_PROCESS: dict[str, str] = {
     "suspect-native.exe": "suspect",
     "beer.exe": "beer",
     "larc-linux": "larc_linux",
+    "vcrr.exe": "vcrr",
+    "kestrel-next.exe": "kestrel_next",
+    "mandy.exe": "mandy",
+    "vilocity.exe": "vilocity",
+    "x2win.exe": "x2win",
     "minixs.exe": "minixs",
     "pengvin": "pengvin",
     "pengvin.exe": "pengvin",
@@ -1245,6 +1292,9 @@ RUNNER_WILDCARD_PATTERNS: tuple[str, ...] = (
     "vibox*.exe",
     "vice-tay.exe",
     "viking-engine.exe",
+    "vilocity*.exe",
+    "mandy*.exe",
+    "x2win*.exe",
     "whiskey.exe",
     "xcl.exe",
     "yotikz*.exe",
@@ -1403,6 +1453,18 @@ def infer_runner_id(
             return "beer"
         if "larc-linux" in low or "larc_linux" in low:
             return "larc_linux"
+        if "vcrr" in low:
+            return "vcrr"
+        if "kestrel" in low:
+            return "kestrel_next"
+        if "yotikz" in low:
+            return "yotikz"
+        if "/mandy" in low or "mandy-" in low or "mandy_" in low:
+            return "mandy"
+        if "vilocity" in low:
+            return "vilocity"
+        if "x2win" in low:
+            return "x2win"
         if "victorybogdy" in low or "victory-bogdy" in low or "victory_bogdy" in low:
             return "victory_bogdy"
     for proc_name, rid in RUNNER_BY_PROCESS.items():
@@ -1437,6 +1499,18 @@ def infer_runner_id(
             return "beer"
         if proc_name.startswith("larc-linux"):
             return "larc_linux"
+        if proc_name.startswith("vcrr"):
+            return "vcrr"
+        if proc_name.startswith("kestrel"):
+            return "kestrel_next"
+        if proc_name.startswith("yotikz"):
+            return "yotikz"
+        if proc_name.startswith("mandy"):
+            return "mandy"
+        if proc_name.startswith("vilocity"):
+            return "vilocity"
+        if proc_name.startswith("x2win"):
+            return "x2win"
         if proc_name.startswith(("lmb", "larpmorebetter")):
             return "larp_more_better"
         if proc_name.startswith("cnf-larp"):

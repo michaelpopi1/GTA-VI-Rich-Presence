@@ -444,7 +444,8 @@ class TestRunnerAndLuauChecks(unittest.TestCase):
         for rk in (
             "kelvaroq", "clancy", "coroq", "darner", "vodka_continued", "tequila", "anachronic",
             "jaxe", "larpsandwich", "hustler_amd", "polka", "warp", "suspect", "beer",
-            "larc_linux", "victory_bogdy", "ps5_leonida", "ps5_etahen",
+            "larc_linux", "victory_bogdy", "vcrr", "kestrel_next", "yotikz", "mandy",
+            "vilocity", "x2win", "ps5_leonida", "ps5_etahen",
         ):
             self.assertIn(rk, sanitized["runners"])
             self.assertTrue(sanitized["runners"][rk]["image"].startswith("https://"))
@@ -1014,6 +1015,12 @@ class TestRunnerAndLuauChecks(unittest.TestCase):
             self.assertEqual(rpc.infer_runner_id({"larp.exe"}, runner_dirs=[root / "Nerr-7.2" / "runtime" / "bin"]), "nerr")
             self.assertEqual(rpc.infer_runner_id({"larp.exe"}, runner_dirs=[root / "Beer-0.15.6" / "bin"]), "beer")
             self.assertEqual(rpc.infer_runner_id({"larc-linux"}), "larc_linux")
+            self.assertEqual(rpc.infer_runner_id({"vcrr.exe"}), "vcrr")
+            self.assertEqual(rpc.infer_runner_id({"kestrel-next.exe"}), "kestrel_next")
+            self.assertEqual(rpc.infer_runner_id({"yotikz-avx2.exe"}), "yotikz")
+            self.assertEqual(rpc.infer_runner_id({"mandy.exe"}), "mandy")
+            self.assertEqual(rpc.infer_runner_id({"vilocity.exe"}), "vilocity")
+            self.assertEqual(rpc.infer_runner_id({"x2win.exe"}), "x2win")
             self.assertEqual(
                 rpc.infer_runner_id({"victory.exe"}, runner_dirs=[root / "VIctoryBogdy" / "launcher" / "versions" / "1.0" / "bin"]),
                 "victory_bogdy",

@@ -32,6 +32,11 @@
     "suspect-native.exe",
     "beer.exe",
     "larc-linux",
+    "vcrr.exe",
+    "kestrel-next.exe",
+    "mandy.exe",
+    "vilocity.exe",
+    "x2win.exe",
     "pengvin",
     "pengvin.exe",
     "xmem",
@@ -289,6 +294,42 @@
       "image": "https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/runners/runner_larc_linux.png",
       "button_label": "larc Runner",
       "button_url": "https://git.gtahub.st/Ritchietos/larc-linux"
+    },
+    "vcrr": {
+      "name": "VCRR",
+      "image": "https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/runners/runner_vcrr.png",
+      "button_label": "VCRR Runner",
+      "button_url": "https://github.com/sh4rron/vcrr"
+    },
+    "kestrel_next": {
+      "name": "Kestrel-Next",
+      "image": "https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/runners/runner_kestrel_next.png",
+      "button_label": "Kestrel-Next",
+      "button_url": "https://github.com/niansi12580/kestrel-next"
+    },
+    "yotikz": {
+      "name": "Yotikz",
+      "image": "https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/runners/runner_yotikz.png",
+      "button_label": "Yotikz Runner",
+      "button_url": "https://github.com/Kosko4578/yotikz"
+    },
+    "mandy": {
+      "name": "Mandy",
+      "image": "https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/runners/runner_mandy.png",
+      "button_label": "Mandy Runner",
+      "button_url": "https://github.com/MandyFR/mandy"
+    },
+    "vilocity": {
+      "name": "VILocity",
+      "image": "https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/runners/runner_vilocity.png",
+      "button_label": "VILocity Runner",
+      "button_url": "https://gitlab.com/voidopcode0x/vilocity"
+    },
+    "x2win": {
+      "name": "X2Win",
+      "image": "https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/runners/runner_x2win.png",
+      "button_label": "X2Win Runner",
+      "button_url": "https://codefloe.com/X2Win-scarlett/X2Win"
     },
     "ps5_leonida": {
       "name": "PS5 (Leonida Menu)",
