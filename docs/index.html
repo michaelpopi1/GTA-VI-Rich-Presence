@@ -139,8 +139,10 @@
     /* Light theme tokens (default base, overridden by dark) */
     :root {
       --bg: #f8f6fc;
-      --bg-glow: radial-gradient(920px 440px at 50% -6%, rgba(236, 72, 153, 0.12), rgba(139, 92, 246, 0.06) 46%, transparent 74%);
-      --nav-bg: rgba(248, 246, 252, 0.84);
+      --bg-glow:
+        radial-gradient(1250px 580px at 50% -40px, rgba(255, 108, 174, 0.26) 0%, rgba(255, 162, 110, 0.18) 34%, rgba(160, 108, 255, 0.12) 60%, transparent 78%),
+        linear-gradient(180deg, rgba(255, 126, 179, 0.14) 0%, rgba(255, 178, 132, 0.08) 260px, transparent 540px);
+      --nav-bg: rgba(248, 246, 252, 0.8);
       --surface: #ffffff;
       --surface-subtle: #f2eef9;
       --surface-hover: #ece6f6;
@@ -174,8 +176,10 @@
     /* Dark theme tokens (explicit dark OR system prefers-color-scheme: dark) */
     :root[data-resolved-theme="dark"] {
       --bg: #0c0916;
-      --bg-glow: radial-gradient(960px 460px at 50% -6%, rgba(240, 92, 168, 0.17), rgba(139, 92, 246, 0.08) 46%, transparent 74%);
-      --nav-bg: rgba(12, 9, 22, 0.8);
+      --bg-glow:
+        radial-gradient(1280px 620px at 50% -40px, rgba(255, 92, 168, 0.3) 0%, rgba(255, 134, 92, 0.16) 32%, rgba(145, 76, 255, 0.16) 58%, transparent 78%),
+        linear-gradient(180deg, rgba(255, 92, 168, 0.12) 0%, rgba(145, 76, 255, 0.06) 280px, transparent 580px);
+      --nav-bg: rgba(12, 9, 22, 0.76);
       --surface: rgba(24, 19, 41, 0.88);
       --surface-subtle: rgba(255, 255, 255, 0.045);
       --surface-hover: rgba(255, 255, 255, 0.09);
@@ -212,6 +216,8 @@
       color: var(--text);
       background-color: var(--bg);
       background-image: var(--bg-glow);
+      background-size: 100% 740px;
+      background-position: top center;
       background-repeat: no-repeat;
       line-height: 1.6;
       -webkit-font-smoothing: antialiased;
