@@ -156,69 +156,13 @@ local CARRIED_SPORT_MODEL_BY_HASH: { [string]: string } = {
     [string.upper(vise.mm3_64("prop_am_flying_disc_01a"))] = "Playing Frisbee",   -- prop_am_flying_disc_01a
 }
 
--- Verified GTA VI 1.0.2.1 gym & home workout prop models (ragetools/vi-data objects.json: recreational/am_gym)
+-- Verified GTA VI 1.0.2.1 gym & home workout prop models (loaded from discord_rpc_data and hashed via vise.mm3_64)
 -- Only matched when held in the player's hands, carried, or attached to the player ped (never from walking past).
 local WORKOUT_PROP_MODEL_BY_HASH: { [string]: boolean } = {}
 do
-    local workout_models: { string } = {
-        "prop_am_barbell_01a",
-        "prop_am_barbell_01b",
-        "prop_am_barbell_01c",
-        "prop_am_barbell_03a",
-        "prop_am_barbell_04a_anim",
-        "prop_am_barbell_benchpress_castiron_01a",
-        "prop_am_barbell_benchpress_urethane_01a",
-        "prop_am_barbell_deadlift_castiron_01a",
-        "prop_am_barbell_deadlift_urethane_01a",
-        "prop_am_barbell_hipthrust_01a",
-        "prop_am_barbell_hipthrust_urethane_01a",
-        "prop_am_barbell_squat_castiron_01a",
-        "prop_am_barbell_squat_urethane_01a",
-        "prop_am_curl_bar_01a",
-        "prop_am_dumbbell_01a",
-        "prop_am_dumbbell_01b",
-        "prop_am_dumbbell_01c",
-        "prop_am_dumbbell_01d",
-        "prop_am_dumbbell_01e",
-        "prop_am_dumbbell_01f",
-        "prop_am_dumbbell_01g",
-        "prop_am_dumbbell_01h",
-        "prop_am_dumbbell_01i",
-        "prop_am_dumbbell_01j",
-        "prop_am_dumbbell_01k",
-        "prop_am_dumbbell_01l",
-        "prop_am_dumbbell_01m",
-        "prop_am_dumbbell_01n",
-        "prop_am_weight_bell_01a",
-        "prop_am_weight_bell_01b",
-        "prop_am_weight_bell_01c",
-        "prop_am_weight_bell_01d",
-        "prop_am_weight_bell_01e",
-        "prop_am_weight_bell_01f",
-        "prop_am_weight_bench_01a",
-        "prop_am_weight_bench_01b",
-        "prop_am_weight_bench_01d",
-        "prop_am_weight_bench_02a",
-        "prop_am_incline_weight_bench_01a",
-        "prop_am_upright_bench_01a",
-        "prop_am_pullup_bar_02a",
-        "prop_am_gym_treadmill_01a",
-        "prop_am_exercise_bike_01a",
-        "prop_am_lat_pulldown_01a",
-        "prop_am_leg_press_01",
-        "prop_am_stand_dips_01a",
-        "prop_am_stand_squat_01a",
-        "prop_am_gym_cable_machine_01a",
-        "prop_am_gym_fly_machine_01a",
-        "prop_am_leg_extension_01a",
-        "prop_am_cross_trainer_01",
-        "prop_am_gym_rack_power_01a",
-        "prop_am_gym_rack_power_02a",
-        "prop_am_weight_squat_01a",
-        "prop_am_punching_bag_01a",
-        "prop_am_punching_bag_01c",
-        "prop_am_punching_bag_yardsale_01a",
-    }
+    local workout_models = if PreviewData ~= nil and type(PreviewData.WORKOUT_PROP_MODELS) == "table"
+        then PreviewData.WORKOUT_PROP_MODELS
+        else {}
     for _, model_name in ipairs(workout_models) do
         WORKOUT_PROP_MODEL_BY_HASH[string.upper(vise.mm3_64(model_name))] = true
     end
@@ -384,11 +328,19 @@ local cfg = {
         local v = read_cfg_val("phone_theme", "cfg_phone_theme")
         if type(v) == "number" then
             local n = math.floor(v)
-            if n >= 1 and n <= 5 then
+            if n >= 1 and n <= 6 then
                 return n
             end
         end
         return 1
+    end)(),
+    phone_wp_file = (function(): string
+        local v = read_cfg_val("phone_wp_file", "cfg_phone_wp_file")
+        return if type(v) == "string" then v else ""
+    end)(),
+    phone_wp_seq = (function(): number
+        local v = read_cfg_val("phone_wp_seq", "cfg_phone_wp_seq")
+        return if type(v) == "number" and v >= 0 then math.floor(v) else 0
     end)(),
 }
 
@@ -700,6 +652,8 @@ local function persist_config()
         phone_sounds = cfg.phone_sounds,
         phone_vibrate = cfg.phone_vibrate,
         phone_theme = cfg.phone_theme,
+        phone_wp_file = cfg.phone_wp_file,
+        phone_wp_seq = cfg.phone_wp_seq,
     })
 end
 
@@ -738,6 +692,7 @@ local live = {
     in_shootout = false,
     in_melee = false,
     in_race = false,
+    in_mod_shop = false,
     minigame = "",
     mod_source = "",
     mod_details = "",
@@ -1208,6 +1163,7 @@ local function get_rpc_public_state(): { [string]: any }
         vehicle_addon_name = live.vehicle_addon_name,
         activity = live.activity,
         in_race = live.in_race,
+        in_mod_shop = live.in_mod_shop,
         region = live.region,
         wanted_level = live.wanted_level,
         on_call = live.on_call,
@@ -1337,7 +1293,27 @@ do
     end
 end
 
--- Demo presets for taking screenshots / testing RPC states (0 = real live game; never persisted)
+local mod_shop_last_ts = -1000.0
+local mod_shop_x = 0.0
+local mod_shop_y = 0.0
+
+-- Subscribe to VISE v1.1.0+ native mod shop event (`vise:vehicle_shop`) & mod-to-mod events
+do
+    local events_api = (vise :: any).events
+    if type(events_api) == "table" and type(events_api.on) == "function" then
+        local ok_vs, tok_vs = pcall(events_api.on, "vise:vehicle_shop", function(_payload: any)
+            mod_shop_last_ts = uptime_s
+            mod_shop_x = live.x
+            mod_shop_y = live.y
+            live.in_mod_shop = true
+        end)
+        if ok_vs and type(tok_vs) == "number" then
+            table.insert(event_tokens, tok_vs)
+        end
+    end
+end
+
+-- Demo presets for taking screenshots / testing RPC states (loaded from discord_rpc_data; 0 = live game)
 type DemoPreset = {
     label: string,
     short: string,
@@ -1347,7 +1323,9 @@ type DemoPreset = {
     paused: boolean,
     loading: boolean,
     in_vehicle: boolean,
+    in_mod_shop: boolean?,
     vehicle_model: string?,
+    vehicle_name: string?,
     phone_open: boolean?,
     on_call: boolean?,
     wasted: boolean?,
@@ -1383,277 +1361,20 @@ type DemoPreset = {
     radio_station_icon: boolean?,
 }
 
-local DEMO_PRESETS: { DemoPreset } = {
-    {
-        label = "Jason • Safehouse + Progress % (Full Logo)",
-        short = "Jason",
-        protagonist = "Jason",
-        together = false,
-        in_mission = false,
-        paused = false,
-        loading = false,
-        in_vehicle = false,
-        activity = "On Foot",
-        region = "Vice Keys",
-        x = -2351.7,
-        y = -5527.5,
-        z = 7.0,
-        wanted_level = 0,
-        clock_h = 14,
-        clock_m = 20,
-        speed_mph = 0,
-        speed_kph = 0,
-        icon_option = 1,
-        show_progress = true,
-    },
-    {
-        label = "Lucia • Banshee Chase (VI Logo, No Buttons)",
-        short = "Lucia",
-        protagonist = "Lucia",
-        together = false,
-        in_mission = false,
-        paused = false,
-        loading = false,
-        in_vehicle = true,
-        vehicle_model = string.upper(vise.mm3_64("banshee")),
-        radio_station = "Flash FM",
-        activity = "Driving",
-        region = "Vice City",
-        x = -488.0,
-        y = 1252.0,
-        z = 6.5,
-        wanted_level = 3,
-        clock_h = 22,
-        clock_m = 45,
-        speed_mph = 88,
-        speed_kph = 142,
-        icon_option = 2,
-        hide_buttons = true,
-        show_speed = true,
-        show_radio = true,
-    },
-    {
-        label = "Jason & Lucia • Mission + Character (Cover Art)",
-        short = "Duo",
-        protagonist = "Jason",
-        together = true,
-        in_mission = true,
-        paused = false,
-        loading = false,
-        in_vehicle = true,
-        vehicle_model = string.upper(vise.mm3_64("tulip")),
-        activity = "Driving",
-        region = "South Coast",
-        x = -3066.5,
-        y = -3686.2,
-        z = 3.0,
-        wanted_level = 0,
-        clock_h = 21,
-        clock_m = 15,
-        speed_mph = 58,
-        speed_kph = 93,
-        icon_option = 3,
-        show_character = true,
-        show_progress = true,
-        show_clock = true,
-    },
-    {
-        label = "Shootout • Port Gellhorn (LarpCity Logo + 2 Buttons)",
-        short = "Larp",
-        protagonist = "Jason",
-        together = false,
-        in_mission = false,
-        paused = false,
-        loading = false,
-        in_vehicle = false,
-        in_shootout = true,
-        activity = "On Foot",
-        region = "Port Gellhorn",
-        x = -6374.0,
-        y = 3600.0,
-        z = 12.0,
-        wanted_level = 4,
-        clock_h = 23,
-        clock_m = 40,
-        speed_mph = 0,
-        speed_kph = 0,
-        icon_option = 1,
-        show_runner_logo = true,
-        show_button_2 = true,
-    },
-    {
-        label = "Boating • Airboat 09 (Leonida Keys Postcard)",
-        short = "Keys",
-        protagonist = "Jason",
-        together = false,
-        in_mission = false,
-        paused = false,
-        loading = false,
-        in_vehicle = true,
-        vehicle_model = string.upper(vise.mm3_64("airgator")),
-        radio_station = "Vice City FM",
-        activity = "Boating",
-        region = "Vice Keys",
-        x = -2450.0,
-        y = -5950.0,
-        z = 1.0,
-        wanted_level = 0,
-        clock_h = 17,
-        clock_m = 30,
-        speed_mph = 34,
-        speed_kph = 55,
-        icon_option = 5,
-        show_clock = true,
-        show_radio = true,
-    },
-    {
-        label = "Radio • Listening Mode (Flash FM Logo)",
-        short = "Radio",
-        protagonist = "Lucia",
-        together = false,
-        in_mission = false,
-        paused = false,
-        loading = false,
-        in_vehicle = true,
-        vehicle_model = string.upper(vise.mm3_64("banshee")),
-        radio_station = "Flash FM",
-        radio_track_hash = 0xBC358BC2,
-        radio_track_time = 48.0,
-        radio_track_duration = 190.5,
-        activity = "Driving",
-        region = "Vice City",
-        x = -488.0,
-        y = 1252.0,
-        z = 6.5,
-        wanted_level = 0,
-        clock_h = 19,
-        clock_m = 20,
-        speed_mph = 45,
-        speed_kph = 72,
-        icon_option = 5,
-        listening_mode = true,
-        radio_station_icon = true,
-    },
-    {
-        label = "Basketball • Jason's House (Mono VI, No Buttons)",
-        short = "Hoops",
-        protagonist = "Jason",
-        together = false,
-        in_mission = false,
-        paused = false,
-        loading = false,
-        in_vehicle = false,
-        minigame = "Playing Basketball",
-        weather_hash = 0x065B91AE,
-        activity = "On Foot",
-        region = "Vice Keys",
-        x = -2351.7,
-        y = -5527.5,
-        z = 7.0,
-        wanted_level = 0,
-        clock_h = 16,
-        clock_m = 15,
-        speed_mph = 0,
-        speed_kph = 0,
-        icon_option = 4,
-        hide_buttons = true,
-        show_weather = true,
-    },
-    {
-        label = "Wasted • Ambrosia (Postcard + 4 Stars)",
-        short = "Wasted",
-        protagonist = "Lucia",
-        together = false,
-        in_mission = false,
-        paused = false,
-        loading = false,
-        in_vehicle = false,
-        wasted = true,
-        activity = "On Foot",
-        region = "Ambrosia",
-        x = -2700.0,
-        y = 4050.0,
-        z = 18.0,
-        wanted_level = 4,
-        clock_h = 2,
-        clock_m = 10,
-        speed_mph = 0,
-        speed_kph = 0,
-        icon_option = 5,
-        show_character = true,
-        show_clock = true,
-    },
-    {
-        label = "JoySystem • Tenebrae Lux (Cover Art)",
-        short = "Joy",
-        protagonist = "Jason",
-        together = false,
-        in_mission = false,
-        paused = false,
-        loading = false,
-        in_vehicle = false,
-        minigame = "Playing Tenebrae Lux (JoySystem)",
-        activity = "On Foot",
-        region = "Vice Keys",
-        x = -2351.7,
-        y = -5527.5,
-        z = 7.0,
-        wanted_level = 0,
-        clock_h = 20,
-        clock_m = 30,
-        speed_mph = 0,
-        speed_kph = 0,
-        icon_option = 3,
-    },
-    {
-        label = "Playing Pool • Vice City (Postcard + Storm)",
-        short = "Pool",
-        protagonist = "Lucia",
-        together = true,
-        in_mission = false,
-        paused = false,
-        loading = false,
-        in_vehicle = false,
-        minigame = "Playing Pool",
-        weather_hash = 0x7C1C4A13,
-        activity = "On Foot",
-        region = "Vice City",
-        x = -500.0,
-        y = -500.0,
-        z = 6.5,
-        wanted_level = 0,
-        clock_h = 23,
-        clock_m = 15,
-        speed_mph = 0,
-        speed_kph = 0,
-        icon_option = 5,
-        show_clock = true,
-        show_weather = true,
-    },
-    {
-        label = "Phone Call • Port Gellhorn (Full Logo)",
-        short = "Phone",
-        protagonist = "Lucia",
-        together = false,
-        in_mission = false,
-        paused = false,
-        loading = false,
-        in_vehicle = false,
-        on_call = true,
-        activity = "On Foot",
-        region = "Port Gellhorn",
-        x = -6374.0,
-        y = 3600.0,
-        z = 12.0,
-        wanted_level = 0,
-        clock_h = 11,
-        clock_m = 5,
-        speed_mph = 0,
-        speed_kph = 0,
-        icon_option = 1,
-        show_character = true,
-    },
-}
+local DEMO_PRESETS: { DemoPreset } = (function(): { DemoPreset }
+    local raw = if PreviewData ~= nil and type(PreviewData.DEMO_PRESETS) == "table"
+        then PreviewData.DEMO_PRESETS
+        else {}
+    local out: { DemoPreset } = {}
+    for _, entry in ipairs(raw) do
+        local copy = table.clone(entry)
+        if type(copy.vehicle_name) == "string" and copy.vehicle_name ~= "" and (copy.vehicle_model == nil or copy.vehicle_model == "") then
+            copy.vehicle_model = string.upper(vise.mm3_64(copy.vehicle_name))
+        end
+        table.insert(out, copy)
+    end
+    return out
+end)()
 
 local demo_preset_index = 0 -- 0 = Live Game
 local demo_icon_override: number? = nil
@@ -1694,6 +1415,7 @@ local function current_view()
             in_shootout = d.in_shootout == true,
             in_melee = false,
             in_race = false,
+            in_mod_shop = d.in_mod_shop == true,
             minigame = d.minigame or "",
             mod_source = "",
             mod_details = "",
@@ -1923,6 +1645,12 @@ local function format_preview(): (string, string)
         if eff_character and v.protagonist ~= "Unknown" then
             line1 = line1 .. " as " .. (if v.together then "Jason & Lucia" else v.protagonist)
         end
+    elseif cfg.show_activity and (v :: any).in_mod_shop == true then
+        local m_base = if veh_name ~= nil then ("Customizing " .. veh_article(veh_name)) else "Customizing a Vehicle"
+        line1 = with_loc(m_base)
+        if eff_character and v.protagonist ~= "Unknown" then
+            line1 = line1 .. " as " .. (if v.together then "Jason & Lucia" else v.protagonist)
+        end
     else
         if cfg.show_mission and v.in_mission then
             line1 = with_loc("On a Mission")
@@ -2076,6 +1804,7 @@ local function write_live_snapshot()
         in_shootout = v.in_shootout,
         in_melee = v.in_melee,
         in_race = v.in_race,
+        in_mod_shop = (v :: any).in_mod_shop == true,
         minigame = v.minigame,
         mod_source = v.mod_source,
         mod_details = v.mod_details,
@@ -2443,6 +2172,7 @@ local function sample_state()
         live.in_shootout = false
         live.in_melee = false
         live.in_race = false
+        live.in_mod_shop = false
         live.minigame = ""
         live.radio_station = ""
         live.radio_track_hash = 0
@@ -2476,6 +2206,7 @@ local function sample_state()
         live.in_shootout = false
         live.in_melee = false
         live.in_race = false
+        live.in_mod_shop = false
         live.minigame = ""
         live.activity = "Main Menu / Loading"
         return
@@ -3008,6 +2739,21 @@ local function sample_state()
         end
     end
 
+    -- Live mod shop detection (VISE v1.1.0+ `vise:vehicle_shop` host event; stays active while parked in shop bay)
+    if live.in_mod_shop then
+        if not cfg.show_activity or live.loading or live.initial_loading or live.wasted or live.busted or veh == nil then
+            live.in_mod_shop = false
+        else
+            local dx = live.x - mod_shop_x
+            local dy = live.y - mod_shop_y
+            local dist_sq = dx * dx + dy * dy
+            local age = uptime_s - mod_shop_last_ts
+            if live.speed_mph > 12 or dist_sq > 484.0 or age > 300.0 or (age > 8.0 and live.speed_mph > 6) then
+                live.in_mod_shop = false
+            end
+        end
+    end
+
     -- Minigame, JoySystem, sports, workouts, grooming & shop interaction detection (read-only; never mutates global script iterators)
     -- Preserves grace timers across brief pauses so pausing/alt-tabbing never cancels a workout or basketball safe window.
     if live.paused then
@@ -3483,7 +3229,7 @@ vise.on_tick(function(dt: number)
             pos_y = math.floor(live.y / pos_step)
         end
         local sig = string.format(
-            "%s|%s|%s|%s|%s|%s|%d|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%u|%s|%s|%s|%u|%u|%s|%s|%d|%d|%d|%d|%d|%d|%d|%d",
+            "%s|%s|%s|%s|%s|%s|%d|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%u|%s|%s|%s|%u|%u|%s|%s|%d|%d|%d|%d|%d|%d|%d|%d",
             tostring(live.online),
             live.protagonist,
             tostring(live.together),
@@ -3507,6 +3253,7 @@ vise.on_tick(function(dt: number)
             tostring(live.in_shootout),
             tostring(live.in_melee),
             tostring(live.in_race),
+            tostring(live.in_mod_shop),
             live.minigame,
             live.mod_source,
             live.mod_details,
@@ -4099,6 +3846,11 @@ local PHONE_HAND_NATIVES: { string } = {
     "ENTITY::_GET_ENTITY_ATTACHED_TO_PED_LEFT_HAND",
 }
 
+local function phone_rt_get_id(e: string): number?
+    local ok, id = pcall(vise.native.call, "HUD::_GET_ENTITY_RENDER_TARGET_ID", "h,i32->i32", e, 0)
+    return if ok and type(id) == "number" then id else nil
+end
+
 local function phone_rt_get_handset(): string?
     if not vise.native.available() then
         return nil
@@ -4108,24 +3860,26 @@ local function phone_rt_get_handset(): string?
         return nil
     end
     local ok_m, model = pcall(vise.native.call, "MOBILE::_GET_MOBILE_PHONE_MODEL_FOR_PED", "h->u32", ped)
-    if not ok_m or type(model) ~= "number" or model == 0 then
-        return nil
-    end
+    local expected_model = if ok_m and type(model) == "number" and model ~= 0 then model else 0
+    local rt_fallback: string? = nil
     for i = 1, #PHONE_HAND_NATIVES do
         local ok_e, ent = pcall(vise.native.call, PHONE_HAND_NATIVES[i], "h->h", ped)
         if ok_e and phone_rt_valid_entity(ent) then
-            local ok_em, em = pcall(vise.native.call, "ENTITY::GET_ENTITY_MODEL", "h->u32", ent)
-            if ok_em and em == model then
-                return ent :: string
+            if expected_model ~= 0 then
+                local ok_em, em = pcall(vise.native.call, "ENTITY::GET_ENTITY_MODEL", "h->u32", ent)
+                if ok_em and em == expected_model then
+                    return ent :: string
+                end
+            end
+            if rt_fallback == nil then
+                local rid = phone_rt_get_id(ent :: string)
+                if rid ~= nil and rid > 0 then
+                    rt_fallback = ent :: string
+                end
             end
         end
     end
-    return nil
-end
-
-local function phone_rt_get_id(e: string): number?
-    local ok, id = pcall(vise.native.call, "HUD::_GET_ENTITY_RENDER_TARGET_ID", "h,i32->i32", e, 0)
-    return if ok and type(id) == "number" then id else nil
+    return rt_fallback
 end
 
 local function phone_rt_put_id(e: string, id: number): number?
@@ -4204,11 +3958,17 @@ local function close_phone_app(force_now: boolean?)
     end
 end
 
-local PHONE_THEME_NAMES: { string } = { "Raindrops", "Dark", "Light", "Vice Sunset", "Discord" }
+local PHONE_THEME_NAMES: { string } = { "Raindrops", "Dark", "Light", "Vice Sunset", "Discord", "Custom Photo" }
 local rain_bg_attempts = 0
 local rain_bg_next_try_s = 0.0
 local rain_bg_pic_key: string? = nil
 local rain_blur_pic_key: string? = nil
+local custom_wp_pic_key: string? = nil
+local custom_wp_tex_name = "gta6_discord_rpc_wp"
+local custom_wp_loaded_file = ""
+local custom_wp_attempts = 0
+local custom_wp_next_try_s = 0.0
+local pending_wp_snap = false
 local preview_atlas_attempts = 0
 local preview_atlas_next_try_s = 0.0
 local preview_atlas_key: string? = nil
@@ -4270,6 +4030,92 @@ local function ensure_preview_atlas_key(): string?
     return preview_atlas_key
 end
 
+local function ensure_custom_wp_key(): (string?, string)
+    local fname = cfg.phone_wp_file
+    if type(fname) ~= "string" or fname == "" then
+        return nil, custom_wp_tex_name
+    end
+    if custom_wp_pic_key ~= nil and custom_wp_loaded_file == fname then
+        return custom_wp_pic_key, custom_wp_tex_name
+    end
+    if custom_wp_attempts >= 3 or uptime_s < custom_wp_next_try_s then
+        return custom_wp_pic_key, custom_wp_tex_name
+    end
+    if not live.online or live.initial_loading or live.loading then
+        return nil, custom_wp_tex_name
+    end
+    custom_wp_attempts += 1
+    custom_wp_next_try_s = uptime_s + 5.0
+    local gui = (vise :: any).gameui
+    if type(gui) == "table" and type(gui.picture_load) == "function" then
+        if custom_wp_pic_key ~= nil and type(gui.picture_release) == "function" then
+            pcall(gui.picture_release, custom_wp_pic_key)
+            custom_wp_pic_key = nil
+        end
+        local tname = "gta6_discord_rpc_wp_" .. tostring(cfg.phone_wp_seq)
+        local ok_pl, key = pcall(gui.picture_load, "vise_exports/" .. fname, tname)
+        if ok_pl and type(key) == "string" and key ~= "" then
+            custom_wp_pic_key = key
+            custom_wp_tex_name = tname
+            custom_wp_loaded_file = fname
+        end
+    end
+    return custom_wp_pic_key, custom_wp_tex_name
+end
+
+local function capture_custom_phone_wallpaper()
+    local scr = (vise :: any).screen
+    if type(scr) ~= "table" or type(scr.capture_png) ~= "function" then
+        show_card_notice("Update to VISE v1.1.0+ to snap a custom photo wallpaper.", 6.0)
+        return
+    end
+    local sw, sh = 1920, 1080
+    if UIKitDraw ~= nil and type(UIKitDraw.state) == "table" then
+        local dw = tonumber(UIKitDraw.state.screen_w)
+        local dh = tonumber(UIKitDraw.state.screen_h)
+        if dw ~= nil and dh ~= nil and dw >= 640 and dh >= 360 then
+            sw = math.floor(dw)
+            sh = math.floor(dh)
+        end
+    end
+    -- Left-center 9:16 crop avoids the 3D handset on the right side of the screen
+    local crop_w = math.max(320, math.min(sw, math.floor(sh * 9 / 16)))
+    local crop_x = math.max(0, math.floor((sw - crop_w) * 0.24))
+    cfg.phone_wp_seq += 1
+    local salt = math.floor(uptime_s * 10) % 100000
+    local fname = "discord_rpc_wp_" .. tostring(cfg.phone_wp_seq) .. "_" .. tostring(salt) .. ".png"
+    local ok_c, res1, res2 = pcall(scr.capture_png, fname, {
+        x = crop_x,
+        y = 0,
+        w = crop_w,
+        h = sh,
+        max_width = 512,
+        max_height = 896,
+    })
+    -- Fallback if window frame / DPI scaling makes explicit crop exceed captured bounds
+    if ok_c and res1 == false and type(res2) == "string" and string.find(string.lower(res2), "crop", 1, true) ~= nil then
+        cfg.phone_wp_seq += 1
+        fname = "discord_rpc_wp_" .. tostring(cfg.phone_wp_seq) .. "_" .. tostring(salt) .. ".png"
+        ok_c, res1, res2 = pcall(scr.capture_png, fname, { max_width = 896, max_height = 896 })
+    end
+    if not ok_c or res1 ~= true then
+        local err_txt = if not ok_c then tostring(res1) else tostring(res2 or "unavailable")
+        vise.log("discord_rpc: custom wallpaper capture failed: " .. err_txt)
+        show_card_notice("Photo capture requires Windows + VISE v1.1.0+.", 6.0)
+        return
+    end
+    cfg.phone_wp_file = fname
+    cfg.phone_theme = 6
+    custom_wp_attempts = 0
+    custom_wp_next_try_s = 0.0
+    custom_wp_loaded_file = ""
+    ensure_custom_wp_key()
+    pending_save_cfg = true
+    phone_rt_rows_dirty = true
+    sync_menu_bridge()
+    show_card_notice("Custom Phone Wallpaper captured & applied!", 5.0)
+end
+
 local function release_phone_rt_assets()
     local gui = (vise :: any).gameui
     local can_rel = type(gui) == "table" and type(gui.picture_release) == "function"
@@ -4285,6 +4131,12 @@ local function release_phone_rt_assets()
         end
         rain_blur_pic_key = nil
     end
+    if custom_wp_pic_key ~= nil then
+        if can_rel then
+            pcall(gui.picture_release, custom_wp_pic_key)
+        end
+        custom_wp_pic_key = nil
+    end
     if preview_atlas_key ~= nil then
         if can_rel then
             pcall(gui.picture_release, preview_atlas_key)
@@ -4293,6 +4145,9 @@ local function release_phone_rt_assets()
     end
     rain_bg_attempts = 0
     rain_bg_next_try_s = 0.0
+    custom_wp_attempts = 0
+    custom_wp_next_try_s = 0.0
+    custom_wp_loaded_file = ""
     preview_atlas_attempts = 0
     preview_atlas_next_try_s = 0.0
 end
@@ -4592,13 +4447,25 @@ local function build_phone_rt_rows(mode: string): { PhoneRtRow }
             {
                 kind = "choice",
                 label = "App Theme",
-                desc = "Switch look: Raindrops, Dark, Light, Vice Sunset, Discord",
+                desc = "Switch look: Raindrops, Dark, Light, Vice Sunset, Discord, Custom Photo",
                 unlocked = true,
                 value_text = PHONE_THEME_NAMES[theme_idx] or "Raindrops",
                 preview = "phone_theme",
                 on_delta = cycle_theme,
                 on_select = function()
                     cycle_theme(1)
+                end,
+            },
+            {
+                kind = "action",
+                label = "Snap Photo Wallpaper",
+                desc = if cfg.phone_wp_file ~= ""
+                    then "Capture a new live GTA VI photo as your 3D phone wallpaper (VISE 1.1.0+)"
+                    else "Snap a live GTA VI photo as your custom 3D phone wallpaper (VISE 1.1.0+)",
+                unlocked = true,
+                value_text = "Snap",
+                on_select = function()
+                    pending_wp_snap = true
                 end,
             },
             mk_toggle("App Sounds", "phone_sounds", true, "Play subtle click and toggle sounds inside the phone app"),
@@ -4922,134 +4789,20 @@ local function handle_phone_rt_input()
     end
 end
 
--- 5 native GTA VI phone app themes (618x1080 handset UI units; Raindrops is default)
-local PHONE_THEMES: { { [string]: any } } = {
-    -- 1: Raindrops (Default — PortWatch dark wet-glass wallpaper + frosted blurred plum cards)
-    {
-        kind = "rain",
-        bg = { 12, 8, 18, 1 },
-        gap = { 10, 7, 16, 1 },
-        top_fade = { 68, 44, 92, 0.55 },
-        card = { 26, 18, 38, 0.58 },
-        card_sel = { 46, 30, 66, 0.72 },
-        border = { 252, 236, 248, 1 },
-        card_danger = { 46, 18, 30, 0.64 },
-        card_danger_sel = { 68, 24, 38, 0.78 },
-        panel = { 18, 12, 28, 0.56 },
-        ink = { 248, 246, 254, 1 },
-        muted = { 186, 174, 212, 1 },
-        accent = { 252, 142, 190, 1 },
-        hdr_accent = { 252, 142, 190, 1 },
-        coral = { 255, 168, 118, 1 },
-        green = { 74, 226, 134, 1 },
-        danger = { 255, 96, 112, 1 },
-        sw_on = { 64, 214, 128, 1 },
-        sw_off = { 46, 36, 62, 1 },
-        sw_lock = { 36, 28, 48, 1 },
-        sw_knob = { 255, 255, 255, 1 },
-        white = { 255, 255, 255, 1 },
-    },
-    -- 2: Dark (GTA VI My Vehicles / Fitness native dark)
-    {
-        kind = "solid",
-        bg = { 7, 8, 12, 1 },
-        gap = { 7, 8, 12, 1 },
-        top_fade = { 46, 54, 82, 0.58 },
-        card = { 44, 50, 74, 1 },
-        card_sel = { 56, 64, 94, 1 },
-        border = { 255, 255, 255, 1 },
-        card_danger = { 48, 28, 38, 1 },
-        card_danger_sel = { 66, 30, 42, 1 },
-        panel = { 24, 28, 42, 1 },
-        ink = { 245, 247, 252, 1 },
-        muted = { 166, 174, 198, 1 },
-        accent = { 130, 216, 255, 1 },
-        hdr_accent = { 248, 140, 186, 1 },
-        coral = { 255, 166, 110, 1 },
-        green = { 74, 226, 134, 1 },
-        danger = { 255, 94, 106, 1 },
-        sw_on = { 64, 214, 128, 1 },
-        sw_off = { 24, 28, 42, 1 },
-        sw_lock = { 32, 36, 50, 1 },
-        sw_knob = { 255, 255, 255, 1 },
-        white = { 255, 255, 255, 1 },
-    },
-    -- 3: Light (GTA VI Messages clean white + sky-blue outline)
-    {
-        kind = "solid",
-        bg = { 241, 243, 247, 1 },
-        gap = { 241, 243, 247, 1 },
-        top_fade = { 255, 255, 255, 0.65 },
-        card = { 255, 255, 255, 1 },
-        card_sel = { 248, 251, 255, 1 },
-        border = { 112, 174, 248, 1 },
-        card_danger = { 255, 242, 244, 1 },
-        card_danger_sel = { 255, 234, 238, 1 },
-        panel = { 228, 232, 240, 1 },
-        ink = { 28, 32, 42, 1 },
-        muted = { 108, 116, 134, 1 },
-        accent = { 46, 126, 224, 1 },
-        hdr_accent = { 212, 62, 132, 1 },
-        coral = { 212, 102, 34, 1 },
-        green = { 30, 168, 84, 1 },
-        danger = { 218, 46, 62, 1 },
-        sw_on = { 46, 190, 98, 1 },
-        sw_off = { 196, 202, 214, 1 },
-        sw_lock = { 210, 214, 224, 1 },
-        sw_knob = { 255, 255, 255, 1 },
-        white = { 255, 255, 255, 1 },
-    },
-    -- 4: Vice Sunset (GTA VI twilight purple backdrop + neon pink/coral)
-    {
-        kind = "backdrop",
-        bg = { 15, 10, 28, 0.72 },
-        gap = { 20, 14, 34, 1 },
-        top_fade = { 185, 48, 128, 0.28 },
-        card = { 40, 28, 62, 1 },
-        card_sel = { 56, 38, 86, 1 },
-        border = { 253, 138, 180, 1 },
-        card_danger = { 52, 24, 38, 1 },
-        card_danger_sel = { 72, 28, 44, 1 },
-        panel = { 24, 16, 40, 1 },
-        ink = { 250, 248, 255, 1 },
-        muted = { 178, 166, 208, 1 },
-        accent = { 255, 168, 118, 1 },
-        hdr_accent = { 253, 138, 180, 1 },
-        coral = { 255, 168, 118, 1 },
-        green = { 74, 226, 134, 1 },
-        danger = { 255, 92, 108, 1 },
-        sw_on = { 64, 214, 128, 1 },
-        sw_off = { 24, 16, 40, 1 },
-        sw_lock = { 34, 24, 52, 1 },
-        sw_knob = { 255, 255, 255, 1 },
-        white = { 255, 255, 255, 1 },
-    },
-    -- 5: Discord (Official Discord dark charcoal + Blurple)
-    {
-        kind = "solid",
-        bg = { 30, 31, 34, 1 },
-        gap = { 30, 31, 34, 1 },
-        top_fade = { 88, 101, 242, 0.26 },
-        card = { 43, 45, 49, 1 },
-        card_sel = { 56, 58, 64, 1 },
-        border = { 88, 101, 242, 1 },
-        card_danger = { 52, 34, 38, 1 },
-        card_danger_sel = { 70, 36, 42, 1 },
-        panel = { 24, 25, 28, 1 },
-        ink = { 242, 243, 245, 1 },
-        muted = { 154, 160, 170, 1 },
-        accent = { 126, 138, 255, 1 },
-        hdr_accent = { 126, 138, 255, 1 },
-        coral = { 240, 178, 50, 1 },
-        green = { 35, 165, 90, 1 },
-        danger = { 242, 63, 67, 1 },
-        sw_on = { 35, 165, 90, 1 },
-        sw_off = { 108, 112, 122, 1 },
-        sw_lock = { 72, 75, 84, 1 },
-        sw_knob = { 255, 255, 255, 1 },
-        white = { 255, 255, 255, 1 },
-    },
-}
+-- 6 native GTA VI phone app themes (loaded from discord_rpc_data; Raindrops fallback if unavailable)
+local PHONE_THEMES: { { [string]: any } } = if PreviewData ~= nil and type(PreviewData.PHONE_THEMES) == "table" and #PreviewData.PHONE_THEMES >= 5
+    then PreviewData.PHONE_THEMES
+    else {
+        {
+            kind = "rain", bg = { 12, 8, 18, 1 }, gap = { 10, 7, 16, 1 }, top_fade = { 68, 44, 92, 0.55 },
+            card = { 26, 18, 38, 0.58 }, card_sel = { 46, 30, 66, 0.72 }, border = { 252, 236, 248, 1 },
+            card_danger = { 46, 18, 30, 0.64 }, card_danger_sel = { 68, 24, 38, 0.78 }, panel = { 18, 12, 28, 0.56 },
+            ink = { 248, 246, 254, 1 }, muted = { 186, 174, 212, 1 }, accent = { 252, 142, 190, 1 },
+            hdr_accent = { 252, 142, 190, 1 }, coral = { 255, 168, 118, 1 }, green = { 74, 226, 134, 1 },
+            danger = { 255, 96, 112, 1 }, sw_on = { 64, 214, 128, 1 }, sw_off = { 46, 36, 62, 1 },
+            sw_lock = { 36, 28, 48, 1 }, sw_knob = { 255, 255, 255, 1 }, white = { 255, 255, 255, 1 },
+        },
+    }
 
 local function active_phone_theme(): { [string]: any }
     local idx = math.clamp(math.floor(tonumber(cfg.phone_theme) or 1), 1, #PHONE_THEMES)
@@ -5435,11 +5188,13 @@ local function prt_draw_footer_card(D: any, T: { [string]: any }, blur_key: stri
         end
     elseif pv == "phone_theme" then
         local cur_theme = math.clamp(math.floor(tonumber(cfg.phone_theme) or 1), 1, #PHONE_THEMES)
-        local t_labels = { "Rain", "Dark", "Light", "Sunset", "Discord" }
-        local tw, th, gap = 88, 66, 15
-        local sx = 54 + (510 - (5 * tw + 4 * gap)) / 2
+        local t_labels = { "Rain", "Dark", "Light", "Sunset", "Discord", "Photo" }
+        local n_th = #PHONE_THEMES
+        local tw, th, gap = if n_th >= 6 then 74 else 88, if n_th >= 6 then 58 else 66, if n_th >= 6 then 12 else 15
+        local sx = 54 + (510 - (n_th * tw + (n_th - 1) * gap)) / 2
         local rain_thumb, _ = ensure_rain_bg_keys()
-        for i = 1, #PHONE_THEMES do
+        local wp_thumb, wp_tname = ensure_custom_wp_key()
+        for i = 1, n_th do
             local tx = sx + (i - 1) * (tw + gap)
             local is_sel = (i == cur_theme)
             local th_t = PHONE_THEMES[i]
@@ -5452,14 +5207,16 @@ local function prt_draw_footer_card(D: any, T: { [string]: any }, blur_key: stri
             end
             if i == 1 and rain_thumb ~= nil then
                 D.image({ key = rain_thumb, name = "gta6_discord_rpc_rain" }, tx, sy, tw, th, T.white, { 0.15, 0.12, 0.85, 0.52 })
+            elseif i == 6 and wp_thumb ~= nil then
+                D.image({ key = wp_thumb, name = wp_tname }, tx, sy, tw, th, T.white, { 0.12, 0.10, 0.88, 0.55 })
             else
                 D.rect(tx, sy, tw, th, th_t.bg)
-                D.rect(tx, sy, tw, 18, th_t.top_fade)
+                D.rect(tx, sy, tw, 16, th_t.top_fade)
             end
-            D.rect(tx + 8, sy + 9, 34, 5, th_t.accent)
-            D.rect(tx + 8, sy + 22, tw - 16, 15, th_t.card_sel)
-            D.rect(tx + 8, sy + 42, tw - 16, 15, th_t.card)
-            prt_text_center(D, t_labels[i] or PHONE_THEME_NAMES[i], tx + tw / 2, sy + th + 12, 16, if is_sel then T.ink else T.muted, is_sel)
+            D.rect(tx + 7, sy + 8, math.floor(tw * 0.42), 4, th_t.accent)
+            D.rect(tx + 7, sy + 19, tw - 14, 13, th_t.card_sel)
+            D.rect(tx + 7, sy + 36, tw - 14, 13, th_t.card)
+            prt_text_center(D, t_labels[i] or PHONE_THEME_NAMES[i], tx + tw / 2, sy + th + 12, 15, if is_sel then T.ink else T.muted, is_sel)
         end
     end
 
@@ -5478,6 +5235,22 @@ local function draw_phone_rt_page(D: any, dt: number)
         else
             D.rect(0, 0, w, 1080, T.bg)
             D.shape("fade_down", 0, 0, w, 160, T.top_fade)
+        end
+    elseif T.kind == "photo" then
+        local wp_key, wp_tname = ensure_custom_wp_key()
+        if wp_key ~= nil then
+            D.image({ key = wp_key, name = wp_tname }, 0, 0, w, 1080, T.white)
+            D.rect(0, 0, w, 1080, { 10, 10, 18, 0.24 })
+            D.shape("fade_down", 0, 0, w, 180, T.top_fade)
+        else
+            local rain_key, b_key = ensure_rain_bg_keys()
+            blur_key = b_key
+            if rain_key ~= nil then
+                D.image({ key = rain_key, name = "gta6_discord_rpc_rain" }, 0, 0, w, 1080, T.white)
+            else
+                D.rect(0, 0, w, 1080, T.bg)
+            end
+            D.shape("fade_down", 0, 0, w, 175, T.top_fade)
         end
     elseif T.kind == "backdrop" then
         D.backdrop(0, 0, w, 1080)
@@ -5633,6 +5406,10 @@ local function render_phone_rt(dt: number)
         return
     end
     if e == nil or (phone_rt_entity ~= nil and phone_rt_entity ~= e) then
+        if not phone_rt_attached and not phone_rt_err_logged then
+            phone_rt_err_logged = true
+            vise.log("discord_rpc: phone RT handset missing before attach (age=" .. string.format("%.2f", phone_rt_age) .. ")")
+        end
         close_phone_app(false)
         return
     end
@@ -5678,6 +5455,10 @@ local function render_phone_rt(dt: number)
     -- Returns default HUD RT ID (0 on 1.0.2.1)
     local ok_def, default_rt = pcall(vise.native.call, "HUD::GET_DEFAULT_SCRIPT_RENDERTARGET_RENDER_ID", "->i32") -- vise-validate: ignore
     if not ok_def or type(default_rt) ~= "number" or default_rt < 0 or default_rt == phone_rt_id then
+        if not phone_rt_err_logged then
+            phone_rt_err_logged = true
+            vise.log("discord_rpc: phone RT invalid default_rt (" .. tostring(default_rt) .. ")")
+        end
         close_phone_app(true)
         return
     end
@@ -5746,6 +5527,10 @@ end
 
 local function tick_phone_app_rt(safe_dt: number)
     ensure_phone_app_registered()
+    if pending_wp_snap then
+        pending_wp_snap = false
+        capture_custom_phone_wallpaper()
+    end
     if hide_confirm_s > 0.0 then
         hide_confirm_s = math.max(0.0, hide_confirm_s - safe_dt)
         if hide_confirm_s == 0.0 then
@@ -5800,8 +5585,10 @@ local function tick_phone_app_rt(safe_dt: number)
     if not phone_rt_active and not phone_rt_closing and phone_app_block_grace_s <= 0.0 and type(phone) == "table" and type(phone.app_poll) == "function" then
         local ok_pl, clicks, poll_err = pcall(phone.app_poll, phone_app_tile_id)
         if ok_pl and poll_err == "not_found" then
+            vise.log("discord_rpc: phone tile lost (not_found), re-registering")
             phone_app_tile_id = nil
         elseif ok_pl and type(clicks) == "number" and clicks > 0 then
+            vise.log("discord_rpc: phone app open click (tile=" .. tostring(phone_app_tile_id) .. ", handset=" .. tostring(phone_rt_get_handset() ~= nil) .. ")")
             phone_rt_active = true
             phone_rt_age = 0.0
             phone_rt_warm = 0

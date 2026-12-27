@@ -396,7 +396,7 @@ class TestRunnerAndLuauChecks(unittest.TestCase):
         sanitized = rpc._sanitize_hotfix(raw_hf)
         self.assertIsNotNone(sanitized)
         assert sanitized is not None
-        self.assertGreaterEqual(sanitized["revision"], 5)
+        self.assertGreaterEqual(sanitized["revision"], 6)
         self.assertEqual(
             sanitized["feedback_url"],
             "https://gta6-rpc-feedback.creeperclaw22.workers.dev/report",
@@ -405,7 +405,9 @@ class TestRunnerAndLuauChecks(unittest.TestCase):
         self.assertLessEqual(len(sanitized["process_names_add"]), 64)
         self.assertIn("fidelity-hustler.exe", sanitized["process_names_add"])
         self.assertIn("lmb.exe", sanitized["process_names_add"])
-        for rk in ("kelvaroq", "clancy", "coroq", "darner", "vodka_continued", "jaxe", "larpsandwich", "ps5_leonida", "ps5_etahen"):
+        self.assertIn("tequila.exe", sanitized["process_names_add"])
+        self.assertIn("anachronic.exe", sanitized["process_names_add"])
+        for rk in ("kelvaroq", "clancy", "coroq", "darner", "vodka_continued", "tequila", "anachronic", "jaxe", "larpsandwich", "ps5_leonida", "ps5_etahen"):
             self.assertIn(rk, sanitized["runners"])
             self.assertTrue(sanitized["runners"][rk]["image"].startswith("https://"))
             self.assertTrue((REPO_ROOT / "assets" / "runners" / f"runner_{rk}.png").is_file())
@@ -414,7 +416,13 @@ class TestRunnerAndLuauChecks(unittest.TestCase):
         self.assertEqual(rpc.infer_runner_id({"jaxe.exe"}), "jaxe")
         self.assertEqual(rpc.infer_runner_id({"larpsandwich.exe"}), "larpsandwich")
         self.assertEqual(rpc.infer_runner_id({"fidelity-hustler.exe"}), "fidelity")
+        self.assertEqual(rpc.infer_runner_id({"tequila.exe"}), "tequila")
+        self.assertEqual(rpc.infer_runner_id({"anachronic.exe"}), "anachronic")
+        self.assertEqual(rpc.infer_runner_id({"larp.exe"}, runner_dirs=[pathlib.Path("/games/Anachronic-1.0.1/bin")]), "anachronic")
         self.assertEqual(rpc.infer_runner_id({"vodka.exe"}, runner_dirs=[pathlib.Path("/games/vodka-continued/bin")]), "vodka_continued")
+        self.assertFalse(rpc._matches_game_process("tequila-native.exe", set()))
+        self.assertTrue(rpc._matches_game_process("tequila.exe", set()))
+        self.assertTrue(rpc._matches_game_process("anachronic.exe", set()))
 
     def test_vise_hub_package_builder_and_changelog(self) -> None:
         import importlib.util
@@ -537,6 +545,9 @@ class TestRunnerAndLuauChecks(unittest.TestCase):
             '"char_portrait"',
             '"gtavi_icon"',
             '"phone_theme"',
+            '"vise:vehicle_shop"',
+            '"Snap Photo Wallpaper"',
+            "capture_custom_phone_wallpaper",
             "0x3B87E6A5",
         ):
             self.assertIn(token, src, f"Missing expected feature marker: {token}")
@@ -580,6 +591,14 @@ class TestRunnerAndLuauChecks(unittest.TestCase):
             if line.startswith("local ") and not line.startswith("local type "):
                 top_locals += 1
         self.assertLess(top_locals, 185, f"Top-level Luau locals too close to 200 limit: {top_locals}")
+        # Guard against string.format specifier count mismatch in live signature fingerprint
+        import re as _re
+        sig_m = _re.search(r'local sig = string\.format\(\s*"([^"]+)"\s*,(.*?)\n        \)', src, _re.S)
+        self.assertIsNotNone(sig_m, "Could not locate live signature string.format call")
+        assert sig_m is not None
+        spec_count = len(_re.findall(r"%[a-z]", sig_m.group(1)))
+        arg_lines = [ln.strip() for ln in sig_m.group(2).splitlines() if ln.strip()]
+        self.assertEqual(spec_count, len(arg_lines), f"sig string.format mismatch: {spec_count} specs vs {len(arg_lines)} args")
 
     def test_read_vise_bundle_version(self) -> None:
         with tempfile.TemporaryDirectory() as td:
@@ -713,6 +732,39 @@ class TestRunnerAndLuauChecks(unittest.TestCase):
             self.assertEqual(act_solo_l["assets"]["small_image"], l_key)
             self.assertIn("Playing as Lucia", act_solo_l["assets"]["small_text"])
         self.assertFalse(rpc.DEFAULT_CONFIG["display"]["solo_character_icon"])
+
+    def test_vise_110_live_mod_shop_activity(self) -> None:
+        disp = dict(rpc.DEFAULT_CONFIG["display"])
+        assets = json.loads(json.dumps(rpc.DEFAULT_CONFIG["assets"]))
+        vehicles = {"0X1111": ("Banshee", "Driving")}
+        act = rpc.build_activity(
+            disp, assets,
+            {
+                "online": True,
+                "protagonist": "Jason",
+                "in_vehicle": True,
+                "in_mod_shop": True,
+                "vehicle_model": "0x1111",
+                "region": "Vice City",
+            },
+            {}, None, 1000, [], None, vise_installed=True, session_age_s=60.0, vehicles=vehicles,
+        )
+        self.assertEqual(act["details"], "Customizing a Banshee in Vice City")
+        disp_noveh = dict(disp)
+        disp_noveh["show_vehicle"] = False
+        act2 = rpc.build_activity(
+            disp_noveh, assets,
+            {
+                "online": True,
+                "protagonist": "Jason",
+                "in_vehicle": True,
+                "in_mod_shop": True,
+                "vehicle_model": "0x1111",
+                "region": "Vice City",
+            },
+            {}, None, 1000, [], None, vise_installed=True, session_age_s=60.0, vehicles=vehicles,
+        )
+        self.assertEqual(act2["details"], "Customizing a Vehicle in Vice City")
 
 
 if __name__ == "__main__":

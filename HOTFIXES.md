@@ -6,6 +6,9 @@ This log tracks **data-only hotfixes** pushed to [`hotfix.json`](hotfix.json). E
 
 ---
 
+## Revision 6 — 2026-12-26
+- Added **VISE v1.1.0** runner support, official logos (`assets/runners/runner_tequila.png`, `runner_anachronic.png`), and links for **Tequila** (`tequila.exe`) and **Anachronic** (`anachronic.exe`).
+
 ## Revision 5 — 2026-12-26
 - Configured the open-source Cloudflare Worker feedback relay endpoint (`feedback_url`) for the in-game Phone App's manual **System → Report Issue & Debug** flow.
 

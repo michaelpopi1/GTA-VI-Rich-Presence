@@ -1,9 +1,16 @@
 {
   "schema": 1,
-  "revision": 5,
+  "revision": 6,
   "updated_at": "2026-12-26",
   "feedback_url": "https://gta6-rpc-feedback.creeperclaw22.workers.dev/report",
   "changelog": [
+    {
+      "revision": 6,
+      "date": "2026-12-26",
+      "changes": [
+        "Added VISE v1.1.0 runner support, official logos, and links for Tequila (tequila.exe) and Anachronic (anachronic.exe)."
+      ]
+    },
     {
       "revision": 5,
       "date": "2026-12-26",
@@ -70,6 +77,19 @@
       "button_label": "Vodka Continued",
       "button_url": "https://git.gtahub.st/ClemEsBot1/vodka-continued"
     },
+    "tequila": {
+      "name": "Tequila",
+      "image": "https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/runners/runner_tequila.png",
+      "fallback_image": "runner_vodka",
+      "button_label": "Tequila Runner",
+      "button_url": "https://github.com/recompdev/tequila"
+    },
+    "anachronic": {
+      "name": "Anachronic",
+      "image": "https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/runners/runner_anachronic.png",
+      "button_label": "Anachronic Runner",
+      "button_url": "https://git.gtahub.st/LITH/anachronic"
+    },
     "jaxe": {
       "name": "Jaxe",
       "image": "https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/runners/runner_jaxe.png",
@@ -106,6 +126,8 @@
     }
   },
   "process_names_add": [
+    "tequila.exe",
+    "anachronic.exe",
     "lmb.exe",
     "larpmorebetter.exe",
     "fidelity-hustler.exe",

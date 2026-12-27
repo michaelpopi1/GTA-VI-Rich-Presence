@@ -153,6 +153,10 @@ if defined SCRIPTS_DIR (
         set "SCRIPTS_DIR=!SCRIPTS_DIR!\bin\scripts"
     ) else if exist "!SCRIPTS_DIR!\bin\coroq.exe" (
         set "SCRIPTS_DIR=!SCRIPTS_DIR!\bin\scripts"
+    ) else if exist "!SCRIPTS_DIR!\Anachronic.exe" (
+        set "SCRIPTS_DIR=!SCRIPTS_DIR!\bin\scripts"
+    ) else if exist "!SCRIPTS_DIR!\tequila.exe" (
+        set "SCRIPTS_DIR=!SCRIPTS_DIR!\scripts"
     ) else if exist "!SCRIPTS_DIR!\bin\vise_core.dll" (
         set "SCRIPTS_DIR=!SCRIPTS_DIR!\bin\scripts"
     ) else if exist "!SCRIPTS_DIR!\bin\native\kelvaroq-engine.exe" (

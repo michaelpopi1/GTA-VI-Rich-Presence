@@ -83,6 +83,8 @@ DEFAULT_CONFIG: dict[str, Any] = {
         "nvictory.exe",
         "vodka.exe",
         "vodka-rdna.exe",
+        "tequila.exe",
+        "anachronic.exe",
         "minixs.exe",
         "hustler.exe",
         "hustler-amd.exe",
@@ -242,6 +244,19 @@ DEFAULT_CONFIG: dict[str, Any] = {
             "fallback_image": "runner_vodka",
             "button_label": "vodka-rdna Runner",
             "button_url": "https://github.com/VGLALALA/vodka-rdna",
+        },
+        "tequila": {
+            "name": "Tequila",
+            "image": "https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/runners/runner_tequila.png",
+            "fallback_image": "runner_vodka",
+            "button_label": "Tequila Runner",
+            "button_url": "https://github.com/recompdev/tequila",
+        },
+        "anachronic": {
+            "name": "Anachronic",
+            "image": "https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/runners/runner_anachronic.png",
+            "button_label": "Anachronic Runner",
+            "button_url": "https://git.gtahub.st/LITH/anachronic",
         },
         "revive": {
             "name": "Project ReVIve",
@@ -516,6 +531,20 @@ def detect_vise_json(cfg_val: str, runner_dirs: Optional[list[Path]] = None) -> 
         for env_base in (local_app, app_data):
             if not env_base:
                 continue
+            # VISE v1.1.0 Tequila / VODKA launcher-config.json discovery (paths.larpExe)
+            for ldir_name in ("app.tequila.launcher", "app.skuza.vodka", "app.vglalala.vodka-rdna", "vodka-continued"):
+                lcfg = Path(env_base) / ldir_name / "launcher-config.json"
+                if lcfg.is_file():
+                    try:
+                        raw_lc = json.loads(lcfg.read_text(encoding="utf-8-sig"))
+                        paths_obj = raw_lc.get("paths") if isinstance(raw_lc, dict) else None
+                        larp_exe = paths_obj.get("larpExe") if isinstance(paths_obj, dict) else None
+                        if isinstance(larp_exe, str) and larp_exe.strip():
+                            exe_dir = Path(larp_exe.strip()).parent
+                            for jname in _VISE_JSON_NAMES:
+                                candidates.append(exe_dir / "scripts" / ".data" / jname)
+                    except (OSError, ValueError):
+                        pass
             al_dir = Path(env_base) / "AmericasLauncher"
             al_cfg = al_dir / "config.json"
             if al_cfg.is_file():
@@ -627,6 +656,7 @@ def detect_larp_data_dirs(
                 candidates.append(bp / "Coroq" / "data")
                 candidates.append(bp / "Coroq")
                 candidates.append(bp / "app.skuza.vodka" / "data")
+                candidates.append(bp / "app.tequila.launcher" / "data")
     candidates.append(xdg_data / "larp" / "data")
     candidates.append(xdg_data / "clancy" / "data")
     candidates.append(xdg_data / "Kelvaroq" / "data")
@@ -705,6 +735,8 @@ def detect_play_log(
                 candidates.append(bp / "Kelvaroq" / "play.log")
                 candidates.append(bp / "app.skuza.vodka" / "play.log")
                 candidates.append(bp / "app.skuza.vodka" / "logs" / "play.log")
+                candidates.append(bp / "app.tequila.launcher" / "play.log")
+                candidates.append(bp / "app.tequila.launcher" / "logs" / "play.log")
     candidates.append(xdg_data / "larp" / "play.log")
     candidates.append(xdg_data / "clancy" / "play.log")
     candidates.append(SCRIPT_DIR.parent / "logs" / "play.log")
@@ -777,6 +809,8 @@ RUNNER_BY_PROCESS: dict[str, str] = {
     "nvictory.exe": "revive",
     "vodka.exe": "vodka",
     "vodka-rdna.exe": "vodka_rdna",
+    "tequila.exe": "tequila",
+    "anachronic.exe": "anachronic",
     "minixs.exe": "minixs",
     "pengvin": "pengvin",
     "pengvin.exe": "pengvin",
@@ -797,6 +831,8 @@ RUNNER_WILDCARD_PATTERNS: tuple[str, ...] = (
     "cnf-larp*.exe",
     "vodka-*.exe",
     "vodka_*.exe",
+    "tequila*.exe",
+    "anachronic*.exe",
     "minixs*.exe",
     "minivi*.exe",
     "darner*.exe",
@@ -882,6 +918,7 @@ NOT_RUNNER_PATTERNS: tuple[str, ...] = (
     "quicksilver*",
     "play-series-*",
     "play-ps5-*",
+    "tequila-native*",
 )
 
 
@@ -937,6 +974,10 @@ def infer_runner_id(
             return "vodka_continued"
         if "vodka-rdna" in low or "vodka_rdna" in low:
             return "vodka_rdna"
+        if "tequila" in low:
+            return "tequila"
+        if "anachronic" in low:
+            return "anachronic"
     for proc_name, rid in RUNNER_BY_PROCESS.items():
         if proc_name in matched_procs:
             return rid
@@ -959,6 +1000,10 @@ def infer_runner_id(
             return "jaxe"
         if proc_name.startswith("pengvin"):
             return "pengvin"
+        if proc_name.startswith("tequila"):
+            return "tequila"
+        if proc_name.startswith("anachronic"):
+            return "anachronic"
         if proc_name.startswith(("lmb", "larpmorebetter")):
             return "larp_more_better"
         if proc_name.startswith("cnf-larp"):
@@ -2862,6 +2907,7 @@ def build_activity(
     in_shootout = bool(vise_live and vise_live.get("in_shootout")) if online and vise_live else False
     in_melee = bool(vise_live and vise_live.get("in_melee")) if online and vise_live else False
     in_race = bool(vise_live and vise_live.get("in_race")) if online and vise_live else False
+    in_mod_shop = bool(vise_live and vise_live.get("in_mod_shop")) if online and vise_live else False
     minigame = str(vise_live.get("minigame", "")).strip() if online and vise_live else ""
     mod_details = " ".join(str(vise_live.get("mod_details", "")).split())[:96] if (online and vise_live and not is_demo) else ""
     mod_state = " ".join(str(vise_live.get("mod_state", "")).split())[:96] if (online and vise_live and not is_demo) else ""
@@ -3093,16 +3139,21 @@ def build_activity(
                 details = f"On a Mission in {region}"
             else:
                 details = "On a Mission"
-        elif precise_place and in_vehicle and _is_mod_shop_place(precise_place) and show_activity:
+        elif show_activity and (in_mod_shop or (precise_place and in_vehicle and _is_mod_shop_place(precise_place))):
             if show_vehicle and veh_name:
                 cust_phrase = f"Customizing {_indefinite_article(veh_name)} {veh_name}"
-                if len(f"{cust_phrase} at {short_place}") <= MAX_COMPACT_LINE + 4:
+                if show_location and precise_place and short_place and len(f"{cust_phrase} at {short_place}") <= MAX_COMPACT_LINE + 4:
                     details, short_place_details = f"{cust_phrase} at {short_place}", cust_phrase
+                elif show_location and region and len(f"{cust_phrase} in {region}") <= MAX_COMPACT_LINE + 4:
+                    details, short_place_details = f"{cust_phrase} in {region}", cust_phrase
                 else:
                     details, short_place_details = cust_phrase, cust_phrase
-                    region_moved_to_state = True
-            elif len(f"Customizing at {short_place}") <= MAX_COMPACT_LINE + 4:
+                    if show_location and region:
+                        region_moved_to_state = True
+            elif show_location and precise_place and short_place and len(f"Customizing at {short_place}") <= MAX_COMPACT_LINE + 4:
                 details, short_place_details = f"Customizing at {short_place}", "Customizing a Vehicle"
+            elif show_location and region and len(f"Customizing a Vehicle in {region}") <= MAX_COMPACT_LINE + 4:
+                details, short_place_details = f"Customizing a Vehicle in {region}", "Customizing a Vehicle"
             else:
                 details, short_place_details = "Customizing a Vehicle", "Customizing a Vehicle"
         elif precise_place and _is_garage_place(precise_place) and (interior_id > 0 or (in_vehicle and speed_mph_val <= 2)):

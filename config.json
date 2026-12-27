@@ -19,6 +19,8 @@
     "nvictory.exe",
     "vodka.exe",
     "vodka-rdna.exe",
+    "tequila.exe",
+    "anachronic.exe",
     "minixs.exe",
     "hustler.exe",
     "hustler-amd.exe",
@@ -178,6 +180,19 @@
       "fallback_image": "runner_vodka",
       "button_label": "vodka-rdna Runner",
       "button_url": "https://github.com/VGLALALA/vodka-rdna"
+    },
+    "tequila": {
+      "name": "Tequila",
+      "image": "https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/runners/runner_tequila.png",
+      "fallback_image": "runner_vodka",
+      "button_label": "Tequila Runner",
+      "button_url": "https://github.com/recompdev/tequila"
+    },
+    "anachronic": {
+      "name": "Anachronic",
+      "image": "https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/runners/runner_anachronic.png",
+      "button_label": "Anachronic Runner",
+      "button_url": "https://git.gtahub.st/LITH/anachronic"
     },
     "revive": {
       "name": "Project ReVIve",

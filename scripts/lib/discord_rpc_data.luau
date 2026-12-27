@@ -939,4 +939,178 @@ do
 end
 Data.INTERACTION_ANIMS = interaction_anims
 
+-- Verified GTA VI 1.0.2.1 gym & home workout prop model names (hashed via vise.mm3_64 on load)
+Data.WORKOUT_PROP_MODELS = {
+    "prop_am_barbell_01a", "prop_am_barbell_01b", "prop_am_barbell_01c", "prop_am_barbell_03a",
+    "prop_am_barbell_04a_anim", "prop_am_barbell_benchpress_castiron_01a", "prop_am_barbell_benchpress_urethane_01a",
+    "prop_am_barbell_deadlift_castiron_01a", "prop_am_barbell_deadlift_urethane_01a",
+    "prop_am_barbell_hipthrust_01a", "prop_am_barbell_hipthrust_urethane_01a",
+    "prop_am_barbell_squat_castiron_01a", "prop_am_barbell_squat_urethane_01a", "prop_am_curl_bar_01a",
+    "prop_am_dumbbell_01a", "prop_am_dumbbell_01b", "prop_am_dumbbell_01c", "prop_am_dumbbell_01d",
+    "prop_am_dumbbell_01e", "prop_am_dumbbell_01f", "prop_am_dumbbell_01g", "prop_am_dumbbell_01h",
+    "prop_am_dumbbell_01i", "prop_am_dumbbell_01j", "prop_am_dumbbell_01k", "prop_am_dumbbell_01l",
+    "prop_am_dumbbell_01m", "prop_am_dumbbell_01n",
+    "prop_am_weight_bell_01a", "prop_am_weight_bell_01b", "prop_am_weight_bell_01c",
+    "prop_am_weight_bell_01d", "prop_am_weight_bell_01e", "prop_am_weight_bell_01f",
+    "prop_am_weight_bench_01a", "prop_am_weight_bench_01b", "prop_am_weight_bench_01d", "prop_am_weight_bench_02a",
+    "prop_am_incline_weight_bench_01a", "prop_am_upright_bench_01a", "prop_am_pullup_bar_02a",
+    "prop_am_gym_treadmill_01a", "prop_am_exercise_bike_01a", "prop_am_lat_pulldown_01a",
+    "prop_am_leg_press_01", "prop_am_stand_dips_01a", "prop_am_stand_squat_01a",
+    "prop_am_gym_cable_machine_01a", "prop_am_gym_fly_machine_01a", "prop_am_leg_extension_01a",
+    "prop_am_cross_trainer_01", "prop_am_gym_rack_power_01a", "prop_am_gym_rack_power_02a",
+    "prop_am_weight_squat_01a", "prop_am_punching_bag_01a", "prop_am_punching_bag_01c", "prop_am_punching_bag_yardsale_01a",
+}
+
+-- Demo presets for testing RPC cards & screenshots (never persisted; vehicle_name resolved via vise.mm3_64 on load)
+Data.DEMO_PRESETS = {
+    {
+        label = "Jason • Safehouse + Progress % (Full Logo)", short = "Jason",
+        protagonist = "Jason", together = false, in_mission = false, paused = false, loading = false, in_vehicle = false,
+        activity = "On Foot", region = "Vice Keys", x = -2351.7, y = -5527.5, z = 7.0,
+        wanted_level = 0, clock_h = 14, clock_m = 20, speed_mph = 0, speed_kph = 0, icon_option = 1, show_progress = true,
+    },
+    {
+        label = "Lucia • Banshee Chase (VI Logo, No Buttons)", short = "Lucia",
+        protagonist = "Lucia", together = false, in_mission = false, paused = false, loading = false, in_vehicle = true,
+        vehicle_name = "banshee", radio_station = "Flash FM", activity = "Driving", region = "Vice City",
+        x = -488.0, y = 1252.0, z = 6.5, wanted_level = 3, clock_h = 22, clock_m = 45, speed_mph = 88, speed_kph = 142,
+        icon_option = 2, hide_buttons = true, show_speed = true, show_radio = true,
+    },
+    {
+        label = "Jason & Lucia • Mission + Character (Cover Art)", short = "Duo",
+        protagonist = "Jason", together = true, in_mission = true, paused = false, loading = false, in_vehicle = true,
+        vehicle_name = "tulip", activity = "Driving", region = "South Coast",
+        x = -3066.5, y = -3686.2, z = 3.0, wanted_level = 0, clock_h = 21, clock_m = 15, speed_mph = 58, speed_kph = 93,
+        icon_option = 3, show_character = true, show_progress = true, show_clock = true,
+    },
+    {
+        label = "Shootout • Port Gellhorn (LarpCity Logo + 2 Buttons)", short = "Larp",
+        protagonist = "Jason", together = false, in_mission = false, paused = false, loading = false, in_vehicle = false,
+        in_shootout = true, activity = "On Foot", region = "Port Gellhorn",
+        x = -6374.0, y = 3600.0, z = 12.0, wanted_level = 4, clock_h = 23, clock_m = 40, speed_mph = 0, speed_kph = 0,
+        icon_option = 1, show_runner_logo = true, show_button_2 = true,
+    },
+    {
+        label = "Boating • Airboat 09 (Leonida Keys Postcard)", short = "Keys",
+        protagonist = "Jason", together = false, in_mission = false, paused = false, loading = false, in_vehicle = true,
+        vehicle_name = "airgator", radio_station = "Vice City FM", activity = "Boating", region = "Vice Keys",
+        x = -2450.0, y = -5950.0, z = 1.0, wanted_level = 0, clock_h = 17, clock_m = 30, speed_mph = 34, speed_kph = 55,
+        icon_option = 5, show_clock = true, show_radio = true,
+    },
+    {
+        label = "Radio • Listening Mode (Flash FM Logo)", short = "Radio",
+        protagonist = "Lucia", together = false, in_mission = false, paused = false, loading = false, in_vehicle = true,
+        vehicle_name = "banshee", radio_station = "Flash FM", radio_track_hash = 0xBC358BC2,
+        radio_track_time = 48.0, radio_track_duration = 190.5, activity = "Driving", region = "Vice City",
+        x = -488.0, y = 1252.0, z = 6.5, wanted_level = 0, clock_h = 19, clock_m = 20, speed_mph = 45, speed_kph = 72,
+        icon_option = 5, listening_mode = true, radio_station_icon = true,
+    },
+    {
+        label = "Basketball • Jason's House (Mono VI, No Buttons)", short = "Hoops",
+        protagonist = "Jason", together = false, in_mission = false, paused = false, loading = false, in_vehicle = false,
+        minigame = "Playing Basketball", weather_hash = 0x065B91AE, activity = "On Foot", region = "Vice Keys",
+        x = -2351.7, y = -5527.5, z = 7.0, wanted_level = 0, clock_h = 16, clock_m = 15, speed_mph = 0, speed_kph = 0,
+        icon_option = 4, hide_buttons = true, show_weather = true,
+    },
+    {
+        label = "Wasted • Ambrosia (Postcard + 4 Stars)", short = "Wasted",
+        protagonist = "Lucia", together = false, in_mission = false, paused = false, loading = false, in_vehicle = false,
+        wasted = true, activity = "On Foot", region = "Ambrosia",
+        x = -2700.0, y = 4050.0, z = 18.0, wanted_level = 4, clock_h = 2, clock_m = 10, speed_mph = 0, speed_kph = 0,
+        icon_option = 5, show_character = true, show_clock = true,
+    },
+    {
+        label = "JoySystem • Tenebrae Lux (Cover Art)", short = "Joy",
+        protagonist = "Jason", together = false, in_mission = false, paused = false, loading = false, in_vehicle = false,
+        minigame = "Playing Tenebrae Lux (JoySystem)", activity = "On Foot", region = "Vice Keys",
+        x = -2351.7, y = -5527.5, z = 7.0, wanted_level = 0, clock_h = 20, clock_m = 30, speed_mph = 0, speed_kph = 0,
+        icon_option = 3,
+    },
+    {
+        label = "Playing Pool • Vice City (Postcard + Storm)", short = "Pool",
+        protagonist = "Lucia", together = true, in_mission = false, paused = false, loading = false, in_vehicle = false,
+        minigame = "Playing Pool", weather_hash = 0x7C1C4A13, activity = "On Foot", region = "Vice City",
+        x = -500.0, y = -500.0, z = 6.5, wanted_level = 0, clock_h = 23, clock_m = 15, speed_mph = 0, speed_kph = 0,
+        icon_option = 5, show_clock = true, show_weather = true,
+    },
+    {
+        label = "Phone Call • Port Gellhorn (Full Logo)", short = "Phone",
+        protagonist = "Lucia", together = false, in_mission = false, paused = false, loading = false, in_vehicle = false,
+        on_call = true, activity = "On Foot", region = "Port Gellhorn",
+        x = -6374.0, y = 3600.0, z = 12.0, wanted_level = 0, clock_h = 11, clock_m = 5, speed_mph = 0, speed_kph = 0,
+        icon_option = 1, show_character = true,
+    },
+    {
+        label = "Mod Shop • Customizing Banshee (Vice City)", short = "Shop",
+        protagonist = "Jason", together = false, in_mission = false, paused = false, loading = false, in_vehicle = true,
+        in_mod_shop = true, vehicle_name = "banshee", activity = "Driving", region = "Vice City",
+        x = -488.0, y = 1252.0, z = 6.5, wanted_level = 0, clock_h = 18, clock_m = 10, speed_mph = 0, speed_kph = 0,
+        icon_option = 5, show_clock = true,
+    },
+}
+
+-- 6 native GTA VI phone app themes (618x1080 handset UI units; Raindrops is default)
+Data.PHONE_THEMES = {
+    -- 1: Raindrops (Default)
+    {
+        kind = "rain", bg = { 12, 8, 18, 1 }, gap = { 10, 7, 16, 1 }, top_fade = { 68, 44, 92, 0.55 },
+        card = { 26, 18, 38, 0.58 }, card_sel = { 46, 30, 66, 0.72 }, border = { 252, 236, 248, 1 },
+        card_danger = { 46, 18, 30, 0.64 }, card_danger_sel = { 68, 24, 38, 0.78 }, panel = { 18, 12, 28, 0.56 },
+        ink = { 248, 246, 254, 1 }, muted = { 186, 174, 212, 1 }, accent = { 252, 142, 190, 1 },
+        hdr_accent = { 252, 142, 190, 1 }, coral = { 255, 168, 118, 1 }, green = { 74, 226, 134, 1 },
+        danger = { 255, 96, 112, 1 }, sw_on = { 64, 214, 128, 1 }, sw_off = { 46, 36, 62, 1 },
+        sw_lock = { 36, 28, 48, 1 }, sw_knob = { 255, 255, 255, 1 }, white = { 255, 255, 255, 1 },
+    },
+    -- 2: Dark
+    {
+        kind = "solid", bg = { 7, 8, 12, 1 }, gap = { 7, 8, 12, 1 }, top_fade = { 46, 54, 82, 0.58 },
+        card = { 44, 50, 74, 1 }, card_sel = { 56, 64, 94, 1 }, border = { 255, 255, 255, 1 },
+        card_danger = { 48, 28, 38, 1 }, card_danger_sel = { 66, 30, 42, 1 }, panel = { 24, 28, 42, 1 },
+        ink = { 245, 247, 252, 1 }, muted = { 166, 174, 198, 1 }, accent = { 130, 216, 255, 1 },
+        hdr_accent = { 248, 140, 186, 1 }, coral = { 255, 166, 110, 1 }, green = { 74, 226, 134, 1 },
+        danger = { 255, 94, 106, 1 }, sw_on = { 64, 214, 128, 1 }, sw_off = { 24, 28, 42, 1 },
+        sw_lock = { 32, 36, 50, 1 }, sw_knob = { 255, 255, 255, 1 }, white = { 255, 255, 255, 1 },
+    },
+    -- 3: Light
+    {
+        kind = "solid", bg = { 241, 243, 247, 1 }, gap = { 241, 243, 247, 1 }, top_fade = { 255, 255, 255, 0.65 },
+        card = { 255, 255, 255, 1 }, card_sel = { 248, 251, 255, 1 }, border = { 112, 174, 248, 1 },
+        card_danger = { 255, 242, 244, 1 }, card_danger_sel = { 255, 234, 238, 1 }, panel = { 228, 232, 240, 1 },
+        ink = { 28, 32, 42, 1 }, muted = { 108, 116, 134, 1 }, accent = { 46, 126, 224, 1 },
+        hdr_accent = { 212, 62, 132, 1 }, coral = { 212, 102, 34, 1 }, green = { 30, 168, 84, 1 },
+        danger = { 218, 46, 62, 1 }, sw_on = { 46, 190, 98, 1 }, sw_off = { 196, 202, 214, 1 },
+        sw_lock = { 210, 214, 224, 1 }, sw_knob = { 255, 255, 255, 1 }, white = { 255, 255, 255, 1 },
+    },
+    -- 4: Vice Sunset
+    {
+        kind = "backdrop", bg = { 15, 10, 28, 0.72 }, gap = { 20, 14, 34, 1 }, top_fade = { 185, 48, 128, 0.28 },
+        card = { 40, 28, 62, 1 }, card_sel = { 56, 38, 86, 1 }, border = { 253, 138, 180, 1 },
+        card_danger = { 52, 24, 38, 1 }, card_danger_sel = { 72, 28, 44, 1 }, panel = { 24, 16, 40, 1 },
+        ink = { 250, 248, 255, 1 }, muted = { 178, 166, 208, 1 }, accent = { 255, 168, 118, 1 },
+        hdr_accent = { 253, 138, 180, 1 }, coral = { 255, 168, 118, 1 }, green = { 74, 226, 134, 1 },
+        danger = { 255, 92, 108, 1 }, sw_on = { 64, 214, 128, 1 }, sw_off = { 24, 16, 40, 1 },
+        sw_lock = { 34, 24, 52, 1 }, sw_knob = { 255, 255, 255, 1 }, white = { 255, 255, 255, 1 },
+    },
+    -- 5: Discord
+    {
+        kind = "solid", bg = { 30, 31, 34, 1 }, gap = { 30, 31, 34, 1 }, top_fade = { 88, 101, 242, 0.26 },
+        card = { 43, 45, 49, 1 }, card_sel = { 56, 58, 64, 1 }, border = { 88, 101, 242, 1 },
+        card_danger = { 52, 34, 38, 1 }, card_danger_sel = { 70, 36, 42, 1 }, panel = { 24, 25, 28, 1 },
+        ink = { 242, 243, 245, 1 }, muted = { 154, 160, 170, 1 }, accent = { 126, 138, 255, 1 },
+        hdr_accent = { 126, 138, 255, 1 }, coral = { 240, 178, 50, 1 }, green = { 35, 165, 90, 1 },
+        danger = { 242, 63, 67, 1 }, sw_on = { 35, 165, 90, 1 }, sw_off = { 108, 112, 122, 1 },
+        sw_lock = { 72, 75, 84, 1 }, sw_knob = { 255, 255, 255, 1 }, white = { 255, 255, 255, 1 },
+    },
+    -- 6: Custom Photo (VISE v1.1.0+ vise.screen.capture_png wallpaper + dark translucent glass cards)
+    {
+        kind = "photo", bg = { 12, 12, 20, 1 }, gap = { 10, 10, 18, 1 }, top_fade = { 14, 14, 26, 0.68 },
+        card = { 18, 18, 30, 0.66 }, card_sel = { 36, 36, 56, 0.78 }, border = { 252, 248, 255, 1 },
+        card_danger = { 48, 18, 28, 0.70 }, card_danger_sel = { 70, 24, 36, 0.82 }, panel = { 14, 14, 24, 0.72 },
+        ink = { 248, 250, 255, 1 }, muted = { 196, 202, 224, 1 }, accent = { 130, 216, 255, 1 },
+        hdr_accent = { 252, 142, 190, 1 }, coral = { 255, 168, 118, 1 }, green = { 74, 226, 134, 1 },
+        danger = { 255, 96, 112, 1 }, sw_on = { 64, 214, 128, 1 }, sw_off = { 44, 46, 62, 1 },
+        sw_lock = { 32, 34, 48, 1 }, sw_knob = { 255, 255, 255, 1 }, white = { 255, 255, 255, 1 },
+    },
+}
+
 return Data
