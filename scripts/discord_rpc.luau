@@ -5123,6 +5123,9 @@ end
 -- Cuts per-row card + focus ring cost from 21 sprites down to 2 sprites and lets wallpaper show through the focus gap.
 local PREVIEW_CARD_UV = { 43 / 640, 644 / 800, 597 / 640, 712 / 800 }
 local PREVIEW_RING_UV = { 37 / 640, 716 / 800, 603 / 640, 796 / 800 }
+local PREVIEW_SQ_RING_UV = { 324 / 640, 562 / 800, 400 / 640, 638 / 800 }
+local PREVIEW_TH_RING_UV = { 408 / 640, 562 / 800, 506 / 640, 638 / 800 }
+local PREVIEW_CIRC_RING_UV = { 516 / 640, 562 / 800, 592 / 640, 638 / 800 }
 
 -- Draws a rounded card with real screen-aligned Gaussian-blurred backdrop
 local function prt_draw_card_box(D: any, T: { [string]: any }, blur_key: string?, p_key: string?, sw: number, cx: number, y: number, cw: number, h: number, rad: number, fill: { number }, use_mask: boolean)
@@ -5340,12 +5343,12 @@ local function prt_draw_footer_card(D: any, T: { [string]: any }, blur_key: stri
         return
     end
 
-    local strip_h = if pv == "radio_logos" then 80
-        elseif pv == "phone_theme" then 94
-        elseif pv == "gtavi_icon" or pv == "runner_logo" then 104
-        else 110
+    local strip_h = if pv == "radio_logos" then 78
+        elseif pv == "phone_theme" then 96
+        elseif pv == "gtavi_icon" or pv == "runner_logo" then 106
+        else 114
     local _, desc_h = prt_text_wrap(D, desc, 54, 0, 19, T.muted, 510, 2, false, true)
-    local box_h = math.ceil(52 + strip_h + 12 + desc_h + 18)
+    local box_h = math.ceil(56 + strip_h + 12 + desc_h + 18)
     local box_y = 1034 - box_h
     prt_draw_card_box(D, T, blur_key, p_key, sw, 32, box_y, 554, box_h, 13, T.panel, false)
     prt_text(D, cur_row.label, 54, box_y + 20, 20, title_col, 340, false, true)
@@ -5353,7 +5356,7 @@ local function prt_draw_footer_card(D: any, T: { [string]: any }, blur_key: stri
         prt_text(D, cur_row.value_text, 564, box_y + 20, 18, T.ink, 190, true, true)
     end
 
-    local sy = box_y + 52
+    local sy = box_y + 56
     if pv == "char_portrait" or pv == "solo_portrait" or pv == "portrait_badge" then
         local cset = PREVIEW_CHAR_SLOTS[math.clamp(cfg.character_icon_style, 1, #PREVIEW_CHAR_SLOTS)] or PREVIEW_CHAR_SLOTS[1]
         local sz, gap = 84, 56
@@ -5367,13 +5370,13 @@ local function prt_draw_footer_card(D: any, T: { [string]: any }, blur_key: stri
             local is_dim = (pv == "portrait_badge" and not badge_on) or (i == 3 and solo_on)
             local is_hi = (pv == "solo_portrait") and ((solo_on and i <= 2) or (not solo_on and i == 3))
             if is_hi then
-                D.shape("circle", tx - 4, sy - 4, sz + 8, sz + 8, T.accent)
+                D.image({ key = p_key :: string, name = "gta6_discord_rpc_preview" }, tx - 6, sy - 6, sz + 12, sz + 12, T.border, PREVIEW_CIRC_RING_UV)
             end
             prt_draw_preview_tile(D, p_key :: string, cset[i], tx, sy, sz, if is_dim then dim_tint else T.white)
             local lbl = if i == 3 and solo_on and pv == "solo_portrait" then "Hidden"
                 elseif i == 3 and solo_on then "Solo On"
                 else p_labels[i]
-            prt_text_center(D, lbl, tx + sz / 2, sy + sz + 10, 16, if is_hi then T.ink elseif is_dim then T.muted else T.ink, is_hi)
+            prt_text_center(D, lbl, tx + sz / 2, sy + sz + 12, 17, if is_hi then T.ink elseif is_dim then T.muted else T.ink, is_hi)
         end
     elseif pv == "gtavi_icon" then
         if cfg.icon_option == 5 then
@@ -5384,25 +5387,27 @@ local function prt_draw_footer_card(D: any, T: { [string]: any }, blur_key: stri
             for i = 1, 6 do
                 local tx = sx + (i - 1) * (sz + gap)
                 prt_draw_preview_tile(D, p_key :: string, r_slots[i], tx, sy, sz, T.white)
-                prt_text_center(D, r_labels[i], tx + sz / 2, sy + sz + 10, 15, T.ink, false)
+                prt_text_center(D, r_labels[i], tx + sz / 2, sy + sz + 12, 16, T.ink, false)
             end
         else
             local i_slots = { 0, 1, 2, 3, 8 }
             local i_labels = { "Full", "VI", "Cover", "Mono", "Cards" }
             local sz, gap = 76, 26
             local sx = 54 + (510 - (5 * sz + 4 * gap)) / 2
+            local is_light = (T == PHONE_THEMES[3])
             local dim_tint = { 255, 255, 255, 0.48 }
             for i = 1, 5 do
                 local tx = sx + (i - 1) * (sz + gap)
                 local is_sel = (i == cfg.icon_option)
                 if is_sel then
-                    D.round_rect(tx - 5, sy - 5, sz + 10, sz + 10, 10, T.accent)
+                    D.image({ key = p_key :: string, name = "gta6_discord_rpc_preview" }, tx - 6, sy - 6, sz + 12, sz + 12, T.border, PREVIEW_SQ_RING_UV)
                 end
-                if (is_sel and (i == 1 or i == 2 or i == 4)) or i == 4 then
-                    D.rect(tx, sy, sz, sz, { 18, 16, 28, if is_sel then 0.92 else 0.55 })
-                end
-                prt_draw_preview_tile(D, p_key :: string, i_slots[i], tx, sy, sz, if is_sel then T.white else dim_tint)
-                prt_text_center(D, i_labels[i], tx + sz / 2, sy + sz + 10, 16, if is_sel then T.ink else T.muted, is_sel)
+                local tile_tint = if i == 4 and is_light
+                    then (if is_sel then T.ink else { 28, 32, 42, 0.48 })
+                    elseif is_sel then T.white
+                    else dim_tint
+                prt_draw_preview_tile(D, p_key :: string, i_slots[i], tx, sy, sz, tile_tint)
+                prt_text_center(D, i_labels[i], tx + sz / 2, sy + sz + 12, 17, if is_sel then T.ink else T.muted, is_sel)
             end
         end
     elseif pv == "runner_logo" then
@@ -5416,21 +5421,17 @@ local function prt_draw_footer_card(D: any, T: { [string]: any }, blur_key: stri
         for i = 1, 4 do
             local tx = sx + (i - 1) * (sz + gap)
             prt_draw_preview_tile(D, p_key :: string, r_slots[i], tx, sy, sz, tint)
-            prt_text_center(D, r_labels[i], tx + sz / 2, sy + sz + 10, 16, lcol, false)
+            prt_text_center(D, r_labels[i], tx + sz / 2, sy + sz + 12, 17, lcol, false)
         end
     elseif pv == "radio_logos" then
-        local st_slots = { 28, 41, 42, 27, 38, 32 }
+        local st_slots = { 38, 34, 29, 28, 41, 32 }
         local sz, gap = 74, 12
         local sx = 54 + (510 - (6 * sz + 5 * gap)) / 2
         local on = cfg.radio_station_icon
         local tint = if on then T.white else { 255, 255, 255, 0.32 }
-        local back_col = { 246, 246, 252, if on then 0.92 else 0.25 }
         for i = 1, 6 do
             local tx = sx + (i - 1) * (sz + gap)
-            if st_slots[i] ~= 38 then
-                D.rect(tx, sy, sz, sz, back_col)
-            end
-            prt_draw_preview_tile(D, p_key :: string, st_slots[i], tx + 2, sy + 2, sz - 4, tint)
+            prt_draw_preview_tile(D, p_key :: string, st_slots[i], tx, sy, sz, tint)
         end
     elseif pv == "phone_theme" then
         local cur_theme = math.clamp(math.floor(tonumber(cfg.phone_theme) or 1), 1, #PHONE_THEMES)
@@ -5443,7 +5444,11 @@ local function prt_draw_footer_card(D: any, T: { [string]: any }, blur_key: stri
             local is_sel = (i == cur_theme)
             local th_t = PHONE_THEMES[i]
             if is_sel then
-                D.round_rect(tx - 4, sy - 4, tw + 8, th + 8, 8, T.accent)
+                if p_key ~= nil then
+                    D.image({ key = p_key, name = "gta6_discord_rpc_preview" }, tx - 6, sy - 6, tw + 12, th + 12, T.border, PREVIEW_TH_RING_UV)
+                else
+                    D.round_rect(tx - 5, sy - 5, tw + 10, th + 10, 8, T.border)
+                end
             end
             if i == 1 and rain_thumb ~= nil then
                 D.image({ key = rain_thumb, name = "gta6_discord_rpc_rain" }, tx, sy, tw, th, T.white, { 0.15, 0.12, 0.85, 0.52 })
@@ -5454,7 +5459,7 @@ local function prt_draw_footer_card(D: any, T: { [string]: any }, blur_key: stri
             D.rect(tx + 8, sy + 9, 34, 5, th_t.accent)
             D.rect(tx + 8, sy + 22, tw - 16, 15, th_t.card_sel)
             D.rect(tx + 8, sy + 42, tw - 16, 15, th_t.card)
-            prt_text_center(D, t_labels[i] or PHONE_THEME_NAMES[i], tx + tw / 2, sy + th + 10, 15, if is_sel then T.ink else T.muted, is_sel)
+            prt_text_center(D, t_labels[i] or PHONE_THEME_NAMES[i], tx + tw / 2, sy + th + 12, 16, if is_sel then T.ink else T.muted, is_sel)
         end
     end
 
