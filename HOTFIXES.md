@@ -6,6 +6,10 @@ This log tracks **data-only hotfixes** pushed to [`hotfix.json`](hotfix.json). E
 
 ---
 
+## Revision 12 — 2026-12-27
+- Added **PS5 Title ID `PPSA01547`** (`v01.003.001`) alongside `PPSA38500` so existing installations immediately detect both PS5 regional builds over etaHEN.
+- Added **KytyPS5** official logo (`assets/runners/runner_kyty_ps5.png`) and runner branding.
+
 ## Revision 11 — 2026-12-27
 - Added **6 more official runner logos** and links hosted in `assets/runners/` (**VCRR**, **Kestrel-Next**, **Yotikz**, **Mandy**, **VILocity**, and **X2Win**).
 

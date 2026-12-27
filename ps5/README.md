@@ -14,7 +14,7 @@ This beta connects your jailbroken PS5 to `gta6_rpc.py` on your PC in two tiers:
 
 | Mode | What You Need on PS5 | What Shows on Discord |
 |---|---|---|
-| **Mode 1 — Quick (etaHEN only)** | `discord_rpc=1` in `/data/etaHEN/config.ini` | `Playing Grand Theft Auto VI` (`Exploring Leonida` • `Playing on PS5`) + elapsed timer whenever `PPSA38500` is running |
+| **Mode 1 — Quick (etaHEN only)** | `discord_rpc=1` in `/data/etaHEN/config.ini` | `Playing Grand Theft Auto VI` (`Exploring Leonida` • `Playing on PS5`) + elapsed timer whenever `PPSA38500` or `PPSA01547` is running |
 | **Mode 2 — Full PS5 Beta (Leonida Menu + FTP)** | **Leonida Menu v0.7.1 + Lua4u v13** + `GTA6RichPresence.lua` plugin + `etaHEN` FTP server enabled (`port 1337` or `2121`) | **All 70+ Leonida regions, neighborhoods & landmarks (`places.json` + `map_regions.json`), Dynamic Region Postcards, Driving / Passenger + live MPH/KM/H speed, Wanted Stars (★–★★★★★), Wasted state, In-Game Clock, and Pause detection** |
 
 ### Current `Leonida-SDK-PS5 v0.1.0` Limitations

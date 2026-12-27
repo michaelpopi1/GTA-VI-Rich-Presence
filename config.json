@@ -342,6 +342,12 @@
       "image": "https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/runners/runner_ps5_etahen.png",
       "button_label": "etaHEN (PS5)",
       "button_url": "https://github.com/etaHEN/etaHEN"
+    },
+    "kyty_ps5": {
+      "name": "KytyPS5",
+      "image": "https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/runners/runner_kyty_ps5.png",
+      "button_label": "KytyPS5 Runner",
+      "button_url": "https://github.com/KytyPS5/KytyPS5"
     }
   },
   "ps5": {
@@ -352,7 +358,8 @@
     "ftp_port": 1337,
     "ftp_path": "auto",
     "title_ids": [
-      "PPSA38500"
+      "PPSA38500",
+      "PPSA01547"
     ]
   },
   "display": {

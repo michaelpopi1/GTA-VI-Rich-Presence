@@ -407,6 +407,12 @@ DEFAULT_CONFIG: dict[str, Any] = {
             "button_label": "etaHEN (PS5)",
             "button_url": "https://github.com/etaHEN/etaHEN",
         },
+        "kyty_ps5": {
+            "name": "KytyPS5",
+            "image": "https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/runners/runner_kyty_ps5.png",
+            "button_label": "KytyPS5 Runner",
+            "button_url": "https://github.com/KytyPS5/KytyPS5",
+        },
     },
     "ps5": {
         "enabled": False,
@@ -415,7 +421,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
         "ftp_enabled": True,
         "ftp_port": 1337,
         "ftp_path": "auto",
-        "title_ids": ["PPSA38500"],
+        "title_ids": ["PPSA38500", "PPSA01547"],
     },
     "display": {
         "enabled": True,
@@ -522,13 +528,20 @@ def load_config(path: Path) -> dict[str, Any]:
                     if isinstance(vr, dict) and vr.get("image") == "runner_vodka":
                         vr["image"] = DEFAULT_CONFIG["runners"][vk]["image"]
                 for rk in (
-                    "kelvaroq", "clancy", "ps5_leonida", "ps5_etahen",
+                    "kelvaroq", "clancy", "ps5_leonida", "ps5_etahen", "kyty_ps5",
                     "hustler_amd", "polka", "warp", "suspect", "beer", "larc_linux", "victory_bogdy",
                     "vcrr", "kestrel_next", "yotikz", "mandy", "vilocity", "x2win",
                 ):
                     rr = runners.get(rk)
                     if isinstance(rr, dict) and rr.get("image") == "":
                         rr["image"] = DEFAULT_CONFIG["runners"][rk]["image"]
+            ps5_cfg = merged.get("ps5")
+            if isinstance(ps5_cfg, dict) and isinstance(ps5_cfg.get("title_ids"), list):
+                existing_tids = {str(t).strip().upper() for t in ps5_cfg["title_ids"]}
+                for dtid in DEFAULT_CONFIG["ps5"]["title_ids"]:
+                    if dtid.upper() not in existing_tids:
+                        ps5_cfg["title_ids"].append(dtid)
+                        existing_tids.add(dtid.upper())
             return merged
     except Exception as exc:
         print(f"[warn] failed to read {path}: {exc}; using defaults", file=sys.stderr)
@@ -1052,6 +1065,8 @@ def detect_larp_data_dirs(
     candidates.append(xdg_cfg / "app.skuza.vodka" / "data")
     candidates.append(xdg_data / "warp-hustler" / "state" / "data")
     candidates.append(xdg_data / "warp-hustler" / "data")
+    candidates.append(xdg_data / "KytyPS5-Native" / "data")
+    candidates.append(xdg_data / "KytyPS5-Native" / "package")
     if runner_dirs:
         for rd in runner_dirs:
             candidates.append(rd / "data")
@@ -1212,6 +1227,8 @@ RUNNER_BY_PROCESS: dict[str, str] = {
     "mandy.exe": "mandy",
     "vilocity.exe": "vilocity",
     "x2win.exe": "x2win",
+    "kyty_emulator": "kyty_ps5",
+    "kyty_emulator.exe": "kyty_ps5",
     "minixs.exe": "minixs",
     "pengvin": "pengvin",
     "pengvin.exe": "pengvin",
@@ -1374,11 +1391,46 @@ _NON_GAME_LAUNCHER_EXES: frozenset[str] = frozenset({
 })
 
 
+_KYTY_PROCESS_NAMES: frozenset[str] = frozenset({
+    "kyty_emulator",
+    "kyty_emulator.exe",
+})
+
+_KYTY_GTA6_TITLE_HINTS: tuple[str, ...] = (
+    "grand theft auto vi",
+    "grand theft auto 6",
+    "gta vi",
+    "gta 6",
+    "gta6",
+    "gtavi",
+    "gta_vi",
+    "gta-vi",
+    "gta_6",
+    "gta-6",
+)
+
+
+def _is_kyty_gta6_text(text: str, ps5_title_ids: Optional[list[str]] = None) -> bool:
+    """Return True if a KytyPS5 argument or window title explicitly refers to GTA VI (not another PS5 title)."""
+    if not text:
+        return False
+    low = text.lower()
+    tids = [str(t).strip().lower() for t in (ps5_title_ids or DEFAULT_CONFIG["ps5"]["title_ids"]) if str(t).strip()]
+    if any(tid in low for tid in tids):
+        return True
+    return any(hint in low for hint in _KYTY_GTA6_TITLE_HINTS)
+
+
+def _is_kyty_gta6_cmdline(parts: list[str], ps5_title_ids: Optional[list[str]] = None) -> bool:
+    """Return True only when a KytyPS5 process was launched with a GTA VI title ID or game path."""
+    return any(_is_kyty_gta6_text(arg, ps5_title_ids) for arg in parts[1:])
+
+
 def _matches_game_process(proc_name: str, target_set: set[str]) -> bool:
     """Match exact configured process names plus known runner-family wildcards, excluding launchers/helpers."""
     if not proc_name:
         return False
-    if proc_name in _NON_GAME_LAUNCHER_EXES:
+    if proc_name in _NON_GAME_LAUNCHER_EXES or proc_name in _KYTY_PROCESS_NAMES:
         return False
     if proc_name in target_set:
         return True
@@ -1465,6 +1517,8 @@ def infer_runner_id(
             return "vilocity"
         if "x2win" in low:
             return "x2win"
+        if "kytyps5" in low or "kyty_emulator" in low:
+            return "kyty_ps5"
         if "victorybogdy" in low or "victory-bogdy" in low or "victory_bogdy" in low:
             return "victory_bogdy"
     for proc_name, rid in RUNNER_BY_PROCESS.items():
@@ -1511,6 +1565,8 @@ def infer_runner_id(
             return "vilocity"
         if proc_name.startswith("x2win"):
             return "x2win"
+        if proc_name.startswith("kyty"):
+            return "kyty_ps5"
         if proc_name.startswith(("lmb", "larpmorebetter")):
             return "larp_more_better"
         if proc_name.startswith("cnf-larp"):
@@ -1542,7 +1598,41 @@ def infer_runner_id(
     return None
 
 
-def _win_find_running_game(target_set: set[str]) -> tuple[bool, Optional[int], list[Path], set[str]]:
+def _win_pid_has_gta6_window(pid: int, ps5_title_ids: Optional[list[str]] = None) -> bool:
+    """Check whether a Windows process owns a window titled with GTA VI or a configured PS5 Title ID."""
+    if sys.platform != "win32" or pid <= 0:
+        return False
+    import ctypes
+    from ctypes import wintypes
+
+    user32 = ctypes.windll.user32
+    found_match = [False]
+    WNDENUMPROC = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+
+    def _cb(hwnd: int, _lparam: int) -> bool:
+        wpid = wintypes.DWORD(0)
+        user32.GetWindowThreadProcessId(hwnd, ctypes.byref(wpid))
+        if wpid.value == pid:
+            length = user32.GetWindowTextLengthW(hwnd)
+            if length > 0:
+                buf = ctypes.create_unicode_buffer(length + 1)
+                user32.GetWindowTextW(hwnd, buf, length + 1)
+                if _is_kyty_gta6_text(buf.value, ps5_title_ids):
+                    found_match[0] = True
+                    return False
+        return True
+
+    try:
+        user32.EnumWindows(WNDENUMPROC(_cb), 0)
+    except Exception:
+        return False
+    return found_match[0]
+
+
+def _win_find_running_game(
+    target_set: set[str],
+    ps5_title_ids: Optional[list[str]] = None,
+) -> tuple[bool, Optional[int], list[Path], set[str]]:
     """
     Zero-subprocess Windows process scan using Kernel32 Toolhelp32Snapshot +
     QueryFullProcessImageNameW with exact basename matching. Avoids spawning tasklist
@@ -1598,7 +1688,10 @@ def _win_find_running_game(target_set: set[str]) -> tuple[bool, Optional[int], l
         ok = kernel32.Process32FirstW(snap, ctypes.byref(pe))
         while ok:
             exe_name = pe.szExeFile.lower()
-            if _matches_game_process(exe_name, target_set):
+            is_match = _matches_game_process(exe_name, target_set)
+            if not is_match and exe_name in _KYTY_PROCESS_NAMES:
+                is_match = _win_pid_has_gta6_window(int(pe.th32ProcessID), ps5_title_ids)
+            if is_match:
                 found = True
                 matched_procs.add(exe_name)
                 hproc = kernel32.OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, False, pe.th32ProcessID)
@@ -1620,7 +1713,10 @@ def _win_find_running_game(target_set: set[str]) -> tuple[bool, Optional[int], l
     return found, None, runner_dirs, matched_procs
 
 
-def find_running_game(process_names: list[str]) -> tuple[Optional[bool], Optional[int], list[Path], Optional[str]]:
+def find_running_game(
+    process_names: list[str],
+    ps5_title_ids: Optional[list[str]] = None,
+) -> tuple[Optional[bool], Optional[int], list[Path], Optional[str]]:
     """
     Returns (is_running_or_None_on_error, process_start_epoch_or_None, detected_runner_dirs, detected_runner_id).
     Uses exact executable basename matching so e.g. 'larp.exe' does not match 'cnf-larp.exe'.
@@ -1654,11 +1750,15 @@ def find_running_game(process_names: list[str]) -> tuple[Optional[bool], Optiona
                     continue
                 matched = False
                 is_pengvin_title = any(p == "title" for p in parts[1:])
+                is_kyty_gta6 = _is_kyty_gta6_cmdline(parts, ps5_title_ids)
                 for arg in parts:
                     base = _extract_basename(arg)
                     if base == "pengvin" and not is_pengvin_title:
                         continue
-                    if _matches_game_process(base, target_set):
+                    arg_matched = _matches_game_process(base, target_set)
+                    if not arg_matched and base in _KYTY_PROCESS_NAMES and is_kyty_gta6:
+                        arg_matched = True
+                    if arg_matched:
                         matched = True
                         matched_procs.add(base)
                         norm_arg = arg.strip().strip('"').strip("'")
@@ -1675,7 +1775,10 @@ def find_running_game(process_names: list[str]) -> tuple[Optional[bool], Optiona
                     comm = (entry / "comm").read_text(encoding="utf-8", errors="ignore").strip().lower()
                     if comm == "pengvin" and not is_pengvin_title:
                         comm = ""
-                    if _matches_game_process(comm, target_set):
+                    comm_matched = _matches_game_process(comm, target_set)
+                    if not comm_matched and comm in _KYTY_PROCESS_NAMES and is_kyty_gta6:
+                        comm_matched = True
+                    if comm_matched:
                         matched = True
                         matched_procs.add(comm)
                 if matched:
@@ -1698,7 +1801,7 @@ def find_running_game(process_names: list[str]) -> tuple[Optional[bool], Optiona
 
     if sys.platform == "win32":
         try:
-            found, start_ep, rdirs, mprocs = _win_find_running_game(target_set)
+            found, start_ep, rdirs, mprocs = _win_find_running_game(target_set, ps5_title_ids=ps5_title_ids)
             return found, start_ep, rdirs, infer_runner_id(mprocs, rdirs)
         except Exception:
             try:
@@ -2126,7 +2229,7 @@ class PS5Bridge:
         self.ftp_enabled = bool(ps5_cfg.get("ftp_enabled", True))
         self.ftp_port = int(ps5_cfg.get("ftp_port", 1337) or 1337)
         self.ftp_path_cfg = str(ps5_cfg.get("ftp_path") or "auto").strip()
-        raw_tids = ps5_cfg.get("title_ids") or ["PPSA38500"]
+        raw_tids = ps5_cfg.get("title_ids") or ["PPSA38500", "PPSA01547"]
         self.title_ids = {str(t).strip().upper() for t in raw_tids if str(t).strip()}
         self.verbose = verbose
 
@@ -3831,6 +3934,8 @@ def build_activity(
 
     if not bot_parts and detected_runner in ("ps5_leonida", "ps5_etahen"):
         bot_parts.append("Playing on PS5")
+    elif not bot_parts and detected_runner == "kyty_ps5":
+        bot_parts.append("Playing on KytyPS5")
 
     state = " • ".join(bot_parts) if bot_parts else None
 
@@ -5440,7 +5545,10 @@ def run_status_diagnostics(config_path: Path, ps5_override: Optional[dict[str, A
     cfg = load_config(config_path)
     if ps5_override:
         cfg["ps5"] = deep_merge(cfg.get("ps5", DEFAULT_CONFIG["ps5"]), ps5_override)
-    game_up, proc_start, runner_dirs, detected_runner = find_running_game(cfg.get("process_names", DEFAULT_CONFIG["process_names"]))
+    game_up, proc_start, runner_dirs, detected_runner = find_running_game(
+        cfg.get("process_names", DEFAULT_CONFIG["process_names"]),
+        ps5_title_ids=(cfg.get("ps5") or {}).get("title_ids"),
+    )
     vise_path = detect_vise_json(cfg["paths"].get("vise_json", "auto"), runner_dirs)
     vise_fallback_up = False
     if not game_up and _check_vise_active_fallback(vise_path):
@@ -6070,7 +6178,10 @@ def main() -> int:
                     last_payload_json = None
 
             poll_sec = max(1.0, float(cfg.get("poll_interval_sec", 2.5)))
-            game_up, proc_start, runner_dirs, detected_runner = find_running_game(cfg.get("process_names", DEFAULT_CONFIG["process_names"]))
+            game_up, proc_start, runner_dirs, detected_runner = find_running_game(
+                cfg.get("process_names", DEFAULT_CONFIG["process_names"]),
+                ps5_title_ids=(cfg.get("ps5") or {}).get("title_ids"),
+            )
 
             if game_up is None:
                 # Transient process scan failure; keep existing presence & timer intact

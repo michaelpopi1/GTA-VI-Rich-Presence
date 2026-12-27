@@ -445,7 +445,7 @@ class TestRunnerAndLuauChecks(unittest.TestCase):
             "kelvaroq", "clancy", "coroq", "darner", "vodka_continued", "tequila", "anachronic",
             "jaxe", "larpsandwich", "hustler_amd", "polka", "warp", "suspect", "beer",
             "larc_linux", "victory_bogdy", "vcrr", "kestrel_next", "yotikz", "mandy",
-            "vilocity", "x2win", "ps5_leonida", "ps5_etahen",
+            "vilocity", "x2win", "ps5_leonida", "ps5_etahen", "kyty_ps5",
         ):
             self.assertIn(rk, sanitized["runners"])
             self.assertTrue(sanitized["runners"][rk]["image"].startswith("https://"))
@@ -1059,6 +1059,68 @@ class TestRunnerAndLuauChecks(unittest.TestCase):
         self.assertIn('PHONE_FALLBACK_ICON_KEY = "0x6FC7906F07CE87BA"', luau_src)
         self.assertIn("discord_rpc: phone app registered", luau_src)
         self.assertIn("discord_rpc: phone app disabled (ui_kit_draw missing", luau_src)
+
+    def test_kyty_ps5_title_gated_detection_and_ppsa01547_support(self) -> None:
+        # Bare kyty_emulator must NEVER match blindly (would false-positive on Astro Bot / Cyberpunk)
+        self.assertFalse(rpc._matches_game_process("kyty_emulator", {"kyty_emulator"}))
+        self.assertFalse(rpc._matches_game_process("kyty_emulator.exe", {"kyty_emulator.exe"}))
+
+        # Title-gated command line & window text matching
+        tids = rpc.DEFAULT_CONFIG["ps5"]["title_ids"]
+        self.assertIn("PPSA38500", tids)
+        self.assertIn("PPSA01547", tids)
+        self.assertTrue(rpc._is_kyty_gta6_cmdline(["/usr/bin/kyty_emulator", "--game", "/games/PPSA38500.zar"], tids))
+        self.assertTrue(rpc._is_kyty_gta6_cmdline(["kyty_emulator", "--game", "/games/PPSA01547-app0"], tids))
+        self.assertTrue(rpc._is_kyty_gta6_cmdline(["kyty_emulator", "--game", "/games/GTA VI PS5/eboot.bin"], tids))
+        self.assertTrue(rpc._is_kyty_gta6_text("KytyPS5 — Grand Theft Auto VI [PPSA38500]", tids))
+        self.assertFalse(rpc._is_kyty_gta6_cmdline(["/usr/bin/kyty_emulator", "--game", "/games/PPSA17567.zar"], tids))
+        self.assertFalse(rpc._is_kyty_gta6_cmdline(["/usr/bin/kyty_emulator", "--game", "/games/Cyberpunk2077"], tids))
+        self.assertFalse(rpc._is_kyty_gta6_cmdline(["/usr/bin/kyty_emulator"], tids))
+        self.assertFalse(rpc._is_kyty_gta6_text("KytyPS5 — Astro Bot [PPSA21564]", tids))
+
+        # Runner inference & presence card for KytyPS5
+        self.assertEqual(rpc.infer_runner_id({"kyty_emulator"}), "kyty_ps5")
+        self.assertEqual(rpc.infer_runner_id({"kyty_emulator.exe"}), "kyty_ps5")
+        disp = dict(rpc.DEFAULT_CONFIG["display"], show_runner_logo=True, show_button_2=True, button_2_use_runner=True)
+        act = rpc.build_activity(
+            disp,
+            rpc.DEFAULT_CONFIG["assets"],
+            None,
+            {},
+            None,
+            1000,
+            buttons_cfg=rpc.DEFAULT_CONFIG["buttons"],
+            vise_installed=False,
+            detected_runner="kyty_ps5",
+            runners_cfg=rpc.DEFAULT_CONFIG["runners"],
+        )
+        self.assertIsNotNone(act)
+        assert act is not None
+        self.assertEqual(act["state"], "Playing on KytyPS5")
+        self.assertTrue(act["assets"]["large_image"].endswith("runner_kyty_ps5.png"))
+        self.assertEqual(act["buttons"][1]["url"], "https://github.com/KytyPS5/KytyPS5")
+
+        # Existing PS5 config migrates cleanly to include PPSA01547 alongside PPSA38500
+        with tempfile.TemporaryDirectory() as td:
+            cfg_path = pathlib.Path(td) / "config.json"
+            cfg_path.write_text(json.dumps({"ps5": {"enabled": True, "ip": "192.168.1.50", "title_ids": ["PPSA38500"]}}), encoding="utf-8")
+            loaded = rpc.load_config(cfg_path)
+            self.assertIn("PPSA38500", loaded["ps5"]["title_ids"])
+            self.assertIn("PPSA01547", loaded["ps5"]["title_ids"])
+
+        # PS5Bridge recognizes both PPSA38500 and PPSA01547
+        bridge = rpc.PS5Bridge({"enabled": True, "ip": "127.0.0.1"})
+        self.assertTrue(bridge._is_gta6_title("PPSA38500"))
+        self.assertTrue(bridge._is_gta6_title("PPSA01547"))
+        self.assertFalse(bridge._is_gta6_title("PPSA03974"))
+
+        # Hotfix Rev 12 includes PPSA01547 in ps5_title_ids_add
+        raw_hf = json.loads((REPO_ROOT / "hotfix.json").read_text(encoding="utf-8"))
+        sanitized = rpc._sanitize_hotfix(raw_hf)
+        self.assertIsNotNone(sanitized)
+        assert sanitized is not None
+        self.assertGreaterEqual(sanitized["revision"], 12)
+        self.assertIn("PPSA01547", sanitized["ps5_title_ids_add"])
 
 
 if __name__ == "__main__":
