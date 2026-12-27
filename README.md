@@ -1,20 +1,20 @@
 <div align="center">
 
-# v1.3.0 RELEASED!!
-
-Big update featuring the new **3D In-Game Smartphone App** with 5 themes, **5 Character Portrait presets**, **Live Race detection**, native GTA VI update notification cards, **VISE 1.0.0** package support, and major performance improvements! Testing the PS5 version is still greatly appreciated <3
-
 <p>
-  <img src="assets/banner.png?v=1.3.0" alt="GTA VI Rich Presence" width="840" />
+  <img src="assets/banner.png?v=1.3.0" alt="GTA VI Discord Rich Presence (GTA 6 RPC Mod) Banner" width="840" />
 </p>
 
-# GTA VI Rich Presence
+# GTA VI Discord Rich Presence (GTA 6 RPC Mod)
 
-**Live, spoiler-free Discord Rich Presence for *Grand Theft Auto VI* (`1.0.2.1`) on PC**
+**Live, spoiler-free Discord Rich Presence for *Grand Theft Auto VI* / *GTA 6* (`1.0.2.1`) on PC &amp; VISE**
 *Works with Discord, Equibop, and Vesktop on Windows, Linux, and SteamOS / Steam Deck.*
 
 <p>
-  <a href="https://github.com/michaelpopi1/GTA-VI-Rich-Presence/releases/latest"><img src="assets/badges/github-releases.svg" alt="Download on GitHub Releases" height="52" /></a>
+  <b>Latest Release — v1.3.0:</b> 3D In-Game Smartphone App (5 themes, sounds &amp; haptics), 5 Character Portrait presets, Live Race detection, native GTA VI update cards, VISE 1.0.0+ package support, and major performance improvements! <i>Testing the PS5 Beta is still greatly appreciated &lt;3</i>
+</p>
+
+<p>
+  <a href="https://github.com/michaelpopi1/GTA-VI-Rich-Presence/releases/latest"><img src="assets/badges/github-releases.svg" alt="Download GTA 6 Discord Rich Presence on GitHub Releases" height="52" /></a>
   <a href="https://portwatch-vi.xyz/mods/#gta-vi-rich-presence"><img src="assets/badges/portwatch.svg" alt="Available on PortWatch" height="52" /></a>
   <a href="https://vise.website/mod/gta-vi-rich-presence-rpc"><img src="assets/badges/vise-mods.svg" alt="Available on VISE Mod Hub" height="52" /></a>
   <a href="https://github.com/letilav0/VISE"><img src="assets/badges/requires-vise.svg" alt="Requires VISE Script Extender" height="52" /></a>
@@ -39,6 +39,7 @@ Big update featuring the new **3D In-Game Smartphone App** with 5 themes, **5 Ch
 </p>
 
 <p>
+  <a href="https://michaelpopi1.github.io/GTA-VI-Rich-Presence/">Website</a> •
   <a href="#preview">Preview</a> •
   <a href="#prerequisites">Prerequisites</a> •
   <a href="#features">Features</a> •
@@ -58,13 +59,13 @@ Big update featuring the new **3D In-Game Smartphone App** with 5 themes, **5 Ch
 
 <div align="center">
   <p>
-    <img src="assets/gallery-1-showcase.png?v=1.3.0" alt="Radio Listening, Postcards & Live Racing" width="840" />
+    <img src="assets/gallery-1-showcase.png?v=1.3.0" alt="GTA 6 Discord Rich Presence — Radio Listening Mode, Leonida Postcards and Live Racing" width="840" />
   </p>
   <p>
-    <img src="assets/gallery-2-states.png?v=1.3.0" alt="JoySystem, Activities & 20+ Runners" width="840" />
+    <img src="assets/gallery-2-states.png?v=1.3.0" alt="GTA VI Discord RPC — JoySystem Minigames, Live Activities and 60+ PC Runners" width="840" />
   </p>
   <p>
-    <img src="assets/gallery-3-phone-themes.png?v=1.3.0" alt="In-Game 3D Phone App & 5 Themes" width="840" />
+    <img src="assets/gallery-3-phone-themes.png?v=1.3.0" alt="GTA 6 Rich Presence 3D In-Game Smartphone App and 5 Themes" width="840" />
   </p>
   <details>
     <summary>View full-size screenshots of all 5 Phone App themes</summary>

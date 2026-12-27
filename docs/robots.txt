@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://michaelpopi1.github.io/GTA-VI-Rich-Presence/sitemap.xml

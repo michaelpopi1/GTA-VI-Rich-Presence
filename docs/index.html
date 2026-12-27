@@ -1,0 +1,958 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>GTA VI Discord Rich Presence Mod (GTA 6 RPC) — Live PC Status for VISE</title>
+  <meta name="description" content="Free, spoiler-free GTA VI (GTA 6) Discord Rich Presence mod for PC &amp; VISE — 3D in-game phone app, Listening radio mode, 160 Leonida regions &amp; 323 vehicles." />
+  <meta name="robots" content="index, follow, max-image-preview:large" />
+  <meta name="theme-color" content="#0e0a1a" />
+  <link rel="canonical" href="https://michaelpopi1.github.io/GTA-VI-Rich-Presence/" />
+  <link rel="icon" type="image/png" href="https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/discord_rpc_logo.png" />
+
+  <!-- Open Graph / Discord / Social -->
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="GTA VI Discord Rich Presence" />
+  <meta property="og:title" content="GTA VI Discord Rich Presence Mod (GTA 6 RPC)" />
+  <meta property="og:description" content="Live, spoiler-free Discord Rich Presence for Grand Theft Auto VI (1.0.2.1) on PC &amp; VISE — 3D in-game phone app, radio Listening mode, 160 regions, 323 vehicles &amp; 60+ runners." />
+  <meta property="og:url" content="https://michaelpopi1.github.io/GTA-VI-Rich-Presence/" />
+  <meta property="og:image" content="https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/banner.png" />
+  <meta property="og:image:width" content="1280" />
+  <meta property="og:image:height" content="720" />
+  <meta property="og:image:alt" content="GTA VI Discord Rich Presence (GTA 6 RPC Mod) showcase banner" />
+
+  <!-- Twitter / X -->
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="GTA VI Discord Rich Presence Mod (GTA 6 RPC)" />
+  <meta name="twitter:description" content="Free, spoiler-free GTA 6 Discord RPC mod for PC &amp; VISE — 3D in-game smartphone app, live radio Listening mode, 160 Leonida regions &amp; 323 vehicles." />
+  <meta name="twitter:image" content="https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/banner.png" />
+
+  <!-- Structured Data (SoftwareApplication + FAQPage) -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "SoftwareApplication",
+        "name": "GTA VI Discord Rich Presence",
+        "alternateName": ["GTA VI Rich Presence", "GTA 6 Discord Rich Presence", "GTA 6 RPC Mod", "GTA VI RPC"],
+        "description": "Live, spoiler-free, zero-dependency Discord Rich Presence mod for Grand Theft Auto VI (1.0.2.1) on PC and VISE. Features a 3D in-game smartphone app, Discord Listening radio mode with 25 station logos, 160 Leonida map regions, 2,051 precise places, 323 vehicles, 5 character portrait sets, and 60+ PC runners.",
+        "url": "https://michaelpopi1.github.io/GTA-VI-Rich-Presence/",
+        "downloadUrl": "https://github.com/michaelpopi1/GTA-VI-Rich-Presence/releases/latest",
+        "softwareVersion": "1.3.0",
+        "applicationCategory": "GameApplication",
+        "operatingSystem": "Windows 10, Windows 11, Linux, SteamOS",
+        "license": "https://www.gnu.org/licenses/gpl-3.0.html",
+        "isAccessibleForFree": true,
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "USD"
+        },
+        "author": {
+          "@type": "Person",
+          "name": "michaelpopi1",
+          "url": "https://github.com/michaelpopi1"
+        },
+        "sameAs": [
+          "https://github.com/michaelpopi1/GTA-VI-Rich-Presence",
+          "https://vise.website/mod/gta-vi-rich-presence-rpc",
+          "https://portwatch-vi.xyz/mods/#gta-vi-rich-presence"
+        ],
+        "image": "https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/banner.png",
+        "screenshot": [
+          "https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/gallery-1-showcase.png",
+          "https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/gallery-2-states.png",
+          "https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/gallery-3-phone-themes.png",
+          "https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/gallery-4-portraits.png",
+          "https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/gallery-5-phone-features.png"
+        ]
+      },
+      {
+        "@type": "FAQPage",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "How do I install Discord Rich Presence for GTA VI (GTA 6) on PC?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Install VISE (VI Script Extender) in your GTA VI runner folder, then download the latest GTA VI Rich Presence release for Windows or Linux/SteamOS from GitHub Releases and run install.cmd (Windows) or ./install.sh (Linux). You can also install the VISE script package directly from VISE Mod Hub and pair it with the lightweight companion bridge."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Does GTA VI Rich Presence require VISE?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "VISE is recommended for full live telemetry — including exact Leonida regions, 323 vehicle names, Listening radio mode, character portraits, live racing, and the 3D in-game phone app. Without VISE, the bridge still works in automatic fallback mode using read-only save headers and runner logs."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Does it work with Equibop, Vesktop, Linux, and Steam Deck?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Yes. GTA VI Rich Presence natively supports official Discord, Equibop, and Vesktop (including Flatpak and Snap installs) on Windows 10/11, Linux desktop, and SteamOS / Steam Deck."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Is GTA VI Rich Presence safe, open-source, and spoiler-free?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Yes. The entire project is GPL-3.0 open-source, strictly read-only (zero game files are ever edited), ships zero unsigned executables on Windows (official digitally signed Embeddable Python plus readable gta6_rpc.py), and ships zero story spoilers in its code or data files."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Which GTA VI PC runners are supported?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Over 60 GTA VI (1.0.2.1) PC runners are auto-detected, including LarpCity, larp-more-better, Coroq, Kelvaroq, Clancy, Project ReVIve, PengVIn, Tequila, Anachronic, Vodka Continued, Darner, Jaxe, LarpSandwich, CoinTosser, Fidelity, xmem, Vesper, plus an optional PS5 Beta LAN bridge."
+            }
+          }
+        ]
+      }
+    ]
+  }
+  </script>
+
+  <style>
+    :root {
+      --bg: #0b0816;
+      --bg-elev: rgba(24, 17, 44, 0.78);
+      --bg-card: rgba(22, 16, 40, 0.85);
+      --border: rgba(255, 255, 255, 0.1);
+      --border-glow: rgba(255, 110, 180, 0.42);
+      --text: #f6f3ff;
+      --muted: #b6aed0;
+      --pink: #ff5ea8;
+      --violet: #9b5cff;
+      --cyan: #48e0ff;
+      --gold: #ffbe5c;
+      --green: #3ddc97;
+      --radius: 16px;
+      --max: 1120px;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, "Helvetica Neue", Arial, sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(900px 520px at 14% -5%, rgba(255, 94, 168, 0.22), transparent 62%),
+        radial-gradient(820px 540px at 88% 2%, rgba(72, 224, 255, 0.16), transparent 60%),
+        radial-gradient(760px 620px at 50% 45%, rgba(155, 92, 255, 0.12), transparent 68%),
+        var(--bg);
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    a { color: inherit; text-decoration: none; }
+    img { max-width: 100%; height: auto; display: block; }
+
+    .container {
+      width: 100%;
+      max-width: var(--max);
+      margin: 0 auto;
+      padding: 0 20px;
+    }
+
+    /* Header */
+    .nav {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      background: rgba(11, 8, 22, 0.78);
+      border-bottom: 1px solid var(--border);
+    }
+    .nav-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      min-height: 64px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      font-size: 1rem;
+    }
+    .brand img {
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+    }
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 22px;
+      font-size: 0.92rem;
+      color: var(--muted);
+    }
+    .nav-links a:hover { color: var(--text); }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 12px 20px;
+      border-radius: 12px;
+      font-weight: 650;
+      font-size: 0.95rem;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--text);
+      transition: transform 0.16s ease, border-color 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
+      cursor: pointer;
+    }
+    .btn:hover {
+      transform: translateY(-1px);
+      border-color: rgba(255, 255, 255, 0.25);
+      background: rgba(255, 255, 255, 0.1);
+    }
+    .btn-primary {
+      border: 1px solid rgba(255, 130, 195, 0.5);
+      background: linear-gradient(135deg, #ff5ea8 0%, #9b5cff 100%);
+      box-shadow: 0 10px 28px rgba(255, 94, 168, 0.25);
+      color: #fff;
+    }
+    .btn-primary:hover {
+      background: linear-gradient(135deg, #ff70b3 0%, #ab72ff 100%);
+      box-shadow: 0 14px 34px rgba(255, 94, 168, 0.36);
+    }
+    .btn-sm { padding: 8px 14px; font-size: 0.88rem; border-radius: 10px; }
+
+    /* Hero */
+    .hero {
+      padding: 56px 0 36px;
+      text-align: center;
+    }
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 0.84rem;
+      font-weight: 600;
+      color: #ffd6eb;
+      background: rgba(255, 94, 168, 0.14);
+      border: 1px solid rgba(255, 94, 168, 0.32);
+      margin-bottom: 18px;
+    }
+    .eyebrow .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--green);
+      box-shadow: 0 0 10px var(--green);
+    }
+    h1 {
+      margin: 0 auto 14px;
+      max-width: 820px;
+      font-size: clamp(2.1rem, 4.6vw, 3.45rem);
+      line-height: 1.08;
+      letter-spacing: -0.03em;
+      font-weight: 850;
+      background: linear-gradient(135deg, #ffffff 15%, #ffd2ea 55%, #b8e8ff 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+    .lead {
+      margin: 0 auto 28px;
+      max-width: 720px;
+      font-size: clamp(1.02rem, 1.8vw, 1.2rem);
+      color: var(--muted);
+    }
+    .lead strong { color: var(--text); font-weight: 650; }
+    .cta-row {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    .meta-pills {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+      margin-bottom: 34px;
+      font-size: 0.84rem;
+      color: var(--muted);
+    }
+    .pill {
+      padding: 5px 12px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.045);
+      border: 1px solid var(--border);
+    }
+    .pill b { color: var(--text); }
+    .hero-frame {
+      border-radius: 20px;
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: 0 28px 80px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 94, 168, 0.12);
+      background: #120d22;
+    }
+
+    /* Stats Strip */
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 12px;
+      margin: 28px 0 64px;
+    }
+    .stat {
+      padding: 18px 12px;
+      border-radius: 14px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      text-align: center;
+    }
+    .stat-num {
+      font-size: 1.55rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      background: linear-gradient(135deg, var(--pink), var(--cyan));
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+    .stat-lbl {
+      margin-top: 2px;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+
+    /* Sections */
+    section { padding: 48px 0; }
+    .sec-head {
+      text-align: center;
+      max-width: 720px;
+      margin: 0 auto 34px;
+    }
+    h2 {
+      margin: 0 0 10px;
+      font-size: clamp(1.6rem, 3vw, 2.25rem);
+      letter-spacing: -0.025em;
+      line-height: 1.18;
+    }
+    .sec-head p { margin: 0; color: var(--muted); }
+
+    /* Feature Grid */
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+    }
+    .card {
+      padding: 24px;
+      border-radius: var(--radius);
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      transition: border-color 0.18s ease, transform 0.18s ease;
+    }
+    .card:hover {
+      border-color: var(--border-glow);
+      transform: translateY(-2px);
+    }
+    .card-badge {
+      display: inline-block;
+      margin-bottom: 12px;
+      padding: 4px 10px;
+      border-radius: 8px;
+      font-size: 0.76rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: #ffd4eb;
+      background: rgba(155, 92, 255, 0.22);
+      border: 1px solid rgba(155, 92, 255, 0.35);
+    }
+    .card h3 {
+      margin: 0 0 8px;
+      font-size: 1.12rem;
+      letter-spacing: -0.01em;
+    }
+    .card p {
+      margin: 0;
+      font-size: 0.93rem;
+      color: var(--muted);
+    }
+
+    /* Gallery */
+    .gallery-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 18px;
+    }
+    .shot {
+      margin: 0;
+      border-radius: var(--radius);
+      overflow: hidden;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      cursor: zoom-in;
+      transition: border-color 0.18s ease, transform 0.18s ease;
+    }
+    .shot:hover {
+      border-color: var(--border-glow);
+      transform: translateY(-2px);
+    }
+    .shot.wide { grid-column: 1 / -1; }
+    .shot figcaption {
+      padding: 14px 18px;
+      font-size: 0.9rem;
+      color: var(--muted);
+      border-top: 1px solid var(--border);
+    }
+    .shot figcaption strong { color: var(--text); }
+
+    /* Phone Themes Row */
+    .themes-box {
+      margin-top: 24px;
+      padding: 24px;
+      border-radius: var(--radius);
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+    }
+    .themes-box h3 {
+      margin: 0 0 16px;
+      text-align: center;
+      font-size: 1.08rem;
+    }
+    .themes-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 14px;
+    }
+    .theme-card {
+      margin: 0;
+      text-align: center;
+      cursor: zoom-in;
+    }
+    .theme-card img {
+      border-radius: 14px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.42);
+      transition: transform 0.18s ease;
+    }
+    .theme-card:hover img { transform: translateY(-3px); }
+    .theme-card figcaption {
+      margin-top: 8px;
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+
+    /* Install Tabs */
+    .install-wrap {
+      max-width: 860px;
+      margin: 0 auto;
+      border-radius: 18px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      overflow: hidden;
+    }
+    .tabs {
+      display: flex;
+      border-bottom: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.03);
+    }
+    .tab-btn {
+      flex: 1;
+      padding: 14px 16px;
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      font-weight: 650;
+      font-size: 0.95rem;
+      cursor: pointer;
+      border-bottom: 2px solid transparent;
+      transition: color 0.15s ease, border-color 0.15s ease;
+    }
+    .tab-btn[aria-selected="true"] {
+      color: var(--text);
+      border-bottom-color: var(--pink);
+      background: rgba(255, 94, 168, 0.08);
+    }
+    .tab-panel { padding: 24px 26px; }
+    .tab-panel[hidden] { display: none; }
+    .steps {
+      margin: 0;
+      padding-left: 20px;
+      display: grid;
+      gap: 14px;
+      color: var(--muted);
+    }
+    .steps li strong { color: var(--text); }
+    code, pre {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+    code {
+      padding: 2px 6px;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.08);
+      color: #ffdcf0;
+      font-size: 0.88em;
+    }
+    pre {
+      margin: 10px 0 0;
+      padding: 14px 16px;
+      border-radius: 12px;
+      background: rgba(7, 5, 16, 0.85);
+      border: 1px solid var(--border);
+      overflow-x: auto;
+      font-size: 0.88rem;
+      color: #d7ecff;
+    }
+
+    /* FAQ */
+    .faq-list {
+      max-width: 860px;
+      margin: 0 auto;
+      display: grid;
+      gap: 12px;
+    }
+    details.faq {
+      border-radius: 14px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      padding: 16px 20px;
+    }
+    details.faq[open] { border-color: var(--border-glow); }
+    details.faq summary {
+      cursor: pointer;
+      font-weight: 650;
+      font-size: 1rem;
+      list-style: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    details.faq summary::-webkit-details-marker { display: none; }
+    details.faq summary::after {
+      content: "+";
+      font-size: 1.25rem;
+      color: var(--pink);
+      line-height: 1;
+    }
+    details.faq[open] summary::after { content: "−"; }
+    details.faq p {
+      margin: 12px 0 2px;
+      color: var(--muted);
+      font-size: 0.94rem;
+    }
+
+    /* Lightbox */
+    dialog#lightbox {
+      max-width: min(94vw, 1280px);
+      max-height: 92vh;
+      padding: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      border-radius: 16px;
+      background: #120d22;
+      color: var(--text);
+    }
+    dialog#lightbox::backdrop {
+      background: rgba(5, 3, 12, 0.84);
+      backdrop-filter: blur(8px);
+    }
+    #lightbox-img {
+      max-height: 80vh;
+      margin: 0 auto;
+      border-radius: 10px;
+    }
+    #lightbox-cap {
+      margin: 10px 4px 2px;
+      text-align: center;
+      font-size: 0.9rem;
+      color: var(--muted);
+    }
+
+    /* Footer */
+    footer {
+      margin-top: 40px;
+      padding: 36px 0 48px;
+      border-top: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 0.88rem;
+    }
+    .footer-row {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      margin-bottom: 14px;
+    }
+    .footer-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 18px;
+    }
+    .footer-links a:hover { color: var(--text); }
+    .disclaimer {
+      font-size: 0.8rem;
+      color: rgba(182, 174, 208, 0.72);
+    }
+
+    @media (max-width: 960px) {
+      .stats { grid-template-columns: repeat(3, 1fr); }
+      .grid-3 { grid-template-columns: repeat(2, 1fr); }
+      .themes-grid { grid-template-columns: repeat(3, 1fr); }
+    }
+    @media (max-width: 680px) {
+      .nav-links { display: none; }
+      .stats { grid-template-columns: repeat(2, 1fr); }
+      .grid-3, .gallery-grid { grid-template-columns: 1fr; }
+      .themes-grid { grid-template-columns: repeat(2, 1fr); }
+      .hero { padding-top: 38px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="nav">
+    <div class="container nav-inner">
+      <a class="brand" href="#top">
+        <img src="https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/discord_rpc_logo.png" alt="GTA VI Rich Presence icon" width="32" height="32" />
+        <span>GTA VI Rich Presence</span>
+      </a>
+      <nav class="nav-links" aria-label="Primary">
+        <a href="#features">Features</a>
+        <a href="#gallery">Screenshots</a>
+        <a href="#install">Quick Install</a>
+        <a href="#faq">FAQ</a>
+      </nav>
+      <a class="btn btn-primary btn-sm" href="https://github.com/michaelpopi1/GTA-VI-Rich-Presence/releases/latest">Download Free</a>
+    </div>
+  </header>
+
+  <main id="top">
+    <section class="hero">
+      <div class="container">
+        <div class="eyebrow">
+          <span class="dot" aria-hidden="true"></span>
+          <span id="live-release-badge">Latest Release: v1.3.0 • Free &amp; Open-Source (GPL-3.0)</span>
+        </div>
+
+        <h1>GTA VI Discord Rich Presence</h1>
+        <p class="lead">
+          Live, spoiler-free <strong>GTA 6 Discord RPC mod</strong> for <em>Grand Theft Auto VI</em> (<code>1.0.2.1</code>) on PC &amp; <strong>VISE</strong> — complete with a <strong>3D in-game smartphone app</strong>, Discord <strong>Listening</strong> radio mode, <strong>160 Leonida regions</strong>, and <strong>323 exact vehicles</strong>.
+        </p>
+
+        <div class="cta-row">
+          <a class="btn btn-primary" href="https://github.com/michaelpopi1/GTA-VI-Rich-Presence/releases/latest">Download on GitHub</a>
+          <a class="btn" href="https://vise.website/mod/gta-vi-rich-presence-rpc">VISE Mod Hub</a>
+          <a class="btn" href="https://portwatch-vi.xyz/mods/#gta-vi-rich-presence">PortWatch</a>
+          <a class="btn" href="https://github.com/michaelpopi1/GTA-VI-Rich-Presence">View Source &amp; Star</a>
+        </div>
+
+        <div class="meta-pills">
+          <span class="pill"><b>Clients:</b> Discord, Equibop &amp; Vesktop</span>
+          <span class="pill"><b>OS:</b> Windows 10/11, Linux &amp; SteamOS</span>
+          <span class="pill"><b>Safety:</b> Zero Game File Edits (Read-Only)</span>
+          <span class="pill" id="live-stars-pill" hidden><b id="live-stars-count">34</b> GitHub Stars</span>
+        </div>
+
+        <div class="hero-frame">
+          <img
+            src="https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/banner.png?v=1.3.0"
+            alt="GTA VI Discord Rich Presence (GTA 6 RPC Mod) banner showcasing Discord status cards and 3D phone app"
+            width="1280"
+            height="720"
+            fetchpriority="high"
+          />
+        </div>
+
+        <div class="stats" aria-label="Mod Highlights">
+          <div class="stat"><div class="stat-num">160</div><div class="stat-lbl">Leonida Map Regions</div></div>
+          <div class="stat"><div class="stat-num">2,051</div><div class="stat-lbl">Precise Locations</div></div>
+          <div class="stat"><div class="stat-num">323+</div><div class="stat-lbl">Exact Vehicles</div></div>
+          <div class="stat"><div class="stat-num">25</div><div class="stat-lbl">Radio Station Logos</div></div>
+          <div class="stat"><div class="stat-num">60+</div><div class="stat-lbl">Auto-Detected Runners</div></div>
+          <div class="stat"><div class="stat-num">0</div><div class="stat-lbl">Game Files Modified</div></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="features">
+      <div class="container">
+        <div class="sec-head">
+          <h2>Built for Real GTA 6 PC Gameplay</h2>
+          <p>Not a fake status generator — reads real-time telemetry directly from your game through VISE with zero spoilers and zero third-party dependencies.</p>
+        </div>
+
+        <div class="grid-3">
+          <article class="card">
+            <span class="card-badge">Music &amp; Radio</span>
+            <h3>Discord "Listening" Radio Mode</h3>
+            <p>Automatically switches to <strong>Listening to Grand Theft Auto VI</strong> with the live track title, artist, progress bar, 25 transparent station logos, optional album cover art, and Spotify / YouTube Music / Apple Music links.</p>
+          </article>
+
+          <article class="card">
+            <span class="card-badge">In-Game UI</span>
+            <h3>3D Smartphone App (5+ Themes)</h3>
+            <p>Configure everything straight on Jason &amp; Lucia's 3D in-hand phone with live Discord card previews, Raindrops / Dark / Light / Vice Sunset / Discord themes, custom XAudio2 UI sounds, controller haptics, and F4 / Insert menu parity.</p>
+          </article>
+
+          <article class="card">
+            <span class="card-badge">World &amp; Vehicles</span>
+            <h3>160 Regions, Postcards &amp; 323 Vehicles</h3>
+            <p>Exact point-in-polygon detection across Vice City, Leonida Keys, Grassrivers, Port Gellhorn, Ambrosia, and Mount Kalaga — plus 6 dynamic region postcards, 2,051 landmarks, add-on vehicles, and optional MPH / KM/H speed.</p>
+          </article>
+
+          <article class="card">
+            <span class="card-badge">Characters</span>
+            <h3>5 Unified Character Portrait Sets</h3>
+            <p>Automatically detects Jason, Lucia, or Jason &amp; Lucia together with 5 selectable portrait sets (Default, Alternate, Cutesie, Mog, Aesthetic), Solo Portrait Only toggle, live Story Chapters, and wanted stars.</p>
+          </article>
+
+          <article class="card">
+            <span class="card-badge">Activities</span>
+            <h3>Racing, JoySystem &amp; Live States</h3>
+            <p>Detects live street racing, JoySystem arcade games with cover art (<em>Tenebrae Lux</em>, <em>Street Trash III</em>, <em>Time Jackers: Rewind</em>), mod shops, basketball, gym workouts, phone calls, cutscenes, shootouts, and 167 weather types.</p>
+          </article>
+
+          <article class="card">
+            <span class="card-badge">Compatibility</span>
+            <h3>60+ Runners &amp; Cross-Platform</h3>
+            <p>Works out of the box with LarpCity, larp-more-better, Coroq, Kelvaroq, Clancy, Project ReVIve, PengVIn, Tequila, Anachronic, Vodka Continued, xmem, Vesper, and PS5 Beta — on Windows (signed Embeddable Python), Linux, and SteamOS.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section id="gallery">
+      <div class="container">
+        <div class="sec-head">
+          <h2>See GTA VI Rich Presence in Action</h2>
+          <p>Click any screenshot to zoom in. Every card updates live as you explore Leonida.</p>
+        </div>
+
+        <div class="gallery-grid">
+          <figure class="shot wide">
+            <img src="https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/gallery-1-showcase.png?v=1.3.0" alt="GTA 6 Discord Rich Presence — Listening Radio Mode, Leonida Postcards and Live Street Racing" width="1280" height="720" loading="lazy" />
+            <figcaption><strong>Radio Listening Mode, Region Postcards &amp; Live Racing</strong> — real-time song progress bar, station logos, and dynamic Leonida artwork.</figcaption>
+          </figure>
+          <figure class="shot">
+            <img src="https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/gallery-2-states.png?v=1.3.0" alt="GTA VI Discord RPC — JoySystem arcade games, activities, and 60+ PC runners" width="1280" height="720" loading="lazy" />
+            <figcaption><strong>JoySystem Games, Activities &amp; Runner Branding</strong> — custom arcade covers and official runner logos.</figcaption>
+          </figure>
+          <figure class="shot">
+            <img src="https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/gallery-3-phone-themes.png?v=1.3.0" alt="GTA 6 Rich Presence 3D in-game smartphone app rendered on the phone screen" width="1280" height="720" loading="lazy" />
+            <figcaption><strong>3D In-Game Smartphone App</strong> — renders straight onto the phone screen on 16:9, ultrawide, and 4K.</figcaption>
+          </figure>
+          <figure class="shot">
+            <img src="https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/gallery-4-portraits.png?v=1.3.0" alt="GTA VI Rich Presence 5 unified Jason, Lucia, and Duo character portrait sets" width="1280" height="720" loading="lazy" />
+            <figcaption><strong>5 Character Portrait Presets</strong> — Default, Alternate, Cutesie, Mog, and Aesthetic across Jason, Lucia &amp; Duo.</figcaption>
+          </figure>
+          <figure class="shot">
+            <img src="https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/gallery-5-phone-features.png?v=1.3.0" alt="GTA 6 RPC live in-game controls, preview card, and native GTA VI update notification alerts" width="1280" height="720" loading="lazy" />
+            <figcaption><strong>Live In-Game Controls &amp; Native Update Alerts</strong> — instant previews, demo presets, and one-click update checks.</figcaption>
+          </figure>
+        </div>
+
+        <div class="themes-box">
+          <h3>In-Game Phone App Themes</h3>
+          <div class="themes-grid">
+            <figure class="theme-card">
+              <img src="https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/phone-themes/raindrops.png" alt="GTA VI Rich Presence Phone App Raindrops theme" width="618" height="1080" loading="lazy" />
+              <figcaption>Raindrops (Default)</figcaption>
+            </figure>
+            <figure class="theme-card">
+              <img src="https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/phone-themes/dark.png" alt="GTA VI Rich Presence Phone App Dark theme" width="618" height="1080" loading="lazy" />
+              <figcaption>Dark</figcaption>
+            </figure>
+            <figure class="theme-card">
+              <img src="https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/phone-themes/light.png" alt="GTA VI Rich Presence Phone App Light theme" width="618" height="1080" loading="lazy" />
+              <figcaption>Light</figcaption>
+            </figure>
+            <figure class="theme-card">
+              <img src="https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/phone-themes/vice-sunset.png" alt="GTA VI Rich Presence Phone App Vice Sunset theme" width="618" height="1080" loading="lazy" />
+              <figcaption>Vice Sunset</figcaption>
+            </figure>
+            <figure class="theme-card">
+              <img src="https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/phone-themes/discord.png" alt="GTA VI Rich Presence Phone App Discord theme" width="618" height="1080" loading="lazy" />
+              <figcaption>Discord</figcaption>
+            </figure>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="install">
+      <div class="container">
+        <div class="sec-head">
+          <h2>Quick Install (Under 60 Seconds)</h2>
+          <p>Zero Python setup required on Windows — ships with official digitally signed Embeddable Python and readable plain-text source.</p>
+        </div>
+
+        <div class="install-wrap">
+          <div class="tabs" role="tablist" aria-label="Operating System">
+            <button class="tab-btn" role="tab" aria-selected="true" aria-controls="panel-win" id="tab-win" type="button">Windows 10 / 11</button>
+            <button class="tab-btn" role="tab" aria-selected="false" aria-controls="panel-linux" id="tab-linux" type="button">Linux / SteamOS</button>
+            <button class="tab-btn" role="tab" aria-selected="false" aria-controls="panel-vise" id="tab-vise" type="button">VISE Mod Hub</button>
+          </div>
+
+          <div class="tab-panel" role="tabpanel" id="panel-win" aria-labelledby="tab-win">
+            <ol class="steps">
+              <li>Install <a href="https://github.com/letilav0/VISE" style="color: var(--cyan); text-decoration: underline;"><strong>VISE (VI Script Extender)</strong></a> into your GTA VI runner folder (for Coroq / Kelvaroq, use VISE Manager's <code>VISE-Hook</code> folder and add <code>vise_kelvaroq_hook.dll</code> in the Mods tab).</li>
+              <li>Download <code>gta6-discord-rpc-windows-x64.zip</code> from <a href="https://github.com/michaelpopi1/GTA-VI-Rich-Presence/releases/latest" style="color: var(--pink); text-decoration: underline;"><strong>GitHub Releases</strong></a> and extract it.</li>
+              <li>Double-click <code>install.cmd</code> — it auto-detects your VISE scripts folder, installs the Luau script &amp; phone app assets, sets up silent Windows startup, and starts the background bridge immediately.</li>
+              <li>Launch GTA VI and open the <strong>Discord RPC</strong> app on your in-game smartphone (or press <code>F4</code> → Extensions → Discord Rich Presence) to customize everything live!</li>
+            </ol>
+          </div>
+
+          <div class="tab-panel" role="tabpanel" id="panel-linux" aria-labelledby="tab-linux" hidden>
+            <ol class="steps">
+              <li>Download <code>gta6-discord-rpc-linux.tar.gz</code> from <a href="https://github.com/michaelpopi1/GTA-VI-Rich-Presence/releases/latest" style="color: var(--pink); text-decoration: underline;"><strong>GitHub Releases</strong></a> and extract it.</li>
+              <li>Run the installer (installs the VISE Luau script + a lightweight <code>systemd --user</code> background service):
+                <pre><code>chmod +x install.sh &amp;&amp; ./install.sh</code></pre>
+              </li>
+              <li>Ensure <strong>Discord</strong>, <strong>Equibop</strong>, or <strong>Vesktop</strong> (with arRPC enabled) is running, then launch GTA VI.</li>
+            </ol>
+          </div>
+
+          <div class="tab-panel" role="tabpanel" id="panel-vise" aria-labelledby="tab-vise" hidden>
+            <ol class="steps">
+              <li>Install the <strong>GTA VI Rich Presence</strong> Luau package in 1 click from <a href="https://vise.website/mod/gta-vi-rich-presence-rpc" style="color: var(--cyan); text-decoration: underline;"><strong>VISE Mod Hub</strong></a> (using VISE Manager v1.0.0+).</li>
+              <li>Download the companion Discord bridge from <a href="https://github.com/michaelpopi1/GTA-VI-Rich-Presence/releases/latest" style="color: var(--pink); text-decoration: underline;"><strong>GitHub Releases</strong></a> and run <code>install.cmd</code> (Windows) or <code>./install.sh</code> (Linux) so the bridge relays live VISE telemetry to your Discord client.</li>
+            </ol>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="faq">
+      <div class="container">
+        <div class="sec-head">
+          <h2>Frequently Asked Questions</h2>
+          <p>Quick answers about setup, safety, supported runners, and Discord clients.</p>
+        </div>
+
+        <div class="faq-list">
+          <details class="faq">
+            <summary>How do I install Discord Rich Presence for GTA VI (GTA 6) on PC?</summary>
+            <p>Install VISE (VI Script Extender) in your GTA VI runner folder, download the latest release for Windows or Linux/SteamOS from GitHub Releases, and run <code>install.cmd</code> (Windows) or <code>./install.sh</code> (Linux). You can also grab the VISE script package directly from VISE Mod Hub and pair it with the companion bridge.</p>
+          </details>
+          <details class="faq">
+            <summary>Does GTA VI Rich Presence require VISE?</summary>
+            <p>VISE is recommended for full live telemetry — exact Leonida regions, 323 vehicle names, Listening radio mode, character portraits, live racing, and the 3D in-game smartphone app. Without VISE, the bridge still works in automatic fallback mode using read-only save headers and runner logs.</p>
+          </details>
+          <details class="faq">
+            <summary>Does it work with Equibop, Vesktop, Linux, and Steam Deck?</summary>
+            <p>Yes. GTA VI Rich Presence natively supports official Discord, Equibop, and Vesktop (including Flatpak and Snap installs) on Windows 10/11, Linux desktop, and SteamOS / Steam Deck.</p>
+          </details>
+          <details class="faq">
+            <summary>Is GTA VI Rich Presence safe, open-source, and spoiler-free?</summary>
+            <p>Yes. The entire project is GPL-3.0 open-source, strictly read-only (zero game files are ever modified), ships zero unsigned <code>.exe</code> files on Windows (official digitally signed Embeddable Python + readable <code>gta6_rpc.py</code>), and contains zero story spoilers.</p>
+          </details>
+          <details class="faq">
+            <summary>Which GTA VI PC runners are supported?</summary>
+            <p>Over 60 GTA VI (<code>1.0.2.1</code>) PC runners are auto-detected, including LarpCity, larp-more-better, Coroq, Kelvaroq, Clancy, Project ReVIve, PengVIn, Tequila, Anachronic, Vodka Continued, Darner, Jaxe, LarpSandwich, CoinTosser, Fidelity, xmem, Vesper, plus an optional PS5 Beta LAN bridge.</p>
+          </details>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <dialog id="lightbox" aria-label="Zoomed screenshot">
+    <img id="lightbox-img" src="" alt="" />
+    <p id="lightbox-cap"></p>
+  </dialog>
+
+  <footer>
+    <div class="container">
+      <div class="footer-row">
+        <div><strong>GTA VI Discord Rich Presence</strong> • GPL-3.0 Open Source by <a href="https://github.com/michaelpopi1" style="text-decoration: underline;">michaelpopi1</a></div>
+        <div class="footer-links">
+          <a href="https://github.com/michaelpopi1/GTA-VI-Rich-Presence">GitHub</a>
+          <a href="https://github.com/michaelpopi1/GTA-VI-Rich-Presence/releases/latest">Releases</a>
+          <a href="https://vise.website/mod/gta-vi-rich-presence-rpc">VISE Mod Hub</a>
+          <a href="https://portwatch-vi.xyz/mods/#gta-vi-rich-presence">PortWatch</a>
+          <a href="https://ko-fi.com/michaelpopi1">Ko-fi</a>
+          <a href="https://x.com/michaelpopi1">X / Twitter</a>
+          <a href="https://www.reddit.com/user/michaelpopi1">Reddit</a>
+        </div>
+      </div>
+      <p class="disclaimer">
+        Grand Theft Auto VI, character artwork, Leonida postcards, and radio station artwork are property of Rockstar Games / Take-Two Interactive. This is an unofficial, free, open-source community mod.
+      </p>
+    </div>
+  </footer>
+
+  <script>
+    // OS Install Tabs
+    (function () {
+      var tabs = document.querySelectorAll('[role="tab"]');
+      tabs.forEach(function (tab) {
+        tab.addEventListener('click', function () {
+          tabs.forEach(function (t) {
+            var active = t === tab;
+            t.setAttribute('aria-selected', active ? 'true' : 'false');
+            var panel = document.getElementById(t.getAttribute('aria-controls'));
+            if (panel) panel.hidden = !active;
+          });
+        });
+      });
+
+      // Simple click-to-zoom lightbox for screenshots
+      var dlg = document.getElementById('lightbox');
+      var dlgImg = document.getElementById('lightbox-img');
+      var dlgCap = document.getElementById('lightbox-cap');
+      if (dlg && dlg.showModal) {
+        document.querySelectorAll('.shot, .theme-card').forEach(function (fig) {
+          fig.addEventListener('click', function () {
+            var im = fig.querySelector('img');
+            var cap = fig.querySelector('figcaption');
+            if (!im) return;
+            dlgImg.src = im.src;
+            dlgImg.alt = im.alt || '';
+            dlgCap.textContent = cap ? cap.textContent : '';
+            dlg.showModal();
+          });
+        });
+        dlg.addEventListener('click', function (e) {
+          if (e.target === dlg || e.target === dlgImg) dlg.close();
+        });
+      }
+
+      // Progressive enhancement: display live latest release tag & GitHub star count
+      fetch('https://api.github.com/repos/michaelpopi1/GTA-VI-Rich-Presence')
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (d) {
+          if (d && typeof d.stargazers_count === 'number' && d.stargazers_count > 0) {
+            var el = document.getElementById('live-stars-count');
+            var pill = document.getElementById('live-stars-pill');
+            if (el && pill) {
+              el.textContent = d.stargazers_count.toLocaleString();
+              pill.hidden = false;
+            }
+          }
+        })
+        .catch(function () {});
+
+      fetch('https://api.github.com/repos/michaelpopi1/GTA-VI-Rich-Presence/releases/latest')
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (d) {
+          if (d && d.tag_name) {
+            var badge = document.getElementById('live-release-badge');
+            if (badge) badge.textContent = 'Latest Release: ' + d.tag_name + ' • Free & Open-Source (GPL-3.0)';
+          }
+        })
+        .catch(function () {});
+    })();
+  </script>
+</body>
+</html>
