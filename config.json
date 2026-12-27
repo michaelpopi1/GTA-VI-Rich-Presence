@@ -205,6 +205,13 @@
       "button_label": "Project ReVIve",
       "button_url": "https://github.com/VictoryX-dev/Revive"
     },
+    "victory_bogdy": {
+      "name": "VIctory Bogdy",
+      "image": "https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/runners/runner_victory_bogdy.png",
+      "fallback_image": "runner_revive",
+      "button_label": "VIctory Bogdy",
+      "button_url": "https://git.victorybogdy.com/victory-bogdy/victory-bogdy"
+    },
     "pengvin": {
       "name": "PengVIn",
       "image": "runner_pengvin",
@@ -243,31 +250,31 @@
     },
     "hustler_amd": {
       "name": "Hustler AMD",
-      "image": "",
+      "image": "https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/runners/runner_hustler_amd.png",
       "button_label": "Hustler AMD",
       "button_url": "https://git.gtahub.st/Macko/hustler-amd"
     },
     "polka": {
       "name": "Polka",
-      "image": "",
+      "image": "https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/runners/runner_polka.png",
       "button_label": "Polka Runner",
       "button_url": "https://github.com/polka-port/polka"
     },
     "warp": {
       "name": "Warp",
-      "image": "",
+      "image": "https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/runners/runner_warp.png",
       "button_label": "Warp Runner",
       "button_url": "https://git.gtahub.st/Lumice/warp"
     },
     "suspect": {
       "name": "Suspect",
-      "image": "",
+      "image": "https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/runners/runner_suspect.png",
       "button_label": "Suspect Runner",
       "button_url": "https://github.com/DKSus17/Suspect"
     },
     "beer": {
       "name": "Beer",
-      "image": "",
+      "image": "https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/runners/runner_beer.png",
       "button_label": "Beer Runner",
       "button_url": "https://git.gtahub.st/Beer-XOF/Beer"
     },
@@ -279,7 +286,7 @@
     },
     "larc_linux": {
       "name": "larc (Linux)",
-      "image": "",
+      "image": "https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/runners/runner_larc_linux.png",
       "button_label": "larc Runner",
       "button_url": "https://git.gtahub.st/Ritchietos/larc-linux"
     },

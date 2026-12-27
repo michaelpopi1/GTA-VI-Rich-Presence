@@ -441,7 +441,11 @@ class TestRunnerAndLuauChecks(unittest.TestCase):
         self.assertIn("tequila.exe", sanitized["process_names_add"])
         self.assertNotIn("anachronic.exe", sanitized["process_names_add"])
         self.assertNotIn("nerr.exe", sanitized["process_names_add"])
-        for rk in ("kelvaroq", "clancy", "coroq", "darner", "vodka_continued", "tequila", "anachronic", "jaxe", "larpsandwich", "ps5_leonida", "ps5_etahen"):
+        for rk in (
+            "kelvaroq", "clancy", "coroq", "darner", "vodka_continued", "tequila", "anachronic",
+            "jaxe", "larpsandwich", "hustler_amd", "polka", "warp", "suspect", "beer",
+            "larc_linux", "victory_bogdy", "ps5_leonida", "ps5_etahen",
+        ):
             self.assertIn(rk, sanitized["runners"])
             self.assertTrue(sanitized["runners"][rk]["image"].startswith("https://"))
             self.assertTrue((REPO_ROOT / "assets" / "runners" / f"runner_{rk}.png").is_file())
@@ -1010,6 +1014,10 @@ class TestRunnerAndLuauChecks(unittest.TestCase):
             self.assertEqual(rpc.infer_runner_id({"larp.exe"}, runner_dirs=[root / "Nerr-7.2" / "runtime" / "bin"]), "nerr")
             self.assertEqual(rpc.infer_runner_id({"larp.exe"}, runner_dirs=[root / "Beer-0.15.6" / "bin"]), "beer")
             self.assertEqual(rpc.infer_runner_id({"larc-linux"}), "larc_linux")
+            self.assertEqual(
+                rpc.infer_runner_id({"victory.exe"}, runner_dirs=[root / "VIctoryBogdy" / "launcher" / "versions" / "1.0" / "bin"]),
+                "victory_bogdy",
+            )
             lmb_moon = root / "MoonshotDir"
             lmb_moon.mkdir(parents=True)
             (lmb_moon / "moonshot-setup.json").write_text("{}", encoding="utf-8")

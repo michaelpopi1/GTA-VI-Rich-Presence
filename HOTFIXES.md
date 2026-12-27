@@ -6,6 +6,9 @@ This log tracks **data-only hotfixes** pushed to [`hotfix.json`](hotfix.json). E
 
 ---
 
+## Revision 10 — 2026-12-27
+- Added **7 new official runner logos** hosted in `assets/runners/` (**Polka**, **Warp**, **Suspect**, **Hustler AMD**, **Beer**, **larc Linux**, and **VIctory Bogdy**), plus upgraded **LarpSandwich** to its official `v0.2.0` illustrated sandwich icon.
+
 ## Revision 9 — 2026-12-27
 - Added **Vodka Continued** (`vodka-continued.exe`) and the new wave of native builds (**Polka**, **Warp**, **Suspect Native**, **Hustler AMD**, **Beer**, **Nerr**, and **larc Linux**) to runner auto-detection and branding.
 - Removed root GUI launcher executables (`anachronic.exe`, `nerr.exe`) from `process_names_add` so launchers never trigger Rich Presence before the game starts.

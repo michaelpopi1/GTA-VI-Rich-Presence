@@ -269,6 +269,13 @@ DEFAULT_CONFIG: dict[str, Any] = {
             "button_label": "Project ReVIve",
             "button_url": "https://github.com/VictoryX-dev/Revive",
         },
+        "victory_bogdy": {
+            "name": "VIctory Bogdy",
+            "image": "https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/runners/runner_victory_bogdy.png",
+            "fallback_image": "runner_revive",
+            "button_label": "VIctory Bogdy",
+            "button_url": "https://git.victorybogdy.com/victory-bogdy/victory-bogdy",
+        },
         "pengvin": {
             "name": "PengVIn",
             "image": "runner_pengvin",
@@ -307,31 +314,31 @@ DEFAULT_CONFIG: dict[str, Any] = {
         },
         "hustler_amd": {
             "name": "Hustler AMD",
-            "image": "",
+            "image": "https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/runners/runner_hustler_amd.png",
             "button_label": "Hustler AMD",
             "button_url": "https://git.gtahub.st/Macko/hustler-amd",
         },
         "polka": {
             "name": "Polka",
-            "image": "",
+            "image": "https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/runners/runner_polka.png",
             "button_label": "Polka Runner",
             "button_url": "https://github.com/polka-port/polka",
         },
         "warp": {
             "name": "Warp",
-            "image": "",
+            "image": "https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/runners/runner_warp.png",
             "button_label": "Warp Runner",
             "button_url": "https://git.gtahub.st/Lumice/warp",
         },
         "suspect": {
             "name": "Suspect",
-            "image": "",
+            "image": "https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/runners/runner_suspect.png",
             "button_label": "Suspect Runner",
             "button_url": "https://github.com/DKSus17/Suspect",
         },
         "beer": {
             "name": "Beer",
-            "image": "",
+            "image": "https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/runners/runner_beer.png",
             "button_label": "Beer Runner",
             "button_url": "https://git.gtahub.st/Beer-XOF/Beer",
         },
@@ -343,7 +350,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
         },
         "larc_linux": {
             "name": "larc (Linux)",
-            "image": "",
+            "image": "https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/runners/runner_larc_linux.png",
             "button_label": "larc Runner",
             "button_url": "https://git.gtahub.st/Ritchietos/larc-linux",
         },
@@ -473,7 +480,10 @@ def load_config(path: Path) -> dict[str, Any]:
                     vr = runners.get(vk)
                     if isinstance(vr, dict) and vr.get("image") == "runner_vodka":
                         vr["image"] = DEFAULT_CONFIG["runners"][vk]["image"]
-                for rk in ("kelvaroq", "clancy", "ps5_leonida", "ps5_etahen"):
+                for rk in (
+                    "kelvaroq", "clancy", "ps5_leonida", "ps5_etahen",
+                    "hustler_amd", "polka", "warp", "suspect", "beer", "larc_linux", "victory_bogdy",
+                ):
                     rr = runners.get(rk)
                     if isinstance(rr, dict) and rr.get("image") == "":
                         rr["image"] = DEFAULT_CONFIG["runners"][rk]["image"]
@@ -1393,6 +1403,8 @@ def infer_runner_id(
             return "beer"
         if "larc-linux" in low or "larc_linux" in low:
             return "larc_linux"
+        if "victorybogdy" in low or "victory-bogdy" in low or "victory_bogdy" in low:
+            return "victory_bogdy"
     for proc_name, rid in RUNNER_BY_PROCESS.items():
         if proc_name in matched_procs:
             return rid

@@ -1,9 +1,16 @@
 {
   "schema": 1,
-  "revision": 9,
+  "revision": 10,
   "updated_at": "2026-12-27",
   "feedback_url": "https://gta6-rpc-feedback.creeperclaw22.workers.dev/report",
   "changelog": [
+    {
+      "revision": 10,
+      "date": "2026-12-27",
+      "changes": [
+        "Added 7 new official runner logos (Polka, Warp, Suspect, Hustler AMD, Beer, larc Linux, VIctory Bogdy) and upgraded LarpSandwich to its official v0.2.0 icon."
+      ]
+    },
     {
       "revision": 9,
       "date": "2026-12-27",
@@ -144,26 +151,31 @@
     },
     "hustler_amd": {
       "name": "Hustler AMD",
+      "image": "https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/runners/runner_hustler_amd.png",
       "button_label": "Hustler AMD",
       "button_url": "https://git.gtahub.st/Macko/hustler-amd"
     },
     "polka": {
       "name": "Polka",
+      "image": "https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/runners/runner_polka.png",
       "button_label": "Polka Runner",
       "button_url": "https://github.com/polka-port/polka"
     },
     "warp": {
       "name": "Warp",
+      "image": "https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/runners/runner_warp.png",
       "button_label": "Warp Runner",
       "button_url": "https://git.gtahub.st/Lumice/warp"
     },
     "suspect": {
       "name": "Suspect",
+      "image": "https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/runners/runner_suspect.png",
       "button_label": "Suspect Runner",
       "button_url": "https://github.com/DKSus17/Suspect"
     },
     "beer": {
       "name": "Beer",
+      "image": "https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/runners/runner_beer.png",
       "button_label": "Beer Runner",
       "button_url": "https://git.gtahub.st/Beer-XOF/Beer"
     },
@@ -174,8 +186,16 @@
     },
     "larc_linux": {
       "name": "larc (Linux)",
+      "image": "https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/runners/runner_larc_linux.png",
       "button_label": "larc Runner",
       "button_url": "https://git.gtahub.st/Ritchietos/larc-linux"
+    },
+    "victory_bogdy": {
+      "name": "VIctory Bogdy",
+      "image": "https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/runners/runner_victory_bogdy.png",
+      "fallback_image": "runner_revive",
+      "button_label": "VIctory Bogdy",
+      "button_url": "https://git.victorybogdy.com/victory-bogdy/victory-bogdy"
     },
     "ps5_leonida": {
       "image": "https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/runners/runner_ps5_leonida.png"
