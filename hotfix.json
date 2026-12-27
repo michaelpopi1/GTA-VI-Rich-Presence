@@ -1,9 +1,16 @@
 {
   "schema": 1,
-  "revision": 7,
-  "updated_at": "2026-12-26",
+  "revision": 8,
+  "updated_at": "2026-12-27",
   "feedback_url": "https://gta6-rpc-feedback.creeperclaw22.workers.dev/report",
   "changelog": [
+    {
+      "revision": 8,
+      "date": "2026-12-27",
+      "changes": [
+        "Removed dead VODKA and vodka-rdna repository links while keeping runner detection, artwork, and Vodka Continued intact."
+      ]
+    },
     {
       "revision": 7,
       "date": "2026-12-26",
@@ -57,7 +64,10 @@
   ],
   "runners": {
     "vodka": {
-      "button_url": "https://git.vodka.build/skuza/vodka"
+      "button_url": ""
+    },
+    "vodka_rdna": {
+      "button_url": ""
     },
     "kelvaroq": {
       "image": "https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/runners/runner_kelvaroq.png"

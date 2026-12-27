@@ -6,6 +6,9 @@ This log tracks **data-only hotfixes** pushed to [`hotfix.json`](hotfix.json). E
 
 ---
 
+## Revision 8 — 2026-12-27
+- Removed dead **VODKA** (`git.vodka.build`) and **vodka-rdna** (GitHub `451`) links while keeping full runner detection, artwork, and **Vodka Continued** intact.
+
 ## Revision 7 — 2026-12-26
 - Added **Coroq** game engine binaries (`coroq-engine.exe`, `coroq-engine-znver4.exe`, `coroq-engine-znver5.exe`) to runner auto-detection.
 

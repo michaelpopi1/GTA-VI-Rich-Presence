@@ -230,7 +230,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
             "image": "https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/runner_vodka.gif",
             "fallback_image": "runner_vodka",
             "button_label": "VODKA Runner",
-            "button_url": "https://git.vodka.build/skuza/vodka",
+            "button_url": "",
         },
         "vodka_continued": {
             "name": "Vodka Continued",
@@ -244,7 +244,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
             "image": "https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/runner_vodka.gif",
             "fallback_image": "runner_vodka",
             "button_label": "vodka-rdna Runner",
-            "button_url": "https://github.com/VGLALALA/vodka-rdna",
+            "button_url": "",
         },
         "tequila": {
             "name": "Tequila",
@@ -417,8 +417,12 @@ def load_config(path: Path) -> dict[str, Any]:
                 if isinstance(vodka_r, dict) and vodka_r.get("button_url") in (
                     "https://github.com/skuza-oss/vodka",
                     "https://git.gtahub.st/skuza/vodka",
+                    "https://git.vodka.build/skuza/vodka",
                 ):
                     vodka_r["button_url"] = DEFAULT_CONFIG["runners"]["vodka"]["button_url"]
+                vodka_rdna_r = runners.get("vodka_rdna")
+                if isinstance(vodka_rdna_r, dict) and vodka_rdna_r.get("button_url") == "https://github.com/VGLALALA/vodka-rdna":
+                    vodka_rdna_r["button_url"] = DEFAULT_CONFIG["runners"]["vodka_rdna"]["button_url"]
                 for vk in ("vodka", "vodka_rdna"):
                     vr = runners.get(vk)
                     if isinstance(vr, dict) and vr.get("image") == "runner_vodka":
@@ -4638,7 +4642,7 @@ def _sanitize_hotfix(raw: Any) -> Optional[dict[str, Any]]:
                 entry["button_label"] = str(r_val["button_label"]).strip()[:32]
             if "button_url" in r_val:
                 u = _safe_https_url(r_val["button_url"])
-                if u:
+                if u or r_val["button_url"] == "":
                     entry["button_url"] = u
             if "image" in r_val:
                 im = _safe_asset_ref(r_val["image"])

@@ -166,7 +166,7 @@
       "image": "https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/runner_vodka.gif",
       "fallback_image": "runner_vodka",
       "button_label": "VODKA Runner",
-      "button_url": "https://git.vodka.build/skuza/vodka"
+      "button_url": ""
     },
     "vodka_continued": {
       "name": "Vodka Continued",
@@ -180,7 +180,7 @@
       "image": "https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/runner_vodka.gif",
       "fallback_image": "runner_vodka",
       "button_label": "vodka-rdna Runner",
-      "button_url": "https://github.com/VGLALALA/vodka-rdna"
+      "button_url": ""
     },
     "tequila": {
       "name": "Tequila",

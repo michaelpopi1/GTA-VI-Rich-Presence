@@ -863,6 +863,55 @@ class TestRunnerAndLuauChecks(unittest.TestCase):
             _, _, discord_on2 = rpc._read_script_hook_host_settings([settings_file])
             self.assertFalse(discord_on2)
 
+    def test_vodka_dead_links_removed_while_keeping_support_and_vodka_continued(self) -> None:
+        self.assertEqual(rpc.DEFAULT_CONFIG["runners"]["vodka"]["button_url"], "")
+        self.assertEqual(rpc.DEFAULT_CONFIG["runners"]["vodka_rdna"]["button_url"], "")
+        self.assertEqual(
+            rpc.DEFAULT_CONFIG["runners"]["vodka_continued"]["button_url"],
+            "https://git.gtahub.st/ClemEsBot1/vodka-continued",
+        )
+        # Detection & runner logo stay intact; Button 2 falls back cleanly to VISE
+        self.assertEqual(rpc.infer_runner_id({"vodka.exe"}), "vodka")
+        self.assertEqual(rpc.infer_runner_id({"vodka-rdna.exe"}), "vodka_rdna")
+        disp = dict(rpc.DEFAULT_CONFIG["display"], show_button_2=True, button_2_use_runner=True, show_runner_logo=True)
+        act = rpc.build_activity(
+            disp,
+            rpc.DEFAULT_CONFIG["assets"],
+            {"online": True, "protagonist": "Jason", "region": "Vice City"},
+            {},
+            None,
+            1000,
+            buttons_cfg=rpc.DEFAULT_CONFIG["buttons"],
+            detected_runner="vodka",
+            runners_cfg=rpc.DEFAULT_CONFIG["runners"],
+        )
+        self.assertIsNotNone(act)
+        assert act is not None
+        self.assertTrue(act["assets"]["large_image"].endswith("runner_vodka.gif"))
+        self.assertEqual(act["buttons"][1]["url"], "https://github.com/letilav0/VISE")
+
+        # Existing configs migrate dead VODKA / vodka-rdna URLs to "" without clobbering custom URLs
+        with tempfile.TemporaryDirectory() as td:
+            cfg_path = pathlib.Path(td) / "config.json"
+            cfg_path.write_text(
+                json.dumps({
+                    "runners": {
+                        "vodka": {"button_url": "https://git.vodka.build/skuza/vodka"},
+                        "vodka_rdna": {"button_url": "https://github.com/VGLALALA/vodka-rdna"},
+                    }
+                }),
+                encoding="utf-8",
+            )
+            loaded = rpc.load_config(cfg_path)
+            self.assertEqual(loaded["runners"]["vodka"]["button_url"], "")
+            self.assertEqual(loaded["runners"]["vodka_rdna"]["button_url"], "")
+
+        # Hotfix sanitizer preserves explicit empty button_url clears
+        hf = rpc._sanitize_hotfix({"schema": 1, "revision": 8, "runners": {"vodka": {"button_url": ""}}})
+        self.assertIsNotNone(hf)
+        assert hf is not None
+        self.assertEqual(hf["runners"]["vodka"]["button_url"], "")
+
 
 if __name__ == "__main__":
     unittest.main()
