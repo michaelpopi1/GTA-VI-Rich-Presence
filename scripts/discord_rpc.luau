@@ -968,6 +968,7 @@ end
 local rpc_logo_attempts = 0
 local rpc_logo_next_try_s = 0.0
 local rpc_logo_pic_key: string? = nil
+local rpc_logo_last_err = ""
 
 local function ensure_rpc_logo_key(): string?
     if rpc_logo_pic_key ~= nil then
@@ -984,13 +985,16 @@ local function ensure_rpc_logo_key(): string?
     local gui = (vise :: any).gameui
     if type(gui) == "table" and type(gui.picture_load) == "function" then
         local logo_paths = if (vise :: any).mod ~= nil
-            then { "@/assets/discord_rpc_logo.png", "discord_rpc_logo.png" }
-            else { "discord_rpc_logo.png", "@/assets/discord_rpc_logo.png" }
+            then { "@/assets/discord_rpc_logo.png", "discord_rpc_logo.png", "assets/discord_rpc_logo.png" }
+            else { "discord_rpc_logo.png", "@/assets/discord_rpc_logo.png", "assets/discord_rpc_logo.png" }
         for _, lp in ipairs(logo_paths) do
-            local ok_pl, key = pcall(gui.picture_load, lp, "gta6_discord_rpc_logo")
+            local ok_pl, key, reason = pcall(gui.picture_load, lp, "gta6_discord_rpc_logo")
             if ok_pl and type(key) == "string" and key ~= "" then
                 rpc_logo_pic_key = key
+                rpc_logo_last_err = ""
                 break
+            elseif ok_pl and reason ~= nil then
+                rpc_logo_last_err = tostring(reason)
             end
         end
     end
@@ -3529,7 +3533,11 @@ local PhoneAppRT = (function()
 local PHONE_OVERLAY_TOKEN = 0x52504301 -- "RPC\x01"
 local PHONE_RT_W = 690
 local PHONE_RT_H = 1206
+local PHONE_FALLBACK_ICON_KEY = "0x6FC7906F07CE87BA" -- Stock GTA VI phone icon fallback if PNG is missing -- vise-validate: ignore
 local phone_app_tile_id: number? = nil
+local phone_app_using_fallback_icon = false
+local phone_app_diag_logged = false
+local phone_app_add_err_logged = ""
 local phone_app_overlay_active = false
 local phone_app_block_grace_s = 0.0
 local phone_app_block_max_s = 0.0
@@ -3976,8 +3984,8 @@ local phone_app_add_next_try_s = 0.0
 
 local function load_pkg_or_flat_pic(gui: any, filename: string, tex_name: string): string?
     local paths = if (vise :: any).mod ~= nil
-        then { "@/assets/" .. filename, filename }
-        else { filename, "@/assets/" .. filename }
+        then { "@/assets/" .. filename, filename, "assets/" .. filename }
+        else { filename, "@/assets/" .. filename, "assets/" .. filename }
     for _, bp in ipairs(paths) do
         local ok_pl, key = pcall(gui.picture_load, bp, tex_name)
         if ok_pl and type(key) == "string" and key ~= "" then
@@ -4162,6 +4170,7 @@ local function teardown_phone_app()
             pcall(phone.app_remove, phone_app_tile_id)
         end
         phone_app_tile_id = nil
+        phone_app_using_fallback_icon = false
     end
 end
 
@@ -5506,6 +5515,19 @@ local function ensure_phone_app_registered()
         return
     end
     if UIKitDraw == nil then
+        if not phone_app_diag_logged then
+            phone_app_diag_logged = true
+            vise.log("discord_rpc: phone app disabled (ui_kit_draw missing; install full VISE v1.0.0+)")
+        end
+        return
+    end
+    local gui = (vise :: any).gameui
+    local phone = if type(gui) == "table" then gui.phone else nil
+    if type(phone) ~= "table" or type(phone.app_add) ~= "function" then
+        if not phone_app_diag_logged then
+            phone_app_diag_logged = true
+            vise.log("discord_rpc: phone app disabled (vise.gameui.phone.app_add unavailable; update VISE to v1.0.0+)")
+        end
         return
     end
     if phone_app_tile_id == nil then
@@ -5514,12 +5536,41 @@ local function ensure_phone_app_registered()
             return
         end
         phone_app_add_next_try_s = uptime_s + 1.0
-        local gui = (vise :: any).gameui
-        local phone = if type(gui) == "table" then gui.phone else nil
-        if type(phone) == "table" and type(phone.app_add) == "function" then
-            local ok_add, tid = pcall(phone.app_add, "discord_rpc", "Discord RPC", ensure_rpc_logo_key())
-            if ok_add and type(tid) == "number" then
-                phone_app_tile_id = tid
+        local logo_key = ensure_rpc_logo_key()
+        local used_fallback = (logo_key == nil)
+        local icon_key = if logo_key ~= nil then logo_key else PHONE_FALLBACK_ICON_KEY
+        local ok_add, tid, add_err = pcall(phone.app_add, "discord_rpc", "Discord RPC", icon_key)
+        if (not ok_add or type(tid) ~= "number") and not used_fallback then
+            -- If custom picture override is unavailable on this runner, fall back to stock icon so the tile still lands
+            used_fallback = true
+            ok_add, tid, add_err = pcall(phone.app_add, "discord_rpc", "Discord RPC", PHONE_FALLBACK_ICON_KEY)
+        end
+        if ok_add and type(tid) == "number" then
+            phone_app_tile_id = tid
+            phone_app_using_fallback_icon = used_fallback
+            phone_app_add_err_logged = ""
+            local extra = if used_fallback and rpc_logo_last_err ~= ""
+                then " [logo fallback: " .. rpc_logo_last_err .. "]"
+                elseif used_fallback then " [stock icon fallback]"
+                else " [custom icon]"
+            vise.log("discord_rpc: phone app registered (tile=" .. tostring(tid) .. extra .. ")")
+        else
+            local err_msg = if not ok_add then tostring(tid) else tostring(add_err or "unknown")
+            if err_msg ~= phone_app_add_err_logged then
+                phone_app_add_err_logged = err_msg
+                vise.log("discord_rpc: phone.app_add pending (" .. err_msg .. ")")
+            end
+        end
+    elseif phone_app_using_fallback_icon and rpc_logo_attempts < 3 then
+        local upgraded = ensure_rpc_logo_key()
+        if upgraded ~= nil then
+            local ok_up, tid_up = pcall(phone.app_add, "discord_rpc", "Discord RPC", upgraded)
+            if ok_up and type(tid_up) == "number" then
+                phone_app_tile_id = tid_up
+                phone_app_using_fallback_icon = false
+                vise.log("discord_rpc: phone app icon upgraded to custom logo")
+            else
+                phone_app_using_fallback_icon = false
             end
         end
     end

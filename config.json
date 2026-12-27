@@ -19,15 +19,19 @@
     "revictory.exe",
     "nvictory.exe",
     "vodka.exe",
+    "vodka-continued.exe",
     "vodka-rdna.exe",
     "tequila.exe",
-    "anachronic.exe",
+    "darner.exe",
     "minixs.exe",
     "hustler.exe",
     "hustler-amd.exe",
     "fidelity-hustler.exe",
-    "larpsandwich.exe",
     "cointosser.exe",
+    "warp-game.exe",
+    "suspect-native.exe",
+    "beer.exe",
+    "larc-linux",
     "pengvin",
     "pengvin.exe",
     "xmem",
@@ -236,6 +240,48 @@
       "image": "",
       "button_label": "Fidelity Runner",
       "button_url": "https://git.gtahub.st/808squigg/Fidelity"
+    },
+    "hustler_amd": {
+      "name": "Hustler AMD",
+      "image": "",
+      "button_label": "Hustler AMD",
+      "button_url": "https://git.gtahub.st/Macko/hustler-amd"
+    },
+    "polka": {
+      "name": "Polka",
+      "image": "",
+      "button_label": "Polka Runner",
+      "button_url": "https://github.com/polka-port/polka"
+    },
+    "warp": {
+      "name": "Warp",
+      "image": "",
+      "button_label": "Warp Runner",
+      "button_url": "https://git.gtahub.st/Lumice/warp"
+    },
+    "suspect": {
+      "name": "Suspect",
+      "image": "",
+      "button_label": "Suspect Runner",
+      "button_url": "https://github.com/DKSus17/Suspect"
+    },
+    "beer": {
+      "name": "Beer",
+      "image": "",
+      "button_label": "Beer Runner",
+      "button_url": "https://git.gtahub.st/Beer-XOF/Beer"
+    },
+    "nerr": {
+      "name": "Nerr",
+      "image": "",
+      "button_label": "Nerr Runner",
+      "button_url": "https://git.gtahub.st/Nerr/larp-nerr"
+    },
+    "larc_linux": {
+      "name": "larc (Linux)",
+      "image": "",
+      "button_label": "larc Runner",
+      "button_url": "https://git.gtahub.st/Ritchietos/larc-linux"
     },
     "ps5_leonida": {
       "name": "PS5 (Leonida Menu)",

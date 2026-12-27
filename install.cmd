@@ -90,6 +90,9 @@ if not defined DETECTED if exist "%LOCALAPPDATA%\Coroq\mods" (
 if not defined DETECTED if exist "%LOCALAPPDATA%\MiniXS\bin\scripts" (
     set "DETECTED=%LOCALAPPDATA%\MiniXS\bin\scripts"
 )
+if not defined DETECTED if exist "%LOCALAPPDATA%\warp-hustler\program\scripts" (
+    set "DETECTED=%LOCALAPPDATA%\warp-hustler\program\scripts"
+)
 :PROMPT_SCRIPTS
 set "SCRIPTS_DIR="
 if defined DETECTED (
@@ -180,8 +183,40 @@ if defined SCRIPTS_DIR (
         set "SCRIPTS_DIR=!SCRIPTS_DIR!\..\VISE-Hook\scripts"
     ) else if exist "!SCRIPTS_DIR!\Anachronic.exe" (
         set "SCRIPTS_DIR=!SCRIPTS_DIR!\bin\scripts"
+    ) else if exist "!SCRIPTS_DIR!\LarpSandwich.exe" (
+        set "SCRIPTS_DIR=!SCRIPTS_DIR!\bin\scripts"
+    ) else if exist "!SCRIPTS_DIR!\Polka.exe" (
+        set "SCRIPTS_DIR=!SCRIPTS_DIR!\bin\scripts"
+    ) else if exist "!SCRIPTS_DIR!\Nerr.exe" (
+        set "SCRIPTS_DIR=!SCRIPTS_DIR!\runtime\bin\scripts"
+    ) else if exist "!SCRIPTS_DIR!\HustlerAMD.exe" (
+        set "SCRIPTS_DIR=!SCRIPTS_DIR!\amd\scripts"
+    ) else if exist "!SCRIPTS_DIR!\amd\hustler_game.dll" (
+        set "SCRIPTS_DIR=!SCRIPTS_DIR!\amd\scripts"
+    ) else if exist "!SCRIPTS_DIR!\bin\hustler_game.dll" (
+        set "SCRIPTS_DIR=!SCRIPTS_DIR!\bin\scripts"
+    ) else if exist "!SCRIPTS_DIR!\bin\polka_native.dll" (
+        set "SCRIPTS_DIR=!SCRIPTS_DIR!\bin\scripts"
+    ) else if exist "!SCRIPTS_DIR!\bin\darner_native.dll" (
+        set "SCRIPTS_DIR=!SCRIPTS_DIR!\bin\scripts"
+    ) else if exist "!SCRIPTS_DIR!\runtime\bin\hustler_game.dll" (
+        set "SCRIPTS_DIR=!SCRIPTS_DIR!\runtime\bin\scripts"
+    ) else if exist "!SCRIPTS_DIR!\vodka-continued.exe" (
+        set "SCRIPTS_DIR=!SCRIPTS_DIR!\scripts"
+    ) else if exist "!SCRIPTS_DIR!\vodka-continued-launcher.exe" (
+        set "SCRIPTS_DIR=!SCRIPTS_DIR!\scripts"
+    ) else if exist "!SCRIPTS_DIR!\vodka.exe" (
+        set "SCRIPTS_DIR=!SCRIPTS_DIR!\scripts"
     ) else if exist "!SCRIPTS_DIR!\tequila.exe" (
         set "SCRIPTS_DIR=!SCRIPTS_DIR!\scripts"
+    ) else if exist "!SCRIPTS_DIR!\darner.exe" (
+        if exist "!SCRIPTS_DIR!\native\darner_native.dll" (
+            set "SCRIPTS_DIR=!SCRIPTS_DIR!\native\scripts"
+        ) else if exist "!SCRIPTS_DIR!\native\scripts" (
+            set "SCRIPTS_DIR=!SCRIPTS_DIR!\native\scripts"
+        ) else (
+            set "SCRIPTS_DIR=!SCRIPTS_DIR!\scripts"
+        )
     ) else if exist "!SCRIPTS_DIR!\bin\vise_core.dll" (
         set "SCRIPTS_DIR=!SCRIPTS_DIR!\bin\scripts"
     ) else if exist "!SCRIPTS_DIR!\bin\native\kelvaroq-engine.exe" (
@@ -287,8 +322,12 @@ if defined SCRIPTS_DIR (
     if not exist "!VISE_BIN_DIR!\vise_core.dll" if not exist "!VISE_BIN_DIR!\vise_kelvaroq_hook.dll" (
         echo [note] vise_core.dll was not found in !VISE_BIN_DIR!
         echo        Make sure VISE is extracted directly into !VISE_BIN_DIR! ^(right next to larp.exe / clancy.exe^),
-        echo        NOT inside the scripts\ subfolder, mods\, or next to Clancy Launcher.exe.
+        echo        NOT inside the scripts\ subfolder, mods\, or next to Clancy Launcher.exe / Anachronic.exe.
         echo        For Coroq / Kelvaroq: use your VISE-Hook folder and register vise_kelvaroq_hook.dll in Coroq's Mods tab.
+    ) else if exist "!VISE_BIN_DIR!\.vodka-quit-game" if not exist "!VISE_BIN_DIR!\plugins\vise-luau.asi" (
+        echo [warn] Detected Vodka Continued's stripped VISE 0.9.10 ^(installed by "Quit Game in pause menu"^).
+        echo        That stripped bundle does NOT include vise-luau.asi or the 3D Phone App!
+        echo        Install full VISE v1.1.0+ into !VISE_BIN_DIR! so the mod and Phone App load.
     )
     set "VISE_JSON=!SCRIPTS_DIR!\.data\discord_rpc.json"
 )

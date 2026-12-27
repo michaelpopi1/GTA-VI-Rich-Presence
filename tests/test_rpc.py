@@ -355,7 +355,12 @@ class TestRunnerAndLuauChecks(unittest.TestCase):
             "coroq-engine-znver4.exe",
             "coroq-engine-znver5.exe",
             "kelvaroq-engine.exe",
-            "larpsandwich.exe",
+            "vodka-continued.exe",
+            "darner.exe",
+            "warp-game.exe",
+            "suspect-native.exe",
+            "beer.exe",
+            "larc-linux",
             "cointosser.exe",
             "clancy.exe",
             "revive-runtime.exe",
@@ -380,6 +385,19 @@ class TestRunnerAndLuauChecks(unittest.TestCase):
             "coroq-watch.exe",
             "coroqsetup.exe",
             "kelvaroq.exe",
+            "anachronic.exe",
+            "larpsandwich.exe",
+            "nerr.exe",
+            "hustleramd.exe",
+            "polka.exe",
+            "polka-core.exe",
+            "polka-native.exe",
+            "vodka-native.exe",
+            "darner-native.exe",
+            "make-pack.exe",
+            "ctpack.exe",
+            "fidelity-enhance.exe",
+            "beer-launcher.exe",
             "larp-updater.exe",
             "shadermaker.exe",
             "packtool.exe",
@@ -406,7 +424,7 @@ class TestRunnerAndLuauChecks(unittest.TestCase):
         sanitized = rpc._sanitize_hotfix(raw_hf)
         self.assertIsNotNone(sanitized)
         assert sanitized is not None
-        self.assertGreaterEqual(sanitized["revision"], 7)
+        self.assertGreaterEqual(sanitized["revision"], 9)
         self.assertEqual(
             sanitized["feedback_url"],
             "https://gta6-rpc-feedback.creeperclaw22.workers.dev/report",
@@ -415,10 +433,14 @@ class TestRunnerAndLuauChecks(unittest.TestCase):
         self.assertLessEqual(len(sanitized["process_names_add"]), 64)
         self.assertIn("coroq-engine-znver4.exe", sanitized["process_names_add"])
         self.assertIn("coroq-engine-znver5.exe", sanitized["process_names_add"])
+        self.assertIn("vodka-continued.exe", sanitized["process_names_add"])
+        self.assertIn("warp-game.exe", sanitized["process_names_add"])
+        self.assertIn("suspect-native.exe", sanitized["process_names_add"])
         self.assertIn("fidelity-hustler.exe", sanitized["process_names_add"])
         self.assertIn("lmb.exe", sanitized["process_names_add"])
         self.assertIn("tequila.exe", sanitized["process_names_add"])
-        self.assertIn("anachronic.exe", sanitized["process_names_add"])
+        self.assertNotIn("anachronic.exe", sanitized["process_names_add"])
+        self.assertNotIn("nerr.exe", sanitized["process_names_add"])
         for rk in ("kelvaroq", "clancy", "coroq", "darner", "vodka_continued", "tequila", "anachronic", "jaxe", "larpsandwich", "ps5_leonida", "ps5_etahen"):
             self.assertIn(rk, sanitized["runners"])
             self.assertTrue(sanitized["runners"][rk]["image"].startswith("https://"))
@@ -428,15 +450,15 @@ class TestRunnerAndLuauChecks(unittest.TestCase):
         self.assertEqual(rpc.infer_runner_id({"coroq-engine-znver5.exe"}), "coroq")
         self.assertEqual(rpc.infer_runner_id({"darner.exe"}), "darner")
         self.assertEqual(rpc.infer_runner_id({"jaxe.exe"}), "jaxe")
-        self.assertEqual(rpc.infer_runner_id({"larpsandwich.exe"}), "larpsandwich")
+        self.assertEqual(rpc.infer_runner_id({"larp.exe"}, runner_dirs=[pathlib.Path("/games/LarpSandwich_Native/bin")]), "larpsandwich")
         self.assertEqual(rpc.infer_runner_id({"fidelity-hustler.exe"}), "fidelity")
         self.assertEqual(rpc.infer_runner_id({"tequila.exe"}), "tequila")
-        self.assertEqual(rpc.infer_runner_id({"anachronic.exe"}), "anachronic")
-        self.assertEqual(rpc.infer_runner_id({"larp.exe"}, runner_dirs=[pathlib.Path("/games/Anachronic-1.0.1/bin")]), "anachronic")
+        self.assertEqual(rpc.infer_runner_id({"vodka-continued.exe"}), "vodka_continued")
+        self.assertEqual(rpc.infer_runner_id({"larp.exe"}, runner_dirs=[pathlib.Path("/games/Anachronic-1.0.2/bin")]), "anachronic")
         self.assertEqual(rpc.infer_runner_id({"vodka.exe"}, runner_dirs=[pathlib.Path("/games/vodka-continued/bin")]), "vodka_continued")
         self.assertFalse(rpc._matches_game_process("tequila-native.exe", set()))
         self.assertTrue(rpc._matches_game_process("tequila.exe", set()))
-        self.assertTrue(rpc._matches_game_process("anachronic.exe", set()))
+        self.assertFalse(rpc._matches_game_process("anachronic.exe", set()))
 
     def test_vise_hub_package_builder_and_changelog(self) -> None:
         import importlib.util
@@ -911,6 +933,117 @@ class TestRunnerAndLuauChecks(unittest.TestCase):
         self.assertIsNotNone(hf)
         assert hf is not None
         self.assertEqual(hf["runners"]["vodka"]["button_url"], "")
+
+    def test_vodka_continued_anachronic_and_native_builds_support(self) -> None:
+        # 1. Vodka Continued process detection & native runner path inference
+        self.assertEqual(rpc.infer_runner_id({"vodka-continued.exe"}), "vodka_continued")
+        self.assertEqual(rpc.infer_runner_id({"vodka-continued-avx2.exe"}), "vodka_continued")
+        self.assertEqual(
+            rpc.infer_runner_id({"larp.exe"}, runner_dirs=[pathlib.Path("/users/me/AppData/Local/VodkaContinued/Native/abc123")]),
+            "vodka_continued",
+        )
+        self.assertFalse(rpc._matches_game_process("vodka-continued-launcher.exe", {"vodka-continued-launcher.exe"}))
+        self.assertFalse(rpc._matches_game_process("vodka-native.exe", {"vodka-native.exe"}))
+
+        # 2. Legacy config migration strips Anachronic/LarpSandwich/Nerr/Polka GUI launchers & hotfix cannot re-inject them
+        with tempfile.TemporaryDirectory() as td:
+            root = pathlib.Path(td)
+            cfg_path = root / "config.json"
+            cfg_path.write_text(
+                json.dumps({"process_names": ["larp.exe", "anachronic.exe", "larpsandwich.exe", "nerr.exe", "polka.exe"]}),
+                encoding="utf-8",
+            )
+            loaded = rpc.load_config(cfg_path)
+            procs_low = [p.lower() for p in loaded["process_names"]]
+            for launcher in ("anachronic.exe", "larpsandwich.exe", "nerr.exe", "polka.exe"):
+                self.assertNotIn(launcher, procs_low)
+            self.assertIn("vodka-continued.exe", procs_low)
+            self.assertIn("warp-game.exe", procs_low)
+            self.assertIn("suspect-native.exe", procs_low)
+
+            rpc.apply_data_hotfix(
+                {"revision": 99, "process_names_add": ["anachronic.exe", "coroq.exe", "polka.exe", "custom-native.exe"]},
+                loaded,
+                [],
+                {},
+                ([], {}),
+            )
+            procs_after = [p.lower() for p in loaded["process_names"]]
+            self.assertNotIn("anachronic.exe", procs_after)
+            self.assertNotIn("coroq.exe", procs_after)
+            self.assertNotIn("polka.exe", procs_after)
+            self.assertIn("custom-native.exe", procs_after)
+
+            # 3. Anachronic 1.0.2 layout: Anachronic.exe in root, game runs bin/larp.exe, VISE in bin/, saves in data/
+            ana_root = root / "Anachronic-1.0.2"
+            ana_bin = ana_root / "bin"
+            ana_json = ana_bin / "scripts" / ".data" / "discord_rpc.json"
+            ana_data = ana_root / "data"
+            ana_json.parent.mkdir(parents=True)
+            ana_data.mkdir(parents=True)
+            ana_json.write_text('{"live":{"online":true}}', encoding="utf-8")
+            self.assertEqual(rpc.infer_runner_id({"larp.exe"}, runner_dirs=[ana_bin]), "anachronic")
+            self.assertEqual(rpc.detect_vise_json("auto", runner_dirs=[ana_bin]), ana_json)
+            self.assertIn(ana_data, rpc.detect_larp_data_dirs("auto", vise_json=ana_json, runner_dirs=[ana_bin]))
+
+            # 4. Polka Native: runs bin/darner.exe beside polka_native.dll -> must infer "polka", NOT "darner"
+            polka_bin = root / "MyCustomFolder" / "bin"
+            polka_bin.mkdir(parents=True)
+            (polka_bin / "polka_native.dll").write_bytes(b"MZ")
+            self.assertEqual(rpc.infer_runner_id({"darner.exe"}, runner_dirs=[polka_bin]), "polka")
+
+            # 5. Hustler AMD: VISE lives in amd/scripts/.data/discord_rpc.json
+            hamd_root = root / "HustlerAMD"
+            hamd_json = hamd_root / "amd" / "scripts" / ".data" / "discord_rpc.json"
+            hamd_json.parent.mkdir(parents=True)
+            hamd_json.write_text('{"live":{"online":true}}', encoding="utf-8")
+            self.assertEqual(rpc.detect_vise_json("auto", runner_dirs=[hamd_root]), hamd_json)
+            self.assertEqual(rpc.infer_runner_id({"larp.exe"}, runner_dirs=[hamd_root / "amd"]), "hustler_amd")
+
+            # 6. Warp, Suspect Native, Nerr, Beer, LMB Moonshot, larc Linux runner inference
+            warp_prog = root / "custom_prog"
+            warp_prog.mkdir(parents=True)
+            (warp_prog / "warp_game.dll").write_bytes(b"MZ")
+            self.assertEqual(rpc.infer_runner_id({"warp-game.exe"}, runner_dirs=[warp_prog]), "warp")
+            self.assertEqual(rpc.infer_runner_id({"suspect-native.exe"}), "suspect")
+            self.assertEqual(rpc.infer_runner_id({"darner.exe"}, runner_dirs=[root / "Suspect" / "native"]), "suspect")
+            self.assertEqual(rpc.infer_runner_id({"larp.exe"}, runner_dirs=[root / "Nerr-7.2" / "runtime" / "bin"]), "nerr")
+            self.assertEqual(rpc.infer_runner_id({"larp.exe"}, runner_dirs=[root / "Beer-0.15.6" / "bin"]), "beer")
+            self.assertEqual(rpc.infer_runner_id({"larc-linux"}), "larc_linux")
+            lmb_moon = root / "MoonshotDir"
+            lmb_moon.mkdir(parents=True)
+            (lmb_moon / "moonshot-setup.json").write_text("{}", encoding="utf-8")
+            self.assertEqual(rpc.infer_runner_id({"larp.exe"}, runner_dirs=[lmb_moon]), "larp_more_better")
+
+            # 7. VISE install health diagnostics catch Vodka Continued's stripped Quit Game VISE 0.9.10 & disabled flags
+            vc_dir = root / "VodkaContinued"
+            vc_json = vc_dir / "scripts" / ".data" / "discord_rpc.json"
+            vc_json.parent.mkdir(parents=True)
+            (vc_dir / "vise_core.dll").write_bytes(b"MZ")
+            (vc_dir / "xinput1_4.dll").write_bytes(b"MZ")
+            (vc_dir / ".vodka-quit-game").write_text("stripped", encoding="utf-8")
+            tips = rpc._inspect_vise_install_health(vc_json)
+            self.assertTrue(any("Quit Game" in t and "0.9.10" in t for t in tips), tips)
+            self.assertTrue(any("ui_kit_draw.luau" in t for t in tips), tips)
+
+            # Full VISE v1.1.0 install produces zero warnings, unless game_ui_phone = false
+            (vc_dir / ".vodka-quit-game").unlink()
+            (vc_dir / "plugins").mkdir(parents=True)
+            (vc_dir / "plugins" / "vise-luau.asi").write_bytes(b"MZ")
+            (vc_dir / "scripts" / "lib").mkdir(parents=True)
+            (vc_dir / "scripts" / "lib" / "ui_kit_draw.luau").write_text("--!strict\n", encoding="utf-8")
+            (vc_dir / "vise-bundle.json").write_text(json.dumps({"version": "1.1.0"}), encoding="utf-8")
+            self.assertEqual(rpc._inspect_vise_install_health(vc_json), [])
+
+            (vc_dir / "vise.ini").write_text("[vise]\ngame_ui_phone = false\n", encoding="utf-8")
+            tips_off = rpc._inspect_vise_install_health(vc_json)
+            self.assertTrue(any("game_ui_phone = false" in t for t in tips_off), tips_off)
+
+        # 8. Luau phone app registration includes stock fallback icon key & diagnostic logs
+        luau_src = (REPO_ROOT / "scripts" / "discord_rpc.luau").read_text(encoding="utf-8")
+        self.assertIn('PHONE_FALLBACK_ICON_KEY = "0x6FC7906F07CE87BA"', luau_src)
+        self.assertIn("discord_rpc: phone app registered", luau_src)
+        self.assertIn("discord_rpc: phone app disabled (ui_kit_draw missing", luau_src)
 
 
 if __name__ == "__main__":

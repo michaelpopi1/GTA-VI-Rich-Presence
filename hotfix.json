@@ -1,9 +1,16 @@
 {
   "schema": 1,
-  "revision": 8,
+  "revision": 9,
   "updated_at": "2026-12-27",
   "feedback_url": "https://gta6-rpc-feedback.creeperclaw22.workers.dev/report",
   "changelog": [
+    {
+      "revision": 9,
+      "date": "2026-12-27",
+      "changes": [
+        "Added Vodka Continued (vodka-continued.exe) and new native build runners (Polka, Warp, Suspect Native, Hustler AMD, Beer, Nerr, larc Linux); removed root launcher executables (Anachronic.exe, Nerr.exe) from process_names_add."
+      ]
+    },
     {
       "revision": 8,
       "date": "2026-12-27",
@@ -135,6 +142,41 @@
       "button_label": "Fidelity Runner",
       "button_url": "https://git.gtahub.st/808squigg/Fidelity"
     },
+    "hustler_amd": {
+      "name": "Hustler AMD",
+      "button_label": "Hustler AMD",
+      "button_url": "https://git.gtahub.st/Macko/hustler-amd"
+    },
+    "polka": {
+      "name": "Polka",
+      "button_label": "Polka Runner",
+      "button_url": "https://github.com/polka-port/polka"
+    },
+    "warp": {
+      "name": "Warp",
+      "button_label": "Warp Runner",
+      "button_url": "https://git.gtahub.st/Lumice/warp"
+    },
+    "suspect": {
+      "name": "Suspect",
+      "button_label": "Suspect Runner",
+      "button_url": "https://github.com/DKSus17/Suspect"
+    },
+    "beer": {
+      "name": "Beer",
+      "button_label": "Beer Runner",
+      "button_url": "https://git.gtahub.st/Beer-XOF/Beer"
+    },
+    "nerr": {
+      "name": "Nerr",
+      "button_label": "Nerr Runner",
+      "button_url": "https://git.gtahub.st/Nerr/larp-nerr"
+    },
+    "larc_linux": {
+      "name": "larc (Linux)",
+      "button_label": "larc Runner",
+      "button_url": "https://git.gtahub.st/Ritchietos/larc-linux"
+    },
     "ps5_leonida": {
       "image": "https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/runners/runner_ps5_leonida.png"
     },
@@ -146,8 +188,13 @@
     "coroq-engine.exe",
     "coroq-engine-znver4.exe",
     "coroq-engine-znver5.exe",
+    "vodka-continued.exe",
     "tequila.exe",
-    "anachronic.exe",
+    "darner.exe",
+    "warp-game.exe",
+    "suspect-native.exe",
+    "beer.exe",
+    "larc-linux",
     "lmb.exe",
     "larpmorebetter.exe",
     "fidelity-hustler.exe",
@@ -184,7 +231,6 @@
     "leila.exe",
     "leonida.exe",
     "minivi.exe",
-    "nerr.exe",
     "oceandrive.exe",
     "off-record.exe",
     "palmline.exe",

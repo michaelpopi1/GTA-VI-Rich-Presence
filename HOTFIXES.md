@@ -6,6 +6,10 @@ This log tracks **data-only hotfixes** pushed to [`hotfix.json`](hotfix.json). E
 
 ---
 
+## Revision 9 — 2026-12-27
+- Added **Vodka Continued** (`vodka-continued.exe`) and the new wave of native builds (**Polka**, **Warp**, **Suspect Native**, **Hustler AMD**, **Beer**, **Nerr**, and **larc Linux**) to runner auto-detection and branding.
+- Removed root GUI launcher executables (`anachronic.exe`, `nerr.exe`) from `process_names_add` so launchers never trigger Rich Presence before the game starts.
+
 ## Revision 8 — 2026-12-27
 - Removed dead **VODKA** (`git.vodka.build`) and **vodka-rdna** (GitHub `451`) links while keeping full runner detection, artwork, and **Vodka Continued** intact.
 

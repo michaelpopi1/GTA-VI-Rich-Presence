@@ -83,15 +83,19 @@ DEFAULT_CONFIG: dict[str, Any] = {
         "revictory.exe",
         "nvictory.exe",
         "vodka.exe",
+        "vodka-continued.exe",
         "vodka-rdna.exe",
         "tequila.exe",
-        "anachronic.exe",
+        "darner.exe",
         "minixs.exe",
         "hustler.exe",
         "hustler-amd.exe",
         "fidelity-hustler.exe",
-        "larpsandwich.exe",
         "cointosser.exe",
+        "warp-game.exe",
+        "suspect-native.exe",
+        "beer.exe",
+        "larc-linux",
         "pengvin",
         "pengvin.exe",
         "xmem",
@@ -300,6 +304,48 @@ DEFAULT_CONFIG: dict[str, Any] = {
             "image": "",
             "button_label": "Fidelity Runner",
             "button_url": "https://git.gtahub.st/808squigg/Fidelity",
+        },
+        "hustler_amd": {
+            "name": "Hustler AMD",
+            "image": "",
+            "button_label": "Hustler AMD",
+            "button_url": "https://git.gtahub.st/Macko/hustler-amd",
+        },
+        "polka": {
+            "name": "Polka",
+            "image": "",
+            "button_label": "Polka Runner",
+            "button_url": "https://github.com/polka-port/polka",
+        },
+        "warp": {
+            "name": "Warp",
+            "image": "",
+            "button_label": "Warp Runner",
+            "button_url": "https://git.gtahub.st/Lumice/warp",
+        },
+        "suspect": {
+            "name": "Suspect",
+            "image": "",
+            "button_label": "Suspect Runner",
+            "button_url": "https://github.com/DKSus17/Suspect",
+        },
+        "beer": {
+            "name": "Beer",
+            "image": "",
+            "button_label": "Beer Runner",
+            "button_url": "https://git.gtahub.st/Beer-XOF/Beer",
+        },
+        "nerr": {
+            "name": "Nerr",
+            "image": "",
+            "button_label": "Nerr Runner",
+            "button_url": "https://git.gtahub.st/Nerr/larp-nerr",
+        },
+        "larc_linux": {
+            "name": "larc (Linux)",
+            "image": "",
+            "button_label": "larc Runner",
+            "button_url": "https://git.gtahub.st/Ritchietos/larc-linux",
         },
         "ps5_leonida": {
             "name": "PS5 (Leonida Menu)",
@@ -572,6 +618,86 @@ def _read_script_hook_host_settings(
     return hook_dirs, data_dirs, coroq_discord_active
 
 
+_VODKA_FAMILY_APP_DIRS: tuple[str, ...] = (
+    "app.tequila.launcher",
+    "app.skuza.vodka",
+    "app.vglalala.vodka-rdna",
+    "vodka-continued",
+    "app.polka.launcher",
+)
+
+
+def _read_vodka_family_launcher_configs() -> tuple[list[Path], list[Path], Optional[bool]]:
+    """
+    Read VODKA / Vodka Continued / Tequila / Polka launcher-config.json files (read-only).
+    Returns:
+      - exe_dirs: runner executable directories (from paths.larpExe / vodkaExe / exePath)
+      - data_dirs: configured save data directories (from paths.dataDir / data_dir)
+      - tequila_discord_active: True if Tequila's config explicitly enables built-in Discord RPC
+    """
+    exe_dirs: list[Path] = []
+    data_dirs: list[Path] = []
+    seen_exes: set[str] = set()
+    seen_data: set[str] = set()
+    tequila_discord_active: Optional[bool] = None
+
+    roots: list[Path] = []
+    if sys.platform == "win32":
+        for env_key in ("APPDATA", "LOCALAPPDATA"):
+            env_base = os.environ.get(env_key)
+            if env_base:
+                roots.append(Path(env_base))
+    else:
+        xdg_data = Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local" / "share"))
+        xdg_cfg = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config"))
+        roots.extend([xdg_cfg, xdg_data])
+
+    for base in roots:
+        for ldir_name in _VODKA_FAMILY_APP_DIRS:
+            lcfg = base / ldir_name / "launcher-config.json"
+            if not lcfg.is_file():
+                continue
+            try:
+                raw_lc = json.loads(lcfg.read_text(encoding="utf-8-sig"))
+            except (OSError, ValueError):
+                continue
+            if not isinstance(raw_lc, dict):
+                continue
+            if ldir_name == "app.tequila.launcher" and tequila_discord_active is None:
+                for dk in ("discordRpc", "discord_rpc", "discordRichPresence", "discordPresence"):
+                    if dk in raw_lc and isinstance(raw_lc[dk], bool):
+                        tequila_discord_active = raw_lc[dk]
+                        break
+                if tequila_discord_active is None:
+                    for sect in ("launcher", "appearance", "general", "settings"):
+                        sub = raw_lc.get(sect)
+                        if isinstance(sub, dict):
+                            for dk in ("discordRpc", "discord_rpc", "discordRichPresence", "discordPresence"):
+                                if dk in sub and isinstance(sub[dk], bool):
+                                    tequila_discord_active = sub[dk]
+                                    break
+            paths_obj = raw_lc.get("paths")
+            if isinstance(paths_obj, dict):
+                for ek in ("larpExe", "larp_exe", "vodkaExe", "vodka_exe", "exePath", "exe_path"):
+                    val = paths_obj.get(ek)
+                    if isinstance(val, str) and val.strip():
+                        ed = Path(val.strip()).parent
+                        key = str(ed).lower()
+                        if key and key not in seen_exes:
+                            seen_exes.add(key)
+                            exe_dirs.append(ed)
+                for dk in ("dataDir", "data_dir"):
+                    val = paths_obj.get(dk)
+                    if isinstance(val, str) and val.strip():
+                        dd = Path(val.strip())
+                        key = str(dd).lower()
+                        if key and key not in seen_data:
+                            seen_data.add(key)
+                            data_dirs.append(dd)
+
+    return exe_dirs, data_dirs, tequila_discord_active
+
+
 def _detect_vise_scripts_dir() -> Optional[Path]:
     """Best-effort auto-detection of an installed VISE scripts directory for install.cmd."""
     hook_dirs, _, _ = _read_script_hook_host_settings()
@@ -581,26 +707,21 @@ def _detect_vise_scripts_dir() -> Optional[Path]:
     for hd in hook_dirs:
         if hd.is_dir():
             return hd / "scripts"
+    exe_dirs, _, _ = _read_vodka_family_launcher_configs()
+    for ed in exe_dirs:
+        for cand in (ed / "scripts", ed / "bin" / "scripts", ed / "native" / "scripts"):
+            if cand.is_dir():
+                return cand
     if sys.platform == "win32":
-        for env_key in ("LOCALAPPDATA", "APPDATA"):
-            env_base = os.environ.get(env_key)
-            if not env_base:
-                continue
-            bp = Path(env_base)
-            for ldir_name in ("app.tequila.launcher", "app.skuza.vodka", "app.vglalala.vodka-rdna", "vodka-continued"):
-                lcfg = bp / ldir_name / "launcher-config.json"
-                if not lcfg.is_file():
-                    continue
-                try:
-                    raw_lc = json.loads(lcfg.read_text(encoding="utf-8-sig"))
-                    paths_obj = raw_lc.get("paths") if isinstance(raw_lc, dict) else None
-                    larp_exe = paths_obj.get("larpExe") if isinstance(paths_obj, dict) else None
-                    if isinstance(larp_exe, str) and larp_exe.strip():
-                        exe_dir = Path(larp_exe.strip()).parent
-                        if (exe_dir / "scripts").is_dir():
-                            return exe_dir / "scripts"
-                except (OSError, ValueError):
-                    pass
+        local_app = os.environ.get("LOCALAPPDATA")
+        if local_app:
+            for cand in (
+                Path(local_app) / "warp-hustler" / "program" / "scripts",
+                Path(local_app) / "Suspect" / "native" / "scripts",
+                Path(local_app) / "Suspect" / "native" / "native" / "scripts",
+            ):
+                if cand.is_dir():
+                    return cand
     return None
 
 
@@ -629,8 +750,11 @@ def detect_vise_json(cfg_val: str, runner_dirs: Optional[list[Path]] = None) -> 
                     rd / "runtime" / "bin" / "scripts" / ".data" / jname,
                     rd / "native" / "scripts" / ".data" / jname,
                     rd / "bin" / "native" / "scripts" / ".data" / jname,
+                    rd / "amd" / "scripts" / ".data" / jname,
                     rd.parent / "scripts" / ".data" / jname,
                     rd.parent / "bin" / "scripts" / ".data" / jname,
+                    rd.parent / "native" / "scripts" / ".data" / jname,
+                    rd.parent / "amd" / "scripts" / ".data" / jname,
                     rd.parent / "VISE-Hook" / "scripts" / ".data" / jname,
                 ):
                     candidates.append(c)
@@ -655,6 +779,16 @@ def detect_vise_json(cfg_val: str, runner_dirs: Optional[list[Path]] = None) -> 
     for hd in hook_dirs:
         for jname in _VISE_JSON_NAMES:
             candidates.append(hd / "scripts" / ".data" / jname)
+    vf_exe_dirs, _, _ = _read_vodka_family_launcher_configs()
+    for ed in vf_exe_dirs:
+        for jname in _VISE_JSON_NAMES:
+            candidates.append(ed / "scripts" / ".data" / jname)
+            candidates.append(ed / "bin" / "scripts" / ".data" / jname)
+            candidates.append(ed / "native" / "scripts" / ".data" / jname)
+    warp_home = os.environ.get("WARP_HOME")
+    if warp_home:
+        for jname in _VISE_JSON_NAMES:
+            candidates.append(Path(warp_home).expanduser() / "program" / "scripts" / ".data" / jname)
     for jname in _VISE_JSON_NAMES:
         candidates.extend([
             SCRIPT_DIR.parent / "bin" / "scripts" / ".data" / jname,
@@ -719,23 +853,14 @@ def detect_vise_json(cfg_val: str, runner_dirs: Optional[list[Path]] = None) -> 
                                 for hit in mgr_dir.glob(pat):
                                     candidates.append(hit)
         al_roots: list[Path] = []
+        if local_app:
+            for jname in _VISE_JSON_NAMES:
+                candidates.append(Path(local_app) / "warp-hustler" / "program" / "scripts" / ".data" / jname)
+                candidates.append(Path(local_app) / "Suspect" / "native" / "scripts" / ".data" / jname)
+                candidates.append(Path(local_app) / "Suspect" / "native" / "native" / "scripts" / ".data" / jname)
         for env_base in (local_app, app_data):
             if not env_base:
                 continue
-            # VISE v1.1.0 Tequila / VODKA launcher-config.json discovery (paths.larpExe)
-            for ldir_name in ("app.tequila.launcher", "app.skuza.vodka", "app.vglalala.vodka-rdna", "vodka-continued"):
-                lcfg = Path(env_base) / ldir_name / "launcher-config.json"
-                if lcfg.is_file():
-                    try:
-                        raw_lc = json.loads(lcfg.read_text(encoding="utf-8-sig"))
-                        paths_obj = raw_lc.get("paths") if isinstance(raw_lc, dict) else None
-                        larp_exe = paths_obj.get("larpExe") if isinstance(paths_obj, dict) else None
-                        if isinstance(larp_exe, str) and larp_exe.strip():
-                            exe_dir = Path(larp_exe.strip()).parent
-                            for jname in _VISE_JSON_NAMES:
-                                candidates.append(exe_dir / "scripts" / ".data" / jname)
-                    except (OSError, ValueError):
-                        pass
             al_dir = Path(env_base) / "AmericasLauncher"
             al_cfg = al_dir / "config.json"
             if al_cfg.is_file():
@@ -762,6 +887,7 @@ def detect_vise_json(cfg_val: str, runner_dirs: Optional[list[Path]] = None) -> 
                 Path("/opt/xmem/scripts/.data") / jname,
                 xdg_data / "xmem" / "scripts" / ".data" / jname,
                 xdg_data / "vesper" / "scripts" / ".data" / jname,
+                xdg_data / "warp-hustler" / "program" / "scripts" / ".data" / jname,
             ])
         pengvin_home = xdg_data / "PengVIn"
         if pengvin_home.is_dir():
@@ -839,6 +965,11 @@ def detect_larp_data_dirs(
         candidates.append(Path(clancy_home).expanduser() / "data")
     _, hook_data_dirs, _ = _read_script_hook_host_settings(runner_dirs=runner_dirs)
     candidates.extend(hook_data_dirs)
+    _, vf_data_dirs, _ = _read_vodka_family_launcher_configs()
+    candidates.extend(vf_data_dirs)
+    warp_home = os.environ.get("WARP_HOME")
+    if warp_home:
+        candidates.append(Path(warp_home).expanduser() / "data")
     if sys.platform == "win32":
         for env_key in ("APPDATA", "LOCALAPPDATA"):
             base = os.environ.get(env_key)
@@ -853,12 +984,22 @@ def detect_larp_data_dirs(
                 candidates.append(bp / "Coroq")
                 candidates.append(bp / "app.skuza.vodka" / "data")
                 candidates.append(bp / "app.tequila.launcher" / "data")
+                candidates.append(bp / "app.polka.launcher" / "data")
+                candidates.append(bp / "VodkaContinued" / "Native" / "data")
+                candidates.append(bp / "warp-hustler" / "data")
+                candidates.append(bp / "Hustler" / "data")
+                candidates.append(bp / "HustlerAMD" / "data")
+                candidates.append(bp / "HustlerAMD")
+                candidates.append(bp / "Suspect" / "native" / "data")
+                candidates.append(bp / "Suspect" / "data")
     candidates.append(xdg_data / "larp" / "data")
     candidates.append(xdg_data / "clancy" / "data")
     candidates.append(xdg_data / "Kelvaroq" / "data")
     candidates.append(xdg_data / "PengVIn")
     candidates.append(xdg_data / "app.skuza.vodka" / "data")
     candidates.append(xdg_cfg / "app.skuza.vodka" / "data")
+    candidates.append(xdg_data / "warp-hustler" / "state" / "data")
+    candidates.append(xdg_data / "warp-hustler" / "data")
     if runner_dirs:
         for rd in runner_dirs:
             candidates.append(rd / "data")
@@ -933,6 +1074,9 @@ def detect_play_log(
                 candidates.append(bp / "app.skuza.vodka" / "logs" / "play.log")
                 candidates.append(bp / "app.tequila.launcher" / "play.log")
                 candidates.append(bp / "app.tequila.launcher" / "logs" / "play.log")
+                candidates.append(bp / "HustlerAMD" / "play.log")
+                candidates.append(bp / "HustlerAMD" / "logs" / "play.log")
+                candidates.append(bp / "VodkaContinued" / "Native" / "play.log")
     candidates.append(xdg_data / "larp" / "play.log")
     candidates.append(xdg_data / "clancy" / "play.log")
     candidates.append(SCRIPT_DIR.parent / "logs" / "play.log")
@@ -996,7 +1140,6 @@ RUNNER_BY_PROCESS: dict[str, str] = {
     "coroq-engine-znver5.exe": "coroq",
     "darner.exe": "darner",
     "jaxe.exe": "jaxe",
-    "larpsandwich.exe": "larpsandwich",
     "cointosser.exe": "cointosser",
     "fidelity-hustler.exe": "fidelity",
     "victory.exe": "revive",
@@ -1005,9 +1148,13 @@ RUNNER_BY_PROCESS: dict[str, str] = {
     "revictory.exe": "revive",
     "nvictory.exe": "revive",
     "vodka.exe": "vodka",
+    "vodka-continued.exe": "vodka_continued",
     "vodka-rdna.exe": "vodka_rdna",
     "tequila.exe": "tequila",
-    "anachronic.exe": "anachronic",
+    "warp-game.exe": "warp",
+    "suspect-native.exe": "suspect",
+    "beer.exe": "beer",
+    "larc-linux": "larc_linux",
     "minixs.exe": "minixs",
     "pengvin": "pengvin",
     "pengvin.exe": "pengvin",
@@ -1023,13 +1170,11 @@ RUNNER_WILDCARD_PATTERNS: tuple[str, ...] = (
     "larp_*.exe",
     "lmb*.exe",
     "larpmorebetter*.exe",
-    "larpsandwich*.exe",
     "larpslop.exe",
     "cnf-larp*.exe",
     "vodka-*.exe",
     "vodka_*.exe",
     "tequila*.exe",
-    "anachronic*.exe",
     "minixs*.exe",
     "minivi*.exe",
     "darner*.exe",
@@ -1037,6 +1182,10 @@ RUNNER_WILDCARD_PATTERNS: tuple[str, ...] = (
     "fidelity-hustler*.exe",
     "coroq-engine*.exe",
     "cointosser*.exe",
+    "warp-game*.exe",
+    "suspect-native*.exe",
+    "beer*.exe",
+    "larc-linux*",
     "kestrel*.exe",
     "bandaid*.exe",
     "ravana*.exe",
@@ -1073,7 +1222,6 @@ RUNNER_WILDCARD_PATTERNS: tuple[str, ...] = (
     "leila.exe",
     "leonida.exe",
     "leonida larp city.exe",
-    "nerr.exe",
     "oceandrive*.exe",
     "off-record.exe",
     "palmline.exe",
@@ -1111,6 +1259,21 @@ NOT_RUNNER_PATTERNS: tuple[str, ...] = (
     "sixm-server*",
     "larpgpufixer*",
     "larp-pack*",
+    "larp-convert*",
+    "larp-baker*",
+    "larp-shader-baker*",
+    "make-pack*",
+    "ctpack*",
+    "darner-native*",
+    "polka-native*",
+    "polka-core*",
+    "polka.exe",
+    "vodka-native*",
+    "hustleramd*",
+    "anachronic.exe",
+    "larpsandwich.exe",
+    "nerr.exe",
+    "fidelity-enhance*",
     "buildengine*",
     "quicksilver*",
     "play-series-*",
@@ -1133,6 +1296,21 @@ _NON_GAME_LAUNCHER_EXES: frozenset[str] = frozenset({
     "coroqsetup.exe",
     "kelvaroq.exe",
     "kelvaroq-launcher.exe",
+    "anachronic.exe",
+    "larpsandwich.exe",
+    "nerr.exe",
+    "hustleramd.exe",
+    "polka.exe",
+    "polka-core.exe",
+    "polka-native.exe",
+    "vodka-continued-launcher.exe",
+    "vodka-launcher.exe",
+    "vodka-native.exe",
+    "tequila-launcher.exe",
+    "tequila-native.exe",
+    "darner-native.exe",
+    "fidelity-enhance.exe",
+    "beer-launcher.exe",
 })
 
 
@@ -1158,14 +1336,21 @@ def infer_runner_id(
     paths_to_check: list[Path] = list(runner_dirs or [])
     if vise_path is not None:
         paths_to_check.append(vise_path)
-    # Check specific fork paths first (e.g. larp-more-better running as larp.exe, vodka-rdna running as vodka.exe)
+    # Check specific fork paths & native marker DLLs first (e.g. Anachronic / LarpSandwich / Polka / Warp / LMB Moonshot running as larp.exe or darner.exe)
     for p in paths_to_check:
         low = str(p).replace("\\", "/").lower()
         if "larp-more-better" in low or "larp_more_better" in low or "larpmorebetter" in low:
             return "larp_more_better"
         try:
-            if (p / "lmb.toml").is_file() or (p.parent / "lmb.toml").is_file():
-                return "larp_more_better"
+            for marker in ("lmb.toml", "moonshot-setup.json", "lmb_native.dll"):
+                if (p / marker).is_file() or (p.parent / marker).is_file():
+                    return "larp_more_better"
+            if (p / "polka_native.dll").is_file() or (p.parent / "polka_native.dll").is_file():
+                return "polka"
+            if (p / "warp_game.dll").is_file() or (p.parent / "warp_game.dll").is_file():
+                return "warp"
+            if (p / "tequila_native.dll").is_file() or (p.parent / "tequila_native.dll").is_file():
+                return "tequila"
         except OSError:
             pass
         if "kelvaroq" in low:
@@ -1174,10 +1359,20 @@ def infer_runner_id(
             return "coroq"
         if "clancy" in low:
             return "clancy"
-        if "darner" in low:
-            return "darner"
+        if "polka" in low:
+            return "polka"
+        if "suspect" in low:
+            return "suspect"
+        if "warp-hustler" in low or "/warp/" in low or low.endswith("/warp"):
+            return "warp"
+        if "hustler-amd" in low or "hustler_amd" in low or "hustleramd" in low:
+            return "hustler_amd"
+        if "anachronic" in low:
+            return "anachronic"
         if "larpsandwich" in low:
             return "larpsandwich"
+        if "darner" in low:
+            return "darner"
         if "cointosser" in low:
             return "cointosser"
         if "fidelity" in low:
@@ -1186,14 +1381,18 @@ def infer_runner_id(
             return "jaxe"
         if "pengvin" in low:
             return "pengvin"
-        if "vodka-continued" in low or "vodka_continued" in low:
+        if "vodka-continued" in low or "vodka_continued" in low or "vodkacontinued" in low:
             return "vodka_continued"
         if "vodka-rdna" in low or "vodka_rdna" in low:
             return "vodka_rdna"
         if "tequila" in low:
             return "tequila"
-        if "anachronic" in low:
-            return "anachronic"
+        if "larp-nerr" in low or "/nerr/" in low or "/nerr-" in low or low.endswith("/nerr"):
+            return "nerr"
+        if "/beer/" in low or "/beer-" in low or low.endswith("/beer"):
+            return "beer"
+        if "larc-linux" in low or "larc_linux" in low:
+            return "larc_linux"
     for proc_name, rid in RUNNER_BY_PROCESS.items():
         if proc_name in matched_procs:
             return rid
@@ -1204,29 +1403,37 @@ def infer_runner_id(
             return "coroq"
         if proc_name.startswith("clancy"):
             return "clancy"
+        if proc_name.startswith("warp-game"):
+            return "warp"
+        if proc_name.startswith("suspect-native"):
+            return "suspect"
         if proc_name.startswith("darner"):
             return "darner"
-        if proc_name.startswith("larpsandwich"):
-            return "larpsandwich"
         if proc_name.startswith("cointosser"):
             return "cointosser"
         if proc_name.startswith("fidelity"):
             return "fidelity"
+        if proc_name.startswith("hustler-amd"):
+            return "hustler_amd"
         if proc_name.startswith("jaxe"):
             return "jaxe"
         if proc_name.startswith("pengvin"):
             return "pengvin"
         if proc_name.startswith("tequila"):
             return "tequila"
-        if proc_name.startswith("anachronic"):
-            return "anachronic"
+        if proc_name.startswith("beer"):
+            return "beer"
+        if proc_name.startswith("larc-linux"):
+            return "larc_linux"
         if proc_name.startswith(("lmb", "larpmorebetter")):
             return "larp_more_better"
         if proc_name.startswith("cnf-larp"):
             return "cnf_larp"
         if proc_name.startswith("larp-") or proc_name.startswith("larp_"):
             return "larp_more_better" if "znver" in proc_name else "larp"
-        if proc_name.startswith("vodka-"):
+        if proc_name.startswith("vodka-") or proc_name.startswith("vodka_"):
+            if "continued" in proc_name:
+                return "vodka_continued"
             return "vodka_rdna" if "rdna" in proc_name else "vodka"
         if proc_name.startswith(("victory", "revictory", "nvictory", "revive-runtime")):
             return "revive"
@@ -4168,6 +4375,57 @@ def read_vise_bundle_version(vise_path: Optional[Path]) -> str:
     return ""
 
 
+def _inspect_vise_install_health(vise_path: Optional[Path]) -> list[str]:
+    """Check the VISE directory beside vise_path for common Phone App / Luau setup pitfalls."""
+    tips: list[str] = []
+    if not vise_path:
+        return tips
+    vise_root: Optional[Path] = None
+    for parent in _runner_roots_from_vise(vise_path):
+        if any((parent / m).exists() for m in ("vise_core.dll", "vise_kelvaroq_hook.dll", ".vodka-quit-game", "vise.ini")):
+            vise_root = parent
+            break
+    if vise_root is None:
+        return tips
+    try:
+        if not (vise_root / "xinput1_4.dll").is_file() and (
+            (vise_root / "xinput1_4.dll.off").is_file() or (vise_root / "xinput1_4.dll.disabled").is_file()
+        ):
+            tips.append("VISE proxy is disabled (xinput1_4.dll.off / .disabled); re-enable VISE in your launcher's Mods panel.")
+        plugins_dir = vise_root / "plugins"
+        scripts_dir = vise_root / "scripts"
+        ini_path = vise_root / "vise.ini"
+        if ini_path.is_file():
+            for raw_line in ini_path.read_text(encoding="utf-8-sig", errors="ignore").splitlines():
+                line = raw_line.split(";", 1)[0].split("#", 1)[0].strip()
+                if "=" not in line:
+                    continue
+                k, v = [part.strip() for part in line.split("=", 1)]
+                kl = k.lower()
+                if kl == "plugins_dir" and v and not v.startswith(("/", "\\")) and ".." not in v:
+                    plugins_dir = vise_root / v
+                elif kl == "scripts_dir" and v and not v.startswith(("/", "\\")) and ".." not in v:
+                    scripts_dir = vise_root / v
+                elif kl == "game_ui_phone" and v.lower() in ("false", "0"):
+                    tips.append("vise.ini sets game_ui_phone = false; set it to true (or remove the line) so the 3D Phone App can appear.")
+        has_luau = (plugins_dir / "vise-luau.asi").is_file()
+        if not has_luau:
+            if (vise_root / ".vodka-quit-game").is_file():
+                tips.append("Vodka Continued's 'Quit Game' installs a stripped VISE 0.9.10 without vise-luau.asi or the 3D Phone App. Install full VISE v1.1.0+ into this folder.")
+            elif (plugins_dir / "vise-luau.asi.off").is_file() or (plugins_dir / "vise-luau.asi.disabled").is_file():
+                tips.append("plugins/vise-luau.asi is disabled (.off / .disabled); enable it in Mods -> VISE so discord_rpc.luau & the Phone App load.")
+            elif (vise_root / "vise_core.dll").is_file():
+                tips.append("plugins/vise-luau.asi is missing; install full VISE v1.1.0+ so Luau scripts and the 3D Phone App can load.")
+        if (vise_root / "vise_core.dll").is_file() and not (scripts_dir / "lib" / "ui_kit_draw.luau").is_file():
+            tips.append("scripts/lib/ui_kit_draw.luau is missing (full VISE v1.0.0+ is required for the in-game 3D Phone App).")
+        bundle_ver = read_vise_bundle_version(vise_path)
+        if bundle_ver and parse_version(bundle_ver) < (1, 0, 0):
+            tips.append(f"VISE v{bundle_ver} detected; update to VISE v1.0.0+ for the in-game 3D Phone App and package support: https://github.com/letilav0/VISE/releases/latest")
+    except OSError:
+        pass
+    return tips
+
+
 def _sync_update_hint_to_vise_json(vise_path: Optional[Path], latest: str, current: str) -> None:
     """Safely persist update hint into VISE storage JSON while the game is NOT running (race-free)."""
     if not vise_path or not vise_path.is_file():
@@ -4883,7 +5141,7 @@ def apply_data_hotfix(
     if isinstance(procs, list):
         existing_low = {str(p).lower() for p in procs}
         for pn in hotfix.get("process_names_add") or []:
-            if pn.lower() not in existing_low:
+            if pn.lower() not in existing_low and _extract_basename(str(pn)) not in _NON_GAME_LAUNCHER_EXES:
                 procs.append(pn)
                 existing_low.add(pn.lower())
 
@@ -5108,7 +5366,12 @@ def run_status_diagnostics(config_path: Path, ps5_override: Optional[dict[str, A
     _, _, coroq_discord_on = _read_script_hook_host_settings(runner_dirs=runner_dirs)
     if coroq_discord_on is True:
         print("  [tip] Coroq's built-in Discord presence appears to be enabled; turn it off in Coroq Settings so it does not override GTA VI Rich Presence.")
+    _, _, tequila_discord_on = _read_vodka_family_launcher_configs()
+    if tequila_discord_on is True:
+        print("  [tip] Tequila's built-in Discord Rich Presence appears to be enabled; turn it off in Tequila Settings so it does not conflict.")
     print(f"VISE JSON   : {vise_path} (exists={bool(vise_path and vise_path.is_file())})")
+    for health_tip in _inspect_vise_install_health(vise_path):
+        print(f"  [tip] {health_tip}")
     if vise_path and vise_path.is_file():
         try:
             age = time.time() - vise_path.stat().st_mtime
