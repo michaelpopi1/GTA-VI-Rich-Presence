@@ -1512,49 +1512,22 @@ local sync_native_ui: (() -> ())? = nil
 local invalidate_phone_preview: (() -> ())? = nil
 
 local function sync_menu_bridge()
-    menu_page:set_toggle("enabled", cfg.enabled)
-    menu_page:set_toggle("show_mission", cfg.show_mission)
-    menu_page:set_toggle("show_chapter", cfg.show_chapter)
-    menu_page:set_toggle("show_progress", cfg.show_progress)
-    menu_page:set_toggle("show_location", cfg.show_location)
-    menu_page:set_toggle("show_precise_location", cfg.show_precise_location)
-    menu_page:set_toggle("show_character", cfg.show_character)
-    menu_page:set_toggle("show_character_icon", cfg.show_character_icon)
-    menu_page:set_toggle("solo_character_icon", cfg.solo_character_icon)
-    menu_page:set_toggle("use_official_app_id", cfg.use_official_app_id)
-    menu_page:set_toggle("show_runner_logo", cfg.show_runner_logo)
+    for _, f in ipairs(PRESET_FIELDS) do
+        if type((cfg :: any)[f]) == "boolean" then
+            menu_page:set_toggle(f, (cfg :: any)[f])
+        end
+    end
+    for _, f in ipairs({ "enabled", "use_official_app_id", "check_updates", "show_phone_app", "solo_character_icon" }) do
+        menu_page:set_toggle(f, (cfg :: any)[f] == true)
+    end
     menu_page:set_label("cycle_preset", "Settings Preset: " .. active_preset_label() .. " (Cycle)")
     menu_page:set_label("preset_locked_notice", "[Locked: " .. active_preset_label() .. " — Switch to Default to edit]")
-    menu_page:set_label(
-        "restore_factory",
-        if reset_confirm_s > 0.0 then "CONFIRM: Click Again to Reset All Defaults" else "Restore Factory Defaults..."
-    )
+    menu_page:set_label("restore_factory", if reset_confirm_s > 0.0 then "CONFIRM: Click Again to Reset All Defaults" else "Restore Factory Defaults...")
     menu_page:set_label("cycle_icon", "GTA VI Icon: " .. (ICON_LABELS[cfg.icon_option] or ("Option " .. tostring(cfg.icon_option))) .. " (Cycle)")
     menu_page:set_label("cycle_char_icon", "Character Portrait: " .. (CHARACTER_ICON_LABELS[cfg.character_icon_style] or "Default") .. " (Cycle)")
     menu_page:set_label("cycle_demo", "Demo / Test Mode: " .. demo_label())
-    menu_page:set_toggle("show_activity", cfg.show_activity)
-    menu_page:set_toggle("show_vehicle", cfg.show_vehicle)
     menu_page:set_label("cycle_real_cars", "Real Car Names: " .. (REAL_CAR_NAME_LABELS[cfg.real_car_names] or "Auto") .. " (Cycle)")
-    menu_page:set_toggle("show_menu_state", cfg.show_menu_state)
-    menu_page:set_toggle("show_button_1", cfg.show_button_1)
-    menu_page:set_toggle("show_button_2", cfg.show_button_2)
-    menu_page:set_toggle("button_2_use_runner", cfg.button_2_use_runner)
-    menu_page:set_toggle("show_wanted", cfg.show_wanted)
-    menu_page:set_toggle("show_radio", cfg.show_radio)
-    menu_page:set_toggle("radio_listening_mode", cfg.radio_listening_mode)
-    menu_page:set_toggle("radio_station_icon", cfg.radio_station_icon)
-    menu_page:set_toggle("show_song_cover_art", cfg.show_song_cover_art)
-    menu_page:set_toggle("show_song_button", cfg.show_song_button)
     menu_page:set_label("cycle_song_service", "Song Button Service: " .. (SONG_SERVICE_LABELS[cfg.song_button_service] or "Spotify") .. " (Cycle)")
-    menu_page:set_toggle("show_clock", cfg.show_clock)
-    menu_page:set_toggle("use_12h_clock", cfg.use_12h_clock)
-    menu_page:set_toggle("show_weather", cfg.show_weather)
-    menu_page:set_toggle("show_money", cfg.show_money)
-    menu_page:set_toggle("show_speed", cfg.show_speed)
-    menu_page:set_toggle("show_elapsed", cfg.show_elapsed)
-    menu_page:set_toggle("use_mph", cfg.use_mph)
-    menu_page:set_toggle("check_updates", cfg.check_updates)
-    menu_page:set_toggle("show_phone_app", cfg.show_phone_app)
     local is_locked = active_preset ~= "default"
     local force_sync = false
     if #all_menu_items > 0 and last_synced_locked ~= is_locked then
@@ -3207,11 +3180,7 @@ do
     end
 end
 
--- Renders directly onto GTA VI's 3D in-hand phone display via a 690x1206 script render target
--- (GRAPHICS::_ALLOCATE_RENDER_TARGET / _UPDATE_RENDER_TARGET_ON_ENTITY / HUD::SET_TEXT_RENDER_ID,
--- technique pioneered by vise-trailer & Palmshift) so it moves/tilts naturally with the handset
--- and aligns identically on 16:9, 21:9 ultrawide, and 4K displays with zero extra mods required.
--- Isolated in its own function frame so top-level chunk registers stay well below Luau's 200 limit.
+-- Renders directly onto GTA VI's 3D phone display via a 690x1206 script render target (isolated IIFE for Luau register budget).
 local PhoneAppRT = (function()
 local PHONE_OVERLAY_TOKEN = 0x52504301 -- "RPC\x01"
 local PHONE_RT_W = 690
@@ -3248,12 +3217,10 @@ local phone_rt_scroll = 0
 local phone_rt_home_row = 1
 local phone_rt_home_scroll = 0
 
--- Only block hidden phone navigation + actions directly bound to D-Pad / A / B
--- (sprint, jump, melee, reload, radio, character wheel, phone close) so players
--- can still walk, drive, steer, look around, and move freely like a stock phone app!
+-- Block only phone nav + actions bound to D-Pad/A/B so players can still walk/drive freely.
 local PHONE_APP_BLOCK_CONTROLS: { number } = if PreviewData ~= nil and type(PreviewData.PHONE_APP_BLOCK_CONTROLS) == "table"
     then PreviewData.PHONE_APP_BLOCK_CONTROLS
-    else { 0x4CF871D0, 0x911CB09E, 0x4403F97F, 0xAD7FCC5B, 0x65F9EC5B, 0x43DBF61F, 0x308588E6 }
+    else {}
 
 local PHONE_NAV_PAD_HASHES: { [string]: { number } } = if PreviewData ~= nil and type(PreviewData.PHONE_NAV_PAD_HASHES) == "table" then PreviewData.PHONE_NAV_PAD_HASHES else {}
 local PHONE_NAV_KEYS: { [string]: { string } } = if PreviewData ~= nil and type(PreviewData.PHONE_NAV_KEYS) == "table" then PreviewData.PHONE_NAV_KEYS else {}
@@ -4772,15 +4739,15 @@ end
 
 local PRT_UI: { [string]: any } = if PreviewData ~= nil and type(PreviewData.PRT_UI) == "table" then PreviewData.PRT_UI else {}
 
--- Draws a rounded card with real screen-aligned Gaussian-blurred backdrop (flush edges -> zero rim)
+-- Rounded frosted-glass card backdrop (3 opaque screen-aligned blur rects: 0px corner overshoot, 0px edge rim)
 local function prt_draw_card_box(D: any, T: { [string]: any }, blur_key: string?, p_key: string?, sw: number, cx: number, y: number, cw: number, h: number, rad: number, fill: { number }, use_mask: boolean)
     if blur_key ~= nil and sw > 0 then
-        D.image(
-            prt_tex("bg_blur", blur_key, active_blur_tname),
-            cx, y, cw, h,
-            T.white,
-            { cx / sw, y / 1080, (cx + cw) / sw, (y + h) / 1080 }
-        )
+        local btex = prt_tex("bg_blur", blur_key, active_blur_tname)
+        local r = math.min(10, math.floor(h / 2))
+        local ins = 4
+        D.image(btex, cx, y + r, cw, h - r * 2, T.white, { cx / sw, (y + r) / 1080, (cx + cw) / sw, (y + h - r) / 1080 })
+        D.image(btex, cx + r, y, cw - r * 2, h, T.white, { (cx + r) / sw, y / 1080, (cx + cw - r) / sw, (y + h) / 1080 })
+        D.image(btex, cx + ins, y + ins, cw - ins * 2, h - ins * 2, T.white, { (cx + ins) / sw, (y + ins) / 1080, (cx + cw - ins) / sw, (y + h - ins) / 1080 })
     end
     if use_mask and p_key ~= nil then
         D.image(prt_tex("preview", p_key, "gta6_discord_rpc_preview"), cx, y, cw, h, fill, PREVIEW_CARD_UV)
@@ -5220,10 +5187,27 @@ local function draw_phone_rt_page(D: any, dt: number)
     local locked = active_preset ~= "default"
 
     if phone_rt_mode == "home" then
-        -- Smooth scroll keeping focused row cleanly above bottom nav bar
-        local target_sy = if phone_rt_row >= 10 then 84.0
-            elseif phone_rt_row == 9 then 34.0
-            else 0.0
+        -- Refresh cached preview text/slots only when telemetry or config changes
+        prt_ensure_preview_cache()
+
+        local card_btns: { string } = {}
+        if cfg.enabled then
+            if cfg.show_button_1 then
+                table.insert(card_btns, "Get GTA VI RPC Mod")
+            end
+            if prt_prev_listening and cfg.show_song_button then
+                table.insert(card_btns, "Listen on " .. (SONG_SERVICE_LABELS[cfg.song_button_service] or "Spotify"))
+            elseif cfg.show_button_2 then
+                table.insert(card_btns, if cfg.button_2_use_runner then "Runner Link" else "VISE Script Extender")
+            end
+        end
+        local btn_extra = if #card_btns > 0 then (6 + #card_btns * 40) else 0
+        local card_h = 132 + btn_extra
+        local max_sy = 84.0 + btn_extra
+        local sel_bot = if phone_rt_row <= 3
+            then (292 + btn_extra + (phone_rt_row - 1) * 78 + 72)
+            else (562 + btn_extra + (phone_rt_row - 4) * 78 + 72)
+        local target_sy = math.clamp(sel_bot - 980.0, 0.0, max_sy)
         local lerp_k = math.min(1.0, math.max(0.0, dt) * 16.0)
         phone_rt_home_scroll += (target_sy - phone_rt_home_scroll) * lerp_k
         if math.abs(target_sy - phone_rt_home_scroll) < 0.5 then
@@ -5232,25 +5216,19 @@ local function draw_phone_rt_page(D: any, dt: number)
         local sy = math.floor(phone_rt_home_scroll + 0.5)
         D.clip({ 0, 106, w, 932 })
 
-        -- Refresh cached preview text/slots only when telemetry or config changes
-        prt_ensure_preview_cache()
-
-        -- Authentic Discord Rich Presence profile card preview (skipped when scrolled above clip)
-        if 250 - sy > 106 then
-            prt_draw_card_box(D, T, blur_key, p_key, w, 32, 116 - sy, 554, 134, 13, T.panel, false)
+        -- Authentic Discord Rich Presence profile card preview (with live enabled buttons)
+        if 116 + card_h - sy > 106 then
+            prt_draw_card_box(D, T, blur_key, p_key, w, 32, 116 - sy, 554, card_h, 13, T.panel, false)
             local card_hdr = if not cfg.enabled then "Paused"
                 elseif prt_prev_listening then "Listening to Grand Theft Auto VI"
                 elseif demo_preset_index > 0 then "Playing (Test Mode)"
                 else "Playing"
-            local card_hdr_col = if demo_preset_index > 0 then T.coral else T.muted
-            prt_text(D, card_hdr, 48, 128 - sy, 15, card_hdr_col, 460, false, false)
-            -- Discord's subtle three-dot overflow indicator in top-right of the card
+            prt_text(D, card_hdr, 48, 128 - sy, 15, if demo_preset_index > 0 then T.coral else T.muted, 460, false, false)
             D.shape("circle", 544, 134 - sy, 4, 4, T.muted)
             D.shape("circle", 553, 134 - sy, 4, 4, T.muted)
             D.shape("circle", 562, 134 - sy, 4, 4, T.muted)
 
-            local tx = 48
-            local tw = 520
+            local tx, tw = 48, 520
             if p_key ~= nil then
                 local cl_k: string?, cl_tn = nil, ""
                 if cfg.icon_option == 6 and not cfg.use_official_app_id and not cfg.show_runner_logo and not prt_prev_listening then
@@ -5273,11 +5251,9 @@ local function draw_phone_rt_page(D: any, dt: number)
                         prt_draw_preview_tile(D, p_key, prt_prev_small, 103, 205 - sy, 30, T.white)
                     end
                 end
-                tx = 148
-                tw = 420
+                tx, tw = 148, 420
             end
-            local card_title = if not cfg.enabled then "Discord RPC Paused" else "Grand Theft Auto VI"
-            prt_text(D, card_title, tx, 151 - sy, 20, if cfg.enabled then T.ink else T.muted, tw, false, true)
+            prt_text(D, if cfg.enabled then "Grand Theft Auto VI" else "Discord RPC Paused", tx, 151 - sy, 20, if cfg.enabled then T.ink else T.muted, tw, false, true)
             prt_text(D, prt_prev_l1, tx, 176 - sy, 17, if cfg.enabled then T.ink else T.muted, tw, false, false)
             prt_text(D, prt_prev_l2, tx, 198 - sy, 16, T.muted, tw, false, false)
             if cfg.enabled and cfg.show_elapsed then
@@ -5294,34 +5270,45 @@ local function draw_phone_rt_page(D: any, dt: number)
                     prt_text_mid(D, prt_prev_elapsed_str, tx + 14, 229 - sy, 15, T.green, tw - 18, false, true)
                 end
             end
+            for bi = 1, #card_btns do
+                local by = 248 + (bi - 1) * 40 - sy
+                if by + 32 > 106 and by < 1038 then
+                    if p_key ~= nil then
+                        D.image(prt_tex("preview", p_key, "gta6_discord_rpc_preview"), 48, by, 522, 32, T.sw_off, PREVIEW_CARD_UV)
+                    else
+                        D.rect(48, by, 522, 32, T.sw_off)
+                    end
+                    prt_text_center(D, card_btns[bi], 309, by + 8, 16, T.ink, true)
+                end
+            end
         end
 
-        -- Section 1: Quick Controls (Rows 1-3; uniform 66 px height everywhere)
-        if 290 - sy > 106 then
-            prt_text(D, "QUICK CONTROLS", 34, 264 - sy, 17, T.accent, 360, false, true)
+        -- Section 1: Quick Controls (Rows 1-3; uniform 66 px height)
+        if 290 + btn_extra - sy > 106 then
+            prt_text(D, "QUICK CONTROLS", 34, 264 + btn_extra - sy, 17, T.accent, 360, false, true)
         end
         for i = 1, math.min(3, count) do
-            local ry = 292 + (i - 1) * 78 - sy
+            local ry = 292 + btn_extra + (i - 1) * 78 - sy
             if ry + 66 > 106 and ry < 1038 then
                 draw_phone_rt_row(D, T, blur_key, p_key, w, rows[i], ry, 66, i == phone_rt_row, locked)
             end
         end
 
-        -- Section 2: Settings (Rows 4-10; uniform 66 px height everywhere)
-        if 560 - sy > 106 then
-            prt_text(D, "SETTINGS", 34, 534 - sy, 17, T.accent, 360, false, true)
+        -- Section 2: Settings (Rows 4-10; uniform 66 px height)
+        if 560 + btn_extra - sy > 106 then
+            prt_text(D, "SETTINGS", 34, 534 + btn_extra - sy, 17, T.accent, 360, false, true)
         end
         for i = 4, count do
-            local ry = 562 + (i - 4) * 78 - sy
+            local ry = 562 + btn_extra + (i - 4) * 78 - sy
             if ry + 66 > 106 and ry < 1038 then
                 draw_phone_rt_row(D, T, blur_key, p_key, w, rows[i], ry, 66, i == phone_rt_row, locked)
             end
         end
         D.clip(nil)
 
-        -- Subtle vertical scroll indicator on the right edge (1 sprite)
-        local sb_frac = math.clamp(sy / 84.0, 0.0, 1.0)
-        D.rect(600, 124 + math.floor(sb_frac * 210), 4, 680, T.sw_off)
+        local sb_h = math.floor(900 * (932 / (932 + max_sy)))
+        local sb_frac = if max_sy > 0 then math.clamp(sy / max_sy, 0.0, 1.0) else 0.0
+        D.rect(600, 120 + math.floor(sb_frac * (900 - sb_h)), 4, sb_h, T.sw_off)
     elseif phone_rt_mode == "app" then
         prt_text(D, "GENERAL & UPDATES", 34, 116, 17, T.accent, 360, false, true)
         for i = 1, math.min(5, count) do
