@@ -3,6 +3,7 @@ set -euo pipefail
 
 INSTALL_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/gta6-discord-rpc"
 SERVICE_FILE="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/gta6-discord-rpc.service"
+DESKTOP_FILE="${XDG_DATA_HOME:-$HOME/.local/share}/applications/gta6-discord-rpc-dashboard.desktop"
 
 printf 'Uninstalling GTA VI Discord Rich Presence...\n'
 
@@ -13,6 +14,10 @@ if [[ -f "$SERVICE_FILE" ]]; then
   rm -f "$SERVICE_FILE"
   command -v systemctl >/dev/null 2>&1 && systemctl --user daemon-reload 2>/dev/null || true
   printf '[ok] Removed %s\n' "$SERVICE_FILE"
+fi
+if [[ -f "$DESKTOP_FILE" ]]; then
+  rm -f "$DESKTOP_FILE"
+  printf '[ok] Removed %s\n' "$DESKTOP_FILE"
 fi
 
 if [[ -f "$INSTALL_DIR/config.json" ]] && command -v python3 >/dev/null 2>&1; then

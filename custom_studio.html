@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Custom Image Studio — GTA VI Discord Rich Presence</title>
-  <meta name="description" content="Upload, square-crop, preview, and apply custom Discord Rich Presence artwork, animated GIFs, and character portraits for GTA VI Rich Presence." />
+  <title>Web Dashboard &amp; Custom Image Studio — GTA VI Discord Rich Presence</title>
+  <meta name="description" content="Live Web Dashboard &amp; Custom Image Studio for GTA VI Discord Rich Presence: toggle settings live, upload &amp; square-crop custom artwork/GIFs, import Playground presets, and inspect diagnostics." />
   <meta name="color-scheme" content="light dark" />
   <meta name="theme-color" content="#0c0916" id="meta-theme-color" />
   <link rel="canonical" href="https://michaelpopi1.github.io/GTA-VI-Rich-Presence/custom.html" />
@@ -13,10 +13,10 @@
   <!-- Open Graph / Social -->
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="GTA VI Discord Rich Presence" />
-  <meta property="og:title" content="Custom Image Studio — GTA VI Discord Rich Presence" />
-  <meta property="og:description" content="Upload, square-crop, preview, and apply custom Discord Rich Presence artwork and character portraits for GTA VI (GTA 6) RPC." />
+  <meta property="og:title" content="Web Dashboard &amp; Custom Image Studio — GTA VI Discord Rich Presence" />
+  <meta property="og:description" content="Upload, square-crop, preview, and apply custom Discord Rich Presence artwork, tune every setting live, and check diagnostics for GTA VI (GTA 6) RPC." />
   <meta property="og:url" content="https://michaelpopi1.github.io/GTA-VI-Rich-Presence/custom.html" />
-  <meta property="og:image" content="https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/banner.png" />
+  <meta property="og:image" content="https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/portwatch/banner.png?v=1.3.2" />
 
   <!-- Apply saved or system theme before first paint to prevent flash -->
   <script>
@@ -111,7 +111,7 @@
       transition: background-color 0.2s ease, color 0.2s ease;
     }
     a { color: inherit; text-decoration: none; }
-    button, input { font: inherit; color: inherit; }
+    button, input, select, textarea { font: inherit; color: inherit; }
     :focus-visible { outline: 2px solid var(--accent-1); outline-offset: 2px; border-radius: 6px; }
 
     .container { width: 100%; max-width: var(--max); margin: 0 auto; padding: 0 20px; }
@@ -301,14 +301,14 @@
       color: var(--text);
     }
 
-    main.container { padding-top: 44px; padding-bottom: 56px; }
+    main.container { padding-top: 40px; padding-bottom: 56px; }
 
     .hero {
       display: grid;
       grid-template-columns: 1.08fr 0.92fr;
       gap: 28px;
       align-items: center;
-      margin-bottom: 32px;
+      margin-bottom: 26px;
     }
     @media (max-width: 820px) {
       .hero { grid-template-columns: 1fr; gap: 20px; }
@@ -442,6 +442,7 @@
       border: 3px solid #111214;
       display: block;
     }
+    .dc-small[hidden] { display: none; }
     .dc-info { min-width: 0; flex: 1; }
     .dc-title { font-size: 0.92rem; font-weight: 700; color: #f2f3f5; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .dc-line { font-size: 0.82rem; color: #dbdee1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -462,7 +463,46 @@
       display: block;
     }
 
-    /* Uniform 2x2 Slot Grid: Large Icon + Together (Row 1), Jason + Lucia (Row 2) */
+    /* 3-Tab Studio / Dashboard Bar */
+    .studio-tabs {
+      display: flex;
+      gap: 8px;
+      padding: 6px;
+      border-radius: 16px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow-sm);
+      margin-bottom: 22px;
+      overflow-x: auto;
+    }
+    .studio-tab {
+      flex: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 42px;
+      padding: 0 16px;
+      border: 0;
+      border-radius: 11px;
+      background: transparent;
+      color: var(--muted);
+      font-size: 0.9rem;
+      font-weight: 650;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.15s ease;
+    }
+    .studio-tab:hover { color: var(--text); background: var(--surface-subtle); }
+    .studio-tab[aria-selected="true"] {
+      background: linear-gradient(135deg, var(--accent-1), var(--accent-2));
+      color: #ffffff;
+      box-shadow: 0 6px 18px rgba(155, 92, 255, 0.25);
+    }
+    .studio-tab svg { width: 16px; height: 16px; flex-shrink: 0; }
+    .tab-pane[hidden] { display: none; }
+
+    /* Uniform 2x2 Slot Grid */
     .grid {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -521,6 +561,9 @@
       color: var(--accent-text);
       border-color: var(--border-accent);
     }
+    .badge.ok { background: var(--green-soft); color: var(--green); border-color: rgba(52, 211, 153, 0.3); }
+    .badge.warn { background: var(--amber-soft); color: var(--amber); border-color: rgba(251, 191, 36, 0.3); }
+    .badge.err { background: var(--danger-soft); color: var(--danger); border-color: rgba(248, 113, 113, 0.3); }
     .card-desc { margin: 2px 0 0; font-size: 0.82rem; color: var(--muted); }
 
     .dropzone {
@@ -538,16 +581,18 @@
     .file-input { display: none; }
 
     .url-row { display: flex; gap: 8px; align-items: center; }
-    .url-input {
+    .url-input, .select-input, .text-area {
       flex: 1;
       min-width: 0;
       padding: 8px 11px;
       border-radius: 10px;
       border: 1px solid var(--border);
       background: var(--surface-subtle);
-      font-size: 0.82rem;
+      font-size: 0.84rem;
     }
-    .url-input:focus { outline: none; border-color: var(--accent-1); }
+    .select-input { cursor: pointer; flex: 0 0 auto; }
+    .text-area { width: 100%; resize: vertical; min-height: 76px; }
+    .url-input:focus, .select-input:focus, .text-area:focus { outline: none; border-color: var(--accent-1); }
 
     .btn {
       display: inline-flex;
@@ -596,11 +641,115 @@
     .slot-msg.warn { color: var(--amber); }
     .slot-msg.err { color: var(--danger); }
 
+    /* Live Settings Tab */
+    .preset-import-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 16px 18px;
+      box-shadow: var(--shadow-sm);
+      margin-bottom: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .preset-bar-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .preset-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .chip-btn {
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface-subtle);
+      color: var(--muted);
+      font-size: 0.8rem;
+      font-weight: 650;
+      cursor: pointer;
+    }
+    .chip-btn:hover { color: var(--text); background: var(--surface-hover); }
+    .chip-btn.active {
+      background: linear-gradient(135deg, var(--accent-1), var(--accent-2));
+      border-color: transparent;
+      color: #ffffff;
+    }
+    .setting-list { display: flex; flex-direction: column; gap: 8px; }
+    .setting-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 9px 11px;
+      border-radius: 11px;
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+    }
+    .setting-info { min-width: 0; }
+    .setting-name { font-size: 0.86rem; font-weight: 650; display: block; line-height: 1.25; }
+    .setting-sub { font-size: 0.75rem; color: var(--muted); display: block; }
+    .sw-btn {
+      width: 40px;
+      height: 22px;
+      border-radius: 999px;
+      border: 0;
+      padding: 0;
+      background: var(--border-strong);
+      position: relative;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: background-color 0.16s ease;
+    }
+    .sw-btn::after {
+      content: "";
+      position: absolute;
+      top: 3px;
+      left: 3px;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #ffffff;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
+      transition: transform 0.16s ease;
+    }
+    .sw-btn[aria-pressed="true"] { background: linear-gradient(135deg, var(--accent-1), var(--accent-2)); }
+    .sw-btn[aria-pressed="true"]::after { transform: translateX(18px); }
+
+    /* Live Status & Diagnostics Tab */
+    .health-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+    @media (max-width: 860px) { .health-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 560px) { .health-grid { grid-template-columns: 1fr; } }
+    .health-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 15px 16px;
+      box-shadow: var(--shadow-sm);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .health-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .health-lbl { font-size: 0.78rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--faint); }
+    .health-val { font-size: 0.96rem; font-weight: 720; color: var(--text); }
+    .health-sub { font-size: 0.78rem; color: var(--muted); }
+    .action-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 18px; }
+    .fb-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    @media (max-width: 680px) { .fb-grid { grid-template-columns: 1fr; } }
+
     /* Standalone export bar */
     .standalone-bar {
       margin-top: 22px;
       padding: 16px 20px;
-      border-radius: var(--radius);
+      border-radius: 18px;
       border: 1px solid var(--border);
       background: var(--surface);
       display: none;
@@ -717,7 +866,7 @@
         <a href="index.html#install" data-site-href="#install">Install</a>
         <a href="index.html#faq" data-site-href="#faq">FAQ</a>
         <span class="nav-sep" aria-hidden="true"></span>
-        <a href="#top" class="active">Custom Studio</a>
+        <a href="#top" class="active">Web Studio</a>
       </nav>
       <div class="nav-right">
         <span id="connPill" class="status-pill"><span class="status-dot"></span><span id="connText">Preview Mode</span></span>
@@ -752,17 +901,17 @@
   <main class="container">
     <section class="hero">
       <div class="hero-copy">
-        <span class="eyebrow">Custom Image Studio</span>
-        <h1>Custom Discord RPC Images</h1>
-        <p class="subtitle">Drop a PNG, JPG, WebP, or animated GIF — square-crop it right here, preview your live Discord card, and apply it straight to GTA VI Rich Presence.</p>
+        <span class="eyebrow">Web Dashboard &amp; Custom Image Studio</span>
+        <h1>GTA VI RPC Web Studio</h1>
+        <p class="subtitle">Upload &amp; crop custom Discord artwork, toggle every mod setting live from your browser or second monitor, import shareable Playground presets, and check diagnostics.</p>
         <div class="notice">
-          <strong>How hosting works:</strong> Discord requires a public <code>https://</code> image link so other people can see it on your profile. Local files are uploaded to <strong>catbox.moe</strong> (max 8 MB; GIF animations preserved), or paste any direct <code>https://</code> image URL.
+          <strong>Local &amp; Private:</strong> Runs locally on <code>127.0.0.1</code> straight from <code>gta6_rpc.py</code> — no login or account required. Local image files upload to <strong>catbox.moe</strong> (max 8 MB; animated GIFs preserved) so Discord can display them publicly.
         </div>
       </div>
 
       <div class="preview-wrap">
         <div class="preview-top">
-          <span class="preview-label">Live Discord Preview</span>
+          <span class="preview-label" id="prevLabel">Live Discord Preview</span>
           <div class="char-pills" role="group" aria-label="Preview character">
             <button type="button" class="char-pill active" data-char="jason">Jason</button>
             <button type="button" class="char-pill" data-char="lucia">Lucia</button>
@@ -770,30 +919,113 @@
           </div>
         </div>
         <div class="discord-card">
-          <div class="dc-hdr">Playing</div>
+          <div class="dc-hdr" id="prevHdr">Playing</div>
           <div class="dc-body">
             <div class="dc-art">
               <img id="prevLarge" class="dc-large" alt="Large RPC artwork preview" />
               <img id="prevSmall" class="dc-small" alt="Small portrait badge preview" />
             </div>
             <div class="dc-info">
-              <div class="dc-title">Grand Theft Auto VI</div>
+              <div class="dc-title" id="prevTitle">Grand Theft Auto VI</div>
               <div id="prevL1" class="dc-line">Driving a Banshee in Vice City</div>
               <div id="prevL2" class="dc-sub">Chapter 1 • ★★ Wanted</div>
-              <div class="dc-time"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M6.4 5h11.2a4.6 4.6 0 0 1 4.5 3.7l.8 4.4a4 4 0 0 1-3.9 4.7c-1.4 0-2.6-.7-3.3-1.8l-.6-.9a1.2 1.2 0 0 0-1-.5H9.9c-.4 0-.8.2-1 .5l-.6.9a3.9 3.9 0 0 1-3.3 1.8 4 4 0 0 1-3.9-4.7l.8-4.4A4.6 4.6 0 0 1 6.4 5ZM7 8.5a.8.8 0 0 1 .8.8v1.1h1.1a.8.8 0 1 1 0 1.6H7.8v1.1a.8.8 0 1 1-1.6 0V12H5.1a.8.8 0 1 1 0-1.6h1.1V9.3a.8.8 0 0 1 .8-.8Zm10.7 1a1.25 1.25 0 1 0 0 2.5 1.25 1.25 0 0 0 0-2.5Zm-2.6 2.7a1.25 1.25 0 1 0 0 2.5 1.25 1.25 0 0 0 0-2.5Z" clip-rule="evenodd"/></svg><span>14:28</span></div>
+              <div class="dc-time" id="prevTimeRow"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M6.4 5h11.2a4.6 4.6 0 0 1 4.5 3.7l.8 4.4a4 4 0 0 1-3.9 4.7c-1.4 0-2.6-.7-3.3-1.8l-.6-.9a1.2 1.2 0 0 0-1-.5H9.9c-.4 0-.8.2-1 .5l-.6.9a3.9 3.9 0 0 1-3.3 1.8 4 4 0 0 1-3.9-4.7l.8-4.4A4.6 4.6 0 0 1 6.4 5ZM7 8.5a.8.8 0 0 1 .8.8v1.1h1.1a.8.8 0 1 1 0 1.6H7.8v1.1a.8.8 0 1 1-1.6 0V12H5.1a.8.8 0 1 1 0-1.6h1.1V9.3a.8.8 0 0 1 .8-.8Zm10.7 1a1.25 1.25 0 1 0 0 2.5 1.25 1.25 0 0 0 0-2.5Zm-2.6 2.7a1.25 1.25 0 1 0 0 2.5 1.25 1.25 0 0 0 0-2.5Z" clip-rule="evenodd"/></svg><span id="prevClock">14:28</span></div>
             </div>
           </div>
         </div>
       </div>
     </section>
 
-    <section id="slotGrid" class="grid"></section>
+    <div class="studio-tabs" role="tablist" aria-label="Web Studio sections">
+      <button type="button" class="studio-tab" role="tab" id="tabBtn-images" aria-selected="true" aria-controls="pane-images" data-tab="images">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+        <span>Custom Images</span>
+      </button>
+      <button type="button" class="studio-tab" role="tab" id="tabBtn-settings" aria-selected="false" aria-controls="pane-settings" data-tab="settings">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
+        <span>Live Settings &amp; Presets</span>
+      </button>
+      <button type="button" class="studio-tab" role="tab" id="tabBtn-status" aria-selected="false" aria-controls="pane-status" data-tab="status">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+        <span>Status &amp; Diagnostics</span>
+      </button>
+    </div>
+
+    <!-- TAB 1: CUSTOM IMAGES -->
+    <section id="pane-images" class="tab-pane" role="tabpanel" aria-labelledby="tabBtn-images">
+      <div id="slotGrid" class="grid"></div>
+    </section>
+
+    <!-- TAB 2: LIVE SETTINGS & PRESETS -->
+    <section id="pane-settings" class="tab-pane" role="tabpanel" aria-labelledby="tabBtn-settings" hidden>
+      <div class="preset-import-card">
+        <div class="preset-bar-top">
+          <div>
+            <strong>Presets &amp; Shareable Playground Codes</strong>
+            <div style="font-size:0.8rem;color:var(--muted);">Switch quick presets or paste a Playground share link / code to apply it in 1 click.</div>
+          </div>
+          <div class="preset-chips" id="presetModeChips">
+            <button type="button" class="chip-btn active" data-pmode="default">Default</button>
+            <button type="button" class="chip-btn" data-pmode="minimal">Minimal</button>
+            <button type="button" class="chip-btn" data-pmode="max">Max</button>
+            <button type="button" class="chip-btn" data-pmode="streamer">Streamer</button>
+            <button type="button" class="btn btn-clear" id="resetDefaultsBtn" style="display:inline-flex;">Reset Defaults</button>
+          </div>
+        </div>
+        <div class="url-row">
+          <input id="presetCodeInput" class="url-input" type="text" placeholder="Paste a Playground Share Link or GTA6RPC-v1:... preset code..." />
+          <button id="applyPresetCodeBtn" class="btn btn-primary" type="button">Apply Preset</button>
+          <button id="copyCurrentPresetBtn" class="btn" type="button">Copy Share Link</button>
+        </div>
+        <div id="settingsMsg" class="slot-msg"></div>
+      </div>
+
+      <div id="settingsGrid" class="grid"></div>
+    </section>
+
+    <!-- TAB 3: LIVE STATUS & DIAGNOSTICS -->
+    <section id="pane-status" class="tab-pane" role="tabpanel" aria-labelledby="tabBtn-status" hidden>
+      <div class="health-grid" id="healthGrid"></div>
+
+      <div class="action-row">
+        <button type="button" class="btn btn-primary" id="refreshStatusBtn">Refresh Status</button>
+        <button type="button" class="btn" id="checkUpdateBtn">Check for Updates &amp; Hotfixes</button>
+        <button type="button" class="btn" id="copyDebugBtn">Copy Debug Snapshot</button>
+        <span id="statusActionMsg" class="slot-msg" style="margin:0;"></span>
+      </div>
+
+      <article class="card">
+        <div class="card-title-row">
+          <div>
+            <h2 class="card-title">Report an Issue or Missing Location</h2>
+            <p class="card-desc">Sends straight to the developer's Discord via the spoiler-free Cloudflare relay (no GitHub account or personal info needed).</p>
+          </div>
+          <span class="badge" id="fbSourceBadge">Privacy-Safe Relay</span>
+        </div>
+        <div class="fb-grid">
+          <select id="fbCategory" class="select-input" style="width:100%;" aria-label="Report category">
+            <option value="wrong_location">Wrong / Missing Location</option>
+            <option value="missing_vehicle">Missing / Wrong Vehicle</option>
+            <option value="missing_song">Missing / Wrong Radio Song</option>
+            <option value="wrong_activity">Wrong / Stuck Activity</option>
+            <option value="bug_report">Bug Report</option>
+            <option value="suggestion">Feature / Mod Suggestion</option>
+          </select>
+          <input id="fbContext" class="url-input" type="text" placeholder="Optional: Place, vehicle, or station name..." maxlength="64" />
+        </div>
+        <textarea id="fbNote" class="text-area" placeholder="Short details (optional, max 280 chars — no links or personal info)..." maxlength="280"></textarea>
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+          <button type="button" class="btn btn-primary" id="sendFeedbackBtn">Send Report</button>
+          <span id="fbStatusMsg" class="slot-msg" style="margin:0;"></span>
+        </div>
+      </article>
+    </section>
 
     <section id="standaloneBar" class="standalone-bar">
       <div>
         <strong>Running on the website (Preview Mode)</strong>
         <div style="font-size:0.84rem;color:var(--muted);">
-          Open <strong>Icons &amp; Art → Custom Images → Open Upload Studio</strong> in the 3D Phone App (or run <code>gta6_rpc.cmd --custom-images</code>) for 1-click uploads and instant live apply!
+          Launch <strong>GTA VI RPC Dashboard</strong> from your Start Menu / App Menu, open <strong>System → Open Web Dashboard</strong> in the 3D Phone App, or run <code>gta6_rpc.cmd --dashboard</code> for instant 1-click live apply!
         </div>
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
@@ -843,6 +1075,12 @@
 
   <script>
     (function () {
+      const SITE_BASE = "https://michaelpopi1.github.io/GTA-VI-Rich-Presence/";
+      const FEEDBACK_RELAY_URL = "https://gta6-rpc-feedback.creeperclaw22.workers.dev/report";
+      const params = new URLSearchParams(window.location.search);
+      const token = params.get("token") || "";
+      const isLocalConnected = Boolean(token) && (location.hostname === "127.0.0.1" || location.hostname === "localhost");
+
       function makePlaceholderSvg(label, c1, c2) {
         const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128">'
           + '<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">'
@@ -859,6 +1097,14 @@
         together: makePlaceholderSvg("J&L", "#f97316", "#db2777"),
       };
       const ATLAS_SLOTS = { large: 0, jason: 4, lucia: 5, together: 6 };
+      const ICON_ATLAS_SLOTS = { 1: 0, 2: 1, 3: 2, 4: 3, 5: 8, 6: 0 };
+      const PORTRAIT_ATLAS_SETS = {
+        1: { jason: 4, lucia: 5, together: 6 },
+        2: { jason: 48, lucia: 49, together: 50 },
+        3: { jason: 51, lucia: 52, together: 53 },
+        4: { jason: 54, lucia: 55, together: 56 },
+        5: { jason: 57, lucia: 58, together: 59 },
+      };
       const SLOTS = [
         { id: "large", title: "Large Icon", desc: "Main 512×512 artwork on your Discord card", circle: false },
         { id: "together", title: "Together Portrait", desc: "Small circular badge when Jason & Lucia are together", circle: true },
@@ -866,31 +1112,33 @@
         { id: "lucia", title: "Lucia Portrait", desc: "Small circular badge shown when playing as Lucia", circle: true },
       ];
 
-      const SITE_BASE = "https://michaelpopi1.github.io/GTA-VI-Rich-Presence/";
-      const params = new URLSearchParams(window.location.search);
-      const token = params.get("token") || "";
-      const isLocalConnected = Boolean(token) && (location.hostname === "127.0.0.1" || location.hostname === "localhost");
+      let atlasDataCache = {};
+      function extractAtlasTile(atlasImg, slotIdx, isCircle) {
+        const key = slotIdx + (isCircle ? "c" : "s");
+        if (atlasDataCache[key]) return atlasDataCache[key];
+        const c = document.createElement("canvas");
+        c.width = 76;
+        c.height = 76;
+        const ctx = c.getContext("2d");
+        const col = slotIdx % 8;
+        const row = Math.floor(slotIdx / 8);
+        const inset = isCircle ? 5 : 2;
+        const span = isCircle ? 70 : 76;
+        ctx.clearRect(0, 0, 76, 76);
+        ctx.drawImage(atlasImg, col * 80 + inset, row * 80 + inset, span, span, 0, 0, 76, 76);
+        atlasDataCache[key] = c.toDataURL("image/png");
+        return atlasDataCache[key];
+      }
 
-      // Upgrade built-in slot thumbnails from the real preview atlas (local when connected, else GitHub Raw)
+      let loadedAtlasImg = null;
       (function loadDefaultAtlas() {
         const atlasImg = new Image();
         atlasImg.crossOrigin = "anonymous";
         atlasImg.onload = function () {
           try {
-            const c = document.createElement("canvas");
-            c.width = 76;
-            c.height = 76;
-            const ctx = c.getContext("2d");
+            loadedAtlasImg = atlasImg;
             Object.keys(ATLAS_SLOTS).forEach(function (k) {
-              const slotIdx = ATLAS_SLOTS[k];
-              const col = slotIdx % 8;
-              const row = Math.floor(slotIdx / 8);
-              const isCircle = k !== "large";
-              const inset = isCircle ? 5 : 2;
-              const span = isCircle ? 70 : 76;
-              ctx.clearRect(0, 0, 76, 76);
-              ctx.drawImage(atlasImg, col * 80 + inset, row * 80 + inset, span, span, 0, 0, 76, 76);
-              DEFAULTS[k] = c.toDataURL("image/png");
+              DEFAULTS[k] = extractAtlasTile(atlasImg, ATLAS_SLOTS[k], k !== "large");
             });
             SLOTS.forEach(function (s) { refreshSlotCard(s.id); });
           } catch (_) {}
@@ -901,14 +1149,51 @@
       })();
 
       let state = {
+        app_version: "1.3.0",
+        active_preset: "default",
         custom_images: { large: "", jason: "", lucia: "", together: "" },
+        display: {
+          enabled: true,
+          icon_option: 1,
+          character_icon_style: 1,
+          show_character_icon: true,
+          solo_character_icon: false,
+          show_runner_logo: false,
+          use_official_app_id: false,
+          show_location: true,
+          show_precise_location: true,
+          show_activity: true,
+          show_vehicle: true,
+          real_car_names: 1,
+          show_speed: false,
+          use_mph: true,
+          show_radio: true,
+          radio_listening_mode: true,
+          radio_station_icon: true,
+          show_song_cover_art: false,
+          show_song_button: false,
+          song_button_service: 1,
+          show_chapter: true,
+          show_mission: true,
+          show_wanted: true,
+          show_money: false,
+          show_weather: false,
+          show_clock: false,
+          use_12h_clock: true,
+          show_elapsed: true,
+          show_button_1: true,
+          show_button_2: false,
+        },
+        status: null,
         previewChar: "jason",
         previewL1: "Driving a Banshee in Vice City",
         previewL2: "Chapter 1 • ★★ Wanted",
       };
       let previewBlobUrls = { large: "", jason: "", lucia: "", together: "" };
 
-      // Shared 3-icon theme switcher (synced with index.html)
+      // ======================================================
+      // Theme Switcher (Synced with index.html)
+      // ======================================================
       const root = document.documentElement;
       const metaTheme = document.getElementById("meta-theme-color");
       const themeBtns = document.querySelectorAll("[data-theme-choice]");
@@ -956,6 +1241,28 @@
         });
       }
 
+      // ======================================================
+      // 3-Tab Switcher
+      // ======================================================
+      const tabBtns = document.querySelectorAll(".studio-tab");
+      const tabPanes = {
+        images: document.getElementById("pane-images"),
+        settings: document.getElementById("pane-settings"),
+        status: document.getElementById("pane-status"),
+      };
+      function selectStudioTab(tabName) {
+        if (!tabPanes[tabName]) tabName = "images";
+        tabBtns.forEach(function (b) {
+          b.setAttribute("aria-selected", b.getAttribute("data-tab") === tabName ? "true" : "false");
+        });
+        Object.keys(tabPanes).forEach(function (k) {
+          tabPanes[k].hidden = (k !== tabName);
+        });
+      }
+      tabBtns.forEach(function (b) {
+        b.addEventListener("click", function () { selectStudioTab(b.getAttribute("data-tab")); });
+      });
+
       // Connection status badge + cross-page link routing
       const connPill = document.getElementById("connPill");
       const connText = document.getElementById("connText");
@@ -973,15 +1280,68 @@
         standaloneBar.classList.add("show");
       }
 
+      // ======================================================
+      // Live Discord Preview Card
+      // ======================================================
       function slotDisplayUrl(slotId) {
-        return state.custom_images[slotId] || previewBlobUrls[slotId] || DEFAULTS[slotId];
+        if (state.custom_images[slotId]) return state.custom_images[slotId];
+        if (previewBlobUrls[slotId]) return previewBlobUrls[slotId];
+        if (loadedAtlasImg) {
+          if (slotId === "large") {
+            const opt = state.display.show_runner_logo ? 14 : (ICON_ATLAS_SLOTS[state.display.icon_option] ?? 0);
+            return extractAtlasTile(loadedAtlasImg, opt, false);
+          }
+          const pset = PORTRAIT_ATLAS_SETS[state.display.character_icon_style] || PORTRAIT_ATLAS_SETS[1];
+          if (pset && typeof pset[slotId] === "number") {
+            return extractAtlasTile(loadedAtlasImg, pset[slotId], true);
+          }
+        }
+        return DEFAULTS[slotId];
+      }
+
+      function fmtElapsed(sec) {
+        const s = Math.max(0, Math.floor(sec || 0));
+        const h = Math.floor(s / 3600);
+        const m = Math.floor((s % 3600) / 60);
+        const r = s % 60;
+        const mm = h > 0 ? String(m).padStart(2, "0") : String(m);
+        const ss = String(r).padStart(2, "0");
+        return h > 0 ? (h + ":" + mm + ":" + ss) : (mm + ":" + ss);
       }
 
       function updatePreview() {
+        const d = state.display;
+        const st = state.status;
         document.getElementById("prevLarge").src = slotDisplayUrl("large");
-        document.getElementById("prevSmall").src = slotDisplayUrl(state.previewChar);
-        document.getElementById("prevL1").textContent = state.previewL1;
-        document.getElementById("prevL2").textContent = state.previewL2;
+        const smallEl = document.getElementById("prevSmall");
+        smallEl.src = slotDisplayUrl(state.previewChar);
+        smallEl.hidden = !d.show_character_icon;
+
+        const hasLiveGame = Boolean(isLocalConnected && st && st.game_running && st.rpc_line1);
+        document.getElementById("prevLabel").textContent = hasLiveGame ? "Live In-Game Discord Card" : "Live Discord Preview";
+        document.getElementById("prevHdr").textContent = hasLiveGame ? (st.rpc_mode === "Listening" ? "Listening to Grand Theft Auto VI" : "Playing") : "Playing";
+        document.getElementById("prevTitle").textContent = hasLiveGame ? (st.rpc_title || "Grand Theft Auto VI") : "Grand Theft Auto VI";
+
+        if (hasLiveGame) {
+          document.getElementById("prevL1").textContent = st.rpc_line1;
+          document.getElementById("prevL2").textContent = st.rpc_line2 || "";
+          document.getElementById("prevClock").textContent = fmtElapsed(st.elapsed_s);
+        } else {
+          const car = d.real_car_names === 2 ? "Dodge Viper SRT" : "Banshee";
+          const spd = d.show_speed ? (d.use_mph ? " (118 MPH)" : " (190 KM/H)") : "";
+          const l1 = d.show_vehicle
+            ? ("Driving a " + car + (d.show_location ? " in Vice City" : "") + spd)
+            : (d.show_location ? "Exploring Vice City" : "Playing Grand Theft Auto VI");
+          const bits = [];
+          if (d.show_chapter) bits.push("Chapter 1");
+          if (d.show_wanted) bits.push("★★ Wanted");
+          if (d.show_weather) bits.push("Sunny");
+          if (d.show_money) bits.push("$42,850");
+          document.getElementById("prevL1").textContent = isLocalConnected && state.previewL1 ? state.previewL1 : l1;
+          document.getElementById("prevL2").textContent = isLocalConnected && state.previewL2 ? state.previewL2 : (bits.join(" • ") || "Free Roam • Leonida");
+          document.getElementById("prevClock").textContent = "14:28";
+        }
+        document.getElementById("prevTimeRow").style.display = d.show_elapsed ? "inline-flex" : "none";
       }
 
       document.querySelectorAll(".char-pill").forEach(function (btn) {
@@ -993,6 +1353,9 @@
         });
       });
 
+      // ======================================================
+      // TAB 1: Custom Images
+      // ======================================================
       function setSlotMsg(slotId, text, kind) {
         const el = document.getElementById("msg-" + slotId);
         if (!el) return;
@@ -1072,7 +1435,7 @@
           if (previewBlobUrls[slotId]) URL.revokeObjectURL(previewBlobUrls[slotId]);
           previewBlobUrls[slotId] = URL.createObjectURL(blob);
           refreshSlotCard(slotId);
-          setSlotMsg(slotId, "Local preview only — open Studio from the Phone App for 1-click upload.", "warn");
+          setSlotMsg(slotId, "Local preview only — open Web Studio from the mod for 1-click upload.", "warn");
           return;
         }
         setSlotMsg(slotId, "Uploading to catbox.moe...", "");
@@ -1105,7 +1468,6 @@
       const cropZoomVal = document.getElementById("cropZoomVal");
       const cropApply = document.getElementById("cropApply");
       const cropCancel = document.getElementById("cropCancel");
-
       let cropState = null;
 
       function renderCrop() {
@@ -1162,7 +1524,6 @@
         cropZoomVal.textContent = cropState.zoom.toFixed(1) + "×";
         renderCrop();
       });
-
       cropStage.addEventListener("pointerdown", function (e) {
         if (!cropState) return;
         cropState.dragging = true;
@@ -1206,7 +1567,6 @@
         }
         const isGif = file.type === "image/gif" || /\.gif$/i.test(file.name);
         if (isGif) {
-          // Keep animated GIFs intact (canvas would flatten animation to frame 1)
           uploadBlobToBridge(slotMeta.id, file, file.name || ("gta6_rpc_" + slotMeta.id + ".gif"));
           return;
         }
@@ -1217,7 +1577,6 @@
         openCropper(slotMeta, file);
       }
 
-      // Build Uniform 2x2 Slot Cards (Row 1: Large Icon + Together, Row 2: Jason + Lucia)
       const grid = document.getElementById("slotGrid");
       SLOTS.forEach(function (slot) {
         const card = document.createElement("article");
@@ -1258,7 +1617,6 @@
           if (fi.files && fi.files[0]) handlePickedFile(slot, fi.files[0]);
           fi.value = "";
         });
-
         card.addEventListener("dragover", function (e) { e.preventDefault(); card.classList.add("dragover"); });
         card.addEventListener("dragleave", function () { card.classList.remove("dragover"); });
         card.addEventListener("drop", function (e) {
@@ -1268,19 +1626,438 @@
             handlePickedFile(slot, e.dataTransfer.files[0]);
           }
         });
-
         applyBtn.addEventListener("click", function () { saveUrlToBridge(slot.id, urlInput.value); });
         urlInput.addEventListener("keydown", function (e) { if (e.key === "Enter") saveUrlToBridge(slot.id, urlInput.value); });
         clearBtn.addEventListener("click", function () { urlInput.value = ""; saveUrlToBridge(slot.id, ""); });
-
         grid.appendChild(card);
         refreshSlotCard(slot.id);
       });
 
-      // Standalone config snippet copy
+      // ======================================================
+      // TAB 2: Live Settings & Playground Preset Import/Export
+      // ======================================================
+      const SETTINGS_GROUPS = [
+        {
+          title: "Icons & Character Portraits",
+          desc: "Choose large card artwork, portrait presets, and Discord app mode",
+          items: [
+            { kind: "bool", key: "enabled", name: "Enable Discord Rich Presence", sub: "Master toggle for sending status updates to Discord" },
+            { kind: "select", key: "icon_option", name: "Large Icon Style", sub: "Main Discord card image", opts: [[1,"Full Logo"],[2,"VI Logo"],[3,"Cover Art"],[4,"Mono VI"],[5,"Region Postcards"],[6,"Custom Image"]] },
+            { kind: "select", key: "character_icon_style", name: "Portrait Set", sub: "Jason, Lucia & Together corner badge", opts: [[1,"Default"],[2,"Alternate"],[3,"Cutesie"],[4,"Mog"],[5,"Aesthetic"],[6,"Custom"]] },
+            { kind: "bool", key: "show_character_icon", name: "Show Portrait Badge", sub: "Small circular character portrait on the card" },
+            { kind: "bool", key: "solo_character_icon", name: "Solo Portrait Only", sub: "Always show active protagonist instead of Together" },
+            { kind: "bool", key: "show_runner_logo", name: "Runner Logo as Main Icon", sub: "Show your detected PC runner's icon on Discord" },
+            { kind: "bool", key: "use_official_app_id", name: "Official Discord GTA VI Entry", sub: "Use Discord's verified GTA VI app (hides custom art)" },
+          ],
+        },
+        {
+          title: "World, Vehicles & Community Mods",
+          desc: "Leonida regions, landmarks, Real Car Logos, and live speed",
+          items: [
+            { kind: "bool", key: "show_location", name: "Show Leonida Region", sub: "160 official point-in-polygon map regions" },
+            { kind: "bool", key: "show_precise_location", name: "Precise Landmarks", sub: "2,051 exact Leonida streets, clubs & shops" },
+            { kind: "bool", key: "show_activity", name: "Live Activities", sub: "Driving, racing, JoySystem, shootouts, workouts & calls" },
+            { kind: "bool", key: "show_vehicle", name: "Show Vehicle Names", sub: "323 GTA VI vehicles & custom VISE add-on cars" },
+            { kind: "select", key: "real_car_names", name: "Real Car Names", sub: "Real Car Logos mod support", opts: [[1,"Auto (if mod found)"],[2,"Always On"],[3,"Off (GTA names)"]] },
+            { kind: "bool", key: "show_speed", name: "Live Vehicle Speed", sub: "Append real-time driving/flying speed" },
+            { kind: "bool", key: "use_mph", name: "Use MPH (off = KM/H)", sub: "Speed units shown on Discord" },
+          ],
+        },
+        {
+          title: "Radio & Listening Mode",
+          desc: "Stock Leonida radio + GTA6 Custom Radio live progress bar",
+          items: [
+            { kind: "bool", key: "show_radio", name: "Radio Status", sub: "Detect active Leonida & GTA6 Custom Radio tracks" },
+            { kind: "bool", key: "radio_listening_mode", name: "Discord Listening Mode", sub: "Switch to 'Listening to Grand Theft Auto VI' with progress bar" },
+            { kind: "bool", key: "radio_station_icon", name: "Radio Station Logos", sub: "Show all 25 transparent station logos" },
+            { kind: "bool", key: "show_song_cover_art", name: "Live Album Cover Art", sub: "Fetch crisp 600×600 cover art when available" },
+            { kind: "bool", key: "show_song_button", name: "Show 'Listen On' Button", sub: "Add a direct track link button on Discord" },
+            { kind: "select", key: "song_button_service", name: "Music Platform", sub: "Service used for the song button", opts: [[1,"Spotify"],[2,"YouTube Music"],[3,"Apple Music"],[4,"YouTube"],[5,"SoundCloud"]] },
+          ],
+        },
+        {
+          title: "HUD Details & Profile Buttons",
+          desc: "Chapter, wanted level, cash, weather, clock & Discord buttons",
+          items: [
+            { kind: "bool", key: "show_chapter", name: "Story Chapter", sub: "Spoiler-free chapter number (no mission names)" },
+            { kind: "bool", key: "show_wanted", name: "Wanted Stars", sub: "Show live ★–★★★★★ Leonida Police wanted level" },
+            { kind: "bool", key: "show_money", name: "Wallet Cash Balance", sub: "Display active character wallet cash" },
+            { kind: "bool", key: "show_weather", name: "Live Weather", sub: "167 Leonida weather states" },
+            { kind: "bool", key: "show_clock", name: "In-Game Clock", sub: "Show Leonida time of day" },
+            { kind: "bool", key: "show_elapsed", name: "Session Elapsed Timer", sub: "Green gamepad timer showing play duration" },
+            { kind: "bool", key: "show_button_1", name: "Mod Website Button", sub: "Show 'Get GTA VI RPC Mod' button on your profile" },
+            { kind: "bool", key: "show_button_2", name: "VISE Script Extender Button", sub: "Show optional 2nd Discord profile button" },
+          ],
+        },
+      ];
+
+      const settingsMsg = document.getElementById("settingsMsg");
+      function setSettingsMsg(text, kind) {
+        settingsMsg.textContent = text || "";
+        settingsMsg.className = "slot-msg" + (kind ? " " + kind : "");
+      }
+
+      function decodePresetCode(raw) {
+        let text = String(raw || "").trim();
+        if (!text) return null;
+        if (text.indexOf("preset=") !== -1) {
+          try {
+            const u = new URL(text, window.location.origin);
+            text = u.searchParams.get("preset") || text;
+          } catch (_) {
+            const m = text.match(/preset=([^&#]+)/i);
+            if (m) text = decodeURIComponent(m[1]);
+          }
+        }
+        if (/^gta6rpc-v1:/i.test(text)) text = text.split(":", 2)[1];
+        const pairs = {};
+        text.split(/[,&;]+/).forEach(function (part) {
+          const idx = part.indexOf("=");
+          if (idx > 0) pairs[part.slice(0, idx).trim().toLowerCase()] = part.slice(idx + 1).trim().toLowerCase();
+        });
+        const out = {};
+        if (pairs.ic === "postcard") { out.icon_option = 5; out.show_runner_logo = false; }
+        else if (pairs.ic === "14") { out.show_runner_logo = true; }
+        else if (/^[0-3]$/.test(pairs.ic || "")) { out.icon_option = parseInt(pairs.ic, 10) + 1; out.show_runner_logo = false; }
+        if (/^[0-4]$/.test(pairs.ps || "")) { out.character_icon_style = parseInt(pairs.ps, 10) + 1; out.show_character_icon = true; }
+        if (pairs.rc === "1") out.real_car_names = 2;
+        else if (pairs.rc === "0") out.real_car_names = 1;
+        else if (pairs.rc === "2") out.real_car_names = 3;
+        [["cp","show_chapter"],["wt","show_wanted"],["mn","show_money"],["sp","show_speed"],["bt","show_button_1"],["solo","solo_character_icon"],["rl","radio_listening_mode"]].forEach(function (pair) {
+          if (pairs[pair[0]] === "0" || pairs[pair[0]] === "1") out[pair[1]] = pairs[pair[0]] === "1";
+        });
+        if (pairs.sc === "radio" || pairs.sc === "custom_radio") { out.show_radio = true; out.radio_listening_mode = true; }
+        return Object.keys(out).length ? out : null;
+      }
+
+      function encodeCurrentPresetParam() {
+        const d = state.display;
+        const ic = d.show_runner_logo ? "14" : (d.icon_option === 5 ? "postcard" : String(Math.max(0, Math.min(3, (d.icon_option || 1) - 1))));
+        const ps = String(Math.max(0, Math.min(4, (d.character_icon_style || 1) - 1)));
+        const rc = d.real_car_names === 2 ? "1" : (d.real_car_names === 3 ? "2" : "0");
+        return [
+          "ic=" + ic,
+          "ps=" + ps,
+          "rc=" + rc,
+          "cp=" + (d.show_chapter ? "1" : "0"),
+          "wt=" + (d.show_wanted ? "1" : "0"),
+          "mn=" + (d.show_money ? "1" : "0"),
+          "sp=" + (d.show_speed ? "1" : "0"),
+          "bt=" + (d.show_button_1 ? "1" : "0"),
+        ].join(",");
+      }
+
+      async function pushDisplayChange(payload, okText) {
+        if (!isLocalConnected) {
+          if (payload.reset) {
+            state.active_preset = "default";
+            state.display = Object.assign({}, state.display, {
+              enabled: true, icon_option: 1, character_icon_style: 1, show_character_icon: true,
+              solo_character_icon: false, show_runner_logo: false, use_official_app_id: false,
+              show_location: true, show_precise_location: true, show_activity: true, show_vehicle: true,
+              real_car_names: 1, show_speed: false, use_mph: true, show_radio: true, radio_listening_mode: true,
+              radio_station_icon: true, show_song_cover_art: false, show_song_button: false, song_button_service: 1,
+              show_chapter: true, show_wanted: true, show_money: false, show_weather: false, show_clock: false,
+              show_elapsed: true, show_button_1: true, show_button_2: false,
+            });
+          } else {
+            if (payload.preset_mode) {
+              state.active_preset = payload.preset_mode;
+              if (payload.preset_mode === "minimal") Object.assign(state.display, { show_chapter: false, show_wanted: false, show_money: false, show_speed: false, show_weather: false, show_clock: false, show_character_icon: false, show_button_1: false, show_button_2: false });
+              if (payload.preset_mode === "max") Object.assign(state.display, { show_chapter: true, show_wanted: true, show_money: true, show_speed: true, show_weather: true, show_clock: true, show_character_icon: true, icon_option: 5, show_song_cover_art: true, show_song_button: true });
+              if (payload.preset_mode === "streamer") Object.assign(state.display, { show_location: true, show_precise_location: false, show_money: false, show_speed: false, show_wanted: false, show_chapter: false, show_button_1: true });
+            }
+            if (payload.updates) Object.assign(state.display, payload.updates);
+          }
+          syncSettingsUI();
+          updatePreview();
+          setSettingsMsg(okText || "Preview updated — click Copy config.json Snippet below.", "ok");
+          return;
+        }
+        try {
+          const resp = await fetch("/api/display", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "X-Studio-Token": token },
+            body: JSON.stringify(payload),
+          });
+          const data = await resp.json();
+          if (!resp.ok || !data.ok) {
+            setSettingsMsg(data.error || "Failed to update settings.", "err");
+            return;
+          }
+          if (data.display) state.display = Object.assign({}, state.display, data.display);
+          if (data.active_preset) state.active_preset = data.active_preset;
+          syncSettingsUI();
+          SLOTS.forEach(function (s) { refreshSlotCard(s.id); });
+          setSettingsMsg(okText || "Applied live to GTA VI RPC!", "ok");
+        } catch (_) {
+          setSettingsMsg("Lost connection to gta6_rpc.py.", "err");
+        }
+      }
+
+      const settingsGrid = document.getElementById("settingsGrid");
+      const settingControls = {};
+      SETTINGS_GROUPS.forEach(function (grp) {
+        const card = document.createElement("article");
+        card.className = "card";
+        card.innerHTML = '<div><h2 class="card-title">' + grp.title + '</h2><p class="card-desc">' + grp.desc + '</p></div><div class="setting-list"></div>';
+        const list = card.querySelector(".setting-list");
+        grp.items.forEach(function (item) {
+          const row = document.createElement("div");
+          row.className = "setting-row";
+          const info = document.createElement("div");
+          info.className = "setting-info";
+          info.innerHTML = '<span class="setting-name">' + item.name + '</span><span class="setting-sub">' + item.sub + '</span>';
+          row.appendChild(info);
+          if (item.kind === "bool") {
+            const sw = document.createElement("button");
+            sw.type = "button";
+            sw.className = "sw-btn";
+            sw.setAttribute("aria-label", item.name);
+            sw.setAttribute("aria-pressed", state.display[item.key] ? "true" : "false");
+            sw.addEventListener("click", function () {
+              const nextVal = !Boolean(state.display[item.key]);
+              const upd = {};
+              upd[item.key] = nextVal;
+              pushDisplayChange({ updates: upd }, item.name + ": " + (nextVal ? "ON" : "OFF"));
+            });
+            settingControls[item.key] = { kind: "bool", el: sw };
+            row.appendChild(sw);
+          } else {
+            const sel = document.createElement("select");
+            sel.className = "select-input";
+            sel.setAttribute("aria-label", item.name);
+            item.opts.forEach(function (o) {
+              const opt = document.createElement("option");
+              opt.value = String(o[0]);
+              opt.textContent = o[1];
+              sel.appendChild(opt);
+            });
+            sel.value = String(state.display[item.key] || item.opts[0][0]);
+            sel.addEventListener("change", function () {
+              const nextVal = parseInt(sel.value, 10);
+              const upd = {};
+              upd[item.key] = nextVal;
+              pushDisplayChange({ updates: upd }, "Updated " + item.name);
+            });
+            settingControls[item.key] = { kind: "select", el: sel };
+            row.appendChild(sel);
+          }
+          list.appendChild(row);
+        });
+        settingsGrid.appendChild(card);
+      });
+
+      function syncSettingsUI() {
+        Object.keys(settingControls).forEach(function (k) {
+          const ctrl = settingControls[k];
+          if (ctrl.kind === "bool") ctrl.el.setAttribute("aria-pressed", state.display[k] ? "true" : "false");
+          else if (state.display[k] != null) ctrl.el.value = String(state.display[k]);
+        });
+        document.querySelectorAll("#presetModeChips [data-pmode]").forEach(function (btn) {
+          btn.classList.toggle("active", btn.getAttribute("data-pmode") === state.active_preset);
+        });
+      }
+      syncSettingsUI();
+
+      document.querySelectorAll("#presetModeChips [data-pmode]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          const pm = btn.getAttribute("data-pmode");
+          pushDisplayChange({ preset_mode: pm }, "Switched preset to " + pm.charAt(0).toUpperCase() + pm.slice(1));
+        });
+      });
+      document.getElementById("resetDefaultsBtn").addEventListener("click", function () {
+        pushDisplayChange({ reset: true }, "Restored factory default settings.");
+      });
+
+      const presetCodeInput = document.getElementById("presetCodeInput");
+      document.getElementById("applyPresetCodeBtn").addEventListener("click", function () {
+        const raw = presetCodeInput.value.trim();
+        const decoded = decodePresetCode(raw);
+        if (!decoded) {
+          setSettingsMsg("Paste a valid Playground Share Link or GTA6RPC-v1:... preset code.", "err");
+          return;
+        }
+        pushDisplayChange(isLocalConnected ? { preset_code: raw } : { updates: decoded }, "Applied Playground preset!");
+      });
+      document.getElementById("copyCurrentPresetBtn").addEventListener("click", async function () {
+        const shareUrl = SITE_BASE + "?preset=" + encodeCurrentPresetParam() + "#playground";
+        try {
+          await navigator.clipboard.writeText(shareUrl);
+          setSettingsMsg("Copied shareable Playground URL to clipboard!", "ok");
+        } catch (_) {
+          window.prompt("Copy this Playground share link:", shareUrl);
+        }
+      });
+
+      // ======================================================
+      // TAB 3: Live Status, Diagnostics & Feedback
+      // ======================================================
+      const healthGrid = document.getElementById("healthGrid");
+      function renderHealthGrid() {
+        const st = state.status;
+        const cards = !isLocalConnected ? [
+          { lbl: "Bridge Mode", val: "Website Preview", badge: "Preview", kind: "", sub: "Launch GTA VI RPC Dashboard locally for real-time health checks." },
+          { lbl: "Discord Client IPC", val: "Connect Locally", badge: "Offline", kind: "", sub: "Supports Discord, Equibop & Vesktop (arRPC)." },
+          { lbl: "VISE Telemetry", val: "v1.2.0+ Ready", badge: "Info", kind: "", sub: "Auto-detects VISE, 3D Phone App & sprite budget." },
+          { lbl: "Real Car Logos", val: "Auto-Detected", badge: "Supported", kind: "ok", sub: "Live GXT2 memory reads + 179-car fallback table." },
+          { lbl: "GTA6 Custom Radio", val: "Auto-Detected", badge: "Supported", kind: "ok", sub: "4-tier live progress bar & album cover art." },
+          { lbl: "Conflict Guard", val: "Tequila & Coroq", badge: "Active", kind: "ok", sub: "Automatically warns if launcher built-in RPC conflicts." },
+        ] : [
+          { lbl: "Discord Client IPC", val: st && st.discord_connected ? "Connected" : "Not Connected", badge: st && st.discord_connected ? "Online" : "Waiting", kind: st && st.discord_connected ? "ok" : "warn", sub: (st && st.discord_path) ? st.discord_path : "Open Discord / Equibop / Vesktop with arRPC enabled." },
+          { lbl: "GTA VI & Runner", val: st && st.game_running ? (st.runner_name || "GTA VI Running") : "Waiting for Game", badge: st && st.game_running ? "Running" : "Idle", kind: st && st.game_running ? "ok" : "", sub: st && st.game_running ? ("Elapsed " + fmtElapsed(st.elapsed_s) + (st.region ? " • " + st.region : "")) : "Launch any of 60+ supported GTA VI PC runners." },
+          { lbl: "VISE Script Extender", val: st && st.vise_installed ? ("VISE " + (st.vise_version || "Installed")) : "No-VISE Fallback", badge: st && st.vise_online ? "Live" : (st && st.vise_installed ? "Ready" : "Fallback"), kind: st && st.vise_online ? "ok" : (st && st.vise_installed ? "" : "warn"), sub: (st && st.sprite_budget) ? ("Sprites: " + st.sprite_budget) : "Install VISE v1.2.0+ for full telemetry & 3D Phone App." },
+          { lbl: "Real Car Logos", val: st && st.real_car_logos ? "Detected" : "Not Detected", badge: st && st.real_car_logos ? "Active" : "Optional", kind: st && st.real_car_logos ? "ok" : "", sub: "Real Car Names mode: " + ({1:"Auto",2:"Always On",3:"Off"}[state.display.real_car_names] || "Auto") },
+          { lbl: "GTA6 Custom Radio", val: st && st.custom_radio ? "Detected" : "Not Detected", badge: st && st.custom_radio ? "Active" : "Optional", kind: st && st.custom_radio ? "ok" : "", sub: (st && st.radio_station) ? (st.radio_station + (st.radio_song ? " • " + st.radio_song : "")) : "Streams live custom songs & progress bars." },
+          { lbl: "Conflict & Updates", val: (st && (st.tequila_conflict || st.coroq_conflict)) ? "RPC Conflict Found" : (st && st.update_available ? ("Update v" + st.update_latest) : ("v" + (st ? st.app_version : state.app_version) + " • Clean")), badge: (st && (st.tequila_conflict || st.coroq_conflict)) ? "Action" : (st && st.update_available ? "Update" : "OK"), kind: (st && (st.tequila_conflict || st.coroq_conflict)) ? "warn" : (st && st.update_available ? "warn" : "ok"), sub: (st && st.tequila_conflict) ? "Disable Tequila -> Settings -> Game & Paths -> Discord RPC." : ((st && st.coroq_conflict) ? "Disable Coroq's built-in Discord presence in Coroq Settings." : ("Hotfix rev " + ((st && st.hotfix_rev) || 0) + " • Zero conflicts detected.")) },
+        ];
+        healthGrid.innerHTML = "";
+        cards.forEach(function (c) {
+          const el = document.createElement("article");
+          el.className = "health-card";
+          el.innerHTML =
+            '<div class="health-top"><span class="health-lbl"></span><span class="badge"></span></div>' +
+            '<div class="health-val"></div><div class="health-sub"></div>';
+          el.querySelector(".health-lbl").textContent = c.lbl;
+          const b = el.querySelector(".badge");
+          b.textContent = c.badge;
+          if (c.kind) b.className = "badge " + c.kind;
+          el.querySelector(".health-val").textContent = c.val;
+          el.querySelector(".health-sub").textContent = c.sub;
+          healthGrid.appendChild(el);
+        });
+      }
+      renderHealthGrid();
+
+      const statusActionMsg = document.getElementById("statusActionMsg");
+      function setStatusActionMsg(t, k) {
+        statusActionMsg.textContent = t || "";
+        statusActionMsg.className = "slot-msg" + (k ? " " + k : "");
+      }
+
+      document.getElementById("refreshStatusBtn").addEventListener("click", function () {
+        if (!isLocalConnected) {
+          setStatusActionMsg("Open Web Dashboard locally (gta6_rpc.cmd --dashboard) to probe live status.", "warn");
+          return;
+        }
+        pollLocalState(true);
+      });
+
+      document.getElementById("checkUpdateBtn").addEventListener("click", async function () {
+        if (!isLocalConnected) {
+          window.open("https://github.com/michaelpopi1/GTA-VI-Rich-Presence/releases/latest", "_blank", "noopener");
+          return;
+        }
+        setStatusActionMsg("Checking GitHub releases & hotfixes...", "");
+        try {
+          const resp = await fetch("/api/action", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "X-Studio-Token": token },
+            body: JSON.stringify({ action: "check_update" }),
+          });
+          const data = await resp.json();
+          if (data && data.ok) {
+            const u = data.update || {};
+            if (u.update_available) setStatusActionMsg("Update v" + u.latest + " is available! (Hotfix rev " + (data.hotfix_rev || 0) + ")", "warn");
+            else setStatusActionMsg("Up to date (v" + data.current + ", hotfix rev " + (data.hotfix_rev || 0) + ").", "ok");
+            pollLocalState(false);
+          } else {
+            setStatusActionMsg("Could not check for updates.", "err");
+          }
+        } catch (_) {
+          setStatusActionMsg("Lost connection to gta6_rpc.py.", "err");
+        }
+      });
+
+      document.getElementById("copyDebugBtn").addEventListener("click", async function () {
+        if (!isLocalConnected) {
+          setStatusActionMsg("Open Web Dashboard locally to generate a live debug snapshot.", "warn");
+          return;
+        }
+        try {
+          const resp = await fetch("/api/action", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "X-Studio-Token": token },
+            body: JSON.stringify({ action: "debug_snapshot" }),
+          });
+          const data = await resp.json();
+          if (data && data.ok && data.text) {
+            await navigator.clipboard.writeText(data.text);
+            setStatusActionMsg("Copied spoiler-free debug snapshot to clipboard!", "ok");
+          }
+        } catch (_) {
+          setStatusActionMsg("Could not copy debug snapshot.", "err");
+        }
+      });
+
+      // Structured Feedback Relay (local bridge when connected, direct Cloudflare Worker on GitHub Pages)
+      const fbMsg = document.getElementById("fbStatusMsg");
+      function setFbMsg(t, k) {
+        fbMsg.textContent = t || "";
+        fbMsg.className = "slot-msg" + (k ? " " + k : "");
+      }
+      document.getElementById("sendFeedbackBtn").addEventListener("click", async function () {
+        const category = document.getElementById("fbCategory").value;
+        const ctxVal = document.getElementById("fbContext").value.trim();
+        const noteVal = document.getElementById("fbNote").value.trim();
+        if (!ctxVal && !noteVal && !isLocalConnected) {
+          setFbMsg("Add a quick location, vehicle, song, or short description first.", "warn");
+          return;
+        }
+        setFbMsg("Sending report...", "");
+        const extra = {};
+        if (category === "wrong_location") extra.place = ctxVal;
+        else if (category === "missing_vehicle") extra.vehicle_name = ctxVal;
+        else if (category === "missing_song") extra.radio_song = ctxVal;
+        else if (ctxVal) extra.activity = ctxVal;
+
+        if (isLocalConnected) {
+          try {
+            const resp = await fetch("/api/action", {
+              method: "POST",
+              headers: { "Content-Type": "application/json", "X-Studio-Token": token },
+              body: JSON.stringify(Object.assign({ action: "send_feedback", category: category, note: noteVal }, extra)),
+            });
+            const data = await resp.json();
+            if (data && data.ok) {
+              document.getElementById("fbContext").value = "";
+              document.getElementById("fbNote").value = "";
+              setFbMsg(data.message || "Report sent — thank you!", "ok");
+            } else {
+              setFbMsg((data && data.message) || "Could not send report.", "err");
+            }
+          } catch (_) {
+            setFbMsg("Lost connection to gta6_rpc.py.", "err");
+          }
+          return;
+        }
+
+        try {
+          const resp = await fetch(FEEDBACK_RELAY_URL, {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "Accept": "application/json" },
+            body: JSON.stringify(Object.assign({ source: "website", category: category, mod_version: state.app_version, note: noteVal }, extra)),
+          });
+          const data = await resp.json().catch(function () { return {}; });
+          if (resp.ok && data.ok) {
+            document.getElementById("fbContext").value = "";
+            document.getElementById("fbNote").value = "";
+            setFbMsg("Report sent — thank you!", "ok");
+          } else if (resp.status === 429) {
+            setFbMsg("Rate limit reached — please wait a minute before sending another.", "warn");
+          } else {
+            setFbMsg("Could not send report right now (try again or open a GitHub Issue).", "err");
+          }
+        } catch (_) {
+          setFbMsg("Could not reach feedback relay (CORS or network error).", "err");
+        }
+      });
+
+      // Standalone config snippet copy (includes both display + custom_images!)
       const copySnippetBtn = document.getElementById("copySnippetBtn");
       copySnippetBtn.addEventListener("click", async function () {
         const snippet = JSON.stringify({
+          display: state.display,
           custom_images: {
             large: state.custom_images.large || "",
             jason: state.custom_images.jason || "",
@@ -1297,22 +2074,52 @@
         }
       });
 
-      // Load live state when connected to local gta6_rpc.py server
+      // Poll live state when connected to local gta6_rpc.py server
+      async function pollLocalState(showToast) {
+        if (!isLocalConnected) return;
+        try {
+          const r = await fetch("/api/state", { headers: { "X-Studio-Token": token } });
+          const data = await r.json();
+          if (!data || !data.ok) return;
+          if (data.app_version) state.app_version = data.app_version;
+          if (data.active_preset) state.active_preset = data.active_preset;
+          if (data.custom_images) state.custom_images = data.custom_images;
+          if (data.display) state.display = Object.assign({}, state.display, data.display);
+          if (data.status) state.status = data.status;
+          if (data.rpc_line1) state.previewL1 = data.rpc_line1;
+          if (data.rpc_line2) state.previewL2 = data.rpc_line2;
+          connPill.classList.add("connected");
+          connText.textContent = (state.status && state.status.game_running) ? "Connected • GTA VI Live" : "Connected to GTA VI RPC";
+          syncSettingsUI();
+          renderHealthGrid();
+          SLOTS.forEach(function (s) { refreshSlotCard(s.id); });
+          if (showToast) setStatusActionMsg("Status refreshed.", "ok");
+        } catch (_) {
+          connPill.classList.remove("connected");
+          connText.textContent = "Disconnected — reopen Dashboard";
+        }
+      }
+
+      // Handle initial ?tab=... and ?preset=... query parameters
+      const initialTab = params.get("tab") || (params.get("preset") ? "settings" : "images");
+      selectStudioTab(initialTab);
+      const initialPreset = params.get("preset");
+      if (initialPreset) {
+        presetCodeInput.value = "GTA6RPC-v1:" + initialPreset;
+        const dec = decodePresetCode(initialPreset);
+        if (dec && !isLocalConnected) {
+          Object.assign(state.display, dec);
+          syncSettingsUI();
+          updatePreview();
+          setSettingsMsg("Loaded shared Playground preset — preview updated!", "ok");
+        }
+      }
+
       if (isLocalConnected) {
-        fetch("/api/state", { headers: { "X-Studio-Token": token } })
-          .then(function (r) { return r.json(); })
-          .then(function (data) {
-            if (data && data.custom_images) {
-              state.custom_images = data.custom_images;
-            }
-            if (data && data.rpc_line1) state.previewL1 = data.rpc_line1;
-            if (data && data.rpc_line2) state.previewL2 = data.rpc_line2;
-            SLOTS.forEach(function (s) { refreshSlotCard(s.id); });
-          })
-          .catch(function () {
-            connPill.classList.remove("connected");
-            connText.textContent = "Disconnected — reopen from Phone App";
-          });
+        pollLocalState(false);
+        setInterval(function () {
+          if (!document.hidden) pollLocalState(false);
+        }, 3000);
       }
     })();
   </script>

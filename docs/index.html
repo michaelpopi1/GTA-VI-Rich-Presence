@@ -881,6 +881,62 @@
       background: linear-gradient(135deg, var(--accent-1), var(--accent-2));
     }
     .pg-toggle[aria-pressed="true"] .pg-switch::after { transform: translateX(14px); }
+    .pg-share-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      padding-top: 4px;
+    }
+    .pg-share-msg {
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--green);
+      margin-left: 4px;
+    }
+    .web-report-card {
+      margin-top: 26px;
+      padding: 24px;
+      border-radius: 20px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow-sm);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .web-report-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .web-report-head h3 { margin: 0; font-size: 1.08rem; font-weight: 740; }
+    .web-report-head p { margin: 3px 0 0; font-size: 0.87rem; color: var(--muted); }
+    .wr-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    @media (max-width: 680px) { .wr-grid { grid-template-columns: 1fr; } }
+    .wr-input, .wr-select, .wr-textarea {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface-subtle);
+      color: var(--text);
+      font: inherit;
+      font-size: 0.88rem;
+    }
+    .wr-textarea { min-height: 76px; resize: vertical; }
+    .wr-input:focus, .wr-select:focus, .wr-textarea:focus { outline: none; border-color: var(--accent-1); }
+    .wr-foot { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .wr-msg { font-size: 0.84rem; font-weight: 600; color: var(--muted); }
+    .wr-msg.ok { color: var(--green); }
+    .wr-msg.warn { color: var(--amber); }
+    .wr-msg.err { color: #f87171; }
 
     /* Feature Cards */
     .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
@@ -1533,7 +1589,7 @@
         <a href="#install" data-spy="install">Install</a>
         <a href="#faq" data-spy="faq">FAQ</a>
         <span class="nav-sep" aria-hidden="true"></span>
-        <a href="custom.html">Custom Studio</a>
+        <a href="custom.html">Web Studio</a>
       </nav>
       <div class="nav-right">
         <div class="theme-switch" role="group" aria-label="Color theme">
@@ -1562,7 +1618,7 @@
         <a href="#install">Install</a>
         <a href="#changelog">Changelog</a>
         <a href="#faq">FAQ &amp; Help</a>
-        <a href="custom.html">Custom Studio</a>
+        <a href="custom.html">Web Studio</a>
       </div>
     </div>
   </header>
@@ -1587,7 +1643,7 @@
           </a>
           <a class="btn" href="https://vise.website/mod/gta-vi-rich-presence-rpc"><span>VISE Mod Hub</span></a>
           <a class="btn" href="https://portwatch-vi.xyz/mods/#gta-vi-rich-presence"><span>PortWatch</span></a>
-          <a class="btn" href="custom.html"><span>Custom Image Studio</span></a>
+          <a class="btn" href="custom.html"><span>Web Studio</span></a>
           <a class="btn" href="https://github.com/michaelpopi1/GTA-VI-Rich-Presence">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
             <span>GitHub</span>
@@ -1679,10 +1735,10 @@
 
             <div class="pg-studio-cta">
               <div>
-                <strong>Want your own PNG, JPG, or animated GIF?</strong>
-                <span>Crop and apply custom artwork or in-game photos in seconds.</span>
+                <strong>Want live controls or your own PNG, JPG, or GIF?</strong>
+                <span>Open Web Studio to apply presets, toggle settings live, or crop custom art.</span>
               </div>
-              <a class="btn btn-sm btn-primary" href="custom.html">Custom Studio</a>
+              <a class="btn btn-sm btn-primary" id="pgOpenStudioLink" href="custom.html">Open Web Studio</a>
             </div>
           </div>
 
@@ -1748,6 +1804,16 @@
                 <button type="button" class="pg-toggle" data-opt="money" aria-pressed="false"><span>Cash ($42,850)</span><span class="pg-switch"></span></button>
                 <button type="button" class="pg-toggle" data-opt="speed" aria-pressed="false"><span>Live Speed</span><span class="pg-switch"></span></button>
                 <button type="button" class="pg-toggle" data-opt="button" aria-pressed="true"><span>Profile Button</span><span class="pg-switch"></span></button>
+              </div>
+            </div>
+
+            <div>
+              <div class="pg-group-lbl"><span>Share or Apply to Mod</span></div>
+              <div class="pg-share-bar">
+                <button type="button" class="btn btn-sm" id="pgCopyShareBtn">Copy Share Link</button>
+                <button type="button" class="btn btn-sm" id="pgCopyCodeBtn">Copy Preset Code</button>
+                <a class="btn btn-sm btn-primary" id="pgApplyStudioBtn" href="custom.html?tab=settings">Load in Web Studio</a>
+                <span id="pgShareMsg" class="pg-share-msg" aria-live="polite"></span>
               </div>
             </div>
           </div>
@@ -2099,6 +2165,33 @@
             </div>
           </div>
         </div>
+        <div class="web-report-card" id="report-form">
+          <div class="web-report-head">
+            <div>
+              <h3>Report a Bug or Suggest a Missing Location</h3>
+              <p>No GitHub account needed — posts a spoiler-free structured report straight to the developer via our privacy-safe Cloudflare relay.</p>
+            </div>
+            <span class="int-badge">No Account Required</span>
+          </div>
+          <div class="wr-grid">
+            <select id="wrCategory" class="wr-select" aria-label="Report category">
+              <option value="wrong_location">Wrong / Missing Leonida Location</option>
+              <option value="missing_vehicle">Missing / Wrong Vehicle Name</option>
+              <option value="missing_song">Missing / Wrong Radio Song</option>
+              <option value="wrong_activity">Wrong / Stuck Activity</option>
+              <option value="bug_report">Bug Report</option>
+              <option value="suggestion">Feature / Mod Suggestion</option>
+            </select>
+            <input id="wrContext" class="wr-input" type="text" placeholder="Place name, vehicle, station, or runner (optional)" maxlength="64" />
+          </div>
+          <input id="wrHp" type="text" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0;" />
+          <textarea id="wrNote" class="wr-textarea" placeholder="Short details (max 280 chars — e.g. what happened or exact spot on the map, no links or personal info)..." maxlength="280"></textarea>
+          <div class="wr-foot">
+            <button type="button" class="btn btn-primary btn-sm" id="wrSubmitBtn">Send Report</button>
+            <a class="btn btn-sm" href="https://github.com/michaelpopi1/GTA-VI-Rich-Presence/issues/new/choose" target="_blank" rel="noopener">Open GitHub Issue Instead</a>
+            <span id="wrMsg" class="wr-msg" aria-live="polite"></span>
+          </div>
+        </div>
       </div>
     </section>
   </main>
@@ -2121,7 +2214,7 @@
       <div class="footer-row">
         <div><strong>GTA VI Discord Rich Presence</strong> • GPL-3.0 Open Source by <a href="https://github.com/michaelpopi1" style="text-decoration: underline;">michaelpopi1</a></div>
         <div class="footer-links">
-          <a href="custom.html">Custom Studio</a>
+          <a href="custom.html">Web Studio</a>
           <a href="https://github.com/michaelpopi1/GTA-VI-Rich-Presence">GitHub</a>
           <a href="https://github.com/michaelpopi1/GTA-VI-Rich-Presence/releases/latest">Releases</a>
           <a href="https://vise.website/mod/gta-vi-rich-presence-rpc">VISE Mod Hub</a>
@@ -2401,6 +2494,159 @@
           b.className = 'dw-btn';
           b.textContent = lbl;
           pgButtons.appendChild(b);
+        });
+
+        var presetStr = encodePlaygroundPreset();
+        var applyBtn = document.getElementById('pgApplyStudioBtn');
+        var openLink = document.getElementById('pgOpenStudioLink');
+        if (applyBtn) applyBtn.href = 'custom.html?tab=settings&preset=' + encodeURIComponent(presetStr);
+        if (openLink) openLink.href = 'custom.html?preset=' + encodeURIComponent(presetStr);
+      }
+
+      function encodePlaygroundPreset() {
+        return [
+          'sc=' + pg.scenario,
+          'ic=' + pg.icon,
+          'rg=' + pg.regionSlot,
+          'ch=' + pg.charIdx,
+          'ps=' + pg.portraitSet,
+          'rc=' + (pg.realCars ? '1' : '0'),
+          'cp=' + (pg.chapter ? '1' : '0'),
+          'wt=' + (pg.wanted ? '1' : '0'),
+          'mn=' + (pg.money ? '1' : '0'),
+          'sp=' + (pg.speed ? '1' : '0'),
+          'bt=' + (pg.button ? '1' : '0')
+        ].join(',');
+      }
+
+      function applyPlaygroundPresetParam(raw) {
+        if (!raw) return false;
+        var text = String(raw).trim().replace(/^gta6rpc-v1:/i, '');
+        var pairs = {};
+        text.split(/[,&;]+/).forEach(function (part) {
+          var idx = part.indexOf('=');
+          if (idx > 0) pairs[part.slice(0, idx).trim().toLowerCase()] = part.slice(idx + 1).trim().toLowerCase();
+        });
+        var changed = false;
+        function pickChip(boxId, attr, val) {
+          if (!val) return;
+          var btn = document.querySelector('#' + boxId + ' [' + attr + '="' + val + '"]');
+          if (btn) {
+            document.querySelectorAll('#' + boxId + ' .chip').forEach(function (b) { b.classList.remove('active'); });
+            btn.classList.add('active');
+            changed = true;
+            return btn;
+          }
+          return null;
+        }
+        if (pairs.sc && pickChip('pgScenarios', 'data-sc', pairs.sc)) pg.scenario = pairs.sc;
+        if (pairs.ic && pickChip('pgIcons', 'data-icon', pairs.ic)) pg.icon = pairs.ic;
+        if (pairs.rg) {
+          var rb = pickChip('pgRegions', 'data-reg', pairs.rg);
+          if (rb) { pg.regionSlot = parseInt(pairs.rg, 10); pg.regionName = rb.getAttribute('data-regname') || 'Vice City'; }
+        }
+        if (pairs.ch && pickChip('pgChars', 'data-char', pairs.ch)) pg.charIdx = parseInt(pairs.ch, 10);
+        if (pairs.ps && pickChip('pgPortraitSets', 'data-pset', pairs.ps)) pg.portraitSet = parseInt(pairs.ps, 10);
+        [['rc','realCars'],['cp','chapter'],['wt','wanted'],['mn','money'],['sp','speed'],['bt','button']].forEach(function (pair) {
+          if (pairs[pair[0]] === '0' || pairs[pair[0]] === '1') {
+            pg[pair[1]] = pairs[pair[0]] === '1';
+            var tb = document.querySelector('.pg-toggle[data-opt="' + pair[1] + '"]');
+            if (tb) tb.setAttribute('aria-pressed', pg[pair[1]] ? 'true' : 'false');
+            changed = true;
+          }
+        });
+        return changed;
+      }
+
+      var pgShareMsg = document.getElementById('pgShareMsg');
+      function flashShareMsg(txt) {
+        if (!pgShareMsg) return;
+        pgShareMsg.textContent = txt;
+        setTimeout(function () { if (pgShareMsg.textContent === txt) pgShareMsg.textContent = ''; }, 2400);
+      }
+      var pgCopyShareBtn = document.getElementById('pgCopyShareBtn');
+      if (pgCopyShareBtn) {
+        pgCopyShareBtn.addEventListener('click', function () {
+          var url = 'https://michaelpopi1.github.io/GTA-VI-Rich-Presence/?preset=' + encodePlaygroundPreset() + '#playground';
+          if (navigator.clipboard) {
+            navigator.clipboard.writeText(url).then(function () { flashShareMsg('Share link copied!'); }).catch(function () {});
+          }
+        });
+      }
+      var pgCopyCodeBtn = document.getElementById('pgCopyCodeBtn');
+      if (pgCopyCodeBtn) {
+        pgCopyCodeBtn.addEventListener('click', function () {
+          var code = 'GTA6RPC-v1:' + encodePlaygroundPreset();
+          if (navigator.clipboard) {
+            navigator.clipboard.writeText(code).then(function () { flashShareMsg('Preset code copied — paste in Web Studio!'); }).catch(function () {});
+          }
+        });
+      }
+
+      (function initPresetFromUrl() {
+        try {
+          var sp = new URLSearchParams(window.location.search);
+          var pval = sp.get('preset');
+          if (pval && applyPlaygroundPresetParam(pval)) {
+            flashShareMsg('Loaded shared preset!');
+          }
+        } catch (e) {}
+      })();
+
+      // Direct Website Feedback / Missing Location Relay Form
+      var wrBtn = document.getElementById('wrSubmitBtn');
+      var wrMsg = document.getElementById('wrMsg');
+      if (wrBtn && wrMsg) {
+        wrBtn.addEventListener('click', function () {
+          var hp = document.getElementById('wrHp');
+          if (hp && hp.value) return;
+          var cat = document.getElementById('wrCategory').value;
+          var ctx = document.getElementById('wrContext').value.trim();
+          var note = document.getElementById('wrNote').value.trim();
+          if (!ctx && !note) {
+            wrMsg.textContent = 'Add a place/vehicle/station or short note before sending.';
+            wrMsg.className = 'wr-msg warn';
+            return;
+          }
+          wrBtn.disabled = true;
+          wrMsg.textContent = 'Sending report...';
+          wrMsg.className = 'wr-msg';
+          var payload = {
+            source: 'website',
+            category: cat,
+            mod_version: (document.getElementById('live-release-badge') ? (document.getElementById('live-release-badge').textContent.match(/\d+\.\d+\.\d+/) || ['1.3.0'])[0] : '1.3.0'),
+            note: note
+          };
+          if (cat === 'wrong_location') payload.place = ctx;
+          else if (cat === 'missing_vehicle') payload.vehicle_name = ctx;
+          else if (cat === 'missing_song') payload.radio_song = ctx;
+          else if (ctx) payload.activity = ctx;
+
+          fetch('https://gta6-rpc-feedback.creeperclaw22.workers.dev/report', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+            body: JSON.stringify(payload)
+          })
+            .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { return { ok: r.ok, status: r.status, data: d }; }); })
+            .then(function (res) {
+              if (res.ok && res.data && res.data.ok) {
+                document.getElementById('wrContext').value = '';
+                document.getElementById('wrNote').value = '';
+                wrMsg.textContent = 'Report sent — thank you!';
+                wrMsg.className = 'wr-msg ok';
+              } else if (res.status === 429) {
+                wrMsg.textContent = 'Rate limit reached — please wait a minute before sending another.';
+                wrMsg.className = 'wr-msg warn';
+              } else {
+                wrMsg.textContent = 'Could not submit right now — you can use Open GitHub Issue Instead.';
+                wrMsg.className = 'wr-msg err';
+              }
+            })
+            .catch(function () {
+              wrMsg.textContent = 'Could not reach feedback relay right now — try Open GitHub Issue Instead.';
+              wrMsg.className = 'wr-msg err';
+            })
+            .finally(function () { wrBtn.disabled = false; });
         });
       }
 

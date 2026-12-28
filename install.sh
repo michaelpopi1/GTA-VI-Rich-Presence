@@ -182,6 +182,9 @@ fi
 if [[ -f "$SRC_DIR/custom_studio.html" ]]; then
   cp "$SRC_DIR/custom_studio.html" "$INSTALL_DIR/custom_studio.html"
 fi
+if [[ -f "$SRC_DIR/scripts/discord_rpc_logo.png" ]]; then
+  cp "$SRC_DIR/scripts/discord_rpc_logo.png" "$INSTALL_DIR/discord_rpc_logo.png"
+fi
 if [[ ! -f "$INSTALL_DIR/config.json" ]]; then
   cp "$SRC_DIR/config.json" "$INSTALL_DIR/config.json"
 else
@@ -277,6 +280,7 @@ fi
 
 printf '\nDone! Notes:\n'
 printf '  - Using Equibop or Vesktop? Make sure arRPC / Rich Presence is enabled in settings.\n'
-printf '  - Configure options anytime: python3 "%s/gta6_rpc.py" --config\n' "$INSTALL_DIR"
-printf '  - Send a 15s test right now: python3 "%s/gta6_rpc.py" --test\n' "$INSTALL_DIR"
-printf '  - Uninstall anytime:         ./uninstall.sh\n\n'
+printf '  - Open browser Web Dashboard: python3 "%s/gta6_rpc.py" --dashboard  (or "GTA VI RPC Dashboard" in your app menu)\n' "$INSTALL_DIR"
+printf '  - Configure in terminal:      python3 "%s/gta6_rpc.py" --config\n' "$INSTALL_DIR"
+printf '  - Send a 15s test right now:  python3 "%s/gta6_rpc.py" --test\n' "$INSTALL_DIR"
+printf '  - Uninstall anytime:          ./uninstall.sh\n\n'

@@ -1567,6 +1567,131 @@ class TestRunnerAndLuauChecks(unittest.TestCase):
                     else:
                         rpc._SONG_DURATION_CACHE[key] = prev_d
 
+    def test_web_dashboard_presets_button1_website_and_api(self) -> None:
+        # 1. Button 1 defaults to official website & migrates legacy GitHub URL without touching custom URLs
+        self.assertEqual(rpc.DEFAULT_CONFIG["buttons"][0]["url"], "https://michaelpopi1.github.io/GTA-VI-Rich-Presence/")
+        with tempfile.TemporaryDirectory() as td:
+            legacy_cfg = pathlib.Path(td) / "legacy.json"
+            legacy_cfg.write_text(json.dumps({
+                "buttons": [{"label": "Get GTA VI RPC Mod", "url": "https://github.com/michaelpopi1/GTA-VI-Rich-Presence"}]
+            }), encoding="utf-8")
+            self.assertEqual(rpc.load_config(legacy_cfg)["buttons"][0]["url"], "https://michaelpopi1.github.io/GTA-VI-Rich-Presence/")
+
+            custom_cfg = pathlib.Path(td) / "custom.json"
+            custom_cfg.write_text(json.dumps({
+                "buttons": [{"label": "My Site", "url": "https://example.com/my-custom"}]
+            }), encoding="utf-8")
+            self.assertEqual(rpc.load_config(custom_cfg)["buttons"][0]["url"], "https://example.com/my-custom")
+
+        # 2. Playground preset URL & short-code decoding
+        p_url = "https://michaelpopi1.github.io/GTA-VI-Rich-Presence/?preset=sc=custom_radio,ic=postcard,ps=4,rc=1,cp=1,wt=0,mn=1,sp=1,bt=1#playground"
+        dec_u = rpc.parse_playground_preset_code(p_url)
+        self.assertEqual(dec_u["icon_option"], 5)
+        self.assertEqual(dec_u["character_icon_style"], 5)
+        self.assertEqual(dec_u["real_car_names"], 2)
+        self.assertTrue(dec_u["show_money"])
+        self.assertTrue(dec_u["show_speed"])
+        self.assertFalse(dec_u["show_wanted"])
+        self.assertTrue(dec_u["radio_listening_mode"])
+
+        dec_c = rpc.parse_playground_preset_code("GTA6RPC-v1:ic=14,ps=1,rc=2,cp=0,wt=1,mn=0,sp=0,bt=0")
+        self.assertTrue(dec_c["show_runner_logo"])
+        self.assertEqual(dec_c["character_icon_style"], 2)
+        self.assertEqual(dec_c["real_car_names"], 3)
+        self.assertFalse(dec_c["show_chapter"])
+        self.assertFalse(dec_c["show_button_1"])
+
+        # 3. 3D Phone App includes Open Web Dashboard action
+        luau_src = (REPO_ROOT / "scripts/discord_rpc.luau").read_text(encoding="utf-8")
+        self.assertIn('label = "Open Web Dashboard"', luau_src)
+        self.assertIn('pending_custom_img_action = "open_dashboard"', luau_src)
+
+        # 4. Live Web Dashboard API endpoints (/api/state, /api/display, /api/action) + auth guard
+        import urllib.error
+        import urllib.request
+
+        with tempfile.TemporaryDirectory() as td:
+            cfg_path = pathlib.Path(td) / "config.json"
+            local_cfg = rpc.load_config(cfg_path)
+            changes: list[dict[str, object]] = []
+            studio = rpc.CustomImageStudioServer(
+                cfg_path,
+                lambda: local_cfg,
+                status_getter=lambda: {
+                    "app_version": rpc.APP_VERSION,
+                    "discord_connected": True,
+                    "game_running": True,
+                    "detected_runner": "larp",
+                    "runner_name": "LarpCity",
+                    "vise_installed": True,
+                    "vise_version": "1.2.0",
+                    "vise_online": True,
+                    "real_car_logos": True,
+                    "custom_radio": True,
+                },
+                on_display_changed=lambda upd: changes.append(upd),
+            )
+            try:
+                url = studio.ensure_started(tab="settings")
+                self.assertIn("&tab=settings", url)
+                headers = {"X-Studio-Token": studio.token, "Content-Type": "application/json"}
+
+                # Unauthorized POST /api/display -> 403
+                req_bad = urllib.request.Request(
+                    f"http://127.0.0.1:{studio.port}/api/display",
+                    data=b'{"updates":{"show_money":true}}',
+                    headers={"Content-Type": "application/json"},
+                    method="POST",
+                )
+                with self.assertRaises(urllib.error.HTTPError) as cm:
+                    urllib.request.urlopen(req_bad, timeout=3)
+                self.assertEqual(cm.exception.code, 403)
+                cm.exception.close()
+
+                # Authorized POST /api/display with preset_code + direct update
+                req_disp = urllib.request.Request(
+                    f"http://127.0.0.1:{studio.port}/api/display",
+                    data=json.dumps({"preset_code": "GTA6RPC-v1:ic=2,ps=3,rc=1,mn=1", "updates": {"show_speed": True}}).encode("utf-8"),
+                    headers=headers,
+                    method="POST",
+                )
+                with urllib.request.urlopen(req_disp, timeout=3) as resp:
+                    body = json.loads(resp.read().decode("utf-8"))
+                self.assertTrue(body["ok"])
+                self.assertEqual(body["display"]["icon_option"], 3)
+                self.assertEqual(body["display"]["character_icon_style"], 4)
+                self.assertEqual(body["display"]["real_car_names"], 2)
+                self.assertTrue(body["display"]["show_money"])
+                self.assertTrue(body["display"]["show_speed"])
+                self.assertTrue(changes)
+
+                # Authorized GET /api/state reflects updated display + live status
+                req_st = urllib.request.Request(
+                    f"http://127.0.0.1:{studio.port}/api/state",
+                    headers={"X-Studio-Token": studio.token},
+                )
+                with urllib.request.urlopen(req_st, timeout=3) as resp:
+                    st = json.loads(resp.read().decode("utf-8"))
+                self.assertTrue(st["ok"])
+                self.assertTrue(st["display"]["show_speed"])
+                self.assertTrue(st["status"]["real_car_logos"])
+                self.assertTrue(st["status"]["custom_radio"])
+
+                # Authorized POST /api/action debug_snapshot returns formatted spoiler-free text
+                req_dbg = urllib.request.Request(
+                    f"http://127.0.0.1:{studio.port}/api/action",
+                    data=b'{"action":"debug_snapshot"}',
+                    headers=headers,
+                    method="POST",
+                )
+                with urllib.request.urlopen(req_dbg, timeout=3) as resp:
+                    dbg = json.loads(resp.read().decode("utf-8"))
+                self.assertTrue(dbg["ok"])
+                self.assertIn("GTA VI Rich Presence Debug Snapshot", dbg["text"])
+                self.assertIn("larp", dbg["text"])
+            finally:
+                studio.stop()
+
 
 if __name__ == "__main__":
     unittest.main()

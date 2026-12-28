@@ -48,6 +48,7 @@ from typing import Any, Optional
 APP_VERSION = "1.3.0"
 OFFICIAL_GTA6_APP_ID = "1445160676522856458"
 GITHUB_REPO = "michaelpopi1/GTA-VI-Rich-Presence"
+WEBSITE_URL = "https://michaelpopi1.github.io/GTA-VI-Rich-Presence/"
 RELEASES_API_URL = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
 RELEASES_PAGE_URL = f"https://github.com/{GITHUB_REPO}/releases/latest"
 HOTFIX_URL = f"https://raw.githubusercontent.com/{GITHUB_REPO}/main/hotfix.json"
@@ -192,7 +193,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "buttons": [
         {
             "label": "Get GTA VI RPC Mod",
-            "url": "https://github.com/michaelpopi1/GTA-VI-Rich-Presence",
+            "url": WEBSITE_URL,
         },
         {
             "label": "VISE Script Extender",
@@ -509,6 +510,12 @@ def load_config(path: Path) -> dict[str, Any]:
                     if dp.lower() not in existing_low:
                         procs.append(dp)
                         existing_low.add(dp.lower())
+            # Migrate legacy GitHub-repo Button 1 URL to the official mod website (preserving custom URLs)
+            btns = merged.get("buttons")
+            if isinstance(btns, list) and btns and isinstance(btns[0], dict):
+                b0_url = str(btns[0].get("url") or "").strip().rstrip("/")
+                if b0_url == f"https://github.com/{GITHUB_REPO}":
+                    btns[0]["url"] = WEBSITE_URL
             # Migrate stale built-in runner URLs / artwork defaults on existing configs without touching custom values
             runners = merged.get("runners")
             if isinstance(runners, dict):
@@ -5469,6 +5476,7 @@ def run_config_menu(config_path: Path) -> None:
         print(f"  [E] Character Portrait Style : {cstyle_names.get(cur_cstyle)}  (cycle: Default / Alternate / Cutesie / Mog / Aesthetic / Custom)")
         c_imgs = cfg.setdefault("custom_images", dict(DEFAULT_CONFIG["custom_images"]))
         c_set_cnt = sum(1 for k in CUSTOM_IMAGE_SLOTS if _is_valid_custom_image_url(str(c_imgs.get(k) or "")))
+        print(f"  [D] Web Dashboard            : Open live settings, diagnostics & presets in browser")
         print(f"  [Y] Custom Image Studio      : Open drag-and-drop uploader & cropper in browser ({c_set_cnt}/4 slots set)")
         print(f"  [T] Large Image hover text   : {assets.get('large_text') or '(none)'}")
         print(f"  [J] Jason small icon key/URL : {char_imgs.get('jason') or '(none)'}")
@@ -5542,9 +5550,13 @@ def run_config_menu(config_path: Path) -> None:
             cfg["display"]["character_icon_style"] = (cur_cstyle % 6) + 1
             if cur_preset == "default":
                 cfg["user_default_display"] = dict(cfg["display"])
+        elif choice == "d":
+            save_config(config_path, cfg)
+            run_custom_image_studio_cli(config_path, default_tab="settings")
+            cfg = load_config(config_path)
         elif choice == "y":
             save_config(config_path, cfg)
-            run_custom_image_studio_cli(config_path)
+            run_custom_image_studio_cli(config_path, default_tab="images")
             cfg = load_config(config_path)
         elif choice == "t":
             assets["large_text"] = input("Enter large image hover text: ").strip()
@@ -6088,8 +6100,362 @@ def _save_custom_image_slot(config_path: Path, cfg: dict[str, Any], slot: str, u
     return {s: str(c_imgs.get(s) or "") for s in CUSTOM_IMAGE_SLOTS}
 
 
+_DASHBOARD_BOOL_KEYS: frozenset[str] = frozenset({
+    "enabled",
+    "show_mission",
+    "show_chapter",
+    "show_progress",
+    "show_location",
+    "show_precise_location",
+    "show_character",
+    "show_character_icon",
+    "solo_character_icon",
+    "use_official_app_id",
+    "show_runner_logo",
+    "show_activity",
+    "show_vehicle",
+    "show_menu_state",
+    "show_button_1",
+    "show_button_2",
+    "button_2_use_runner",
+    "show_wanted",
+    "show_radio",
+    "radio_listening_mode",
+    "radio_station_icon",
+    "show_song_cover_art",
+    "show_song_button",
+    "show_clock",
+    "use_12h_clock",
+    "show_weather",
+    "show_money",
+    "show_speed",
+    "show_elapsed",
+    "use_mph",
+})
+
+_DASHBOARD_INT_RANGES: dict[str, tuple[int, int]] = {
+    "icon_option": (1, 6),
+    "character_icon_style": (1, 6),
+    "real_car_names": (1, 3),
+    "song_button_service": (1, 5),
+}
+
+_DASHBOARD_FEEDBACK_CATEGORIES: frozenset[str] = frozenset({
+    "wrong_location",
+    "missing_vehicle",
+    "missing_song",
+    "wrong_activity",
+    "bug_report",
+    "suggestion",
+})
+
+
+def parse_playground_preset_code(raw: str) -> dict[str, Any]:
+    """Decode a website Playground share URL (?preset=...) or GTA6RPC-v1:... preset code into display updates."""
+    text = str(raw or "").strip()
+    if not text:
+        return {}
+    if "preset=" in text:
+        try:
+            parsed = urllib.parse.urlsplit(text)
+            qs = urllib.parse.parse_qs(parsed.query)
+            if qs.get("preset"):
+                text = qs["preset"][0]
+            elif "preset=" in parsed.fragment:
+                frag_qs = urllib.parse.parse_qs(parsed.fragment.split("?", 1)[-1])
+                if frag_qs.get("preset"):
+                    text = frag_qs["preset"][0]
+        except Exception:
+            pass
+    if text.lower().startswith("gta6rpc-v1:"):
+        text = text.split(":", 1)[1]
+    pairs: dict[str, str] = {}
+    for part in re.split(r"[,&;]+", text):
+        if "=" not in part:
+            continue
+        k, v = part.split("=", 1)
+        pairs[k.strip().lower()] = v.strip().lower()
+
+    out: dict[str, Any] = {}
+    ic = pairs.get("ic")
+    if ic in ("0", "1", "2", "3"):
+        out["icon_option"] = int(ic) + 1
+        out["show_runner_logo"] = False
+    elif ic == "postcard":
+        out["icon_option"] = 5
+        out["show_runner_logo"] = False
+    elif ic == "14":
+        out["show_runner_logo"] = True
+
+    ps = pairs.get("ps")
+    if ps in ("0", "1", "2", "3", "4"):
+        out["character_icon_style"] = int(ps) + 1
+        out["show_character_icon"] = True
+
+    rc = pairs.get("rc")
+    if rc == "1":
+        out["real_car_names"] = 2
+    elif rc == "0":
+        out["real_car_names"] = 1
+    elif rc == "2":
+        out["real_car_names"] = 3
+
+    for short_k, disp_k in (
+        ("cp", "show_chapter"),
+        ("wt", "show_wanted"),
+        ("mn", "show_money"),
+        ("sp", "show_speed"),
+        ("bt", "show_button_1"),
+        ("solo", "solo_character_icon"),
+        ("rl", "radio_listening_mode"),
+    ):
+        if pairs.get(short_k) in ("0", "1"):
+            out[disp_k] = pairs[short_k] == "1"
+
+    if pairs.get("sc") in ("radio", "custom_radio"):
+        out["show_radio"] = True
+        out["radio_listening_mode"] = True
+
+    return out
+
+
+def _apply_dashboard_display_updates(
+    config_path: Path,
+    cfg: dict[str, Any],
+    updates: Optional[dict[str, Any]] = None,
+    *,
+    preset_mode: Optional[str] = None,
+    reset: bool = False,
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Validate and apply Web Dashboard display setting updates to config.json."""
+    disp = cfg.setdefault("display", dict(DEFAULT_CONFIG["display"]))
+    applied: dict[str, Any] = {}
+
+    if reset:
+        fresh = dict(DEFAULT_CONFIG["display"])
+        disp.clear()
+        disp.update(fresh)
+        cfg["active_preset"] = "default"
+        cfg["user_default_display"] = dict(disp)
+        save_config(config_path, cfg)
+        return dict(disp), dict(fresh)
+
+    if preset_mode is not None:
+        pm = str(preset_mode).strip().lower()
+        if pm in ("default", "minimal", "max", "streamer"):
+            cur_pm = str(cfg.get("active_preset", "default")).lower()
+            if cur_pm == "default" and pm != "default":
+                cfg["user_default_display"] = dict(disp)
+            cfg["active_preset"] = pm
+            if pm == "default":
+                restored = dict(DEFAULT_CONFIG["display"])
+                saved_def = cfg.get("user_default_display")
+                if isinstance(saved_def, dict):
+                    restored.update(saved_def)
+                disp.update(restored)
+                applied.update(restored)
+            else:
+                p_vals = SETTINGS_PRESETS.get(pm) or {}
+                disp.update(p_vals)
+                applied.update(p_vals)
+
+    if isinstance(updates, dict):
+        if updates and cfg.get("active_preset", "default") != "default":
+            # Unlock editable default preset when user explicitly edits individual toggles
+            only_global = all(k in ("enabled", "use_official_app_id", "character_icon_style", "real_car_names") for k in updates)
+            if not only_global:
+                cfg["active_preset"] = "default"
+        for k, v in updates.items():
+            if k in _DASHBOARD_BOOL_KEYS:
+                bval = bool(v)
+                disp[k] = bval
+                applied[k] = bval
+            elif k in _DASHBOARD_INT_RANGES:
+                lo, hi = _DASHBOARD_INT_RANGES[k]
+                try:
+                    ival = int(v)
+                except (TypeError, ValueError):
+                    continue
+                if lo <= ival <= hi:
+                    disp[k] = ival
+                    applied[k] = ival
+
+    if cfg.get("active_preset", "default") == "default":
+        cfg["user_default_display"] = dict(disp)
+    save_config(config_path, cfg)
+    return dict(disp), applied
+
+
+def collect_dashboard_status(
+    config_path: Path,
+    cfg: dict[str, Any],
+    live_ctx: Optional[dict[str, Any]] = None,
+) -> dict[str, Any]:
+    """Build a structured live health + telemetry snapshot for the browser Web Dashboard."""
+    cached_upd = read_cached_update()
+    cached_hf = read_cached_hotfix() if cfg.get("auto_hotfixes", True) else None
+    runners_cfg = cfg.get("runners") or {}
+
+    if isinstance(live_ctx, dict):
+        det_runner = str(live_ctx.get("detected_runner") or "")
+        r_meta = runners_cfg.get(det_runner) if isinstance(runners_cfg.get(det_runner), dict) else {}
+        return {
+            "app_version": APP_VERSION,
+            "live_daemon": True,
+            "discord_connected": bool(live_ctx.get("discord_connected")),
+            "discord_path": str(live_ctx.get("discord_path") or ""),
+            "game_running": bool(live_ctx.get("game_running")),
+            "detected_runner": det_runner,
+            "runner_name": str(r_meta.get("name") or det_runner or ""),
+            "vise_installed": bool(live_ctx.get("vise_installed")),
+            "vise_version": str(live_ctx.get("vise_version") or ""),
+            "vise_online": bool(live_ctx.get("vise_online")),
+            "sprite_budget": str(live_ctx.get("sprite_budget") or ""),
+            "real_car_logos": bool(live_ctx.get("real_car_logos")),
+            "custom_radio": bool(live_ctx.get("custom_radio")),
+            "tequila_conflict": bool(live_ctx.get("tequila_conflict")),
+            "coroq_conflict": bool(live_ctx.get("coroq_conflict")),
+            "rpc_mode": str(live_ctx.get("rpc_mode") or "Playing"),
+            "rpc_title": str(live_ctx.get("rpc_title") or "Grand Theft Auto VI"),
+            "rpc_line1": str(live_ctx.get("rpc_line1") or ""),
+            "rpc_line2": str(live_ctx.get("rpc_line2") or ""),
+            "protagonist": str(live_ctx.get("protagonist") or "Jason"),
+            "together": bool(live_ctx.get("together")),
+            "region": str(live_ctx.get("region") or ""),
+            "place": str(live_ctx.get("place") or ""),
+            "vehicle": str(live_ctx.get("vehicle") or ""),
+            "radio_station": str(live_ctx.get("radio_station") or ""),
+            "radio_song": str(live_ctx.get("radio_song") or ""),
+            "elapsed_s": int(live_ctx.get("elapsed_s") or 0),
+            "hotfix_rev": int(cached_hf.get("revision", 0)) if cached_hf else 0,
+            "update_available": bool(cached_upd and cached_upd.get("update_available")),
+            "update_latest": str((cached_upd or {}).get("latest") or APP_VERSION),
+        }
+
+    # Standalone probe (when invoked via --dashboard CLI / Start Menu shortcut)
+    game_up, proc_start, runner_dirs, det_runner = find_running_game(
+        cfg.get("process_names", DEFAULT_CONFIG["process_names"]),
+        ps5_title_ids=(cfg.get("ps5") or {}).get("title_ids"),
+    )
+    vise_path = detect_vise_json(cfg.get("paths", {}).get("vise_json", "auto"), runner_dirs)
+    if not game_up and _check_vise_active_fallback(vise_path):
+        game_up = True
+    if not det_runner:
+        det_runner = infer_runner_id(set(), runner_dirs, vise_path) or ""
+    r_meta = runners_cfg.get(det_runner) if isinstance(runners_cfg.get(det_runner), dict) else {}
+    vise_live, _ = read_vise_state(vise_path) if (vise_path and vise_path.is_file()) else (None, {})
+    vise_ver = read_vise_bundle_version(vise_path) or (str(vise_live.get("vise_luau_version") or "") if isinstance(vise_live, dict) else "")
+    _, _, coroq_on = _read_script_hook_host_settings(runner_dirs=runner_dirs)
+    _, _, teq_on = _read_vodka_family_launcher_configs()
+    rcl_on = bool(detect_real_car_logos_mod(runner_dirs, vise_path))
+    cr_on = bool(detect_custom_radio_dir(runner_dirs, vise_path))
+
+    # Fast IPC probe (only connect/close cleanly)
+    app_id = OFFICIAL_GTA6_APP_ID if cfg.get("display", {}).get("use_official_app_id") else str(cfg.get("application_id", "")).strip()
+    ipc_ok = False
+    ipc_path = ""
+    if app_id:
+        try:
+            probe_ipc = DiscordIPC(app_id, cfg.get("paths", {}).get("ipc_socket", "auto"))
+            if probe_ipc.connect():
+                ipc_ok = True
+                ipc_path = str(probe_ipc.connected_path or "")
+                probe_ipc.close()
+        except Exception:
+            pass
+
+    vl = vise_live if isinstance(vise_live, dict) else {}
+    sp_str = ""
+    if isinstance(vl.get("script_sprites_peak"), (int, float)) and vl["script_sprites_peak"] >= 0:
+        cap_i = int(vl.get("script_sprites_cap") or 400)
+        cur_i = int(vl.get("script_sprites") or 0)
+        sp_str = f"{cur_i}/{cap_i} (peak {int(vl['script_sprites_peak'])})"
+
+    return {
+        "app_version": APP_VERSION,
+        "live_daemon": False,
+        "discord_connected": ipc_ok,
+        "discord_path": ipc_path,
+        "game_running": bool(game_up),
+        "detected_runner": det_runner,
+        "runner_name": str(r_meta.get("name") or det_runner or ""),
+        "vise_installed": bool(vise_live) or is_vise_installed(vise_path),
+        "vise_version": vise_ver,
+        "vise_online": bool(vl.get("online")),
+        "sprite_budget": sp_str,
+        "real_car_logos": rcl_on,
+        "custom_radio": cr_on,
+        "tequila_conflict": teq_on is True,
+        "coroq_conflict": coroq_on is True,
+        "rpc_mode": "Playing",
+        "rpc_title": "Grand Theft Auto VI",
+        "rpc_line1": "",
+        "rpc_line2": "",
+        "protagonist": str(vl.get("protagonist") or "Jason"),
+        "together": bool(vl.get("together")),
+        "region": str(vl.get("region") or ""),
+        "place": str(vl.get("place") or ""),
+        "vehicle": str(vl.get("vehicle_name") or ""),
+        "radio_station": str(vl.get("radio_station_name") or ""),
+        "radio_song": str(vl.get("radio_song_title") or ""),
+        "elapsed_s": max(0, int(time.time() - proc_start)) if proc_start else 0,
+        "hotfix_rev": int(cached_hf.get("revision", 0)) if cached_hf else 0,
+        "update_available": bool(cached_upd and cached_upd.get("update_available")),
+        "update_latest": str((cached_upd or {}).get("latest") or APP_VERSION),
+    }
+
+
+def _send_dashboard_feedback(cfg: dict[str, Any], payload: dict[str, Any]) -> tuple[bool, str]:
+    """Post a structured feedback report from the local Web Dashboard to the Cloudflare Worker."""
+    cat = str(payload.get("category") or "").strip().lower()
+    if cat not in _DASHBOARD_FEEDBACK_CATEGORIES:
+        return False, "Invalid report category."
+    url = str(cfg.get("feedback_url") or "").strip()
+    if not url.startswith("https://"):
+        return False, "Feedback relay URL is not configured."
+    clean_payload = {
+        "source": "dashboard",
+        "category": cat,
+        "mod_version": APP_VERSION,
+        "vise_version": str(payload.get("vise_version") or "")[:32],
+        "runner": str(payload.get("runner") or "")[:32],
+        "region": str(payload.get("region") or "")[:64],
+        "place": str(payload.get("place") or "")[:64],
+        "vehicle_name": str(payload.get("vehicle_name") or "")[:64],
+        "radio_station": str(payload.get("radio_station") or "")[:64],
+        "radio_song": str(payload.get("radio_song") or "")[:96],
+        "activity": str(payload.get("activity") or "")[:64],
+        "note": str(payload.get("note") or "")[:280],
+        "rpc_line1": str(payload.get("rpc_line1") or "")[:128],
+        "rpc_line2": str(payload.get("rpc_line2") or "")[:128],
+    }
+    if isinstance(payload.get("coords"), list) and len(payload["coords"]) == 3:
+        clean_payload["coords"] = payload["coords"]
+    req = urllib.request.Request(
+        url,
+        data=json.dumps(clean_payload).encode("utf-8"),
+        method="POST",
+        headers={
+            "Content-Type": "application/json",
+            "Accept": "application/json",
+            "User-Agent": f"GTA-VI-Rich-Presence/{APP_VERSION}",
+        },
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=10.0) as resp:
+            if 200 <= resp.status < 300:
+                return True, "Report sent — thank you!"
+            return False, f"Feedback server returned HTTP {resp.status}."
+    except urllib.error.HTTPError as exc:
+        if exc.code == 429:
+            return False, "Rate limit reached — please wait a bit before sending another report."
+        return False, f"Feedback server returned HTTP {exc.code}."
+    except Exception:
+        return False, "Could not reach feedback server (check internet connection)."
+
+
 class CustomImageStudioServer:
-    """Ephemeral 127.0.0.1 HTTP server serving the browser Custom Image Studio (zero dependencies)."""
+    """Ephemeral 127.0.0.1 HTTP server serving the browser Custom Image Studio & Web Dashboard."""
 
     IDLE_TIMEOUT_SEC = 900.0
 
@@ -6099,11 +6465,17 @@ class CustomImageStudioServer:
         cfg_getter: Any,
         preview_getter: Optional[Any] = None,
         on_applied: Optional[Any] = None,
+        status_getter: Optional[Any] = None,
+        on_display_changed: Optional[Any] = None,
+        action_handler: Optional[Any] = None,
     ) -> None:
         self.config_path = config_path
         self.cfg_getter = cfg_getter
         self.preview_getter = preview_getter
         self.on_applied = on_applied
+        self.status_getter = status_getter
+        self.on_display_changed = on_display_changed
+        self.action_handler = action_handler
         self.token = secrets.token_urlsafe(24)
         self._lock = threading.Lock()
         self._server: Optional[http.server.ThreadingHTTPServer] = None
@@ -6124,7 +6496,7 @@ class CustomImageStudioServer:
                     pass
         return (
             b"<!doctype html><html><body style='font-family:sans-serif;background:#0c0916;color:#fff;padding:32px'>"
-            b"<h2>GTA VI RPC Custom Image Studio</h2>"
+            b"<h2>GTA VI RPC Web Dashboard &amp; Custom Image Studio</h2>"
             b"<p>custom_studio.html not found next to gta6_rpc.py. Re-run install.cmd / install.sh to restore it.</p>"
             b"</body></html>"
         )
@@ -6143,11 +6515,17 @@ class CustomImageStudioServer:
                     pass
         return None
 
-    def ensure_started(self) -> str:
+    def _build_url(self, tab: Optional[str] = None) -> str:
+        base = f"http://127.0.0.1:{self.port}/?token={self.token}"
+        if tab in ("images", "settings", "status"):
+            return f"{base}&tab={tab}"
+        return base
+
+    def ensure_started(self, tab: Optional[str] = None) -> str:
         with self._lock:
             self._last_activity = time.monotonic()
             if self._server is not None:
-                return f"http://127.0.0.1:{self.port}/?token={self.token}"
+                return self._build_url(tab)
 
             parent = self
 
@@ -6211,11 +6589,22 @@ class CustomImageStudioServer:
                                     l2 = pl2
                             except Exception:
                                 pass
+                        st_obj: dict[str, Any] = {}
+                        if parent.status_getter is not None:
+                            try:
+                                st_obj = parent.status_getter() or {}
+                            except Exception:
+                                st_obj = {}
                         self._send_json(200, {
                             "ok": True,
+                            "app_version": APP_VERSION,
+                            "website_url": WEBSITE_URL,
+                            "active_preset": str(cur_cfg.get("active_preset", "default")),
+                            "display": dict(cur_cfg.get("display") or DEFAULT_CONFIG["display"]),
                             "custom_images": {s: str(c_imgs.get(s) or "") for s in CUSTOM_IMAGE_SLOTS},
                             "rpc_line1": l1,
                             "rpc_line2": l2,
+                            "status": st_obj,
                         })
                         return
                     self.send_error(404)
@@ -6252,6 +6641,115 @@ class CustomImageStudioServer:
                             parent.on_applied(slot, url)
                         self._send_json(200, {"ok": True, "url": url, "custom_images": updated})
                         return
+                    if parsed.path == "/api/display":
+                        if clen <= 0 or clen > 8192:
+                            self._send_json(400, {"ok": False, "error": "Invalid payload size."})
+                            return
+                        try:
+                            body = json.loads(self.rfile.read(clen).decode("utf-8"))
+                        except Exception:
+                            self._send_json(400, {"ok": False, "error": "Malformed JSON."})
+                            return
+                        if not isinstance(body, dict):
+                            self._send_json(400, {"ok": False, "error": "Invalid JSON object."})
+                            return
+                        updates = body.get("updates") if isinstance(body.get("updates"), dict) else {}
+                        preset_code = str(body.get("preset_code") or "").strip()
+                        if preset_code:
+                            decoded = parse_playground_preset_code(preset_code)
+                            if not decoded:
+                                self._send_json(400, {"ok": False, "error": "Could not parse preset link or code."})
+                                return
+                            updates = dict(decoded, **updates)
+                        preset_mode = body.get("preset_mode")
+                        reset_flag = bool(body.get("reset", False))
+                        with parent._lock:
+                            cur_cfg = parent.cfg_getter()
+                            new_disp, applied = _apply_dashboard_display_updates(
+                                parent.config_path,
+                                cur_cfg,
+                                updates,
+                                preset_mode=str(preset_mode) if preset_mode is not None else None,
+                                reset=reset_flag,
+                            )
+                            act_preset = str(cur_cfg.get("active_preset", "default"))
+                        if parent.on_display_changed is not None and applied:
+                            parent.on_display_changed(applied)
+                        self._send_json(200, {
+                            "ok": True,
+                            "display": new_disp,
+                            "active_preset": act_preset,
+                            "applied": applied,
+                        })
+                        return
+                    if parsed.path == "/api/action":
+                        if clen <= 0 or clen > 8192:
+                            self._send_json(400, {"ok": False, "error": "Invalid payload size."})
+                            return
+                        try:
+                            body = json.loads(self.rfile.read(clen).decode("utf-8"))
+                        except Exception:
+                            self._send_json(400, {"ok": False, "error": "Malformed JSON."})
+                            return
+                        act = str(body.get("action") or "").strip().lower()
+                        cur_cfg = parent.cfg_getter()
+                        if act == "check_update":
+                            info = check_for_updates(timeout=6.0)
+                            hf_rev = 0
+                            if cur_cfg.get("auto_hotfixes", True):
+                                hf = fetch_data_hotfix(timeout=6.0, force=True)
+                                if hf:
+                                    hf_rev = int(hf.get("revision", 0) or 0)
+                            if parent.action_handler is not None:
+                                try:
+                                    parent.action_handler("check_update", {"update": info, "hotfix_rev": hf_rev})
+                                except Exception:
+                                    pass
+                            self._send_json(200, {
+                                "ok": True,
+                                "current": APP_VERSION,
+                                "update": info or {"update_available": False, "latest": APP_VERSION, "url": RELEASES_PAGE_URL},
+                                "hotfix_rev": hf_rev,
+                            })
+                            return
+                        if act == "debug_snapshot":
+                            st_snap = parent.status_getter() if parent.status_getter is not None else collect_dashboard_status(parent.config_path, cur_cfg)
+                            snap_payload = {
+                                "category": "copy_debug",
+                                "mod_version": APP_VERSION,
+                                "vise_version": st_snap.get("vise_version", ""),
+                                "sprite_budget": st_snap.get("sprite_budget", ""),
+                                "runner": st_snap.get("detected_runner", ""),
+                                "region": st_snap.get("region", ""),
+                                "place": st_snap.get("place", ""),
+                                "vehicle_name": st_snap.get("vehicle", ""),
+                                "radio_station": st_snap.get("radio_station", ""),
+                                "radio_song": st_snap.get("radio_song", ""),
+                                "rpc_line1": st_snap.get("rpc_line1", ""),
+                                "rpc_line2": st_snap.get("rpc_line2", ""),
+                            }
+                            self._send_json(200, {"ok": True, "text": format_debug_snapshot_text(snap_payload)})
+                            return
+                        if act == "send_feedback":
+                            st_snap = parent.status_getter() if parent.status_getter is not None else {}
+                            merged_fb = {
+                                "category": body.get("category", "bug_report"),
+                                "vise_version": st_snap.get("vise_version", ""),
+                                "runner": st_snap.get("detected_runner", ""),
+                                "region": body.get("region") or st_snap.get("region", ""),
+                                "place": body.get("place") or st_snap.get("place", ""),
+                                "vehicle_name": body.get("vehicle_name") or st_snap.get("vehicle", ""),
+                                "radio_station": body.get("radio_station") or st_snap.get("radio_station", ""),
+                                "radio_song": body.get("radio_song") or st_snap.get("radio_song", ""),
+                                "note": body.get("note", ""),
+                                "rpc_line1": st_snap.get("rpc_line1", ""),
+                                "rpc_line2": st_snap.get("rpc_line2", ""),
+                            }
+                            ok_fb, msg_fb = _send_dashboard_feedback(cur_cfg, merged_fb)
+                            self._send_json(200 if ok_fb else 400, {"ok": ok_fb, "message": msg_fb})
+                            return
+                        self._send_json(400, {"ok": False, "error": "Unknown action."})
+                        return
                     if parsed.path == "/api/upload":
                         qs = urllib.parse.parse_qs(parsed.query)
                         slot = str((qs.get("slot") or [""])[0]).strip().lower()
@@ -6284,10 +6782,10 @@ class CustomImageStudioServer:
             self.port = int(srv.server_address[1])
             self._thread = threading.Thread(target=srv.serve_forever, name="gta6-rpc-studio", daemon=True)
             self._thread.start()
-            return f"http://127.0.0.1:{self.port}/?token={self.token}"
+            return self._build_url(tab)
 
-    def open_in_browser(self) -> str:
-        url = self.ensure_started()
+    def open_in_browser(self, tab: Optional[str] = None) -> str:
+        url = self.ensure_started(tab=tab)
         try:
             webbrowser.open(url)
         except Exception:
@@ -6315,20 +6813,37 @@ class CustomImageStudioServer:
                 pass
 
 
-def run_custom_image_studio_cli(config_path: Path) -> int:
-    """Open the local Custom Image Studio in the browser until Ctrl+C or Enter."""
+def run_custom_image_studio_cli(config_path: Path, default_tab: str = "images") -> int:
+    """Open the local Web Dashboard / Custom Image Studio in the browser until closed or idle."""
     cfg = load_config(config_path)
-    studio = CustomImageStudioServer(config_path, lambda: cfg)
-    url = studio.open_in_browser()
-    print(f"\nCustom Image Studio running at:\n  {url}")
-    print("Upload or paste custom images in your browser (changes save automatically).")
-    print("Press Enter (or Ctrl+C) here when finished to close the Studio...")
-    try:
-        input()
-    except (KeyboardInterrupt, EOFError):
-        pass
-    finally:
-        studio.stop()
+    studio = CustomImageStudioServer(
+        config_path,
+        lambda: cfg,
+        status_getter=lambda: collect_dashboard_status(config_path, cfg),
+    )
+    url = studio.open_in_browser(tab=default_tab)
+    title = "Web Dashboard" if default_tab == "settings" else "Custom Image Studio"
+    is_tty = bool(sys.stdin is not None and hasattr(sys.stdin, "isatty") and sys.stdin.isatty())
+    if is_tty:
+        print(f"\nGTA VI RPC {title} running at:\n  {url}")
+        print("Changes save automatically and hot-reload into the running RPC bridge.")
+        print("Press Enter (or Ctrl+C) here when finished to close...")
+        try:
+            input()
+        except (KeyboardInterrupt, EOFError):
+            pass
+        finally:
+            studio.stop()
+    else:
+        # Windowless launch (e.g. Windows Start Menu shortcut via pythonw.exe or Linux .desktop entry)
+        try:
+            while studio._server is not None:
+                time.sleep(5.0)
+                studio.check_idle_shutdown()
+        except KeyboardInterrupt:
+            pass
+        finally:
+            studio.stop()
     return 0
 
 
@@ -6340,14 +6855,19 @@ def start_custom_image_action(
     vise_path: Optional[Path] = None,
     on_applied: Optional[Any] = None,
 ) -> None:
-    """Handle an in-game 3D Phone App Custom Images action (open_studio, paste_url, upload_snap, clear)."""
+    """Handle an in-game 3D Phone App Studio/Dashboard action (open_studio, open_dashboard, paste_url, upload_snap, clear)."""
     act = str(action or "").strip()
     if not act:
         return
     if act == "open_studio":
-        url = studio.open_in_browser()
+        url = studio.open_in_browser(tab="images")
         print(f"[custom-images] Opened Studio at {url}")
         _send_desktop_notice("GTA VI Rich Presence", "Custom Image Studio opened in your browser.")
+        return
+    if act == "open_dashboard":
+        url = studio.open_in_browser(tab="settings")
+        print(f"[dashboard] Opened Web Dashboard at {url}")
+        _send_desktop_notice("GTA VI Rich Presence", "Web Dashboard opened in your browser.")
         return
 
     parts = act.split(":", 2)
@@ -7125,7 +7645,35 @@ def install_autostart(config_path: Path) -> None:
     subprocess.run(["systemctl", "--user", "daemon-reload"], check=False)
     subprocess.run(["systemctl", "--user", "enable", "--now", "gta6-discord-rpc.service"], check=False)
     subprocess.run(["systemctl", "--user", "restart", "gta6-discord-rpc.service"], check=False)
+    # Install Linux desktop app entry for 1-click Web Dashboard launch
+    apps_dir = Path(os.environ.get("XDG_DATA_HOME") or (Path.home() / ".local" / "share")) / "applications"
+    apps_dir.mkdir(parents=True, exist_ok=True)
+    desktop_file = apps_dir / "gta6-discord-rpc-dashboard.desktop"
+    icon_path = ""
+    for icand in (
+        script.parent / "assets" / "discord_rpc_logo.png",
+        script.parent / "scripts" / "discord_rpc_logo.png",
+        script.parent / "discord_rpc_logo.png",
+    ):
+        if icand.is_file():
+            icon_path = str(icand)
+            break
+    desktop_entry = (
+        "[Desktop Entry]\n"
+        "Type=Application\n"
+        "Name=GTA VI RPC Dashboard\n"
+        "Comment=Live settings, Custom Image Studio & diagnostics for GTA VI Rich Presence\n"
+        f'Exec="{py}" "{script}" --dashboard --config-file "{config_path}"\n'
+        f"Icon={icon_path}\n"
+        "Terminal=false\n"
+        "Categories=Game;Utility;\n"
+    )
+    try:
+        desktop_file.write_text(desktop_entry, encoding="utf-8")
+    except OSError:
+        pass
     print(f"Installed and started {service_file}")
+    print(f"Installed app launcher {desktop_file}")
     print("Check status with: systemctl --user status gta6-discord-rpc.service")
 
 
@@ -7136,6 +7684,13 @@ def uninstall_autostart() -> None:
     subprocess.run(["systemctl", "--user", "disable", "--now", "gta6-discord-rpc.service"], check=False)
     if service_file.exists():
         service_file.unlink()
+    apps_dir = Path(os.environ.get("XDG_DATA_HOME") or (Path.home() / ".local" / "share")) / "applications"
+    desktop_file = apps_dir / "gta6-discord-rpc-dashboard.desktop"
+    if desktop_file.exists():
+        try:
+            desktop_file.unlink()
+        except OSError:
+            pass
     subprocess.run(["systemctl", "--user", "daemon-reload"], check=False)
     print("Removed gta6-discord-rpc.service")
 
@@ -7515,10 +8070,18 @@ def _use_legacy_exe(install_dir: Path) -> bool:
 def _install_windows_startup_shortcut(install_dir: Path, use_exe: bool) -> int:
     if sys.platform != "win32":
         return 1
-    startup_lnk = _windows_startup_dir() / "GTA6-Discord-RPC.lnk"
+    startup_dir = _windows_startup_dir()
+    startup_lnk = startup_dir / "GTA6-Discord-RPC.lnk"
     target = str(install_dir / "gta6_rpc.exe") if use_exe else _find_pythonw_exe(install_dir)
     lnk_args = "" if use_exe else f'"{install_dir / "gta6_rpc.py"}"'
     _create_windows_shortcut(startup_lnk, target, lnk_args, install_dir, show_cmd=7)
+    # Also create a Start Menu Programs shortcut for 1-click Web Dashboard launch
+    dash_lnk = startup_dir.parent / "GTA VI RPC Dashboard.lnk"
+    dash_args = "--dashboard" if use_exe else f'"{install_dir / "gta6_rpc.py"}" --dashboard'
+    try:
+        _create_windows_shortcut(dash_lnk, target, dash_args, install_dir, show_cmd=7)
+    except OSError:
+        pass
     return 0
 
 
@@ -7584,6 +8147,7 @@ def main() -> int:
     parser.add_argument("--sync-hotfix", action="store_true", help="Fetch latest data-only hotfix.json (links, runners, locations, radio) and exit")
     parser.add_argument("--status", action="store_true", help="Print full diagnostic status (paths, VISE JSON, IPC) and exit")
     parser.add_argument("--config", action="store_true", help="Open interactive config menu")
+    parser.add_argument("--dashboard", action="store_true", help="Open browser Web Dashboard (live settings, Custom Image Studio & diagnostics)")
     parser.add_argument("--custom-images", action="store_true", help="Open browser Custom Image Studio to upload/crop custom Discord RPC art")
     parser.add_argument("--config-file", type=Path, default=DEFAULT_CONFIG_PATH, help="Path to config.json")
     parser.add_argument("--test", action="store_true", help="Send a live test presence to Equibop/Discord for 15s")
@@ -7624,8 +8188,10 @@ def main() -> int:
     if args.config:
         run_config_menu(args.config_file)
         return 0
+    if args.dashboard:
+        return run_custom_image_studio_cli(args.config_file, default_tab="settings")
     if args.custom_images:
-        return run_custom_image_studio_cli(args.config_file)
+        return run_custom_image_studio_cli(args.config_file, default_tab="images")
     if args.install_autostart:
         install_autostart(args.config_file)
         return 0
@@ -7795,11 +8361,39 @@ def main() -> int:
     studio_override_state: dict[str, Any] = {
         "large_base": None,
         "char_base": None,
+        "display_overrides": {},
+        "last_vise_overrides": {},
         "force_refresh": False,
         "last_vise_icon": None,
         "last_vise_cstyle": None,
         "last_l1": "Driving a Banshee in Vice City",
         "last_l2": "Chapter 1 • ★★ Wanted",
+        "live_ctx": {
+            "discord_connected": False,
+            "discord_path": "",
+            "game_running": False,
+            "detected_runner": "",
+            "vise_installed": False,
+            "vise_version": "",
+            "vise_online": False,
+            "sprite_budget": "",
+            "real_car_logos": False,
+            "custom_radio": False,
+            "tequila_conflict": False,
+            "coroq_conflict": False,
+            "rpc_mode": "Playing",
+            "rpc_title": "Grand Theft Auto VI",
+            "rpc_line1": "",
+            "rpc_line2": "",
+            "protagonist": "Jason",
+            "together": False,
+            "region": "",
+            "place": "",
+            "vehicle": "",
+            "radio_station": "",
+            "radio_song": "",
+            "elapsed_s": 0,
+        },
     }
 
     def _on_custom_image_applied(slot: str, url: str) -> None:
@@ -7814,15 +8408,30 @@ def main() -> int:
                     studio_override_state["large_base"] = None
             studio_override_state["force_refresh"] = True
 
+    def _on_dashboard_display_changed(applied: dict[str, Any]) -> None:
+        with studio_override_lock:
+            last_vo = studio_override_state.get("last_vise_overrides") or {}
+            d_ov = studio_override_state.setdefault("display_overrides", {})
+            for k, v in applied.items():
+                d_ov[k] = (v, last_vo.get(k))
+            studio_override_state["force_refresh"] = True
+
     def _get_live_preview_lines() -> tuple[str, str]:
         with studio_override_lock:
             return str(studio_override_state["last_l1"]), str(studio_override_state["last_l2"])
+
+    def _get_live_dashboard_status() -> dict[str, Any]:
+        with studio_override_lock:
+            ctx_copy = dict(studio_override_state["live_ctx"])
+        return collect_dashboard_status(args.config_file, cfg, live_ctx=ctx_copy)
 
     studio_server = CustomImageStudioServer(
         args.config_file,
         lambda: cfg,
         preview_getter=_get_live_preview_lines,
         on_applied=_on_custom_image_applied,
+        status_getter=_get_live_dashboard_status,
+        on_display_changed=_on_dashboard_display_changed,
     )
     config_mtime = args.config_file.stat().st_mtime if args.config_file.exists() else 0.0
 
@@ -7966,6 +8575,10 @@ def main() -> int:
                     last_feedback_req = None
                     last_custom_img_req = None
                     custom_radio_companion.stop()
+                with studio_override_lock:
+                    studio_override_state["live_ctx"]["game_running"] = False
+                    studio_override_state["live_ctx"]["discord_connected"] = bool(ipc.connected)
+                    studio_override_state["live_ctx"]["vise_online"] = False
                 studio_server.check_idle_shutdown()
                 if cfg.get("check_updates", True):
                     cached_upd = read_cached_update()
@@ -8040,6 +8653,15 @@ def main() -> int:
                 cur_vi_cstyle = vise_overrides.get("character_icon_style") if vise_overrides else None
                 studio_override_state["last_vise_icon"] = cur_vi_icon
                 studio_override_state["last_vise_cstyle"] = cur_vi_cstyle
+                studio_override_state["last_vise_overrides"] = dict(vise_overrides or {})
+                d_ov = studio_override_state.get("display_overrides") or {}
+                for ov_k in list(d_ov.keys()):
+                    ov_val, ov_base = d_ov[ov_k]
+                    cur_vi_v = (vise_overrides or {}).get(ov_k)
+                    if cur_vi_v != ov_base:
+                        d_ov.pop(ov_k, None)
+                    else:
+                        display_cfg[ov_k] = ov_val
                 if studio_override_state["large_base"] is not None:
                     if cur_vi_icon != studio_override_state["large_base"]:
                         studio_override_state["large_base"] = None
@@ -8118,6 +8740,36 @@ def main() -> int:
                         studio_override_state["last_l1"] = str(activity["details"])
                     if activity.get("state"):
                         studio_override_state["last_l2"] = str(activity["state"])
+                    vl_s = vise_live if isinstance(vise_live, dict) else {}
+                    sp_s = ""
+                    if isinstance(vl_s.get("script_sprites_peak"), (int, float)) and vl_s["script_sprites_peak"] >= 0:
+                        sp_s = f"{int(vl_s.get('script_sprites') or 0)}/{int(vl_s.get('script_sprites_cap') or 400)} (peak {int(vl_s['script_sprites_peak'])})"
+                    studio_override_state["live_ctx"] = {
+                        "discord_connected": bool(ipc.connected),
+                        "discord_path": str(ipc.connected_path or ""),
+                        "game_running": True,
+                        "detected_runner": str(detected_runner or ""),
+                        "vise_installed": False if using_ps5 else (bool(vise_live) or is_vise_installed(vise_path)),
+                        "vise_version": "" if using_ps5 else (read_vise_bundle_version(vise_path) or str(vl_s.get("vise_luau_version") or "")),
+                        "vise_online": bool(vl_s.get("online")),
+                        "sprite_budget": sp_s,
+                        "real_car_logos": bool(rcl_installed),
+                        "custom_radio": bool(custom_radio_companion.radio_dir),
+                        "tequila_conflict": "tequila" in warned_runner_rpc_conflict,
+                        "coroq_conflict": "coroq" in warned_runner_rpc_conflict,
+                        "rpc_mode": "Listening" if activity.get("type") == 2 else "Playing",
+                        "rpc_title": str(activity.get("name") or "Grand Theft Auto VI"),
+                        "rpc_line1": str(activity.get("details") or ""),
+                        "rpc_line2": str(activity.get("state") or ""),
+                        "protagonist": str(vl_s.get("protagonist") or "Jason"),
+                        "together": bool(vl_s.get("together")),
+                        "region": str(vl_s.get("region") or ""),
+                        "place": str(vl_s.get("place") or ""),
+                        "vehicle": str(vl_s.get("vehicle_name") or ""),
+                        "radio_station": str(vl_s.get("radio_station_name") or ""),
+                        "radio_song": str(vl_s.get("radio_song_title") or ""),
+                        "elapsed_s": max(0, int(time.time() - session_start)) if session_start else 0,
+                    }
 
             if not using_ps5 and vise_live and isinstance(vise_live.get("custom_img_req"), (int, float)):
                 cur_cireq = int(vise_live["custom_img_req"])

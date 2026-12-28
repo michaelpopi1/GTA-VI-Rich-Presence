@@ -4424,6 +4424,16 @@ local function build_phone_rt_rows(mode: string): { PhoneRtRow }
                 end,
             },
             {
+                kind = "action",
+                label = "Open Web Dashboard",
+                desc = "Open browser Dashboard (live settings, presets, diagnostics & images)",
+                unlocked = true,
+                value_text = "Open",
+                on_select = function()
+                    pending_custom_img_action = "open_dashboard"
+                end,
+            },
+            {
                 kind = "sub",
                 label = "Report Issue & Debug",
                 desc = "Report wrong location, vehicle, song, or copy debug info",
@@ -5238,14 +5248,14 @@ local function draw_phone_rt_page(D: any, dt: number)
         end
         D.clip(nil)
     elseif phone_rt_mode == "app" then
-        prt_text(D, "General & Updates", 32, 120, 23, T.ink, 360, false, true)
-        for i = 1, math.min(6, count) do
-            draw_phone_rt_row(D, T, blur_key, p_key, w, rows[i], 152 + (i - 1) * 74, 62, i == phone_rt_row, locked)
+        prt_text(D, "General & Updates", 32, 118, 23, T.ink, 360, false, true)
+        for i = 1, math.min(7, count) do
+            draw_phone_rt_row(D, T, blur_key, p_key, w, rows[i], 150 + (i - 1) * 66, 56, i == phone_rt_row, locked)
         end
-        if count > 6 then
-            prt_text(D, "Danger Zone", 32, 610, 23, T.danger, 360, false, true)
-            for i = 7, count do
-                draw_phone_rt_row(D, T, blur_key, p_key, w, rows[i], 642 + (i - 7) * 74, 62, i == phone_rt_row, locked)
+        if count > 7 then
+            prt_text(D, "Danger Zone", 32, 624, 23, T.danger, 360, false, true)
+            for i = 8, count do
+                draw_phone_rt_row(D, T, blur_key, p_key, w, rows[i], 656 + (i - 8) * 66, 56, i == phone_rt_row, locked)
             end
         end
     else

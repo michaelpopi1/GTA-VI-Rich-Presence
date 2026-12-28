@@ -6,6 +6,7 @@ echo Uninstalling GTA VI Discord Rich Presence...
 
 set "STARTUP_DIR=%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup"
 set "STARTUP_LNK=%STARTUP_DIR%\GTA6-Discord-RPC.lnk"
+set "DASHBOARD_LNK=%APPDATA%\Microsoft\Windows\Start Menu\Programs\GTA VI RPC Dashboard.lnk"
 set "LEGACY_VBS=%STARTUP_DIR%\GTA6-Discord-RPC.vbs"
 set "INSTALL_DIR=%LOCALAPPDATA%\GTA6-Discord-RPC"
 
@@ -43,6 +44,10 @@ if defined BRIDGE_BIN (
 if exist "%STARTUP_LNK%" (
     del /f /q "%STARTUP_LNK%"
     echo [ok] Removed Startup shortcut
+)
+if exist "%DASHBOARD_LNK%" (
+    del /f /q "%DASHBOARD_LNK%"
+    echo [ok] Removed Start Menu Dashboard shortcut
 )
 if exist "%LEGACY_VBS%" (
     del /f /q "%LEGACY_VBS%"

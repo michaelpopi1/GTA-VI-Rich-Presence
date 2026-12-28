@@ -4,12 +4,13 @@
  *
  * Privacy & Security Guarantees:
  * - Strictly accepts ONLY fixed preset report categories + game telemetry
- *   (coords, region/place, vehicle/radio hashes, runner, mod/VISE version).
- * - NEVER accepts freeform user text, Discord IDs, usernames, or file paths.
+ *   (coords, region/place, vehicle/radio hashes, runner, mod/VISE version) and
+ *   optional heavily sanitized short notes (<=280 chars, URLs/mentions stripped).
  * - NEVER stores or forwards raw IP addresses (rate-limiting uses a salted
  *   hourly SHA-256 hash stored only in Cloudflare's ephemeral edge cache).
  * - Forces Discord `allowed_mentions: { parse: [] }` so pings are impossible.
  * - Keeps `DISCORD_WEBHOOK_URL` strictly inside Cloudflare Worker Secrets.
+ * - CORS strictly allowlists the official GitHub Pages site and local Web Dashboard.
  */
 
 const MAX_BODY_BYTES = 2048;
@@ -33,6 +34,14 @@ const CATEGORIES = {
     title: "Wrong / Stuck Activity",
     color: 0xffa857, // Vice sunset orange
   },
+  bug_report: {
+    title: "Bug Report",
+    color: 0xf87171, // Coral red
+  },
+  suggestion: {
+    title: "Feature / Mod Suggestion",
+    color: 0x34d399, // Vice mint
+  },
 };
 
 const VERSION_RE = /^\d+\.\d+\.\d+(?:-[A-Za-z0-9.]{1,20})?$/;
@@ -40,12 +49,36 @@ const HEX_HASH_RE = /^0[xX][0-9a-fA-F]{1,16}$/;
 const SLUG_RE = /^[a-z0-9_-]{1,32}$/;
 const DIGITS_RE = /^-?\d{1,20}$/;
 
-function jsonResponse(obj, status = 200) {
+function resolveAllowedOrigin(request) {
+  const origin = request.headers.get("Origin") || "";
+  if (
+    origin === "https://michaelpopi1.github.io" ||
+    /^http:\/\/(127\.0\.0\.1|localhost)(:\d{1,5})?$/.test(origin)
+  ) {
+    return origin;
+  }
+  return "";
+}
+
+function corsHeaders(request) {
+  const allowed = resolveAllowedOrigin(request);
+  if (!allowed) return {};
+  return {
+    "Access-Control-Allow-Origin": allowed,
+    "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+    "Access-Control-Allow-Headers": "Content-Type, Accept",
+    "Access-Control-Max-Age": "86400",
+    Vary: "Origin",
+  };
+}
+
+function jsonResponse(obj, status = 200, request = null) {
   return new Response(JSON.stringify(obj), {
     status,
     headers: {
       "Content-Type": "application/json; charset=utf-8",
       "Cache-Control": "no-store",
+      ...(request ? corsHeaders(request) : {}),
     },
   });
 }
@@ -164,6 +197,9 @@ function buildDiscordEmbed(categoryKey, catMeta, data) {
   if (data.activity) {
     fields.push({ name: "Detected Activity", value: data.activity, inline: true });
   }
+  if (data.note) {
+    fields.push({ name: "Details", value: data.note, inline: false });
+  }
   if (data.rpc_line1 || data.rpc_line2) {
     const lines = [data.rpc_line1, data.rpc_line2].filter(Boolean).join("\n");
     fields.push({ name: "Discord Card Shown", value: `\`\`\`\n${lines}\n\`\`\``, inline: false });
@@ -173,6 +209,11 @@ function buildDiscordEmbed(categoryKey, catMeta, data) {
     fields.push({ name: "hotfix.json Template", value: `\`\`\`json\n${hint}\n\`\`\``, inline: false });
   }
 
+  const sourceLabel =
+    data.source === "website" ? "Website Report"
+      : data.source === "dashboard" ? "Web Dashboard Report"
+      : "In-Game Report";
+
   const metaBits = [`Mod v${data.mod_version}`];
   if (data.vise_version) metaBits.push(`VISE ${data.vise_version}`);
   if (data.runner) metaBits.push(`Runner: ${data.runner}`);
@@ -181,7 +222,7 @@ function buildDiscordEmbed(categoryKey, catMeta, data) {
     allowed_mentions: { parse: [] },
     embeds: [
       {
-        title: `In-Game Report: ${catMeta.title}`,
+        title: `${sourceLabel}: ${catMeta.title}`,
         color: catMeta.color,
         fields,
         footer: { text: metaBits.join("  •  ") },
@@ -195,59 +236,66 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
 
+    if (request.method === "OPTIONS") {
+      return new Response(null, { status: 204, headers: corsHeaders(request) });
+    }
+
     if (request.method === "GET" && (url.pathname === "/" || url.pathname === "/health")) {
-      return jsonResponse({ ok: true, service: "gta6-rpc-feedback" }, 200);
+      return jsonResponse({ ok: true, service: "gta6-rpc-feedback" }, 200, request);
     }
 
     if (request.method !== "POST" || url.pathname !== "/report") {
-      return jsonResponse({ ok: false, error: "not_found" }, 404);
+      return jsonResponse({ ok: false, error: "not_found" }, 404, request);
     }
 
     if (!env.DISCORD_WEBHOOK_URL) {
-      return jsonResponse({ ok: false, error: "server_not_configured" }, 503);
+      return jsonResponse({ ok: false, error: "server_not_configured" }, 503, request);
     }
 
     const contentLength = Number(request.headers.get("content-length") || 0);
     if (contentLength > MAX_BODY_BYTES) {
-      return jsonResponse({ ok: false, error: "payload_too_large" }, 413);
+      return jsonResponse({ ok: false, error: "payload_too_large" }, 413, request);
     }
 
     const rawText = await request.text();
     if (rawText.length > MAX_BODY_BYTES) {
-      return jsonResponse({ ok: false, error: "payload_too_large" }, 413);
+      return jsonResponse({ ok: false, error: "payload_too_large" }, 413, request);
     }
 
     let body;
     try {
       body = JSON.parse(rawText);
     } catch {
-      return jsonResponse({ ok: false, error: "invalid_json" }, 400);
+      return jsonResponse({ ok: false, error: "invalid_json" }, 400, request);
     }
     if (!body || typeof body !== "object" || Array.isArray(body)) {
-      return jsonResponse({ ok: false, error: "invalid_payload" }, 400);
+      return jsonResponse({ ok: false, error: "invalid_payload" }, 400, request);
     }
 
     const category = typeof body.category === "string" ? body.category.trim() : "";
     const catMeta = CATEGORIES[category];
     if (!catMeta) {
-      return jsonResponse({ ok: false, error: "invalid_category" }, 400);
+      return jsonResponse({ ok: false, error: "invalid_category" }, 400, request);
     }
 
     const modVersion = typeof body.mod_version === "string" ? body.mod_version.trim() : "";
     if (!VERSION_RE.test(modVersion)) {
-      return jsonResponse({ ok: false, error: "invalid_version" }, 400);
+      return jsonResponse({ ok: false, error: "invalid_version" }, 400, request);
     }
 
     const rl = await checkRateLimit(request, env);
     if (!rl.allowed) {
-      return jsonResponse({ ok: false, error: "rate_limited", retry_after: rl.retryAfter }, 429);
+      return jsonResponse({ ok: false, error: "rate_limited", retry_after: rl.retryAfter }, 429, request);
     }
 
     const rawVeh = typeof body.vehicle_model === "string" ? body.vehicle_model.trim() : "";
     const rawRunner = typeof body.runner === "string" ? body.runner.trim().toLowerCase() : "";
     const rawSongHash = body.radio_song_hash != null ? String(body.radio_song_hash).trim() : "";
+    const rawSource = typeof body.source === "string" ? body.source.trim().toLowerCase() : "phone";
+    const source = (rawSource === "website" || rawSource === "dashboard") ? rawSource : "phone";
 
     const data = {
+      source,
       mod_version: modVersion,
       vise_version: cleanText(body.vise_version, 32),
       runner: SLUG_RE.test(rawRunner) ? rawRunner : "",
@@ -260,6 +308,7 @@ export default {
       radio_song_hash: DIGITS_RE.test(rawSongHash) && rawSongHash !== "0" ? rawSongHash : "",
       radio_song: cleanText(body.radio_song, 96),
       activity: cleanText(body.activity, 64),
+      note: cleanText(body.note, 280),
       rpc_line1: cleanText(body.rpc_line1, 128),
       rpc_line2: cleanText(body.rpc_line2, 128),
     };
@@ -272,9 +321,9 @@ export default {
     });
 
     if (!resp.ok) {
-      return jsonResponse({ ok: false, error: "upstream_error" }, 502);
+      return jsonResponse({ ok: false, error: "upstream_error" }, 502, request);
     }
 
-    return jsonResponse({ ok: true }, 200);
+    return jsonResponse({ ok: true }, 200, request);
   },
 };

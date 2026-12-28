@@ -343,11 +343,13 @@ if exist "%LEGACY_VBS%" del /f /q "%LEGACY_VBS%" >nul 2>&1
 call "%BRIDGE_DST%" --install-startup
 echo [ok] Installed bridge -^> %INSTALL_DIR%
 echo [ok] Added silent Windows Startup launcher -^> %STARTUP_LNK%
+echo [ok] Added Start Menu shortcut -^> GTA VI RPC Dashboard
 
 call "%BRIDGE_DST%" --start
 echo [ok] Started GTA VI Discord RPC in the background!
 echo.
 echo Done! Useful commands:
+echo   Dashboard : "%BRIDGE_DST%" --dashboard  ^(or search "GTA VI RPC Dashboard" in Start Menu^)
 echo   Configure : "%BRIDGE_DST%" --config
 echo   Update    : "%BRIDGE_DST%" --update
 echo   Diagnose  : "%BRIDGE_DST%" --status
