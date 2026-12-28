@@ -2651,6 +2651,7 @@ class DiscordIPC:
         self._sock: Optional[socket.socket] = None
         self._pipe = None
         self.connected_path: Optional[str] = None
+        self.user: Optional[dict[str, str]] = None
 
     @property
     def connected(self) -> bool:
@@ -2796,6 +2797,7 @@ class DiscordIPC:
                 pass
             self._pipe = None
         self.connected_path = None
+        self.user = None
 
     def _write_exact(self, data: bytes) -> None:
         if self._sock is not None:
@@ -2834,13 +2836,51 @@ class DiscordIPC:
         data = json.loads(body.decode("utf-8", "replace")) if body else {}
         return op, data
 
+    @staticmethod
+    def _parse_ready_user(raw_user: Any) -> Optional[dict[str, str]]:
+        if not isinstance(raw_user, dict):
+            return None
+        uid = str(raw_user.get("id") or "").strip()
+        username = str(raw_user.get("username") or "").strip()
+        if not uid or not username:
+            return None
+        display_name = str(raw_user.get("global_name") or username).strip() or username
+        avatar_hash = str(raw_user.get("avatar") or "").strip()
+        if avatar_hash and re.fullmatch(r"[A-Za-z0-9_]+", avatar_hash):
+            ext = "gif" if avatar_hash.startswith("a_") else "png"
+            avatar_url = f"https://cdn.discordapp.com/avatars/{uid}/{avatar_hash}.{ext}?size=256"
+        else:
+            disc = str(raw_user.get("discriminator") or "0")
+            try:
+                idx = (int(disc) % 5) if (disc and disc != "0") else ((int(uid) >> 22) % 6)
+            except ValueError:
+                idx = 0
+            avatar_url = f"https://cdn.discordapp.com/embed/avatars/{idx}.png"
+        deco_url = ""
+        deco = raw_user.get("avatar_decoration_data")
+        if isinstance(deco, dict):
+            asset = str(deco.get("asset") or "").strip()
+            if asset and re.fullmatch(r"[A-Za-z0-9_]+", asset):
+                deco_url = f"https://cdn.discordapp.com/avatar-decoration-presets/{asset}.png?size=160&passthrough=true"
+        return {
+            "id": uid,
+            "username": username[:40],
+            "display_name": display_name[:40],
+            "avatar_url": avatar_url,
+            "decoration_url": deco_url,
+        }
+
     def _handshake(self) -> bool:
         try:
             self._send(self.OP_HANDSHAKE, {"v": 1, "client_id": self.client_id})
             op, data = self._recv()
             if op == self.OP_CLOSE:
                 return False
-            return op == self.OP_FRAME and data.get("evt") == "READY"
+            if op == self.OP_FRAME and data.get("evt") == "READY":
+                ready_data = data.get("data") if isinstance(data.get("data"), dict) else {}
+                self.user = self._parse_ready_user(ready_data.get("user"))
+                return True
+            return False
         except Exception:
             return False
 
@@ -6304,6 +6344,7 @@ def collect_dashboard_status(
             "live_daemon": True,
             "discord_connected": bool(live_ctx.get("discord_connected")),
             "discord_path": str(live_ctx.get("discord_path") or ""),
+            "discord_user": live_ctx.get("discord_user") if isinstance(live_ctx.get("discord_user"), dict) else None,
             "game_running": bool(live_ctx.get("game_running")),
             "detected_runner": det_runner,
             "runner_name": str(r_meta.get("name") or det_runner or ""),
@@ -6354,12 +6395,14 @@ def collect_dashboard_status(
     app_id = OFFICIAL_GTA6_APP_ID if cfg.get("display", {}).get("use_official_app_id") else str(cfg.get("application_id", "")).strip()
     ipc_ok = False
     ipc_path = ""
+    ipc_user: Optional[dict[str, str]] = None
     if app_id:
         try:
             probe_ipc = DiscordIPC(app_id, cfg.get("paths", {}).get("ipc_socket", "auto"))
             if probe_ipc.connect():
                 ipc_ok = True
                 ipc_path = str(probe_ipc.connected_path or "")
+                ipc_user = probe_ipc.user
                 probe_ipc.close()
         except Exception:
             pass
@@ -6376,6 +6419,7 @@ def collect_dashboard_status(
         "live_daemon": False,
         "discord_connected": ipc_ok,
         "discord_path": ipc_path,
+        "discord_user": ipc_user,
         "game_running": bool(game_up),
         "detected_runner": det_runner,
         "runner_name": str(r_meta.get("name") or det_runner or ""),
@@ -8371,6 +8415,7 @@ def main() -> int:
         "live_ctx": {
             "discord_connected": False,
             "discord_path": "",
+            "discord_user": None,
             "game_running": False,
             "detected_runner": "",
             "vise_installed": False,
@@ -8578,6 +8623,7 @@ def main() -> int:
                 with studio_override_lock:
                     studio_override_state["live_ctx"]["game_running"] = False
                     studio_override_state["live_ctx"]["discord_connected"] = bool(ipc.connected)
+                    studio_override_state["live_ctx"]["discord_user"] = ipc.user
                     studio_override_state["live_ctx"]["vise_online"] = False
                 studio_server.check_idle_shutdown()
                 if cfg.get("check_updates", True):
@@ -8747,6 +8793,7 @@ def main() -> int:
                     studio_override_state["live_ctx"] = {
                         "discord_connected": bool(ipc.connected),
                         "discord_path": str(ipc.connected_path or ""),
+                        "discord_user": ipc.user,
                         "game_running": True,
                         "detected_runner": str(detected_runner or ""),
                         "vise_installed": False if using_ps5 else (bool(vise_live) or is_vise_installed(vise_path)),

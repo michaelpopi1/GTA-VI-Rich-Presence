@@ -1,21 +1,26 @@
 /**
- * GTA VI Discord Rich Presence — Open-Source Structured Feedback Relay
+ * GTA VI Discord Rich Presence — Open-Source Feedback Relay & Profile Preview Proxy
  * Cloudflare Worker (free tier: 100,000 requests/day, zero external KV required)
  *
  * Privacy & Security Guarantees:
- * - Strictly accepts ONLY fixed preset report categories + game telemetry
+ * - POST /report strictly accepts ONLY fixed preset report categories + game telemetry
  *   (coords, region/place, vehicle/radio hashes, runner, mod/VISE version) and
  *   optional heavily sanitized short notes (<=280 chars, URLs/mentions stripped).
+ * - GET /discord-user/<id> looks up ONLY public Discord profile display fields
+ *   (display name, username, avatar, avatar decoration, banner, accent color, tag)
+ *   using a read-only `DISCORD_BOT_TOKEN` Worker Secret, with 10-min edge caching.
  * - NEVER stores or forwards raw IP addresses (rate-limiting uses a salted
- *   hourly SHA-256 hash stored only in Cloudflare's ephemeral edge cache).
+ *   rotating SHA-256 hash stored only in Cloudflare's ephemeral edge cache).
  * - Forces Discord `allowed_mentions: { parse: [] }` so pings are impossible.
- * - Keeps `DISCORD_WEBHOOK_URL` strictly inside Cloudflare Worker Secrets.
+ * - Keeps `DISCORD_WEBHOOK_URL` and `DISCORD_BOT_TOKEN` strictly in Worker Secrets.
  * - CORS strictly allowlists the official GitHub Pages site and local Web Dashboard.
  */
 
 const MAX_BODY_BYTES = 2048;
 const MAX_REPORTS_PER_HOUR = 5;
 const COOLDOWN_SECONDS = 30;
+const MAX_LOOKUPS_PER_MINUTE = 20;
+const PROFILE_CACHE_TTL_SEC = 600;
 
 const CATEGORIES = {
   wrong_location: {
@@ -48,6 +53,8 @@ const VERSION_RE = /^\d+\.\d+\.\d+(?:-[A-Za-z0-9.]{1,20})?$/;
 const HEX_HASH_RE = /^0[xX][0-9a-fA-F]{1,16}$/;
 const SLUG_RE = /^[a-z0-9_-]{1,32}$/;
 const DIGITS_RE = /^-?\d{1,20}$/;
+const SNOWFLAKE_RE = /^\d{17,20}$/;
+const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/;
 
 function resolveAllowedOrigin(request) {
   const origin = request.headers.get("Origin") || "";
@@ -72,12 +79,12 @@ function corsHeaders(request) {
   };
 }
 
-function jsonResponse(obj, status = 200, request = null) {
+function jsonResponse(obj, status = 200, request = null, cacheControl = "no-store") {
   return new Response(JSON.stringify(obj), {
     status,
     headers: {
       "Content-Type": "application/json; charset=utf-8",
-      "Cache-Control": "no-store",
+      "Cache-Control": cacheControl,
       ...(request ? corsHeaders(request) : {}),
     },
   });
@@ -152,6 +159,167 @@ async function checkRateLimit(request, env) {
   });
   await cache.put(cacheKey, next);
   return { allowed: true, retryAfter: 0 };
+}
+
+async function checkLookupRateLimit(request, env, ctx) {
+  const ip = request.headers.get("CF-Connecting-IP") || "unknown";
+  const nowSec = Math.floor(Date.now() / 1000);
+  const minBucket = Math.floor(nowSec / 60);
+  const salt = env.RATE_LIMIT_SALT || "gta6-rpc-lookup-v1";
+  const keyHash = await sha256Hex(`${salt}:${minBucket}:${ip}`);
+  const cache = caches.default;
+  const cacheKey = new Request(`https://ratelimit.internal/gta6-rpc-lookup/${keyHash}`);
+
+  let count = 0;
+  const cached = await cache.match(cacheKey);
+  if (cached) {
+    try {
+      count = Number((await cached.json()).count) || 0;
+    } catch {
+      count = 0;
+    }
+  }
+  if (count >= MAX_LOOKUPS_PER_MINUTE) {
+    return { allowed: false, retryAfter: 60 - (nowSec % 60) };
+  }
+  const next = new Response(JSON.stringify({ count: count + 1 }), {
+    headers: {
+      "Content-Type": "application/json",
+      "Cache-Control": "public, max-age=60",
+    },
+  });
+  ctx.waitUntil(cache.put(cacheKey, next));
+  return { allowed: true, retryAfter: 0 };
+}
+
+function buildPublicDiscordProfile(u) {
+  const id = String(u.id || "");
+  const username = cleanText(u.username || "", 40);
+  const displayName = cleanText(u.global_name || u.username || "", 40) || username;
+
+  let avatarUrl = "";
+  if (typeof u.avatar === "string" && /^[a-zA-Z0-9_]+$/.test(u.avatar)) {
+    const ext = u.avatar.startsWith("a_") ? "gif" : "png";
+    avatarUrl = `https://cdn.discordapp.com/avatars/${id}/${u.avatar}.${ext}?size=256`;
+  } else {
+    let idx = 0;
+    try {
+      if (u.discriminator && u.discriminator !== "0") {
+        idx = Number(u.discriminator) % 5;
+      } else {
+        idx = Number((BigInt(id) >> 22n) % 6n);
+      }
+    } catch {
+      idx = 0;
+    }
+    avatarUrl = `https://cdn.discordapp.com/embed/avatars/${idx}.png`;
+  }
+
+  let bannerUrl = "";
+  if (typeof u.banner === "string" && /^[a-zA-Z0-9_]+$/.test(u.banner)) {
+    const ext = u.banner.startsWith("a_") ? "gif" : "png";
+    bannerUrl = `https://cdn.discordapp.com/banners/${id}/${u.banner}.${ext}?size=600`;
+  }
+
+  let bannerColor = "";
+  if (typeof u.banner_color === "string" && HEX_COLOR_RE.test(u.banner_color)) {
+    bannerColor = u.banner_color;
+  } else if (typeof u.accent_color === "number" && Number.isFinite(u.accent_color)) {
+    bannerColor = "#" + Math.max(0, Math.min(0xffffff, u.accent_color)).toString(16).padStart(6, "0");
+  }
+
+  let decorationUrl = "";
+  const decoAsset = u.avatar_decoration_data && typeof u.avatar_decoration_data.asset === "string"
+    ? u.avatar_decoration_data.asset
+    : "";
+  if (decoAsset && /^[a-zA-Z0-9_]+$/.test(decoAsset)) {
+    decorationUrl = `https://cdn.discordapp.com/avatar-decoration-presets/${decoAsset}.png?size=160&passthrough=true`;
+  }
+
+  const guildObj = (u.primary_guild && typeof u.primary_guild === "object")
+    ? u.primary_guild
+    : (u.clan && typeof u.clan === "object" ? u.clan : null);
+  const clanTag = guildObj && typeof guildObj.tag === "string" ? cleanText(guildObj.tag, 6) : "";
+  let clanBadgeUrl = "";
+  const clanGuildId = guildObj && typeof guildObj.identity_guild_id === "string" ? guildObj.identity_guild_id : "";
+  const clanBadge = guildObj && typeof guildObj.badge === "string" ? guildObj.badge : "";
+  if (clanTag && SNOWFLAKE_RE.test(clanGuildId) && /^[a-zA-Z0-9_]+$/.test(clanBadge)) {
+    clanBadgeUrl = `https://cdn.discordapp.com/clan-badges/${clanGuildId}/${clanBadge}.png?size=32`;
+  }
+
+  return {
+    id,
+    username,
+    display_name: displayName,
+    avatar_url: avatarUrl,
+    banner_url: bannerUrl,
+    banner_color: bannerColor,
+    decoration_url: decorationUrl,
+    clan_tag: clanTag,
+    clan_badge_url: clanBadgeUrl,
+  };
+}
+
+async function handleDiscordUserLookup(userId, request, env, ctx) {
+  if (!SNOWFLAKE_RE.test(userId)) {
+    return jsonResponse({ ok: false, error: "invalid_user_id" }, 400, request);
+  }
+  if (!env.DISCORD_BOT_TOKEN) {
+    return jsonResponse({ ok: false, error: "discord_lookup_not_configured" }, 503, request);
+  }
+
+  const cache = caches.default;
+  const cacheKey = new Request(`https://discord-profile.internal/v1/${userId}`);
+  const cached = await cache.match(cacheKey);
+  if (cached) {
+    try {
+      const payload = await cached.json();
+      return jsonResponse(payload, 200, request, `public, max-age=${PROFILE_CACHE_TTL_SEC}`);
+    } catch {
+      // fall through to fresh fetch
+    }
+  }
+
+  const rl = await checkLookupRateLimit(request, env, ctx);
+  if (!rl.allowed) {
+    return jsonResponse({ ok: false, error: "rate_limited", retry_after: rl.retryAfter }, 429, request);
+  }
+
+  const resp = await fetch(`https://discord.com/api/v10/users/${userId}`, {
+    method: "GET",
+    headers: {
+      Authorization: `Bot ${env.DISCORD_BOT_TOKEN}`,
+      Accept: "application/json",
+      "User-Agent": "GTA-VI-Rich-Presence-Profile-Preview (https://michaelpopi1.github.io/GTA-VI-Rich-Presence/, 1.0)",
+    },
+  });
+
+  if (resp.status === 404) {
+    return jsonResponse({ ok: false, error: "user_not_found" }, 404, request);
+  }
+  if (resp.status === 429) {
+    return jsonResponse({ ok: false, error: "discord_rate_limited" }, 429, request);
+  }
+  if (!resp.ok) {
+    return jsonResponse({ ok: false, error: "upstream_error" }, 502, request);
+  }
+
+  let rawUser;
+  try {
+    rawUser = await resp.json();
+  } catch {
+    return jsonResponse({ ok: false, error: "upstream_error" }, 502, request);
+  }
+
+  const payload = { ok: true, user: buildPublicDiscordProfile(rawUser) };
+  const toCache = new Response(JSON.stringify(payload), {
+    headers: {
+      "Content-Type": "application/json; charset=utf-8",
+      "Cache-Control": `public, max-age=${PROFILE_CACHE_TTL_SEC}`,
+    },
+  });
+  ctx.waitUntil(cache.put(cacheKey, toCache));
+  return jsonResponse(payload, 200, request, `public, max-age=${PROFILE_CACHE_TTL_SEC}`);
 }
 
 function buildHotfixHint(category, data) {
@@ -233,7 +401,7 @@ function buildDiscordEmbed(categoryKey, catMeta, data) {
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
 
     if (request.method === "OPTIONS") {
@@ -241,7 +409,20 @@ export default {
     }
 
     if (request.method === "GET" && (url.pathname === "/" || url.pathname === "/health")) {
-      return jsonResponse({ ok: true, service: "gta6-rpc-feedback" }, 200, request);
+      return jsonResponse(
+        {
+          ok: true,
+          service: "gta6-rpc-feedback",
+          discord_lookup: Boolean(env.DISCORD_BOT_TOKEN),
+        },
+        200,
+        request
+      );
+    }
+
+    if (request.method === "GET" && url.pathname.startsWith("/discord-user/")) {
+      const userId = url.pathname.slice("/discord-user/".length).replace(/\/+$/, "");
+      return handleDiscordUserLookup(userId, request, env, ctx);
     }
 
     if (request.method !== "POST" || url.pathname !== "/report") {

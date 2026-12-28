@@ -526,6 +526,51 @@
       box-shadow: 0 14px 36px rgba(0, 0, 0, 0.36);
       font-family: "gg sans", "Inter", "Segoe UI", Roboto, sans-serif;
     }
+    .dc-user-strip {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 2px 2px 11px;
+    }
+    .dc-user-strip[hidden] { display: none; }
+    .dc-user-av-wrap {
+      position: relative;
+      width: 36px;
+      height: 36px;
+      flex-shrink: 0;
+    }
+    .dc-user-av {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      object-fit: cover;
+      background: #1e1f22;
+      display: block;
+    }
+    .dc-user-deco {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 44px;
+      height: 44px;
+      max-width: none;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+    }
+    .dc-user-deco[hidden] { display: none; }
+    .dc-user-dot {
+      position: absolute;
+      right: -1px;
+      bottom: -1px;
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: #23a55a;
+      border: 2.5px solid #111214;
+    }
+    .dc-user-meta { min-width: 0; flex: 1; }
+    .dc-user-name { font-size: 0.88rem; font-weight: 700; color: #f2f3f5; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .dc-user-handle { font-size: 0.74rem; color: #949ba4; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .dc-inner {
       background: #1a1b1e;
       border-radius: 10px;
@@ -1094,7 +1139,7 @@
   <header class="nav" id="siteNav">
     <div class="container nav-inner">
       <a class="brand" href="index.html" data-site-href="" aria-label="GTA VI Rich Presence Home">
-        <img class="brand-logo" src="https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/logo-navbar.png?v=1.3.4" alt="GTA VI Rich Presence" width="77" height="34" onerror="this.style.display='none';this.nextElementSibling.style.display='inline-flex';" />
+        <img class="brand-logo" src="https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/logo-navbar-rpc.png" alt="GTA VI Rich Presence" width="77" height="34" onerror="this.style.display='none';this.nextElementSibling.style.display='inline-flex';" />
         <span class="brand-fallback" style="display:none;"><span class="brand-badge">VI</span><span>GTA VI Rich Presence</span></span>
       </a>
       <nav class="nav-links" id="navLinks" aria-label="Primary">
@@ -1168,6 +1213,17 @@
           </div>
         </div>
         <div class="discord-card">
+          <div id="dcUserStrip" class="dc-user-strip" hidden>
+            <div class="dc-user-av-wrap">
+              <img id="dcUserAv" class="dc-user-av" alt="" />
+              <img id="dcUserDeco" class="dc-user-deco" alt="" hidden />
+              <span class="dc-user-dot" aria-hidden="true"></span>
+            </div>
+            <div class="dc-user-meta">
+              <div id="dcUserName" class="dc-user-name"></div>
+              <div id="dcUserHandle" class="dc-user-handle"></div>
+            </div>
+          </div>
           <div class="dc-inner">
             <div class="dc-hdr">
               <span id="prevHdr">Playing</span>
@@ -1638,6 +1694,36 @@
         document.getElementById("prevTimeRow").style.display = d.show_elapsed ? "inline-flex" : "none";
         const btnRow = document.getElementById("prevBtnRow");
         if (btnRow) btnRow.hidden = !d.show_button_1;
+
+        // Render connected Discord IPC user (or saved Playground profile) automatically
+        const safeCdn = function (u) {
+          return (typeof u === "string" && /^https:\/\/cdn\.discordapp\.com\/[A-Za-z0-9_./?=&-]+$/.test(u)) ? u : "";
+        };
+        let activeUser = (st && st.discord_user && safeCdn(st.discord_user.avatar_url)) ? st.discord_user : null;
+        if (!activeUser) {
+          try {
+            const rawSaved = localStorage.getItem("gta6_rpc_preview_profile");
+            if (rawSaved) {
+              const parsedSaved = JSON.parse(rawSaved);
+              if (parsedSaved && safeCdn(parsedSaved.avatar_url)) activeUser = parsedSaved;
+            }
+          } catch (_) {}
+        }
+        const strip = document.getElementById("dcUserStrip");
+        if (strip) {
+          if (activeUser) {
+            document.getElementById("dcUserAv").src = safeCdn(activeUser.avatar_url);
+            const decoEl = document.getElementById("dcUserDeco");
+            const decoUrl = safeCdn(activeUser.decoration_url);
+            if (decoUrl) { decoEl.src = decoUrl; decoEl.hidden = false; }
+            else { decoEl.hidden = true; decoEl.src = ""; }
+            document.getElementById("dcUserName").textContent = activeUser.display_name || activeUser.username || "Discord User";
+            document.getElementById("dcUserHandle").textContent = activeUser.username ? ("@" + activeUser.username) : "";
+            strip.hidden = false;
+          } else {
+            strip.hidden = true;
+          }
+        }
       }
 
       document.querySelectorAll(".char-pill").forEach(function (btn) {

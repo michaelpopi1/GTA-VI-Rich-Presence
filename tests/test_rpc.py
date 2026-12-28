@@ -1692,6 +1692,31 @@ class TestRunnerAndLuauChecks(unittest.TestCase):
             finally:
                 studio.stop()
 
+        # Discord IPC READY user profile parsing (PNG, animated GIF + decoration, default avatar)
+        u_gif = rpc.DiscordIPC._parse_ready_user({
+            "id": "123456789012345678",
+            "username": "viceplayer",
+            "global_name": "Vice Player",
+            "avatar": "a_deadbeef1234",
+            "avatar_decoration_data": {"asset": "v2_a_sparkle99"},
+        })
+        assert u_gif is not None
+        self.assertEqual(u_gif["display_name"], "Vice Player")
+        self.assertEqual(u_gif["username"], "viceplayer")
+        self.assertIn("/123456789012345678/a_deadbeef1234.gif?size=256", u_gif["avatar_url"])
+        self.assertIn("/v2_a_sparkle99.png?size=160", u_gif["decoration_url"])
+
+        u_def = rpc.DiscordIPC._parse_ready_user({
+            "id": "123456789012345678",
+            "username": "plainuser",
+            "avatar": None,
+            "discriminator": "0",
+        })
+        assert u_def is not None
+        self.assertTrue(u_def["avatar_url"].startswith("https://cdn.discordapp.com/embed/avatars/"))
+        self.assertEqual(u_def["decoration_url"], "")
+        self.assertIsNone(rpc.DiscordIPC._parse_ready_user({}))
+
 
 if __name__ == "__main__":
     unittest.main()

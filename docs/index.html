@@ -784,6 +784,35 @@
       color: var(--accent-text);
       border: 1px solid var(--border-accent);
     }
+    .pg-profile-bar {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+    .pg-id-input {
+      flex: 1;
+      min-width: 0;
+      height: 36px;
+      padding: 0 12px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--surface-subtle);
+      color: var(--text);
+      font-size: 0.82rem;
+      font-family: var(--font-mono);
+      transition: border-color 0.16s ease, background-color 0.16s ease;
+    }
+    .pg-id-input::placeholder { font-family: var(--font-sans); color: var(--faint); }
+    .pg-id-input:focus { outline: none; border-color: var(--accent-1); background: var(--surface); }
+    .pg-profile-hint {
+      font-size: 0.74rem;
+      color: var(--faint);
+      line-height: 1.4;
+      margin-top: -8px;
+    }
+    .pg-profile-hint.ok { color: var(--green); font-weight: 600; }
+    .pg-profile-hint.warn { color: var(--amber); font-weight: 600; }
+    .pg-profile-hint.err { color: #f87171; font-weight: 600; }
     .discord-window {
       border-radius: 16px;
       background: #111214;
@@ -796,8 +825,12 @@
     .dw-banner {
       height: 58px;
       background: linear-gradient(125deg, #d93b8b 0%, #6d28d9 55%, #1e1b4b 100%);
+      background-size: cover;
+      background-position: center;
       position: relative;
+      transition: height 0.24s ease;
     }
+    .dw-banner.has-img { height: 96px; }
     .dw-profile-row {
       display: flex;
       align-items: flex-end;
@@ -821,7 +854,21 @@
       height: 100%;
       border-radius: 50%;
       background-repeat: no-repeat;
+      background-size: cover;
+      background-position: center;
     }
+    .dw-avatar-deco {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 68px;
+      height: 68px;
+      max-width: none;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      z-index: 2;
+    }
+    .dw-avatar-deco[hidden] { display: none; }
     .dw-online {
       position: absolute;
       right: -2px;
@@ -831,9 +878,26 @@
       border-radius: 50%;
       background: #23a55a;
       border: 4px solid #111214;
+      z-index: 3;
     }
     .dw-name-block { padding: 8px 16px 2px; }
+    .dw-display-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
     .dw-display { font-size: 1.04rem; font-weight: 700; color: #f2f3f5; line-height: 1.2; }
+    .dw-clan-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 6px;
+      border-radius: 5px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      font-size: 0.68rem;
+      font-weight: 700;
+      color: #dbdee1;
+      line-height: 1.2;
+    }
+    .dw-clan-badge[hidden] { display: none; }
+    .dw-clan-badge img { width: 13px; height: 13px; border-radius: 2px; display: block; }
     .dw-handle { font-size: 0.78rem; color: #949ba4; margin-top: 1px; }
 
     /* Authentic Discord Inner Activity Box */
@@ -1874,7 +1938,7 @@
   <header class="nav" id="siteNav">
     <div class="container nav-inner">
       <a class="brand" href="#top" aria-label="GTA VI Rich Presence Home">
-        <img class="brand-logo" src="https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/logo-navbar.png?v=1.3.4" alt="GTA VI Rich Presence" width="77" height="34" onerror="this.style.display='none';this.nextElementSibling.style.display='inline-flex';" />
+        <img class="brand-logo" src="https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/logo-navbar-rpc.png" alt="GTA VI Rich Presence" width="77" height="34" onerror="this.style.display='none';this.nextElementSibling.style.display='inline-flex';" />
         <span class="brand-fallback" style="display:none;"><span class="brand-badge">VI</span><span>GTA VI Rich Presence</span></span>
       </a>
       <nav class="nav-links" id="navLinks" aria-label="Primary">
@@ -1992,17 +2056,28 @@
               <span class="pg-mode-pill" id="pgModeTag">VISE Live Telemetry</span>
             </div>
 
+            <div class="pg-profile-bar">
+              <input id="pgDiscordId" class="pg-id-input" type="text" inputmode="numeric" maxlength="24" placeholder="Paste Discord User ID to preview your profile..." aria-label="Discord User ID" />
+              <button type="button" class="btn btn-sm btn-primary" id="pgLoadProfileBtn">Load</button>
+              <button type="button" class="btn btn-sm" id="pgResetProfileBtn" hidden>Reset</button>
+            </div>
+            <div id="pgProfileHint" class="pg-profile-hint">Tip: Discord Settings → Advanced → Developer Mode → right-click yourself → <strong>Copy User ID</strong>.</div>
+
             <div class="discord-window" aria-live="polite">
-              <div class="dw-banner"></div>
+              <div id="pgBanner" class="dw-banner"></div>
               <div class="dw-profile-row">
                 <div class="dw-avatar-wrap">
                   <div id="pgAvatar" class="dw-avatar"></div>
+                  <img id="pgAvatarDeco" class="dw-avatar-deco" alt="" hidden />
                   <span class="dw-online" aria-hidden="true"></span>
                 </div>
               </div>
               <div class="dw-name-block">
-                <div class="dw-display">Vice Cruiser</div>
-                <div class="dw-handle">@leonida.player</div>
+                <div class="dw-display-row">
+                  <div id="pgDisplayName" class="dw-display">Vice Cruiser</div>
+                  <span id="pgClanBadge" class="dw-clan-badge" hidden></span>
+                </div>
+                <div id="pgHandle" class="dw-handle">@leonida.player</div>
               </div>
               <div class="dw-activity-box">
                 <div class="dw-act-hdr">
@@ -2777,7 +2852,18 @@
         trackDur: 216
       };
 
+      var pgBanner = document.getElementById('pgBanner');
       var pgAvatar = document.getElementById('pgAvatar');
+      var pgAvatarDeco = document.getElementById('pgAvatarDeco');
+      var pgDisplayName = document.getElementById('pgDisplayName');
+      var pgClanBadge = document.getElementById('pgClanBadge');
+      var pgHandle = document.getElementById('pgHandle');
+      var pgDiscordIdInput = document.getElementById('pgDiscordId');
+      var pgLoadProfileBtn = document.getElementById('pgLoadProfileBtn');
+      var pgResetProfileBtn = document.getElementById('pgResetProfileBtn');
+      var pgProfileHint = document.getElementById('pgProfileHint');
+      var DEFAULT_PROFILE_HINT = 'Tip: Discord Settings → Advanced → Developer Mode → right-click yourself → <strong>Copy User ID</strong>.';
+      var loadedDiscordProfile = null;
       var pgLarge = document.getElementById('pgLarge');
       var pgSmall = document.getElementById('pgSmall');
       var pgActHdr = document.getElementById('pgActHdr');
@@ -2794,6 +2880,189 @@
       var pgModeTag = document.getElementById('pgModeTag');
       var pgRegionRow = document.getElementById('pgRegionRow');
 
+      function setProfileHint(msg, kind, isHtml) {
+        if (!pgProfileHint) return;
+        pgProfileHint.className = 'pg-profile-hint' + (kind ? ' ' + kind : '');
+        if (isHtml) pgProfileHint.innerHTML = msg;
+        else pgProfileHint.textContent = msg;
+      }
+
+      function safeDiscordCdnUrl(u) {
+        return (typeof u === 'string' && /^https:\/\/cdn\.discordapp\.com\/[A-Za-z0-9_./?=&-]+$/.test(u)) ? u : '';
+      }
+
+      function applyDiscordProfileUI(profile) {
+        loadedDiscordProfile = profile || null;
+        if (!profile) {
+          if (pgBanner) {
+            pgBanner.classList.remove('has-img');
+            pgBanner.style.backgroundImage = '';
+            pgBanner.style.backgroundColor = '';
+          }
+          if (pgAvatarDeco) { pgAvatarDeco.hidden = true; pgAvatarDeco.src = ''; }
+          if (pgDisplayName) pgDisplayName.textContent = 'Vice Cruiser';
+          if (pgHandle) pgHandle.textContent = '@leonida.player';
+          if (pgClanBadge) { pgClanBadge.hidden = true; pgClanBadge.innerHTML = ''; }
+          if (pgResetProfileBtn) pgResetProfileBtn.hidden = true;
+          renderPlayground();
+          return;
+        }
+        var bannerUrl = safeDiscordCdnUrl(profile.banner_url);
+        var avatarUrl = safeDiscordCdnUrl(profile.avatar_url);
+        var decoUrl = safeDiscordCdnUrl(profile.decoration_url);
+        var clanBadgeUrl = safeDiscordCdnUrl(profile.clan_badge_url);
+        var bannerColor = (typeof profile.banner_color === 'string' && /^#[0-9a-fA-F]{6}$/.test(profile.banner_color)) ? profile.banner_color : '';
+
+        if (pgBanner) {
+          if (bannerUrl) {
+            pgBanner.classList.add('has-img');
+            pgBanner.style.backgroundImage = 'url("' + bannerUrl + '")';
+            pgBanner.style.backgroundColor = bannerColor || '#1e1b4b';
+          } else if (bannerColor) {
+            pgBanner.classList.remove('has-img');
+            pgBanner.style.backgroundImage = 'none';
+            pgBanner.style.backgroundColor = bannerColor;
+          } else {
+            pgBanner.classList.remove('has-img');
+            pgBanner.style.backgroundImage = '';
+            pgBanner.style.backgroundColor = '';
+          }
+        }
+        if (pgAvatar && avatarUrl) {
+          pgAvatar.style.backgroundImage = 'url("' + avatarUrl + '")';
+          pgAvatar.style.backgroundSize = 'cover';
+          pgAvatar.style.backgroundPosition = 'center';
+        }
+        if (pgAvatarDeco) {
+          if (decoUrl) {
+            pgAvatarDeco.src = decoUrl;
+            pgAvatarDeco.hidden = false;
+          } else {
+            pgAvatarDeco.hidden = true;
+            pgAvatarDeco.src = '';
+          }
+        }
+        if (pgDisplayName) pgDisplayName.textContent = profile.display_name || profile.username || 'Discord User';
+        if (pgHandle) pgHandle.textContent = profile.username ? ('@' + profile.username) : '';
+        if (pgClanBadge) {
+          pgClanBadge.innerHTML = '';
+          if (profile.clan_tag) {
+            if (clanBadgeUrl) {
+              var im = document.createElement('img');
+              im.src = clanBadgeUrl;
+              im.alt = '';
+              pgClanBadge.appendChild(im);
+            }
+            pgClanBadge.appendChild(document.createTextNode(profile.clan_tag));
+            pgClanBadge.hidden = false;
+          } else {
+            pgClanBadge.hidden = true;
+          }
+        }
+        if (pgResetProfileBtn) pgResetProfileBtn.hidden = false;
+      }
+
+      function normalizeLanyardUser(du) {
+        if (!du || !du.id) return null;
+        var avUrl = du.avatar
+          ? 'https://cdn.discordapp.com/avatars/' + du.id + '/' + du.avatar + '.' + (du.avatar.indexOf('a_') === 0 ? 'gif' : 'png') + '?size=256'
+          : 'https://cdn.discordapp.com/embed/avatars/0.png';
+        var decoUrl = (du.avatar_decoration_data && du.avatar_decoration_data.asset)
+          ? 'https://cdn.discordapp.com/avatar-decoration-presets/' + du.avatar_decoration_data.asset + '.png?size=160&passthrough=true'
+          : '';
+        var pgObj = du.primary_guild || du.clan || null;
+        var clanTag = (pgObj && pgObj.tag) ? String(pgObj.tag).slice(0, 6) : '';
+        var clanBadgeUrl = (clanTag && pgObj.identity_guild_id && pgObj.badge)
+          ? 'https://cdn.discordapp.com/clan-badges/' + pgObj.identity_guild_id + '/' + pgObj.badge + '.png?size=32'
+          : '';
+        return {
+          id: String(du.id),
+          username: du.username || '',
+          display_name: du.global_name || du.username || 'Discord User',
+          avatar_url: avUrl,
+          banner_url: '',
+          banner_color: '',
+          decoration_url: decoUrl,
+          clan_tag: clanTag,
+          clan_badge_url: clanBadgeUrl
+        };
+      }
+
+      function loadDiscordProfile(rawInput) {
+        var cleaned = String(rawInput || '').replace(/[<@!>\s]/g, '');
+        if (!/^\d{17,20}$/.test(cleaned)) {
+          setProfileHint('Enter a valid 17–20 digit Discord User ID (not a username).', 'warn', false);
+          return;
+        }
+        if (pgDiscordIdInput) pgDiscordIdInput.value = cleaned;
+        if (pgLoadProfileBtn) pgLoadProfileBtn.disabled = true;
+        setProfileHint('Loading Discord profile...', '', false);
+
+        var workerUrl = 'https://gta6-rpc-feedback.creeperclaw22.workers.dev/discord-user/' + cleaned;
+        fetch(workerUrl, { headers: { Accept: 'application/json' } })
+          .then(function (r) {
+            return r.json().catch(function () { return {}; }).then(function (d) { return { ok: r.ok, status: r.status, data: d }; });
+          })
+          .then(function (res) {
+            if (res.ok && res.data && res.data.ok && res.data.user) {
+              return { ok: true, user: res.data.user };
+            }
+            if (res.status === 404) return { ok: false, error: 'not_found' };
+            if (res.status === 429) return { ok: false, error: 'rate_limited' };
+            // Fallback to Lanyard if the Cloudflare Worker Discord secret isn't enabled yet
+            return fetch('https://api.lanyard.rest/v1/users/' + cleaned)
+              .then(function (lr) { return lr.ok ? lr.json() : null; })
+              .then(function (ld) {
+                var u = ld && ld.success && ld.data ? normalizeLanyardUser(ld.data.discord_user) : null;
+                if (u) return { ok: true, user: u };
+                return { ok: false, error: res.data && res.data.error === 'discord_lookup_not_configured' ? 'not_configured' : 'unavailable' };
+              })
+              .catch(function () { return { ok: false, error: 'unavailable' }; });
+          })
+          .catch(function () {
+            return fetch('https://api.lanyard.rest/v1/users/' + cleaned)
+              .then(function (lr) { return lr.ok ? lr.json() : null; })
+              .then(function (ld) {
+                var u = ld && ld.success && ld.data ? normalizeLanyardUser(ld.data.discord_user) : null;
+                return u ? { ok: true, user: u } : { ok: false, error: 'unavailable' };
+              })
+              .catch(function () { return { ok: false, error: 'unavailable' }; });
+          })
+          .then(function (out) {
+            if (out.ok && out.user) {
+              applyDiscordProfileUI(out.user);
+              try { localStorage.setItem('gta6_rpc_preview_profile', JSON.stringify(out.user)); } catch (e) {}
+              setProfileHint('Loaded @' + (out.user.username || cleaned) + ' — previewing your real Discord profile!', 'ok', false);
+            } else if (out.error === 'not_found') {
+              setProfileHint('No Discord user found with that ID — double-check you copied a User ID.', 'err', false);
+            } else if (out.error === 'rate_limited') {
+              setProfileHint('Too many lookups right now — wait a few seconds and try again.', 'warn', false);
+            } else if (out.error === 'not_configured') {
+              setProfileHint('Profile lookup needs the Worker Bot Token deployed (or join Lanyard for instant fallback).', 'warn', false);
+            } else {
+              setProfileHint('Could not load that Discord profile right now — try again in a moment.', 'err', false);
+            }
+          })
+          .finally(function () {
+            if (pgLoadProfileBtn) pgLoadProfileBtn.disabled = false;
+          });
+      }
+
+      if (pgLoadProfileBtn && pgDiscordIdInput) {
+        pgLoadProfileBtn.addEventListener('click', function () { loadDiscordProfile(pgDiscordIdInput.value); });
+        pgDiscordIdInput.addEventListener('keydown', function (e) {
+          if (e.key === 'Enter') { e.preventDefault(); loadDiscordProfile(pgDiscordIdInput.value); }
+        });
+      }
+      if (pgResetProfileBtn) {
+        pgResetProfileBtn.addEventListener('click', function () {
+          try { localStorage.removeItem('gta6_rpc_preview_profile'); } catch (e) {}
+          if (pgDiscordIdInput) pgDiscordIdInput.value = '';
+          applyDiscordProfileUI(null);
+          setProfileHint(DEFAULT_PROFILE_HINT, '', true);
+        });
+      }
+
       function fmtMMSS(sec) {
         var m = Math.floor(sec / 60);
         var s = Math.floor(sec % 60);
@@ -2803,7 +3072,9 @@
       function renderPlayground() {
         var charSlot = PORTRAIT_SETS[pg.portraitSet][pg.charIdx];
         var charLabels = ['Playing as Jason', 'Playing as Lucia', 'Jason & Lucia'];
-        paintAtlasCircleTile(pgAvatar, charSlot, 52);
+        if (!loadedDiscordProfile) {
+          paintAtlasCircleTile(pgAvatar, charSlot, 52);
+        }
         paintAtlasCircleTile(pgSmall, charSlot, 20);
         pgSmall.title = charLabels[pg.charIdx] || 'Grand Theft Auto VI';
         pgSmall.hidden = false;
@@ -3067,6 +3338,18 @@
             btn.classList.add('active');
             onPick(btn.getAttribute(attr), btn);
             renderPlayground();
+      (function restoreSavedProfile() {
+        try {
+          var raw = localStorage.getItem('gta6_rpc_preview_profile');
+          if (!raw) return;
+          var saved = JSON.parse(raw);
+          if (saved && saved.id && saved.avatar_url) {
+            if (pgDiscordIdInput) pgDiscordIdInput.value = saved.id;
+            applyDiscordProfileUI(saved);
+            setProfileHint('Previewing @' + (saved.username || saved.id) + ' (saved locally).', 'ok', false);
+          }
+        } catch (e) {}
+      })();
           });
         });
       }
@@ -3085,6 +3368,18 @@
           pg[key] = !pg[key];
           btn.setAttribute('aria-pressed', pg[key] ? 'true' : 'false');
           renderPlayground();
+      (function restoreSavedProfile() {
+        try {
+          var raw = localStorage.getItem('gta6_rpc_preview_profile');
+          if (!raw) return;
+          var saved = JSON.parse(raw);
+          if (saved && saved.id && saved.avatar_url) {
+            if (pgDiscordIdInput) pgDiscordIdInput.value = saved.id;
+            applyDiscordProfileUI(saved);
+            setProfileHint('Previewing @' + (saved.username || saved.id) + ' (saved locally).', 'ok', false);
+          }
+        } catch (e) {}
+      })();
         });
       });
 
@@ -3117,6 +3412,18 @@
       }
 
       renderPlayground();
+      (function restoreSavedProfile() {
+        try {
+          var raw = localStorage.getItem('gta6_rpc_preview_profile');
+          if (!raw) return;
+          var saved = JSON.parse(raw);
+          if (saved && saved.id && saved.avatar_url) {
+            if (pgDiscordIdInput) pgDiscordIdInput.value = saved.id;
+            applyDiscordProfileUI(saved);
+            setProfileHint('Previewing @' + (saved.username || saved.id) + ' (saved locally).', 'ok', false);
+          }
+        } catch (e) {}
+      })();
       setInterval(function () {
         pg.elapsedSec += 1;
         pg.trackSec = (pg.trackSec + 1) % pg.trackDur;
