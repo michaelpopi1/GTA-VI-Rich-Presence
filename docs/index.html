@@ -2369,47 +2369,187 @@
     }
     .copy-btn:hover { background: rgba(255, 255, 255, 0.16); }
 
-    /* Live Changelog */
+    /* Live Changelog / Latest Releases */
     .changelog-list {
-      max-width: 860px;
-      margin: 0 auto;
-      display: grid;
-      gap: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
     }
-    .rel-card {
-      padding: 20px 22px;
-      border-radius: var(--radius);
+    .rel-featured {
+      display: grid;
+      grid-template-columns: minmax(0, 1.18fr) minmax(0, 1fr);
+      align-items: center;
+      border-radius: 22px;
+      overflow: hidden;
       background: var(--surface);
       border: 1px solid var(--border);
+      box-shadow: var(--shadow-md);
+      transition: border-color 0.18s ease, box-shadow 0.18s ease;
+    }
+    .rel-featured:hover { border-color: var(--border-accent); }
+    .rel-media {
+      position: relative;
+      display: block;
+      aspect-ratio: 16 / 9;
+      background: #140f24;
+      overflow: hidden;
+      cursor: zoom-in;
+      border: 0;
+      padding: 0;
+      width: 100%;
+    }
+    .rel-featured .rel-media {
+      width: calc(100% - 20px);
+      margin: 20px 0 20px 20px;
+      border-radius: 14px;
+      border: 1px solid var(--border);
       box-shadow: var(--shadow-sm);
+    }
+    .rel-media img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      transition: transform 0.28s ease;
+    }
+    .rel-media:hover img { transform: scale(1.025); }
+    .rel-zoom-pill {
+      position: absolute;
+      right: 12px;
+      bottom: 12px;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: rgba(12, 9, 22, 0.72);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      color: #ffffff;
+      font-size: 0.72rem;
+      font-weight: 650;
+      opacity: 0;
+      transform: translateY(3px);
+      transition: opacity 0.18s ease, transform 0.18s ease;
+      pointer-events: none;
+    }
+    .rel-media:hover .rel-zoom-pill { opacity: 1; transform: translateY(0); }
+    .rel-zoom-pill svg { width: 12px; height: 12px; display: block; }
+    .rel-body {
+      padding: 22px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      min-width: 0;
     }
     .rel-head {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 10px;
+      gap: 8px 12px;
       flex-wrap: wrap;
-      margin-bottom: 10px;
     }
-    .rel-title-row { display: inline-flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .rel-title-row { display: inline-flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+    .rel-latest-pill {
+      font-size: 0.72rem;
+      font-weight: 760;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: linear-gradient(135deg, var(--accent-1), var(--accent-2));
+      color: #ffffff;
+    }
     .rel-tag {
-      font-size: 0.82rem;
+      font-size: 0.78rem;
       font-weight: 750;
+      font-family: var(--font-mono);
       padding: 3px 10px;
       border-radius: 999px;
       background: var(--accent-soft);
       color: var(--accent-text);
       border: 1px solid var(--border-accent);
+      text-decoration: none;
     }
-    .rel-name { font-weight: 700; font-size: 1.02rem; }
-    .rel-meta { font-size: 0.8rem; color: var(--faint); }
+    .rel-tag:hover { filter: brightness(1.08); }
+    .rel-name {
+      margin: 0;
+      font-weight: 760;
+      font-size: 1.12rem;
+      line-height: 1.28;
+      letter-spacing: -0.015em;
+      color: var(--text);
+    }
+    .rel-meta { font-size: 0.78rem; color: var(--faint); }
     .rel-notes {
       margin: 0;
-      padding-left: 18px;
+      padding-left: 17px;
       display: grid;
-      gap: 5px;
-      font-size: 0.9rem;
+      gap: 6px;
+      font-size: 0.86rem;
+      line-height: 1.48;
       color: var(--muted);
+    }
+    .rel-actions {
+      margin-top: auto;
+      padding-top: 6px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .rel-older-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 18px;
+    }
+    .rel-card {
+      border-radius: 18px;
+      overflow: hidden;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow-sm);
+      display: flex;
+      flex-direction: column;
+      transition: border-color 0.18s ease, transform 0.18s ease, box-shadow 0.18s ease;
+    }
+    .rel-card:hover {
+      border-color: var(--border-accent);
+      transform: translateY(-2px);
+      box-shadow: var(--shadow-md);
+    }
+    .rel-card .rel-body { padding: 18px 20px; flex: 1; }
+    .rel-card .rel-name { font-size: 0.98rem; }
+    .rel-card .rel-notes { font-size: 0.83rem; }
+    .rel-card-link {
+      margin-top: auto;
+      padding-top: 8px;
+      font-size: 0.81rem;
+      font-weight: 650;
+      color: var(--link);
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .rel-card-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+    .rel-all-wrap {
+      display: flex;
+      justify-content: center;
+      margin-top: 18px;
+    }
+    @media (max-width: 920px) {
+      .rel-featured { grid-template-columns: 1fr; }
+      .rel-featured .rel-media {
+        width: 100%;
+        margin: 0;
+        border-radius: 0;
+        border: 0;
+        border-bottom: 1px solid var(--border);
+        box-shadow: none;
+      }
+    }
+    @media (max-width: 720px) {
+      .rel-older-grid { grid-template-columns: 1fr; }
     }
 
     /* FAQ + Quick Troubleshooting */
@@ -3287,29 +3427,83 @@
       </div>
     </section>
 
-    <!-- LIVE CHANGELOG -->
+    <!-- LIVE CHANGELOG / LATEST RELEASES -->
     <section id="changelog" class="reveal">
       <div class="container">
         <div class="sec-head">
           <span class="sec-kicker">What's New</span>
           <h2>Latest Releases</h2>
-          <p>Pulled automatically from GitHub Releases — always up to date with every patch and feature drop.</p>
+          <p>Pulled live from GitHub Releases with custom update showcases — click any banner to inspect it full-screen.</p>
         </div>
         <div id="changelogList" class="changelog-list">
-          <article class="rel-card">
-            <div class="rel-head">
-              <div class="rel-title-row">
-                <span class="rel-tag">v1.3.0</span>
-                <span class="rel-name">3D In-Game Smartphone App, 5 Portrait Sets &amp; VISE 1.0+ Packages</span>
+          <article class="rel-featured">
+            <button type="button" class="rel-media" data-rel-zoom="https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/releases/v1.3.0.png" data-rel-cap="v1.3.0 — 3D In-Game Smartphone App, 5 Portrait Sets &amp; VISE 1.0+ Packages" aria-label="Zoom v1.3.0 release showcase">
+              <img src="https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/releases/v1.3.0.png" alt="GTA VI Rich Presence v1.3.0 release showcase" width="1280" height="720" loading="lazy" />
+              <span class="rel-zoom-pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/><line x1="11" y1="8" x2="11" y2="14"/><line x1="8" y1="11" x2="14" y2="11"/></svg>Zoom</span>
+            </button>
+            <div class="rel-body">
+              <div class="rel-head">
+                <div class="rel-title-row">
+                  <span class="rel-latest-pill">Latest</span>
+                  <a class="rel-tag" href="https://github.com/michaelpopi1/GTA-VI-Rich-Presence/releases/tag/v1.3.0" target="_blank" rel="noopener">v1.3.0</a>
+                </div>
+                <span class="rel-meta">GitHub Release</span>
               </div>
-              <span class="rel-meta">GitHub Release</span>
+              <h3 class="rel-name">3D In-Game Smartphone App, 5 Portrait Sets &amp; VISE 1.0+ Packages</h3>
+              <ul class="rel-notes">
+                <li>3D in-game smartphone app rendered right on Jason &amp; Lucia's phone with 5 themes, UI sounds, and controller haptics.</li>
+                <li>5 unified Character Portrait sets (Default, Alternate, Cutesie, Mog, Aesthetic) + live street race detection.</li>
+                <li>VISE v1.0.0+ package support, 60+ auto-detected PC runners, and major Luau/Python performance improvements.</li>
+              </ul>
+              <div class="rel-actions">
+                <a class="btn btn-primary btn-sm" href="https://github.com/michaelpopi1/GTA-VI-Rich-Presence/releases/latest" target="_blank" rel="noopener">Download v1.3.0</a>
+                <a class="btn btn-sm" href="https://github.com/michaelpopi1/GTA-VI-Rich-Presence/releases/tag/v1.3.0" target="_blank" rel="noopener">Release Notes ↗</a>
+              </div>
             </div>
-            <ul class="rel-notes">
-              <li>3D in-game smartphone app rendered straight onto Jason &amp; Lucia's phone screen with 5 themes, custom wallpaper snaps, XAudio2 sounds, and controller haptics.</li>
-              <li>5 unified Character Portrait sets (Default, Alternate, Cutesie, Mog, Aesthetic) + live street race detection and native GTA VI update notification cards.</li>
-              <li>VISE v1.0.0+ package support, 60+ auto-detected PC runners, and major Luau/Python performance overhaul.</li>
-            </ul>
           </article>
+
+          <div class="rel-older-grid">
+            <article class="rel-card">
+              <button type="button" class="rel-media" data-rel-zoom="https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/releases/ps5-v0.1.0.png" data-rel-cap="ps5-v0.1.0 — PS5 Beta LAN Bridge" aria-label="Zoom ps5-v0.1.0 release showcase">
+                <img src="https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/releases/ps5-v0.1.0.png" alt="GTA VI Rich Presence PS5 Beta v0.1.0 release showcase" width="1280" height="720" loading="lazy" />
+                <span class="rel-zoom-pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/><line x1="11" y1="8" x2="11" y2="14"/><line x1="8" y1="11" x2="14" y2="11"/></svg>Zoom</span>
+              </button>
+              <div class="rel-body">
+                <div class="rel-head">
+                  <a class="rel-tag" href="https://github.com/michaelpopi1/GTA-VI-Rich-Presence/releases/tag/ps5-v0.1.0" target="_blank" rel="noopener">ps5-v0.1.0</a>
+                  <span class="rel-meta">PS5 Beta</span>
+                </div>
+                <h3 class="rel-name">PS5 Beta LAN Bridge</h3>
+                <ul class="rel-notes">
+                  <li>Live Discord status for GTA VI on PS5 over your home Wi-Fi or Ethernet via etaHEN + Leonida SDK.</li>
+                  <li>Read-only telemetry with zero USB cables or game file edits required.</li>
+                </ul>
+                <a class="rel-card-link" href="https://github.com/michaelpopi1/GTA-VI-Rich-Presence/releases/tag/ps5-v0.1.0" target="_blank" rel="noopener">View Release Notes ↗</a>
+              </div>
+            </article>
+
+            <article class="rel-card">
+              <button type="button" class="rel-media" data-rel-zoom="https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/releases/v1.2.1.png" data-rel-cap="v1.2.1 — Story Flow Fixes &amp; Proton/SteamOS Detection" aria-label="Zoom v1.2.1 release showcase">
+                <img src="https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/releases/v1.2.1.png" alt="GTA VI Rich Presence v1.2.1 release showcase" width="1280" height="720" loading="lazy" />
+                <span class="rel-zoom-pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/><line x1="11" y1="8" x2="11" y2="14"/><line x1="8" y1="11" x2="14" y2="11"/></svg>Zoom</span>
+              </button>
+              <div class="rel-body">
+                <div class="rel-head">
+                  <a class="rel-tag" href="https://github.com/michaelpopi1/GTA-VI-Rich-Presence/releases/tag/v1.2.1" target="_blank" rel="noopener">v1.2.1</a>
+                  <span class="rel-meta">GitHub Release</span>
+                </div>
+                <h3 class="rel-name">Story Flow Fixes, Proton Detection &amp; Menu Polish</h3>
+                <ul class="rel-notes">
+                  <li>Fixed late-game Story Flow chapter detection across all 5 spoiler-free chapters.</li>
+                  <li>Improved Wine / Proton runner detection on Linux desktop and SteamOS.</li>
+                </ul>
+                <a class="rel-card-link" href="https://github.com/michaelpopi1/GTA-VI-Rich-Presence/releases/tag/v1.2.1" target="_blank" rel="noopener">View Release Notes ↗</a>
+              </div>
+            </article>
+          </div>
+        </div>
+        <div class="rel-all-wrap">
+          <a class="btn btn-sm" href="https://github.com/michaelpopi1/GTA-VI-Rich-Presence/releases" target="_blank" rel="noopener">View all releases on GitHub ↗</a>
         </div>
       </div>
     </section>
@@ -5139,6 +5333,15 @@
         lbCounter.textContent = (lbIndex + 1) + ' / ' + lbItems.length;
       }
 
+      function openStandaloneLightbox(src, alt, cap, label) {
+        if (!dlg || !dlg.showModal || !src) return;
+        dlgImg.src = src;
+        dlgImg.alt = alt || '';
+        dlgCap.textContent = cap || '';
+        lbCounter.textContent = label || 'Preview';
+        dlg.showModal();
+      }
+
       if (dlg && dlg.showModal) {
         lbItems.forEach(function (item, idx) {
           item.el.addEventListener('click', function () {
@@ -5149,13 +5352,14 @@
         var phoneZoom = document.getElementById('phoneFrameZoom');
         if (phoneZoom) {
           phoneZoom.addEventListener('click', function () {
-            dlgImg.src = phoneImg.src;
-            dlgImg.alt = phoneImg.alt;
-            dlgCap.textContent = phoneTitle.textContent + ' — ' + phoneDesc.textContent;
-            lbCounter.textContent = 'Phone Theme Preview';
-            dlg.showModal();
+            openStandaloneLightbox(phoneImg.src, phoneImg.alt, phoneTitle.textContent + ' — ' + phoneDesc.textContent, 'Phone Theme Preview');
           });
         }
+        document.addEventListener('click', function (ev) {
+          var btn = ev.target && ev.target.closest ? ev.target.closest('[data-rel-zoom]') : null;
+          if (!btn) return;
+          openStandaloneLightbox(btn.getAttribute('data-rel-zoom'), btn.getAttribute('aria-label') || 'Release showcase', btn.getAttribute('data-rel-cap') || '', 'Release Showcase');
+        });
         document.getElementById('lbClose').addEventListener('click', function () { dlg.close(); });
         document.getElementById('lbPrev').addEventListener('click', function () { showLightboxAt(lbIndex - 1); });
         document.getElementById('lbNext').addEventListener('click', function () { showLightboxAt(lbIndex + 1); });
@@ -5219,42 +5423,119 @@
             if (heroLbl) heroLbl.textContent = 'Download ' + latest.tag_name;
           }
 
-          // Render latest 3 releases cleanly
+          // Render latest release as featured visual hero + next 2 in 2-column visual grid
+          var RELEASE_BANNERS = {
+            'v1.4.0': RAW_BASE + 'releases/v1.4.0.png',
+            'v1.3.0': RAW_BASE + 'releases/v1.3.0.png',
+            'ps5-v0.1.0': RAW_BASE + 'releases/ps5-v0.1.0.png',
+            'v1.2.1': RAW_BASE + 'releases/v1.2.1.png',
+            'v1.2.0': RAW_BASE + 'releases/v1.2.0.png'
+          };
+          function resolveReleaseBanner(tag) {
+            var t = String(tag || '').trim().toLowerCase();
+            if (RELEASE_BANNERS[t]) return RELEASE_BANNERS[t];
+            if (t.indexOf('ps5') === 0) return RELEASE_BANNERS['ps5-v0.1.0'];
+            if (t.indexOf('v1.4') === 0) return RELEASE_BANNERS['v1.4.0'];
+            if (t.indexOf('v1.3') === 0) return RELEASE_BANNERS['v1.3.0'];
+            if (t.indexOf('v1.2.1') === 0) return RELEASE_BANNERS['v1.2.1'];
+            if (t.indexOf('v1.2') === 0) return RELEASE_BANNERS['v1.2.0'];
+            return RELEASE_BANNERS['v1.4.0'];
+          }
+          function extractReleaseBullets(bodyText, limit) {
+            return (bodyText || '').split(/\r?\n/).map(function (l) {
+              return l
+                .replace(/^[\s\-*•]+/, '')
+                .replace(/!\[[^\]]*\]\([^)]+\)/g, '')
+                .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+                .replace(/\*\*(.*?)\*\*/g, '$1')
+                .replace(/`([^`]+)`/g, '$1')
+                .trim();
+            }).filter(function (l) {
+              return l.length > 12
+                && !l.startsWith('#')
+                && !/^https?:\/\//i.test(l)
+                && !/^---+$/.test(l)
+                && !/^install/i.test(l)
+                && !/^\|\s*/.test(l)
+                && !/^<img/i.test(l);
+            }).slice(0, limit);
+          }
+          function buildReleaseMediaBtn(rel, tag, titleTxt) {
+            var bannerSrc = resolveReleaseBanner(tag);
+            var mBtn = document.createElement('button');
+            mBtn.type = 'button';
+            mBtn.className = 'rel-media';
+            mBtn.setAttribute('data-rel-zoom', bannerSrc);
+            mBtn.setAttribute('data-rel-cap', tag + (titleTxt ? ' — ' + titleTxt : ''));
+            mBtn.setAttribute('aria-label', 'Zoom ' + tag + ' release showcase');
+            var im = document.createElement('img');
+            im.src = bannerSrc;
+            im.alt = 'GTA VI Rich Presence ' + tag + ' release showcase';
+            im.width = 1280;
+            im.height = 720;
+            im.loading = 'lazy';
+            im.onerror = function () { this.onerror = null; this.src = RAW_BASE + 'releases/v1.3.0.png'; };
+            var zPill = document.createElement('span');
+            zPill.className = 'rel-zoom-pill';
+            zPill.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/><line x1="11" y1="8" x2="11" y2="14"/><line x1="8" y1="11" x2="14" y2="11"/></svg>Zoom';
+            mBtn.appendChild(im);
+            mBtn.appendChild(zPill);
+            return mBtn;
+          }
+
           var cl = document.getElementById('changelogList');
           if (cl) {
             cl.innerHTML = '';
-            releases.slice(0, 3).forEach(function (rel) {
-              var card = document.createElement('article');
-              card.className = 'rel-card';
+            var topThree = releases.slice(0, 3);
+            var olderGrid = document.createElement('div');
+            olderGrid.className = 'rel-older-grid';
+
+            topThree.forEach(function (rel, idx) {
+              var isFirst = (idx === 0);
+              var tag = rel.tag_name || '';
+              var relUrl = (typeof rel.html_url === 'string' && rel.html_url.indexOf('https://') === 0)
+                ? rel.html_url
+                : 'https://github.com/michaelpopi1/GTA-VI-Rich-Presence/releases';
+              var cleanTitle = (rel.name || tag).replace(/^GTA VI (?:Discord )?Rich Presence\s*(?:v[\d.]+\s*)?[—–-]\s*/i, '').trim() || tag;
               var pub = rel.published_at ? new Date(rel.published_at).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }) : '';
               var relDl = (rel.assets || []).reduce(function (s, a) { return s + (a.download_count || 0); }, 0);
-              var bullets = (rel.body || '').split(/\r?\n/).map(function (l) {
-                return l.replace(/^[\s\-*•]+/, '').replace(/\*\*(.*?)\*\*/g, '$1').replace(/`([^`]+)`/g, '$1').trim();
-              }).filter(function (l) {
-                return l.length > 8 && !l.startsWith('#') && !/^https?:\/\//i.test(l) && !/^---+$/.test(l) && !/^install/i.test(l) && !/^\|\s*/.test(l);
-              }).slice(0, 5);
+              var bullets = extractReleaseBullets(rel.body, isFirst ? 4 : 3);
+
+              var card = document.createElement('article');
+              card.className = isFirst ? 'rel-featured' : 'rel-card';
+              card.appendChild(buildReleaseMediaBtn(rel, tag, cleanTitle));
+
+              var body = document.createElement('div');
+              body.className = 'rel-body';
 
               var head = document.createElement('div');
               head.className = 'rel-head';
               var titleRow = document.createElement('div');
               titleRow.className = 'rel-title-row';
+              if (isFirst) {
+                var latPill = document.createElement('span');
+                latPill.className = 'rel-latest-pill';
+                latPill.textContent = 'Latest';
+                titleRow.appendChild(latPill);
+              }
               var tagA = document.createElement('a');
               tagA.className = 'rel-tag';
-              tagA.href = (typeof rel.html_url === 'string' && rel.html_url.indexOf('https://') === 0) ? rel.html_url : 'https://github.com/michaelpopi1/GTA-VI-Rich-Presence/releases';
+              tagA.href = relUrl;
               tagA.target = '_blank';
               tagA.rel = 'noopener';
-              tagA.textContent = rel.tag_name || '';
-              var nameSpan = document.createElement('span');
-              nameSpan.className = 'rel-name';
-              nameSpan.textContent = (rel.name || rel.tag_name || '').replace(/^GTA VI .*?—\s*/i, '');
+              tagA.textContent = tag;
               titleRow.appendChild(tagA);
-              titleRow.appendChild(nameSpan);
               var metaSpan = document.createElement('span');
               metaSpan.className = 'rel-meta';
-              metaSpan.textContent = pub ? pub + (relDl > 0 ? ' • ' + relDl.toLocaleString() + ' downloads' : '') : '';
+              metaSpan.textContent = pub ? pub + (relDl > 0 ? ' · ' + relDl.toLocaleString() + ' downloads' : '') : '';
               head.appendChild(titleRow);
               head.appendChild(metaSpan);
-              card.appendChild(head);
+              body.appendChild(head);
+
+              var h3 = document.createElement('h3');
+              h3.className = 'rel-name';
+              h3.textContent = cleanTitle;
+              body.appendChild(h3);
 
               if (bullets.length) {
                 var ul = document.createElement('ul');
@@ -5264,10 +5545,43 @@
                   li.textContent = b;
                   ul.appendChild(li);
                 });
-                card.appendChild(ul);
+                body.appendChild(ul);
               }
-              cl.appendChild(card);
+
+              if (isFirst) {
+                var acts = document.createElement('div');
+                acts.className = 'rel-actions';
+                var dlBtn = document.createElement('a');
+                dlBtn.className = 'btn btn-primary btn-sm';
+                dlBtn.href = relUrl;
+                dlBtn.target = '_blank';
+                dlBtn.rel = 'noopener';
+                dlBtn.textContent = 'Download ' + tag;
+                var notesBtn = document.createElement('a');
+                notesBtn.className = 'btn btn-sm';
+                notesBtn.href = relUrl;
+                notesBtn.target = '_blank';
+                notesBtn.rel = 'noopener';
+                notesBtn.textContent = 'Release Notes ↗';
+                acts.appendChild(dlBtn);
+                acts.appendChild(notesBtn);
+                body.appendChild(acts);
+                card.appendChild(body);
+                cl.appendChild(card);
+              } else {
+                var linkA = document.createElement('a');
+                linkA.className = 'rel-card-link';
+                linkA.href = relUrl;
+                linkA.target = '_blank';
+                linkA.rel = 'noopener';
+                linkA.textContent = 'View Release Notes ↗';
+                body.appendChild(linkA);
+                card.appendChild(body);
+                olderGrid.appendChild(card);
+              }
             });
+
+            if (olderGrid.children.length) cl.appendChild(olderGrid);
           }
         })
         .catch(function () {});
