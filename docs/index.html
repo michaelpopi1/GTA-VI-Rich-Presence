@@ -743,8 +743,8 @@
        ====================================================== */
     .playground-shell {
       display: grid;
-      grid-template-columns: minmax(340px, 410px) 1fr;
-      gap: 32px;
+      grid-template-columns: minmax(340px, 404px) 1fr;
+      gap: 28px 34px;
       align-items: start;
       padding: 28px;
       border-radius: 24px;
@@ -755,22 +755,13 @@
     .pg-stage {
       display: flex;
       flex-direction: column;
-      gap: 16px;
-      position: sticky;
-      top: 84px;
+      gap: 14px;
     }
     .pg-stage-head {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
-    .pg-stage-left {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      min-width: 0;
+      gap: 10px;
     }
     .pg-stage-lbl {
       font-size: 0.74rem;
@@ -796,7 +787,7 @@
       color: var(--muted);
       font-size: 0.72rem;
       font-weight: 650;
-      padding: 4px 9px;
+      padding: 4px 10px;
       border-radius: 999px;
       line-height: 1;
       cursor: pointer;
@@ -807,18 +798,6 @@
       background: var(--surface);
       color: var(--text);
       box-shadow: var(--shadow-sm);
-    }
-    .pg-mode-pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      font-size: 0.74rem;
-      font-weight: 650;
-      padding: 4px 10px;
-      border-radius: 999px;
-      background: var(--accent-soft);
-      color: var(--accent-text);
-      border: 1px solid var(--border-accent);
     }
     .pg-profile-bar {
       display: flex;
@@ -844,19 +823,22 @@
       font-size: 0.74rem;
       color: var(--faint);
       line-height: 1.4;
-      margin-top: -8px;
+      margin-top: -6px;
     }
     .pg-profile-hint.ok { color: var(--green); font-weight: 600; }
     .pg-profile-hint.warn { color: var(--amber); font-weight: 600; }
     .pg-profile-hint.err { color: #f87171; font-weight: 600; }
     .pg-theme-details {
-      border-radius: 10px;
+      border-radius: 12px;
       border: 1px solid var(--border);
       background: var(--surface-subtle);
-      padding: 7px 11px;
-      font-size: 0.78rem;
+      padding: 10px 13px;
+      font-size: 0.81rem;
       color: var(--muted);
+      transition: border-color 0.16s ease, background-color 0.16s ease;
     }
+    .pg-theme-details:hover { border-color: var(--border-strong); }
+    .pg-theme-details[open] { border-color: var(--border-accent); }
     .pg-theme-details summary {
       cursor: pointer;
       font-weight: 650;
@@ -866,10 +848,29 @@
       align-items: center;
       justify-content: space-between;
       gap: 8px;
+      user-select: none;
     }
     .pg-theme-details summary::-webkit-details-marker { display: none; }
-    .pg-theme-details summary::after { content: "▾"; font-size: 0.8rem; color: var(--faint); transition: transform 0.18s ease; }
-    .pg-theme-details[open] summary::after { transform: rotate(180deg); }
+    .pg-theme-title {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .pg-theme-ico {
+      width: 15px;
+      height: 15px;
+      color: var(--accent-1);
+      flex-shrink: 0;
+    }
+    .pg-chev {
+      width: 16px;
+      height: 16px;
+      color: var(--muted);
+      flex-shrink: 0;
+      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), color 0.16s ease;
+    }
+    .pg-theme-details:hover .pg-chev { color: var(--text); }
+    .pg-theme-details[open] .pg-chev { transform: rotate(180deg); color: var(--accent-1); }
     .pg-theme-row {
       display: flex;
       align-items: center;
@@ -1376,55 +1377,79 @@
       transition: background-color 0.15s ease;
     }
     .dw-btn:hover { background: #35373c; }
-    .pg-share-card {
-      padding: 14px 15px;
-      border-radius: 14px;
-      background: var(--surface-subtle);
-      border: 1px solid var(--border);
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-    }
-    .pg-share-head strong { display: block; font-size: 0.86rem; color: var(--text); }
-    .pg-share-head span { display: block; font-size: 0.78rem; color: var(--muted); line-height: 1.4; margin-top: 2px; }
-    .pg-studio-cta {
+    .pg-footer-bar {
+      grid-column: 1 / -1;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
-      padding: 13px 15px;
-      border-radius: 14px;
+      gap: 16px 24px;
+      flex-wrap: wrap;
+      padding: 18px 20px;
+      border-radius: 16px;
       background: var(--surface-subtle);
       border: 1px solid var(--border);
-      font-size: 0.82rem;
-      color: var(--muted);
     }
-    .pg-studio-cta strong { color: var(--text); display: block; font-size: 0.85rem; margin-bottom: 1px; }
+    .pg-footer-copy { min-width: 220px; flex: 1; }
+    .pg-footer-title-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .pg-footer-title {
+      font-family: var(--font-display);
+      font-size: 0.94rem;
+      font-weight: 700;
+      color: var(--text);
+    }
+    .pg-footer-desc {
+      margin: 3px 0 0;
+      font-size: 0.81rem;
+      color: var(--muted);
+      line-height: 1.45;
+    }
+    .pg-footer-desc strong { color: var(--text); font-weight: 650; }
+    .pg-footer-actions {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
 
     .pg-controls { display: flex; flex-direction: column; gap: 0; }
-    .pg-group { padding: 16px 0; }
-    .pg-group:first-child { padding-top: 2px; }
-    .pg-group:last-child { padding-bottom: 2px; }
+    .pg-group { padding: 17px 0; }
+    .pg-group:first-child { padding-top: 0; }
+    .pg-group:last-child { padding-bottom: 0; }
     .pg-group + .pg-group { border-top: 1px solid var(--border); }
     .pg-group[hidden] { display: none; }
     .pg-sub-stack { display: flex; flex-direction: column; gap: 12px; }
     .pg-sub-lbl {
-      font-size: 0.72rem;
+      font-size: 0.73rem;
       font-weight: 650;
       color: var(--muted);
       margin-bottom: 7px;
       display: block;
+    }
+    .pg-group-head {
+      margin-bottom: 11px;
     }
     .pg-group-lbl {
       font-size: 0.74rem;
       font-weight: 750;
       text-transform: uppercase;
       letter-spacing: 0.08em;
-      color: var(--faint);
-      margin-bottom: 10px;
+      color: var(--text);
       display: flex;
       align-items: center;
       justify-content: space-between;
+      gap: 8px;
+    }
+    .pg-group-hint {
+      display: block;
+      margin-top: 2px;
+      font-size: 0.79rem;
+      color: var(--muted);
+      line-height: 1.35;
     }
     .chip-row { display: flex; flex-wrap: wrap; gap: 8px; }
     .chip {
@@ -2385,10 +2410,7 @@
         <div class="playground-shell">
           <div class="pg-stage">
             <div class="pg-stage-head">
-              <div class="pg-stage-left">
-                <span class="pg-stage-lbl">Discord Preview</span>
-                <span class="pg-mode-pill" id="pgModeTag">VISE Live Telemetry</span>
-              </div>
+              <span class="pg-stage-lbl">Discord Preview</span>
               <div class="dc-mode-switch" role="group" aria-label="Discord card appearance">
                 <button type="button" class="dc-mode-btn" data-dc-mode="dark" aria-pressed="true">Dark</button>
                 <button type="button" class="dc-mode-btn" data-dc-mode="light" aria-pressed="false">Light</button>
@@ -2396,11 +2418,11 @@
             </div>
 
             <div class="pg-profile-bar">
-              <input id="pgDiscordId" class="pg-id-input" type="text" inputmode="numeric" maxlength="24" placeholder="Paste Discord User ID to preview your profile..." aria-label="Discord User ID" />
+              <input id="pgDiscordId" class="pg-id-input" type="text" inputmode="numeric" maxlength="24" placeholder="Preview with your Discord User ID..." aria-label="Discord User ID" />
               <button type="button" class="btn btn-sm btn-primary" id="pgLoadProfileBtn">Load</button>
               <button type="button" class="btn btn-sm" id="pgResetProfileBtn" hidden>Reset</button>
             </div>
-            <div id="pgProfileHint" class="pg-profile-hint">Tip: Discord Settings → Advanced → Developer Mode → right-click yourself → <strong>Copy User ID</strong>.</div>
+            <div id="pgProfileHint" class="pg-profile-hint">Need your ID? Discord Settings → Advanced → Developer Mode → right-click yourself → <strong>Copy User ID</strong>.</div>
 
             <div class="discord-window" id="pgDiscordWindow" aria-live="polite">
               <div class="dw-card-surface">
@@ -2456,7 +2478,13 @@
             </div>
 
             <details class="pg-theme-details" id="pgThemeDetails">
-              <summary><span>Profile Theme Colors (Nitro)</span></summary>
+              <summary>
+                <span class="pg-theme-title">
+                  <svg class="pg-theme-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg>
+                  <span>Profile Theme Colors (Nitro)</span>
+                </span>
+                <svg class="pg-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+              </summary>
               <div class="pg-theme-row">
                 <button type="button" class="pg-swatch-btn" id="pgPickPrimaryBtn" data-pick-slot="p">
                   <span class="pg-swatch-dot" id="pgSwatchPrimary" style="background:#6b21a8;"></span>
@@ -2493,32 +2521,14 @@
                 <span class="pg-theme-note">Discord hides 2-color Nitro themes &amp; profile effects from public bots — pick your exact card colors right here.</span>
               </div>
             </details>
-
-            <div class="pg-share-card">
-              <div class="pg-share-head">
-                <strong>Share or Apply This Setup</strong>
-                <span>Every button updates your preset code live. Paste it in your local <strong>GTA VI RPC Dashboard</strong> to apply straight to Discord, or preview on the web.</span>
-              </div>
-              <div class="pg-share-bar">
-                <button type="button" class="btn btn-sm" id="pgCopyShareBtn">Copy Share Link</button>
-                <button type="button" class="btn btn-sm" id="pgCopyCodeBtn">Copy Preset Code</button>
-                <a class="btn btn-sm btn-primary" id="pgApplyStudioBtn" href="custom.html?tab=settings">Load in Web Studio</a>
-                <span id="pgShareMsg" class="pg-share-msg" aria-live="polite"></span>
-              </div>
-            </div>
-
-            <div class="pg-studio-cta">
-              <div>
-                <strong>Want your own PNG, JPG, or GIF?</strong>
-                <span>Crop custom icons &amp; portraits right in Web Studio.</span>
-              </div>
-              <a class="btn btn-sm" id="pgOpenStudioLink" href="custom.html">Custom Images</a>
-            </div>
           </div>
 
           <div class="pg-controls">
             <div class="pg-group">
-              <div class="pg-group-lbl"><span>Activity Scenario</span></div>
+              <div class="pg-group-head">
+                <div class="pg-group-lbl"><span>Activity Scenario</span></div>
+                <span class="pg-group-hint">See how your status changes while driving, racing, or listening to radio.</span>
+              </div>
               <div class="chip-row" id="pgScenarios">
                 <button type="button" class="chip active" data-sc="driving">Driving</button>
                 <button type="button" class="chip" data-sc="radio">Radio Listening</button>
@@ -2530,19 +2540,25 @@
             </div>
 
             <div class="pg-group">
-              <div class="pg-group-lbl"><span>Large Icon Style</span></div>
+              <div class="pg-group-head">
+                <div class="pg-group-lbl"><span>Main Artwork</span></div>
+                <span class="pg-group-hint">Choose the main icon shown on your Discord card.</span>
+              </div>
               <div class="chip-row" id="pgIcons">
                 <button type="button" class="chip active" data-icon="0">Full Logo</button>
                 <button type="button" class="chip" data-icon="1">VI Logo</button>
-                <button type="button" class="chip" data-icon="2">Cover Art</button>
                 <button type="button" class="chip" data-icon="3">Mono VI</button>
+                <button type="button" class="chip" data-icon="2">Cover Art</button>
                 <button type="button" class="chip" data-icon="postcard">Region Postcards</button>
                 <button type="button" class="chip" data-icon="14">Runner Logo</button>
               </div>
             </div>
 
             <div class="pg-group" id="pgRegionRow" hidden>
-              <div class="pg-group-lbl"><span>Leonida Postcard Region</span></div>
+              <div class="pg-group-head">
+                <div class="pg-group-lbl"><span>Leonida Postcard Region</span></div>
+                <span class="pg-group-hint">Switches automatically in-game as you travel across Leonida.</span>
+              </div>
               <div class="chip-row" id="pgRegions">
                 <button type="button" class="chip active" data-reg="8" data-regname="Vice City">Vice City</button>
                 <button type="button" class="chip" data-reg="9" data-regname="Leonida Keys">Leonida Keys</button>
@@ -2554,7 +2570,10 @@
             </div>
 
             <div class="pg-group">
-              <div class="pg-group-lbl"><span>Character &amp; Portrait Set</span></div>
+              <div class="pg-group-head">
+                <div class="pg-group-lbl"><span>Character Portrait</span></div>
+                <span class="pg-group-hint">Small corner badge matching who you're playing as.</span>
+              </div>
               <div class="pg-sub-stack">
                 <div>
                   <span class="pg-sub-lbl">Active Character</span>
@@ -2565,7 +2584,7 @@
                   </div>
                 </div>
                 <div>
-                  <span class="pg-sub-lbl">Portrait Art Style</span>
+                  <span class="pg-sub-lbl">Art Style</span>
                   <div class="chip-row" id="pgPortraitSets">
                     <button type="button" class="chip active" data-pset="0">Default</button>
                     <button type="button" class="chip" data-pset="1">Alternate</button>
@@ -2578,7 +2597,10 @@
             </div>
 
             <div class="pg-group">
-              <div class="pg-group-lbl"><span>Live Options</span></div>
+              <div class="pg-group-head">
+                <div class="pg-group-lbl"><span>Card Details</span></div>
+                <span class="pg-group-hint">Toggle optional info shown on your live Discord status.</span>
+              </div>
               <div class="toggle-grid">
                 <button type="button" class="pg-toggle" data-opt="realCars" aria-pressed="false"><span>Real Car Logos</span><span class="pg-switch"></span></button>
                 <button type="button" class="pg-toggle" data-opt="chapter" aria-pressed="true"><span>Story Chapter</span><span class="pg-switch"></span></button>
@@ -2587,6 +2609,22 @@
                 <button type="button" class="pg-toggle" data-opt="speed" aria-pressed="false"><span>Live Speed</span><span class="pg-switch"></span></button>
                 <button type="button" class="pg-toggle" data-opt="button" aria-pressed="true"><span>Profile Button</span><span class="pg-switch"></span></button>
               </div>
+            </div>
+          </div>
+
+          <div class="pg-footer-bar">
+            <div class="pg-footer-copy">
+              <div class="pg-footer-title-row">
+                <span class="pg-footer-title">Share or Apply This Setup</span>
+                <span id="pgShareMsg" class="pg-share-msg" aria-live="polite"></span>
+              </div>
+              <p class="pg-footer-desc">Copy a link to share this card, paste the preset code into your local <strong>GTA VI RPC Dashboard</strong>, or crop your own PNG/GIF icons.</p>
+            </div>
+            <div class="pg-footer-actions">
+              <button type="button" class="btn btn-sm" id="pgCopyShareBtn">Copy Share Link</button>
+              <button type="button" class="btn btn-sm" id="pgCopyCodeBtn">Copy Preset Code</button>
+              <a class="btn btn-sm" id="pgOpenStudioLink" href="custom.html">Custom Images</a>
+              <a class="btn btn-sm btn-primary" id="pgApplyStudioBtn" href="custom.html?tab=settings">Load in Web Studio</a>
             </div>
           </div>
         </div>
@@ -3043,7 +3081,7 @@
   <script>
     (function () {
       var RAW_BASE = 'https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/';
-      var ATLAS_URL = RAW_BASE + 'discord_rpc_preview.png?v=1.3.1';
+      var ATLAS_URL = RAW_BASE + 'discord_rpc_preview_aligned.png';
 
       // ======================================================
       // 1. Theme Switcher (Shared with custom.html)
@@ -3272,7 +3310,7 @@
       var pgLoadProfileBtn = document.getElementById('pgLoadProfileBtn');
       var pgResetProfileBtn = document.getElementById('pgResetProfileBtn');
       var pgProfileHint = document.getElementById('pgProfileHint');
-      var DEFAULT_PROFILE_HINT = 'Tip: Discord Settings → Advanced → Developer Mode → right-click yourself → <strong>Copy User ID</strong>.';
+      var DEFAULT_PROFILE_HINT = 'Need your ID? Discord Settings → Advanced → Developer Mode → right-click yourself → <strong>Copy User ID</strong>.';
       var loadedDiscordProfile = null;
       var pgLarge = document.getElementById('pgLarge');
       var pgSmall = document.getElementById('pgSmall');
@@ -3287,7 +3325,6 @@
       var pgBarCur = document.getElementById('pgBarCur');
       var pgBarEnd = document.getElementById('pgBarEnd');
       var pgButtons = document.getElementById('pgButtons');
-      var pgModeTag = document.getElementById('pgModeTag');
       var pgRegionRow = document.getElementById('pgRegionRow');
 
       function setProfileHint(msg, kind, isHtml) {
@@ -3684,7 +3721,7 @@
             if (out.ok && out.user) {
               applyDiscordProfileUI(out.user);
               try { localStorage.setItem('gta6_rpc_preview_profile', JSON.stringify(out.user)); } catch (e) {}
-              setProfileHint('Loaded @' + (out.user.username || cleaned) + ' — previewing your real Discord profile!', 'ok', false);
+              setProfileHint('Previewing @' + (out.user.username || cleaned), 'ok', false);
             } else if (out.error === 'not_found') {
               setProfileHint('No Discord user found with that ID — double-check you copied a User ID.', 'err', false);
             } else if (out.error === 'rate_limited') {
@@ -3745,7 +3782,6 @@
           pgElapsed.style.display = 'none';
           pgProgressWrap.hidden = false;
           if (pg.scenario === 'radio') {
-            pgModeTag.textContent = 'Stock Leonida Radio';
             pgTitle.textContent = 'Out of Touch';
             pgLine1.textContent = 'Daryl Hall & John Oates';
             pgLine2.textContent = 'Flash FM';
@@ -3754,7 +3790,6 @@
             largeTitle = 'Flash FM';
             if (pg.button) buttons.push('Listen on Spotify');
           } else {
-            pgModeTag.textContent = 'GTA6 Custom Radio';
             pgTitle.textContent = 'Nightcall';
             pgLine1.textContent = 'Kavinsky';
             pgLine2.textContent = 'Synthwave FM';
@@ -3777,7 +3812,6 @@
           var bot = [];
           var spdTxt = pg.speed ? ' (118 MPH)' : '';
           if (pg.scenario === 'driving') {
-            pgModeTag.textContent = pg.realCars ? 'Real Car Logos Active' : 'VISE Live Telemetry';
             var fullCar = 'Driving a ' + carName + ' in ' + pg.regionName;
             if (fullCar.length <= 36) {
               l1 = fullCar + spdTxt;
@@ -3786,16 +3820,13 @@
               bot.push(pg.regionName);
             }
           } else if (pg.scenario === 'racing') {
-            pgModeTag.textContent = 'Live Street Race';
             l1 = 'Racing a ' + carName + (pg.speed ? ' (146 MPH)' : '');
             bot.push(pg.regionName);
           } else if (pg.scenario === 'joysystem') {
-            pgModeTag.textContent = 'JoySystem Arcade';
             l1 = 'Playing Tenebrae Lux (JoySystem)';
             largeSlot = 18;
             largeTitle = 'Tenebrae Lux (JoySystem)';
           } else if (pg.scenario === 'shootout') {
-            pgModeTag.textContent = 'Live Combat';
             l1 = 'In a Shootout in ' + pg.regionName;
           }
 
@@ -3999,7 +4030,7 @@
             if (saved && saved.id && saved.avatar_url) {
               if (pgDiscordIdInput) pgDiscordIdInput.value = saved.id;
               applyDiscordProfileUI(saved);
-              setProfileHint('Previewing @' + (saved.username || saved.id) + ' (saved locally).', 'ok', false);
+              setProfileHint('Previewing @' + (saved.username || saved.id), 'ok', false);
             }
           }
           var rawTheme = localStorage.getItem('gta6_rpc_preview_theme');
@@ -4039,7 +4070,7 @@
             if (saved && saved.id && saved.avatar_url) {
               if (pgDiscordIdInput) pgDiscordIdInput.value = saved.id;
               applyDiscordProfileUI(saved);
-              setProfileHint('Previewing @' + (saved.username || saved.id) + ' (saved locally).', 'ok', false);
+              setProfileHint('Previewing @' + (saved.username || saved.id), 'ok', false);
             }
           }
           var rawTheme = localStorage.getItem('gta6_rpc_preview_theme');
@@ -4093,7 +4124,7 @@
             if (saved && saved.id && saved.avatar_url) {
               if (pgDiscordIdInput) pgDiscordIdInput.value = saved.id;
               applyDiscordProfileUI(saved);
-              setProfileHint('Previewing @' + (saved.username || saved.id) + ' (saved locally).', 'ok', false);
+              setProfileHint('Previewing @' + (saved.username || saved.id), 'ok', false);
             }
           }
           var rawTheme = localStorage.getItem('gta6_rpc_preview_theme');
