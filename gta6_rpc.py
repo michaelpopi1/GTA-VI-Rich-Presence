@@ -747,10 +747,14 @@ def _read_vodka_family_launcher_configs() -> tuple[list[Path], list[Path], Optio
             if raw_lc is None:
                 continue
             if ldir_name == "app.tequila.launcher" and tequila_discord_active is None:
-                for dk in ("discordRpc", "discord_rpc", "discordRichPresence", "discordPresence"):
-                    if dk in raw_lc and isinstance(raw_lc[dk], bool):
-                        tequila_discord_active = raw_lc[dk]
-                        break
+                disc_obj = raw_lc.get("discord")
+                if isinstance(disc_obj, dict) and isinstance(disc_obj.get("enabled"), bool):
+                    tequila_discord_active = disc_obj["enabled"]
+                if tequila_discord_active is None:
+                    for dk in ("discordRpc", "discord_rpc", "discordRichPresence", "discordPresence"):
+                        if dk in raw_lc and isinstance(raw_lc[dk], bool):
+                            tequila_discord_active = raw_lc[dk]
+                            break
                 if tequila_discord_active is None:
                     for sect in ("launcher", "appearance", "general", "settings"):
                         sub = raw_lc.get(sect)
@@ -5595,7 +5599,7 @@ def run_status_diagnostics(config_path: Path, ps5_override: Optional[dict[str, A
         print("  [tip] Coroq's built-in Discord presence appears to be enabled; turn it off in Coroq Settings so it does not override GTA VI Rich Presence.")
     _, _, tequila_discord_on = _read_vodka_family_launcher_configs()
     if tequila_discord_on is True:
-        print("  [tip] Tequila's built-in Discord Rich Presence appears to be enabled; turn it off in Tequila Settings so it does not conflict.")
+        print("  [tip] Tequila's built-in Discord Rich Presence is enabled; turn it off in Tequila -> Settings -> Game & Paths -> Discord Rich Presence so it does not conflict.")
     print(f"VISE JSON   : {vise_path} (exists={bool(vise_path and vise_path.is_file())})")
     for health_tip in _inspect_vise_install_health(vise_path):
         print(f"  [tip] {health_tip}")
@@ -6131,6 +6135,7 @@ def main() -> int:
     last_synced_update_hint: Optional[tuple[Optional[Path], str]] = None
     last_update_check_req: Optional[int] = None
     last_feedback_req: Optional[int] = None
+    warned_runner_rpc_conflict: set[str] = set()
     config_mtime = args.config_file.stat().st_mtime if args.config_file.exists() else 0.0
 
     def _resolve_vise_path(r_dirs: list[Path], force: bool = False) -> Optional[Path]:
@@ -6308,6 +6313,20 @@ def main() -> int:
                             session_start = int(time.time())
                             session_vise_min_mtime = (float(session_start) - 3.0) if saw_idle_before_launch else None
                     play_log_tailer = PlayLogTailer(detect_play_log(cfg["paths"].get("play_log", "auto"), vise_path, runner_dirs))
+                    if detected_runner == "tequila" and "tequila" not in warned_runner_rpc_conflict:
+                        _, _, teq_rpc_on = _read_vodka_family_launcher_configs()
+                        if teq_rpc_on is True:
+                            warned_runner_rpc_conflict.add("tequila")
+                            msg = "Tequila's built-in Discord RPC is ON — turn it off in Tequila -> Settings -> Game & Paths -> Discord Rich Presence so it doesn't override this mod."
+                            print(f"[tip] {msg}")
+                            _send_desktop_notice("GTA VI Rich Presence", msg)
+                    elif detected_runner == "coroq" and "coroq" not in warned_runner_rpc_conflict:
+                        _, _, coroq_rpc_on = _read_script_hook_host_settings(runner_dirs=runner_dirs)
+                        if coroq_rpc_on is True:
+                            warned_runner_rpc_conflict.add("coroq")
+                            msg = "Coroq's built-in Discord presence is ON — hide/disable it in Coroq Settings so it doesn't override this mod."
+                            print(f"[tip] {msg}")
+                            _send_desktop_notice("GTA VI Rich Presence", msg)
                     if args.verbose:
                         print(f"[info] GTA VI detected! Session start epoch={session_start}")
 

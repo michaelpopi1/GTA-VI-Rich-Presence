@@ -1171,6 +1171,33 @@ class TestRunnerAndLuauChecks(unittest.TestCase):
         sb_txt = rpc.format_debug_snapshot_text(sb_payload)
         self.assertIn("- Sprites  : 48/400 (peak 192)", sb_txt)
 
+        # Tequila real launcher-config.json nested discord.enabled detection
+        with tempfile.TemporaryDirectory() as td:
+            teq_dir = pathlib.Path(td) / "app.tequila.launcher"
+            teq_dir.mkdir(parents=True)
+            cfg_file = teq_dir / "launcher-config.json"
+            cfg_file.write_text(
+                json.dumps({"paths": {"larpExe": str(pathlib.Path(td) / "tequila.exe")}, "discord": {"enabled": True}}),
+                encoding="utf-8",
+            )
+            env_key = "APPDATA" if sys.platform == "win32" else "XDG_CONFIG_HOME"
+            prev_env = os.environ.get(env_key)
+            os.environ[env_key] = td
+            try:
+                _, _, teq_on = rpc._read_vodka_family_launcher_configs()
+                self.assertTrue(teq_on)
+                cfg_file.write_text(
+                    json.dumps({"paths": {"larpExe": str(pathlib.Path(td) / "tequila.exe")}, "discord": {"enabled": False}}),
+                    encoding="utf-8",
+                )
+                _, _, teq_off = rpc._read_vodka_family_launcher_configs()
+                self.assertFalse(teq_off)
+            finally:
+                if prev_env is None:
+                    os.environ.pop(env_key, None)
+                else:
+                    os.environ[env_key] = prev_env
+
 
 if __name__ == "__main__":
     unittest.main()
