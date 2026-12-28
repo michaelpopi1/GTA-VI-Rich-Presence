@@ -5285,7 +5285,8 @@ def build_activity(
         char_style = 1
     if char_style not in (1, 2, 3, 4, 5, 6):
         char_style = 1
-    char_style_suffix = {1: "", 2: "_alt", 3: "_cutesie", 4: "_mog", 5: "_aesthetic", 6: ""}[char_style]
+    # Preset 1 (Default) maps to *_alt artwork; Preset 2 (Alternate) maps to the base jason/lucia/together artwork.
+    char_style_suffix = {1: "_alt", 2: "", 3: "_cutesie", 4: "_mog", 5: "_aesthetic", 6: "_alt"}[char_style]
     small_img = ""
     small_txt = ""
     if show_character_icon and protagonist.lower() in ("jason", "lucia"):

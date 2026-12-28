@@ -724,8 +724,8 @@ class TestRunnerAndLuauChecks(unittest.TestCase):
         base_disp["show_character_icon"] = True
         assets = json.loads(json.dumps(rpc.DEFAULT_CONFIG["assets"]))
         for style, j_key, l_key, t_key in (
-            (1, "jason", "lucia", "together"),
-            (2, "jason_alt", "lucia_alt", "together_alt"),
+            (1, "jason_alt", "lucia_alt", "together_alt"),
+            (2, "jason", "lucia", "together"),
             (3, "jason_cutesie", "lucia_cutesie", "together_cutesie"),
             (4, "jason_mog", "lucia_mog", "together_mog"),
             (5, "jason_aesthetic", "lucia_aesthetic", "together_aesthetic"),
@@ -1239,7 +1239,7 @@ class TestRunnerAndLuauChecks(unittest.TestCase):
         live_lucia = {"online": True, "protagonist": "Lucia", "together": False, "activity": "On Foot", "region": "Vice City"}
         act_l = rpc.build_activity(display, cfg["assets"], live_lucia, {}, None, 1798400000, custom_images=custom_imgs)
         assert act_l is not None
-        self.assertEqual(act_l["assets"]["small_image"], "lucia")
+        self.assertEqual(act_l["assets"]["small_image"], "lucia_alt")
 
         # Custom HTTPS images also work under Official GTA VI App ID
         display_off = dict(display)
