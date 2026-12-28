@@ -1780,7 +1780,7 @@
             </span>
             <button id="wpClearBtn" class="btn btn-clear" type="button" hidden>Clear</button>
           </div>
-          <p class="card-desc">Upload &amp; crop your own PNG, JPG, or WebP background (<code>618 × 1080</code>) for the in-game 3D phone app. Saved strictly locally on your PC with automatic frosted-glass card blur — never uploaded online.</p>
+          <p class="card-desc">Upload and crop your own PNG, JPG, or WebP background (<code>618 × 1080</code>) for the in-game 3D phone app. Saved locally on your PC with blurred card backgrounds — never uploaded online.</p>
           <div id="wpDropzone" class="dropzone" tabindex="0" role="button" aria-label="Choose custom 3D phone wallpaper image">
             <div class="dropzone-main">Drop wallpaper image here or click to browse</div>
             <div class="dropzone-sub">PNG, JPG, or WebP · Interactive 9:16 phone cropper (max 8 MB)</div>
@@ -2543,7 +2543,7 @@
           cropRing.className = "crop-ring" + (slotMeta.circle ? " circle" : "");
           if (cropNote) {
             cropNote.textContent = isWp
-              ? "Drag to frame your wallpaper. Saves a crisp 618×1080 PNG + frosted-glass blur strictly locally to your GTA VI scripts folder."
+              ? "Drag to frame your wallpaper. Saves a 618×1080 PNG (plus blurred card backdrop) locally to your GTA VI scripts folder."
               : "Drag the image to frame it. Exports a crisp 512×512 PNG and uploads publicly to catbox.moe so Discord can display it.";
           }
           cropZoom.value = "1";
@@ -2662,7 +2662,7 @@
           }, "image/png");
           return;
         }
-        setWpMsg("Saving wallpaper & generating frosted glass blur...", "");
+        setWpMsg("Saving wallpaper...", "");
         const blurDataUrl = buildWallpaperBlurDataUrl(srcCanvas);
         try {
           const resp = await fetch("/api/wallpaper", {
@@ -2685,7 +2685,7 @@
           setWpMsg(
             data.note
               ? ("Wallpaper saved! " + data.note)
-              : "Wallpaper saved with frosted-glass blur! In-game: reopen your phone or tap Phone Settings → Reload Wallpaper.",
+              : "Wallpaper saved! Reopen your phone in-game or tap Phone Settings → Reload Wallpaper.",
             "ok"
           );
         } catch (_) {

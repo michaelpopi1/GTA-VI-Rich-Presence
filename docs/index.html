@@ -3137,33 +3137,33 @@
           </div>
           <div class="phone-info">
             <h3 id="phoneThemeTitle">Raindrops (Default)</h3>
-            <p id="phoneThemeDesc">Frosted Vice City raindrops wallpaper with true screen-aligned Gaussian glass blur behind every card and live Discord status preview at the top.</p>
+            <p id="phoneThemeDesc">Dark raindrops-on-glass wallpaper with soft blurred cards behind the menus. The default look for the phone app.</p>
             <div class="phone-theme-list" id="phoneThemeBtns">
               <button type="button" class="pt-btn active" data-pt="raindrops">
                 <img class="pt-swatch-img" src="https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/phone-themes/swatch-raindrops.png?v=1.3.3" alt="" width="40" height="40" loading="lazy" />
-                <span class="pt-meta"><strong>Raindrops</strong><span>Frosted blur (Default)</span></span>
+                <span class="pt-meta"><strong>Raindrops</strong><span>Rainy glass (Default)</span></span>
               </button>
               <button type="button" class="pt-btn" data-pt="dark">
                 <img class="pt-swatch-img" src="https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/phone-themes/swatch-dark.png?v=1.3.3" alt="" width="40" height="40" loading="lazy" />
-                <span class="pt-meta"><strong>Dark</strong><span>Clean OLED midnight</span></span>
+                <span class="pt-meta"><strong>Dark</strong><span>Simple dark theme</span></span>
               </button>
               <button type="button" class="pt-btn" data-pt="light">
                 <img class="pt-swatch-img" src="https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/phone-themes/swatch-light.png?v=1.3.3" alt="" width="40" height="40" loading="lazy" />
-                <span class="pt-meta"><strong>Light</strong><span>Bright daytime frost</span></span>
+                <span class="pt-meta"><strong>Light</strong><span>Clean light theme</span></span>
               </button>
               <button type="button" class="pt-btn" data-pt="vice-sunset">
                 <img class="pt-swatch-img" src="https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/phone-themes/swatch-vice-sunset.png?v=1.3.3" alt="" width="40" height="40" loading="lazy" />
-                <span class="pt-meta"><strong>Vice Sunset</strong><span>Leonida twilight</span></span>
+                <span class="pt-meta"><strong>Vice Sunset</strong><span>Purple &amp; pink gradient</span></span>
               </button>
               <button type="button" class="pt-btn" data-pt="discord">
                 <img class="pt-swatch-img" src="https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/phone-themes/swatch-discord.png?v=1.3.3" alt="" width="40" height="40" loading="lazy" />
-                <span class="pt-meta"><strong>Discord</strong><span>Authentic dark theme &amp; Blurple UI</span></span>
+                <span class="pt-meta"><strong>Discord</strong><span>Discord dark &amp; Blurple</span></span>
               </button>
               <button type="button" class="pt-btn pt-btn--custom" id="phoneCustomBtn" data-pt="custom">
                 <span class="pt-swatch-plus" id="phoneCustomSwatch" aria-hidden="true">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
                 </span>
-                <span class="pt-meta"><strong>Custom Wallpaper</strong><span id="phoneCustomSub">Upload your own</span></span>
+                <span class="pt-meta"><strong>Custom Wallpaper</strong><span id="phoneCustomSub">Use your own image</span></span>
               </button>
             </div>
             <input type="file" id="phoneCustomInput" accept="image/png,image/jpeg,image/webp" hidden />
@@ -4796,32 +4796,32 @@
       var PHONE_THEMES = {
         raindrops: {
           title: 'Raindrops (Default)',
-          desc: 'Frosted Vice City raindrops wallpaper with true screen-aligned Gaussian glass blur behind every card and a live Discord status preview at the top.',
+          desc: 'Dark raindrops-on-glass wallpaper with soft blurred cards behind the menus. The default look for the phone app.',
           img: RAW_BASE + 'phone-themes/raindrops.png?v=1.3.2'
         },
         dark: {
-          title: 'Dark Glass',
-          desc: 'Deep midnight OLED theme with crisp high-contrast labels, subtle border glows, and distraction-free late-night readability.',
+          title: 'Dark',
+          desc: 'A clean dark theme with solid cards and high-contrast text. Easy on the eyes if you want something minimal.',
           img: RAW_BASE + 'phone-themes/dark.png?v=1.3.2'
         },
         light: {
-          title: 'Light Frost',
-          desc: 'Bright daytime smartphone aesthetic with crisp dark typography and clean elevated cards that stay readable even in bright Vice Beach sunlight.',
+          title: 'Light',
+          desc: 'A bright light mode with dark text and soft gray cards for a classic daytime phone look.',
           img: RAW_BASE + 'phone-themes/light.png?v=1.3.2'
         },
         'vice-sunset': {
           title: 'Vice Sunset',
-          desc: 'Matches VISE\'s signature magenta-violet Leonida twilight backdrop with warm coral accents and pink selection highlights.',
+          desc: 'Inspired by VISE\'s purple and pink palette, with warm sunset accents and pink highlights.',
           img: RAW_BASE + 'phone-themes/vice-sunset.png?v=1.3.2'
         },
         discord: {
-          title: 'Discord Blurple',
-          desc: 'Matches Discord\'s own dark UI palette and signature Blurple highlights right inside Jason & Lucia\'s in-game smartphone.',
+          title: 'Discord',
+          desc: 'Styled after Discord\'s own dark mode with Blurple buttons and toggles.',
           img: RAW_BASE + 'phone-themes/discord.png?v=1.3.2'
         },
         custom: {
           title: 'Custom Wallpaper',
-          desc: 'Upload any PNG, JPG, or WebP to preview your own wallpaper with automatic frosted-glass cards — or crop & install it locally in Web Studio.',
+          desc: 'Pick any PNG, JPG, or WebP to preview how your own wallpaper looks on the phone, or upload and crop it in Web Studio.',
           img: ''
         }
       };
@@ -5007,8 +5007,8 @@
           URL.revokeObjectURL(objUrl);
           var dataUrl = renderCustomPhonePreview(img);
           PHONE_THEMES.custom.img = dataUrl;
-          PHONE_THEMES.custom.title = 'Custom Wallpaper (Live Preview)';
-          PHONE_THEMES.custom.desc = 'Your uploaded wallpaper with automatic frosted-glass cards! Open Web Studio from the mod to crop & apply it right inside GTA VI.';
+          PHONE_THEMES.custom.title = 'Custom Wallpaper (Preview)';
+          PHONE_THEMES.custom.desc = 'Previewing your image on the phone! Open Web Studio from the mod to crop it and apply it in-game.';
           if (phoneCustomSwatch) {
             var thumbC = document.createElement('canvas');
             thumbC.width = 80; thumbC.height = 80;
