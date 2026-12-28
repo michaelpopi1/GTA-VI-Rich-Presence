@@ -1455,31 +1455,123 @@
     .btn2-actions .btn { height: 38px; padding: 0 14px; }
 
     /* Live Status & Diagnostics Tab */
+    .status-shell {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 20px 22px;
+      box-shadow: var(--shadow-sm);
+      margin-bottom: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .status-shell-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      flex-wrap: wrap;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+    }
+    .status-shell-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+    .status-shell-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .status-shell-actions .btn { height: 34px; padding: 0 12px; font-size: 0.79rem; }
+    .status-shell-actions .btn svg { width: 13px; height: 13px; display: block; }
     .health-grid {
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 14px;
-      margin-bottom: 18px;
+      gap: 12px;
     }
     @media (max-width: 860px) { .health-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
     @media (max-width: 560px) { .health-grid { grid-template-columns: 1fr; } }
     .health-card {
-      background: var(--surface);
+      background: var(--surface-subtle);
       border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 15px 16px;
-      box-shadow: var(--shadow-sm);
+      border-radius: 14px;
+      padding: 14px 15px;
       display: flex;
       flex-direction: column;
       gap: 6px;
+      transition: border-color 0.15s ease, background-color 0.15s ease;
     }
+    .health-card:hover { border-color: var(--border-strong); background: var(--surface-hover); }
     .health-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-    .health-lbl { font-size: 0.78rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--faint); }
-    .health-val { font-size: 0.96rem; font-weight: 720; color: var(--text); }
-    .health-sub { font-size: 0.78rem; color: var(--muted); }
-    .action-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 18px; }
-    .fb-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .health-lbl {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: var(--faint);
+      letter-spacing: 0.01em;
+    }
+    .health-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--faint);
+      flex-shrink: 0;
+    }
+    .health-dot.ok { background: var(--green); box-shadow: 0 0 0 3px var(--green-soft); }
+    .health-dot.warn { background: var(--amber); box-shadow: 0 0 0 3px var(--amber-soft); }
+    .health-val { font-size: 0.94rem; font-weight: 720; color: var(--text); line-height: 1.25; }
+    .health-sub { font-size: 0.77rem; color: var(--muted); line-height: 1.4; }
+    .feedback-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 20px 22px;
+      box-shadow: var(--shadow-sm);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .fb-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
     @media (max-width: 680px) { .fb-grid { grid-template-columns: 1fr; } }
+    .fb-field {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      min-width: 0;
+    }
+    .fb-field-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 0.75rem;
+      font-weight: 680;
+      color: var(--muted);
+    }
+    .fb-field .url-input { height: 38px; padding: 0 12px; }
+    .fb-field .setting-select { width: 100%; max-width: none; height: 38px; font-size: 0.84rem; }
+    .fb-field .text-area { min-height: 82px; padding: 10px 12px; line-height: 1.45; }
+    .fb-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .fb-foot-left { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .fb-gh-link {
+      font-size: 0.78rem;
+      color: var(--faint);
+      transition: color 0.15s ease;
+    }
+    .fb-gh-link:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
 
     /* Standalone export bar */
     .standalone-bar {
@@ -1837,38 +1929,71 @@
 
     <!-- TAB 3: LIVE STATUS & DIAGNOSTICS -->
     <section id="pane-status" class="tab-pane" role="tabpanel" aria-labelledby="tabBtn-status" hidden>
-      <div class="health-grid" id="healthGrid"></div>
+      <div class="status-shell">
+        <div class="status-shell-head">
+          <div class="status-shell-left">
+            <span class="settings-card-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+            </span>
+            <div class="settings-card-titles">
+              <h2 class="settings-card-title">Live Status</h2>
+              <p id="statusShellDesc" class="settings-card-desc">Open the local Dashboard from your Start Menu or Phone App to see live status.</p>
+            </div>
+          </div>
+          <div class="status-shell-actions">
+            <button type="button" class="btn" id="refreshStatusBtn">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+              <span>Refresh</span>
+            </button>
+            <button type="button" class="btn" id="checkUpdateBtn">Check Updates</button>
+            <button type="button" class="btn" id="copyDebugBtn">Copy Debug Info</button>
+          </div>
+        </div>
 
-      <div class="action-row">
-        <button type="button" class="btn btn-primary" id="refreshStatusBtn">Refresh Status</button>
-        <button type="button" class="btn" id="checkUpdateBtn">Check for Updates &amp; Hotfixes</button>
-        <button type="button" class="btn" id="copyDebugBtn">Copy Debug Snapshot</button>
-        <span id="statusActionMsg" class="slot-msg" style="margin:0;"></span>
+        <div class="health-grid" id="healthGrid"></div>
+        <div id="statusActionMsg" class="slot-msg" style="margin:0;"></div>
       </div>
 
-      <article class="card">
-        <div class="card-title-row">
-          <div>
-            <h2 class="card-title">Report an Issue or Missing Location</h2>
-            <p class="card-desc">Sends straight to the developer's Discord via the spoiler-free Cloudflare relay (no GitHub account or personal info needed).</p>
+      <article class="feedback-card">
+        <div class="settings-card-head">
+          <span class="settings-card-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+          </span>
+          <div class="settings-card-titles">
+            <h2 class="settings-card-title">Send Feedback or Report a Bug</h2>
+            <p class="settings-card-desc">Spot a missing place, wrong car name, or bug? Send a quick note straight to the developer — no account or personal info needed.</p>
           </div>
-          <span class="badge" id="fbSourceBadge">Privacy-Safe Relay</span>
         </div>
         <div class="fb-grid">
-          <select id="fbCategory" class="select-input" style="width:100%;" aria-label="Report category">
-            <option value="wrong_location">Wrong / Missing Location</option>
-            <option value="missing_vehicle">Missing / Wrong Vehicle</option>
-            <option value="missing_song">Missing / Wrong Radio Song</option>
-            <option value="wrong_activity">Wrong / Stuck Activity</option>
-            <option value="bug_report">Bug Report</option>
-            <option value="suggestion">Feature / Mod Suggestion</option>
-          </select>
-          <input id="fbContext" class="url-input" type="text" placeholder="Optional: Place, vehicle, or station name..." maxlength="64" />
+          <div class="fb-field">
+            <div class="fb-field-top"><label for="fbCategory">What's this about?</label></div>
+            <select id="fbCategory" class="setting-select" aria-label="Report category">
+              <option value="wrong_location">Wrong / Missing Location</option>
+              <option value="missing_vehicle">Missing / Wrong Vehicle</option>
+              <option value="missing_song">Missing / Wrong Radio Song</option>
+              <option value="wrong_activity">Wrong / Stuck Activity</option>
+              <option value="bug_report">Bug Report</option>
+              <option value="suggestion">Feature or Mod Suggestion</option>
+            </select>
+          </div>
+          <div class="fb-field">
+            <div class="fb-field-top"><label for="fbContext" id="fbContextLabel">Place or street (optional)</label></div>
+            <input id="fbContext" class="url-input" type="text" placeholder="e.g. Vice Beach, Bayside, club name..." maxlength="64" />
+          </div>
         </div>
-        <textarea id="fbNote" class="text-area" placeholder="Short details (optional, max 280 chars — no links or personal info)..." maxlength="280"></textarea>
-        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-          <button type="button" class="btn btn-primary" id="sendFeedbackBtn">Send Report</button>
-          <span id="fbStatusMsg" class="slot-msg" style="margin:0;"></span>
+        <div class="fb-field">
+          <div class="fb-field-top">
+            <label for="fbNote">Details (optional)</label>
+            <span id="fbCharCount" class="btn2-count">0/280</span>
+          </div>
+          <textarea id="fbNote" class="text-area" placeholder="Tell me what happened or what's missing (no links or personal info)..." maxlength="280"></textarea>
+        </div>
+        <div class="fb-foot">
+          <div class="fb-foot-left">
+            <button type="button" class="btn btn-primary" id="sendFeedbackBtn">Send Report</button>
+            <span id="fbStatusMsg" class="slot-msg" style="margin:0;"></span>
+          </div>
+          <a class="fb-gh-link" href="https://github.com/michaelpopi1/GTA-VI-Rich-Presence/issues/new" target="_blank" rel="noopener">Need to attach a screenshot? Open a GitHub Issue ↗</a>
         </div>
       </article>
     </section>
@@ -3318,31 +3443,39 @@
       // TAB 3: Live Status, Diagnostics & Feedback
       // ======================================================
       const healthGrid = document.getElementById("healthGrid");
+      const statusShellDesc = document.getElementById("statusShellDesc");
+      const refreshStatusBtnEl = document.getElementById("refreshStatusBtn");
+      if (isLocalConnected) {
+        if (statusShellDesc) statusShellDesc.textContent = "Live view of Discord, GTA VI, VISE, and detected add-on mods.";
+        if (refreshStatusBtnEl) refreshStatusBtnEl.classList.add("btn-primary");
+      }
+
       function renderHealthGrid() {
         const st = state.status;
         const cards = !isLocalConnected ? [
-          { lbl: "Bridge Mode", val: "Website Preview", badge: "Preview", kind: "", sub: "Launch GTA VI RPC Dashboard locally for real-time health checks." },
-          { lbl: "Discord Client IPC", val: "Connect Locally", badge: "Offline", kind: "", sub: "Supports Discord, Equibop & Vesktop (arRPC)." },
-          { lbl: "VISE Telemetry", val: "v1.2.0+ Ready", badge: "Info", kind: "", sub: "Auto-detects VISE, 3D Phone App & sprite budget." },
-          { lbl: "Real Car Logos", val: "Auto-Detected", badge: "Supported", kind: "ok", sub: "Live GXT2 memory reads + 179-car fallback table." },
-          { lbl: "GTA6 Custom Radio", val: "Auto-Detected", badge: "Supported", kind: "ok", sub: "4-tier live progress bar & album cover art." },
-          { lbl: "Conflict Guard", val: "Tequila & Coroq", badge: "Active", kind: "ok", sub: "Automatically warns if launcher built-in RPC conflicts." },
+          { lbl: "Discord App", val: "Connect Locally", badge: "Preview", kind: "", sub: "Works with Discord, Equibop, and Vesktop when opened from the mod." },
+          { lbl: "GTA VI & Runner", val: "Website Preview", badge: "Preview", kind: "", sub: "Open the local Dashboard to see your active game and runner." },
+          { lbl: "VISE & Phone App", val: "VISE Ready", badge: "Supported", kind: "ok", sub: "Works with VISE v1.2.0+, live in-game tracking, and the 3D phone app." },
+          { lbl: "Real Car Logos", val: "Auto-Detected", badge: "Supported", kind: "ok", sub: "Shows real car brands automatically if you have the mod installed." },
+          { lbl: "GTA6 Custom Radio", val: "Auto-Detected", badge: "Supported", kind: "ok", sub: "Shows custom radio stations, live song progress, and album art." },
+          { lbl: "Updates & Conflicts", val: "Auto-Checked", badge: "Active", kind: "ok", sub: "Checks for updates and warns if Tequila or Coroq's built-in RPC conflicts." },
         ] : [
-          { lbl: "Discord Client IPC", val: st && st.discord_connected ? "Connected" : "Not Connected", badge: st && st.discord_connected ? "Online" : "Waiting", kind: st && st.discord_connected ? "ok" : "warn", sub: (st && st.discord_path) ? st.discord_path : "Open Discord / Equibop / Vesktop with arRPC enabled." },
-          { lbl: "GTA VI & Runner", val: st && st.game_running ? (st.runner_name || "GTA VI Running") : "Waiting for Game", badge: st && st.game_running ? "Running" : "Idle", kind: st && st.game_running ? "ok" : "", sub: st && st.game_running ? ("Elapsed " + fmtElapsed(st.elapsed_s) + (st.region ? " • " + st.region : "")) : "Launch any of 60+ supported GTA VI PC runners." },
-          { lbl: "VISE Script Extender", val: st && st.vise_installed ? ("VISE " + (st.vise_version || "Installed")) : "No-VISE Fallback", badge: st && st.vise_online ? "Live" : (st && st.vise_installed ? "Ready" : "Fallback"), kind: st && st.vise_online ? "ok" : (st && st.vise_installed ? "" : "warn"), sub: (st && st.sprite_budget) ? ("Sprites: " + st.sprite_budget) : "Install VISE v1.2.0+ for full telemetry & 3D Phone App." },
-          { lbl: "Real Car Logos", val: st && st.real_car_logos ? "Detected" : "Not Detected", badge: st && st.real_car_logos ? "Active" : "Optional", kind: st && st.real_car_logos ? "ok" : "", sub: "Real Car Names mode: " + ({1:"Auto",2:"Always On",3:"Off"}[state.display.real_car_names] || "Auto") },
-          { lbl: "GTA6 Custom Radio", val: st && st.custom_radio ? "Detected" : "Not Detected", badge: st && st.custom_radio ? "Active" : "Optional", kind: st && st.custom_radio ? "ok" : "", sub: (st && st.radio_station) ? (st.radio_station + (st.radio_song ? " • " + st.radio_song : "")) : "Streams live custom songs & progress bars." },
-          { lbl: "Conflict & Updates", val: (st && (st.tequila_conflict || st.coroq_conflict)) ? "RPC Conflict Found" : (st && st.update_available ? ("Update v" + st.update_latest) : ("v" + (st ? st.app_version : state.app_version) + " • Clean")), badge: (st && (st.tequila_conflict || st.coroq_conflict)) ? "Action" : (st && st.update_available ? "Update" : "OK"), kind: (st && (st.tequila_conflict || st.coroq_conflict)) ? "warn" : (st && st.update_available ? "warn" : "ok"), sub: (st && st.tequila_conflict) ? "Disable Tequila -> Settings -> Game & Paths -> Discord RPC." : ((st && st.coroq_conflict) ? "Disable Coroq's built-in Discord presence in Coroq Settings." : ("Hotfix rev " + ((st && st.hotfix_rev) || 0) + " • Zero conflicts detected.")) },
+          { lbl: "Discord App", val: st && st.discord_connected ? "Connected" : "Waiting for Discord", badge: st && st.discord_connected ? "Online" : "Waiting", kind: st && st.discord_connected ? "ok" : "warn", sub: (st && st.discord_path) ? st.discord_path : "Open Discord, Equibop, or Vesktop so your status can update." },
+          { lbl: "GTA VI & Runner", val: st && st.game_running ? (st.runner_name || "GTA VI Running") : "Waiting for Game", badge: st && st.game_running ? "Running" : "Idle", kind: st && st.game_running ? "ok" : "", sub: st && st.game_running ? ("Playing for " + fmtElapsed(st.elapsed_s) + (st.region ? " · " + st.region : "")) : "Launch GTA VI with any supported PC runner." },
+          { lbl: "VISE & Phone App", val: st && st.vise_installed ? ("VISE " + (st.vise_version || "Installed")) : "Basic Mode", badge: st && st.vise_online ? "Live" : (st && st.vise_installed ? "Ready" : "Fallback"), kind: st && st.vise_online ? "ok" : (st && st.vise_installed ? "" : "warn"), sub: st && st.vise_online ? "Live in-game tracking & 3D Phone App active." : "Install VISE v1.2.0+ for live location, radio & the 3D Phone App." },
+          { lbl: "Real Car Logos", val: st && st.real_car_logos ? "Detected" : "Not Installed", badge: st && st.real_car_logos ? "Active" : "Optional", kind: st && st.real_car_logos ? "ok" : "", sub: "Real car names: " + ({1:"Auto",2:"Always On",3:"Off"}[state.display.real_car_names] || "Auto") },
+          { lbl: "GTA6 Custom Radio", val: st && st.custom_radio ? "Detected" : "Not Installed", badge: st && st.custom_radio ? "Active" : "Optional", kind: st && st.custom_radio ? "ok" : "", sub: (st && st.radio_station) ? (st.radio_station + (st.radio_song ? " · " + st.radio_song : "")) : "Automatically shows custom stations & songs when installed." },
+          { lbl: "Updates & Conflicts", val: (st && (st.tequila_conflict || st.coroq_conflict)) ? "RPC Conflict Found" : (st && st.update_available ? ("Update v" + st.update_latest + " Ready") : ("All Good (v" + (st ? st.app_version : state.app_version) + ")")), badge: (st && (st.tequila_conflict || st.coroq_conflict)) ? "Action" : (st && st.update_available ? "Update" : "OK"), kind: (st && (st.tequila_conflict || st.coroq_conflict)) ? "warn" : (st && st.update_available ? "warn" : "ok"), sub: (st && st.tequila_conflict) ? "Turn off Discord RPC in Tequila → Settings → Game & Paths." : ((st && st.coroq_conflict) ? "Turn off Coroq's built-in Discord status in Coroq Settings." : "Up to date with zero launcher conflicts.") },
         ];
         healthGrid.innerHTML = "";
         cards.forEach(function (c) {
           const el = document.createElement("article");
           el.className = "health-card";
           el.innerHTML =
-            '<div class="health-top"><span class="health-lbl"></span><span class="badge"></span></div>' +
+            '<div class="health-top"><span class="health-lbl"><span class="health-dot"></span><span class="health-lbl-txt"></span></span><span class="badge"></span></div>' +
             '<div class="health-val"></div><div class="health-sub"></div>';
-          el.querySelector(".health-lbl").textContent = c.lbl;
+          el.querySelector(".health-lbl-txt").textContent = c.lbl;
+          if (c.kind) el.querySelector(".health-dot").classList.add(c.kind);
           const b = el.querySelector(".badge");
           b.textContent = c.badge;
           if (c.kind) b.className = "badge " + c.kind;
@@ -3361,7 +3494,7 @@
 
       document.getElementById("refreshStatusBtn").addEventListener("click", function () {
         if (!isLocalConnected) {
-          setStatusActionMsg("Open Web Dashboard locally (gta6_rpc.cmd --dashboard) to probe live status.", "warn");
+          setStatusActionMsg("Open GTA VI RPC Dashboard locally (Start Menu or Phone App) to see live status.", "warn");
           return;
         }
         pollLocalState(true);
@@ -3372,7 +3505,7 @@
           window.open("https://github.com/michaelpopi1/GTA-VI-Rich-Presence/releases/latest", "_blank", "noopener");
           return;
         }
-        setStatusActionMsg("Checking GitHub releases & hotfixes...", "");
+        setStatusActionMsg("Checking for updates...", "");
         try {
           const resp = await fetch("/api/action", {
             method: "POST",
@@ -3382,11 +3515,11 @@
           const data = await resp.json();
           if (data && data.ok) {
             const u = data.update || {};
-            if (u.update_available) setStatusActionMsg("Update v" + u.latest + " is available! (Hotfix rev " + (data.hotfix_rev || 0) + ")", "warn");
-            else setStatusActionMsg("Up to date (v" + data.current + ", hotfix rev " + (data.hotfix_rev || 0) + ").", "ok");
+            if (u.update_available) setStatusActionMsg("Update v" + u.latest + " is available!", "warn");
+            else setStatusActionMsg("You're up to date (v" + data.current + ").", "ok");
             pollLocalState(false);
           } else {
-            setStatusActionMsg("Could not check for updates.", "err");
+            setStatusActionMsg("Could not check for updates right now.", "err");
           }
         } catch (_) {
           setStatusActionMsg("Lost connection to gta6_rpc.py.", "err");
@@ -3395,7 +3528,7 @@
 
       document.getElementById("copyDebugBtn").addEventListener("click", async function () {
         if (!isLocalConnected) {
-          setStatusActionMsg("Open Web Dashboard locally to generate a live debug snapshot.", "warn");
+          setStatusActionMsg("Open GTA VI RPC Dashboard locally to copy live debug info.", "warn");
           return;
         }
         try {
@@ -3407,12 +3540,39 @@
           const data = await resp.json();
           if (data && data.ok && data.text) {
             await navigator.clipboard.writeText(data.text);
-            setStatusActionMsg("Copied spoiler-free debug snapshot to clipboard!", "ok");
+            setStatusActionMsg("Copied debug info to clipboard!", "ok");
           }
         } catch (_) {
-          setStatusActionMsg("Could not copy debug snapshot.", "err");
+          setStatusActionMsg("Could not copy debug info.", "err");
         }
       });
+
+      // Contextual labels + live char counter for feedback form
+      const fbCatEl = document.getElementById("fbCategory");
+      const fbCtxLbl = document.getElementById("fbContextLabel");
+      const fbCtxEl = document.getElementById("fbContext");
+      const fbNoteEl = document.getElementById("fbNote");
+      const fbCharCount = document.getElementById("fbCharCount");
+      const FB_HINTS = {
+        wrong_location: ["Place or street (optional)", "e.g. Vice Beach, Bayside, club name..."],
+        missing_vehicle: ["Vehicle name (optional)", "e.g. Banshee, Buffalo, add-on car..."],
+        missing_song: ["Station or song (optional)", "e.g. Flash FM, song title..."],
+        wrong_activity: ["What you were doing (optional)", "e.g. Racing, JoySystem, swimming..."],
+        bug_report: ["Where it happened (optional)", "e.g. Phone App, Web Studio, Discord..."],
+        suggestion: ["Topic (optional)", "e.g. New theme, mod support, setting..."],
+      };
+      if (fbCatEl) {
+        fbCatEl.addEventListener("change", function () {
+          const h = FB_HINTS[fbCatEl.value] || FB_HINTS.wrong_location;
+          if (fbCtxLbl) fbCtxLbl.textContent = h[0];
+          if (fbCtxEl) fbCtxEl.placeholder = h[1];
+        });
+      }
+      if (fbNoteEl && fbCharCount) {
+        fbNoteEl.addEventListener("input", function () {
+          fbCharCount.textContent = fbNoteEl.value.length + "/280";
+        });
+      }
 
       // Structured Feedback Relay (local bridge when connected, direct Cloudflare Worker on GitHub Pages)
       const fbMsg = document.getElementById("fbStatusMsg");
@@ -3425,7 +3585,7 @@
         const ctxVal = document.getElementById("fbContext").value.trim();
         const noteVal = document.getElementById("fbNote").value.trim();
         if (!ctxVal && !noteVal && !isLocalConnected) {
-          setFbMsg("Add a quick location, vehicle, song, or short description first.", "warn");
+          setFbMsg("Add a quick location, vehicle, song, or short note first.", "warn");
           return;
         }
         setFbMsg("Sending report...", "");
@@ -3446,6 +3606,7 @@
             if (data && data.ok) {
               document.getElementById("fbContext").value = "";
               document.getElementById("fbNote").value = "";
+              if (fbCharCount) fbCharCount.textContent = "0/280";
               setFbMsg(data.message || "Report sent — thank you!", "ok");
             } else {
               setFbMsg((data && data.message) || "Could not send report.", "err");
@@ -3466,6 +3627,7 @@
           if (resp.ok && data.ok) {
             document.getElementById("fbContext").value = "";
             document.getElementById("fbNote").value = "";
+            if (fbCharCount) fbCharCount.textContent = "0/280";
             setFbMsg("Report sent — thank you!", "ok");
           } else if (resp.status === 429) {
             setFbMsg("Rate limit reached — please wait a minute before sending another.", "warn");
