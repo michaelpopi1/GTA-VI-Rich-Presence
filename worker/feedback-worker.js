@@ -1,6 +1,8 @@
+import { DurableObject } from "cloudflare:workers";
+
 /**
- * GTA VI Discord Rich Presence — Open-Source Feedback Relay & Profile Preview Proxy
- * Cloudflare Worker (free tier: 100,000 requests/day, zero external KV required)
+ * GTA VI Discord Rich Presence — Open-Source Feedback Relay, Profile Preview & Live Visitor Counter
+ * Cloudflare Worker (free tier: 100,000 requests/day + SQLite Durable Object)
  *
  * Privacy & Security Guarantees:
  * - POST /report strictly accepts ONLY fixed preset report categories + game telemetry
@@ -9,6 +11,9 @@
  * - GET /discord-user/<id> looks up ONLY public Discord profile display fields
  *   (display name, username, avatar, avatar decoration, banner, accent color, tag)
  *   using a read-only `DISCORD_BOT_TOKEN` Worker Secret, with 10-min edge caching.
+ * - POST /visit & GET /visits track anonymous active visitor count ("Online Now") and
+ *   total visits inside a SQLite Durable Object using an ephemeral random session ID
+ *   (zero cookies, zero accounts, zero raw IPs stored).
  * - NEVER stores or forwards raw IP addresses (rate-limiting uses a salted
  *   rotating SHA-256 hash stored only in Cloudflare's ephemeral edge cache).
  * - Forces Discord `allowed_mentions: { parse: [] }` so pings are impossible.
@@ -17,10 +22,16 @@
  */
 
 const MAX_BODY_BYTES = 2048;
+const MAX_VISIT_BODY_BYTES = 256;
 const MAX_REPORTS_PER_HOUR = 5;
 const COOLDOWN_SECONDS = 30;
 const MAX_LOOKUPS_PER_MINUTE = 20;
+const MAX_VISIT_PINGS_PER_MINUTE = 24;
+const MAX_NEW_VISITS_PER_10MIN = 5;
+const ACTIVE_VISITOR_TTL_MS = 120_000;
+const SEEN_VISIT_TTL_MS = 86_400_000;
 const PROFILE_CACHE_TTL_SEC = 600;
+const VISITOR_ID_RE = /^[a-f0-9-]{16,40}$/;
 
 const CATEGORIES = {
   wrong_location: {
@@ -200,6 +211,195 @@ async function checkLookupRateLimit(request, env, ctx) {
   });
   ctx.waitUntil(cache.put(cacheKey, next));
   return { allowed: true, retryAfter: 0 };
+}
+
+async function checkVisitorRateLimit(request, env, ctx, wantNewVisit) {
+  const ip = request.headers.get("CF-Connecting-IP") || "unknown";
+  const nowSec = Math.floor(Date.now() / 1000);
+  const salt = env.RATE_LIMIT_SALT || "gta6-rpc-visit-v1";
+  const cache = caches.default;
+
+  const minBucket = Math.floor(nowSec / 60);
+  const pingHash = await sha256Hex(`${salt}:ping:${minBucket}:${ip}`);
+  const pingKey = new Request(`https://ratelimit.internal/gta6-rpc-visit-ping/${pingHash}`);
+  let pings = 0;
+  const cachedPing = await cache.match(pingKey);
+  if (cachedPing) {
+    try {
+      pings = Number((await cachedPing.json()).count) || 0;
+    } catch {
+      pings = 0;
+    }
+  }
+  if (pings >= MAX_VISIT_PINGS_PER_MINUTE) {
+    return { allowed: false, allowNewVisit: false };
+  }
+  ctx.waitUntil(
+    cache.put(
+      pingKey,
+      new Response(JSON.stringify({ count: pings + 1 }), {
+        headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=60" },
+      })
+    )
+  );
+
+  let allowNewVisit = false;
+  if (wantNewVisit) {
+    const tenMinBucket = Math.floor(nowSec / 600);
+    const nvHash = await sha256Hex(`${salt}:nv:${tenMinBucket}:${ip}`);
+    const nvKey = new Request(`https://ratelimit.internal/gta6-rpc-visit-nv/${nvHash}`);
+    let nvCount = 0;
+    const cachedNv = await cache.match(nvKey);
+    if (cachedNv) {
+      try {
+        nvCount = Number((await cachedNv.json()).count) || 0;
+      } catch {
+        nvCount = 0;
+      }
+    }
+    if (nvCount < MAX_NEW_VISITS_PER_10MIN) {
+      allowNewVisit = true;
+      ctx.waitUntil(
+        cache.put(
+          nvKey,
+          new Response(JSON.stringify({ count: nvCount + 1 }), {
+            headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=600" },
+          })
+        )
+      );
+    }
+  }
+
+  return { allowed: true, allowNewVisit };
+}
+
+/**
+ * Privacy-first SQLite Durable Object tracking live active visitors ("Online Now")
+ * and persistent total visits using ephemeral random session IDs (zero PII/cookies).
+ */
+export class VisitorCounter extends DurableObject {
+  constructor(ctx, env) {
+    super(ctx, env);
+    ctx.blockConcurrencyWhile(async () => {
+      this.ctx.storage.sql.exec(`
+        CREATE TABLE IF NOT EXISTS meta (
+          k TEXT PRIMARY KEY,
+          v INTEGER NOT NULL
+        );
+        INSERT OR IGNORE INTO meta (k, v) VALUES ('total_visits', 0);
+        CREATE TABLE IF NOT EXISTS active_sessions (
+          vid TEXT PRIMARY KEY,
+          expires_at INTEGER NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS seen_visits (
+          vid TEXT PRIMARY KEY,
+          expires_at INTEGER NOT NULL
+        );
+      `);
+    });
+  }
+
+  async recordVisit(vid, countNewVisit) {
+    const now = Date.now();
+    this.ctx.storage.sql.exec("DELETE FROM active_sessions WHERE expires_at <= ?", now);
+    this.ctx.storage.sql.exec("DELETE FROM seen_visits WHERE expires_at <= ?", now);
+    this.ctx.storage.sql.exec(
+      "INSERT INTO active_sessions (vid, expires_at) VALUES (?, ?) ON CONFLICT(vid) DO UPDATE SET expires_at = excluded.expires_at",
+      vid,
+      now + ACTIVE_VISITOR_TTL_MS
+    );
+
+    if (countNewVisit) {
+      const seen = this.ctx.storage.sql
+        .exec("SELECT 1 AS ok FROM seen_visits WHERE vid = ?", vid)
+        .toArray();
+      if (seen.length === 0) {
+        this.ctx.storage.sql.exec(
+          "INSERT INTO seen_visits (vid, expires_at) VALUES (?, ?)",
+          vid,
+          now + SEEN_VISIT_TTL_MS
+        );
+        this.ctx.storage.sql.exec("UPDATE meta SET v = v + 1 WHERE k = 'total_visits'");
+      }
+    }
+
+    const activeRow = this.ctx.storage.sql
+      .exec("SELECT COUNT(*) AS c FROM active_sessions WHERE expires_at > ?", now)
+      .one();
+    const totalRow = this.ctx.storage.sql
+      .exec("SELECT v FROM meta WHERE k = 'total_visits'")
+      .one();
+    return {
+      online: Math.max(1, Number(activeRow.c) || 1),
+      total: Math.max(1, Number(totalRow.v) || 1),
+    };
+  }
+
+  async getStats() {
+    const now = Date.now();
+    this.ctx.storage.sql.exec("DELETE FROM active_sessions WHERE expires_at <= ?", now);
+    const activeRow = this.ctx.storage.sql
+      .exec("SELECT COUNT(*) AS c FROM active_sessions WHERE expires_at > ?", now)
+      .one();
+    const totalRow = this.ctx.storage.sql
+      .exec("SELECT v FROM meta WHERE k = 'total_visits'")
+      .one();
+    return {
+      online: Math.max(0, Number(activeRow.c) || 0),
+      total: Math.max(0, Number(totalRow.v) || 0),
+    };
+  }
+}
+
+async function handleVisitorRoute(request, env, ctx, isPost) {
+  const reqOrigin = request.headers.get("Origin") || "";
+  if (reqOrigin && !resolveAllowedOrigin(request)) {
+    return jsonResponse({ ok: false, error: "forbidden_origin" }, 403, request);
+  }
+  if (!reqOrigin && isPost && !isAllowedReferer(request)) {
+    return jsonResponse({ ok: false, error: "forbidden_origin" }, 403, request);
+  }
+  if (!env.VISITOR_COUNTER) {
+    return jsonResponse({ ok: true, configured: false }, 200, request);
+  }
+
+  try {
+    const stub = env.VISITOR_COUNTER.getByName("site-visitors");
+    if (!isPost) {
+      const stats = await stub.getStats();
+      return jsonResponse({ ok: true, configured: true, online: stats.online, total: stats.total }, 200, request);
+    }
+
+    const cl = Number(request.headers.get("content-length") || 0);
+    if (cl > MAX_VISIT_BODY_BYTES) {
+      return jsonResponse({ ok: false, error: "payload_too_large" }, 413, request);
+    }
+    const raw = await request.text();
+    if (raw.length > MAX_VISIT_BODY_BYTES) {
+      return jsonResponse({ ok: false, error: "payload_too_large" }, 413, request);
+    }
+    let body = {};
+    try {
+      body = raw ? JSON.parse(raw) : {};
+    } catch {
+      return jsonResponse({ ok: false, error: "invalid_json" }, 400, request);
+    }
+    const vid = typeof body.vid === "string" ? body.vid.trim().toLowerCase() : "";
+    if (!VISITOR_ID_RE.test(vid)) {
+      return jsonResponse({ ok: false, error: "invalid_visitor_id" }, 400, request);
+    }
+    const wantNew = body.new_visit === true;
+    const rl = await checkVisitorRateLimit(request, env, ctx, wantNew);
+    if (!rl.allowed) {
+      return jsonResponse({ ok: false, error: "rate_limited" }, 429, request);
+    }
+
+    const stats = await stub.recordVisit(vid, rl.allowNewVisit);
+    return jsonResponse({ ok: true, configured: true, online: stats.online, total: stats.total }, 200, request);
+  } catch (err) {
+    console.error(JSON.stringify({ message: "visitor_counter_error", error: err instanceof Error ? err.message : String(err) }));
+    return jsonResponse({ ok: false, error: "counter_unavailable" }, 503, request);
+  }
 }
 
 function buildPublicDiscordProfile(u) {
@@ -459,10 +659,19 @@ export default {
           ok: true,
           service: "gta6-rpc-feedback",
           discord_lookup: Boolean(env.DISCORD_BOT_TOKEN),
+          visitor_counter: Boolean(env.VISITOR_COUNTER),
         },
         200,
         request
       );
+    }
+
+    if (request.method === "POST" && url.pathname === "/visit") {
+      return handleVisitorRoute(request, env, ctx, true);
+    }
+
+    if (request.method === "GET" && url.pathname === "/visits") {
+      return handleVisitorRoute(request, env, ctx, false);
     }
 
     if (request.method === "GET" && url.pathname.startsWith("/discord-user/")) {

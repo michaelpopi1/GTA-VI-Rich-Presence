@@ -128,7 +128,36 @@
     h1, h2, h3 { font-family: var(--font-display); }
     a { color: inherit; text-decoration: none; }
     button, input, select, textarea { font: inherit; color: inherit; }
+    :focus:not(:focus-visible) { outline: none; }
     :focus-visible { outline: 2px solid var(--accent-1); outline-offset: 2px; border-radius: 6px; }
+
+    /* Smooth Full-Page Circular Theme Transition (View Transitions API + CSS Fallback) */
+    ::view-transition-old(root),
+    ::view-transition-new(root) {
+      animation: none;
+      mix-blend-mode: normal;
+    }
+    ::view-transition-old(root) { z-index: 1; }
+    ::view-transition-new(root) { z-index: 9999; }
+    html.theme-morph,
+    html.theme-morph *,
+    html.theme-morph *::before,
+    html.theme-morph *::after {
+      transition: background-color 0.42s cubic-bezier(0.22, 1, 0.36, 1), color 0.32s ease, border-color 0.36s ease, box-shadow 0.36s ease !important;
+    }
+    .theme-ripple {
+      position: fixed;
+      inset: 0;
+      z-index: 9998;
+      pointer-events: none;
+      background: radial-gradient(circle at var(--tr-x, 50%) var(--tr-y, 50%), rgba(244, 92, 168, 0.24) 0%, rgba(155, 92, 255, 0.14) 24%, transparent 62%);
+      opacity: 0;
+      animation: themeRippleWave 0.56s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    @keyframes themeRippleWave {
+      0% { opacity: 0.9; transform: scale(0.25); }
+      100% { opacity: 0; transform: scale(2.4); }
+    }
 
     .container { width: 100%; max-width: var(--max); margin: 0 auto; padding: 0 20px; }
 
@@ -166,19 +195,19 @@
       font-size: 0.96rem;
       white-space: nowrap;
       flex-shrink: 0;
+      border-radius: 8px;
     }
     .brand-logo {
+      width: 77px;
       height: 34px;
-      width: auto;
       display: block;
       object-fit: contain;
-      filter: drop-shadow(0 1px 3px rgba(23, 19, 38, 0.14));
-      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), filter 0.22s ease;
+      backface-visibility: hidden;
+      transform: translate3d(0, 0, 0);
+      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
     }
-    :root[data-resolved-theme="dark"] .brand-logo {
-      filter: drop-shadow(0 2px 8px rgba(0, 0, 0, 0.38));
-    }
-    .brand:hover .brand-logo { transform: scale(1.03); }
+    .brand:hover .brand-logo { transform: translate3d(0, -1.5px, 0); opacity: 0.92; }
+    .brand:active .brand-logo { transform: translate3d(0, 0, 0); }
     .brand-fallback {
       display: inline-flex;
       align-items: center;
@@ -300,10 +329,24 @@
       border-color: rgba(52, 211, 153, 0.35);
       color: var(--green);
     }
-    .status-dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; flex-shrink: 0; }
+    .status-dot { position: relative; width: 8px; height: 8px; border-radius: 50%; background: currentColor; flex-shrink: 0; }
+    .status-pill.connected .status-dot::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      background: currentColor;
+      animation: studioBeacon 2.2s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+    }
+    @keyframes studioBeacon {
+      0% { transform: scale(1); opacity: 0.72; }
+      70% { transform: scale(2.4); opacity: 0; }
+      100% { transform: scale(2.4); opacity: 0; }
+    }
 
-    /* Shared 3-Icon Theme Switcher (System / Light / Dark) */
+    /* Shared 3-Icon Theme Switcher (System / Light / Dark) with Sliding Thumb & Icon Animations */
     .theme-switch {
+      position: relative;
       display: inline-flex;
       align-items: center;
       padding: 3px;
@@ -311,8 +354,26 @@
       background: var(--surface-subtle);
       border: 1px solid var(--border);
       gap: 2px;
+      isolation: isolate;
+    }
+    .theme-thumb {
+      position: absolute;
+      top: 3px;
+      left: 3px;
+      width: 30px;
+      height: 28px;
+      border-radius: 7px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow-sm);
+      z-index: 0;
+      pointer-events: none;
+      transform: translate3d(calc(var(--theme-idx, 0) * 32px), 0, 0);
+      transition: transform 0.34s cubic-bezier(0.34, 1.45, 0.64, 1), background-color 0.22s ease, border-color 0.22s ease;
     }
     .theme-btn {
+      position: relative;
+      z-index: 1;
       display: inline-flex;
       align-items: center;
       justify-content: center;
@@ -324,15 +385,39 @@
       background: transparent;
       color: var(--muted);
       cursor: pointer;
-      transition: background-color 0.18s ease, color 0.18s ease, box-shadow 0.18s ease;
+      transition: color 0.18s ease, transform 0.16s ease;
     }
     .theme-btn:hover { color: var(--text); }
+    .theme-btn:active { transform: scale(0.9); }
     .theme-btn[aria-pressed="true"] {
-      background: var(--surface);
       color: var(--text);
-      box-shadow: var(--shadow-sm);
     }
-    .theme-btn svg { width: 15px; height: 15px; display: block; }
+    .theme-btn svg {
+      width: 15px;
+      height: 15px;
+      display: block;
+      transform-origin: center;
+      transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .theme-btn:hover svg { transform: scale(1.1); }
+    .theme-btn.anim-sun svg { animation: themeSunSpin 0.56s cubic-bezier(0.34, 1.45, 0.64, 1); }
+    .theme-btn.anim-moon svg { animation: themeMoonTilt 0.52s cubic-bezier(0.34, 1.56, 0.64, 1); }
+    .theme-btn.anim-sys svg { animation: themeSysPop 0.44s cubic-bezier(0.34, 1.56, 0.64, 1); }
+    @keyframes themeSunSpin {
+      0% { transform: scale(0.72) rotate(-90deg); }
+      65% { transform: scale(1.18) rotate(105deg); }
+      100% { transform: scale(1) rotate(90deg); }
+    }
+    @keyframes themeMoonTilt {
+      0% { transform: scale(0.74) rotate(28deg); }
+      55% { transform: scale(1.18) rotate(-18deg); }
+      100% { transform: scale(1) rotate(0deg); }
+    }
+    @keyframes themeSysPop {
+      0% { transform: scale(0.76); }
+      55% { transform: scale(1.16); }
+      100% { transform: scale(1); }
+    }
 
     /* Mobile Hamburger & Smooth Drawer */
     .menu-toggle {
@@ -813,8 +898,14 @@
       background: linear-gradient(135deg, var(--accent-1) 0%, var(--accent-2) 100%);
     }
     .studio-tab[aria-selected="true"]:hover { color: #ffffff; background: transparent; }
+    .studio-tab:active { transform: scale(0.985); }
     .studio-tab svg { width: 16px; height: 16px; flex-shrink: 0; }
+    .tab-pane { animation: paneIn 0.28s cubic-bezier(0.22, 1, 0.36, 1); }
     .tab-pane[hidden] { display: none; }
+    @keyframes paneIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
 
     /* Uniform 2x2 Slot Grid */
     .grid {
@@ -835,7 +926,12 @@
       display: flex;
       flex-direction: column;
       gap: 12px;
-      transition: border-color 0.16s ease;
+      transition: border-color 0.2s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease;
+    }
+    .card:hover {
+      border-color: var(--border-strong);
+      transform: translateY(-2px);
+      box-shadow: var(--shadow-md);
     }
     .card-controls { display: flex; flex-direction: column; gap: 10px; }
     .card.dragover {
@@ -894,16 +990,19 @@
     .dropzone-sub { font-size: 0.75rem; color: var(--faint); margin-top: 2px; }
     .file-input { display: none; }
 
-    .url-row { display: flex; gap: 8px; align-items: center; }
+    .url-row { display: flex; gap: 8px; align-items: stretch; }
     .url-input, .select-input, .text-area {
       flex: 1;
       min-width: 0;
-      padding: 8px 11px;
+      padding: 8px 12px;
       border-radius: 10px;
       border: 1px solid var(--border);
       background: var(--surface-subtle);
       font-size: 0.84rem;
+      transition: border-color 0.16s ease, background-color 0.16s ease;
     }
+    .url-row .url-input { height: 38px; padding: 0 12px; }
+    .url-row .btn { height: 38px; padding: 0 15px; flex-shrink: 0; }
     .select-input { cursor: pointer; flex: 0 0 auto; }
     .text-area { width: 100%; resize: vertical; min-height: 76px; }
     .url-input:focus, .select-input:focus, .text-area:focus { outline: none; border-color: var(--accent-1); }
@@ -925,6 +1024,7 @@
       transition: background-color 0.18s ease, border-color 0.18s ease, transform 0.18s ease, box-shadow 0.2s ease, filter 0.18s ease;
     }
     .btn:hover:not(:disabled) { background: var(--surface-hover); border-color: var(--border-strong); transform: translateY(-1px); }
+    .btn:active:not(:disabled) { transform: translateY(0) scale(0.98); }
     .btn:disabled { opacity: 0.45; cursor: not-allowed; }
     .btn-primary {
       position: relative;
@@ -1797,11 +1897,14 @@
       .menu-toggle { display: inline-flex; }
     }
     @media (max-width: 680px) {
-      .brand-logo { height: 29px; }
+      .brand-logo { width: 66px; height: 29px; }
       .nav-source-btn span { display: none; }
       .nav-source-btn { padding: 0 9px; }
       .nav-dl-btn { display: none; }
       .status-pill { padding: 0 9px; font-size: 0.74rem; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .tab-pane, .status-pill.connected .status-dot::after, .theme-btn svg, .theme-ripple { animation: none !important; }
     }
   </style>
 </head>
@@ -1824,7 +1927,8 @@
         <span class="nav-indicator" id="navIndicator" aria-hidden="true"></span>
       </nav>
       <div class="nav-right">
-        <div class="theme-switch" role="group" aria-label="Color theme">
+        <div class="theme-switch" id="themeSwitch" role="group" aria-label="Color theme" style="--theme-idx:0;">
+          <span class="theme-thumb" aria-hidden="true"></span>
           <button class="theme-btn" type="button" data-theme-choice="system" aria-pressed="true" title="Match System Theme" aria-label="Match System Theme">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
           </button>
@@ -2338,18 +2442,23 @@
       let btn2MsgEl = null;
 
       // ======================================================
-      // Theme Switcher (Synced with index.html)
+      // Theme Switcher (Synced with index.html + Smooth Circular Transition)
       // ======================================================
       const root = document.documentElement;
       const metaTheme = document.getElementById("meta-theme-color");
+      const themeSwitch = document.getElementById("themeSwitch");
       const themeBtns = document.querySelectorAll("[data-theme-choice]");
       const mq = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
+      const reduceMotion = window.matchMedia ? window.matchMedia("(prefers-reduced-motion: reduce)") : null;
+      const THEME_IDX_MAP = { system: 0, light: 1, dark: 2 };
+      let themeMorphTimer = null;
 
-      function applyTheme(mode, persist) {
+      function applyThemeDOM(mode, persist) {
         if (mode !== "light" && mode !== "dark" && mode !== "system") mode = "system";
         const isDark = mode === "dark" || (mode === "system" && mq && mq.matches);
         root.setAttribute("data-theme", mode);
         root.setAttribute("data-resolved-theme", isDark ? "dark" : "light");
+        if (themeSwitch) themeSwitch.style.setProperty("--theme-idx", String(THEME_IDX_MAP[mode] || 0));
         if (metaTheme) metaTheme.setAttribute("content", isDark ? "#0c0916" : "#f8f6fc");
         themeBtns.forEach(function (b) {
           b.setAttribute("aria-pressed", b.getAttribute("data-theme-choice") === mode ? "true" : "false");
@@ -2361,12 +2470,68 @@
           } catch (_) {}
         }
       }
-      applyTheme(root.getAttribute("data-theme") || "system", false);
+
+      function animateThemeButton(btn, mode) {
+        if (!btn || (reduceMotion && reduceMotion.matches)) return;
+        const cls = mode === "light" ? "anim-sun" : (mode === "dark" ? "anim-moon" : "anim-sys");
+        btn.classList.remove("anim-sun", "anim-moon", "anim-sys");
+        void btn.offsetWidth;
+        btn.classList.add(cls);
+        setTimeout(function () { btn.classList.remove(cls); }, 620);
+      }
+
+      function applyTheme(mode, persist, sourceBtn) {
+        if (mode !== "light" && mode !== "dark" && mode !== "system") mode = "system";
+        const prevResolved = root.getAttribute("data-resolved-theme");
+        const nextIsDark = mode === "dark" || (mode === "system" && mq && mq.matches);
+        const nextResolved = nextIsDark ? "dark" : "light";
+        animateThemeButton(sourceBtn, mode);
+
+        if (!sourceBtn || prevResolved === nextResolved || (reduceMotion && reduceMotion.matches)) {
+          applyThemeDOM(mode, persist);
+          return;
+        }
+
+        const rect = sourceBtn.getBoundingClientRect();
+        const x = rect.left + rect.width / 2;
+        const y = rect.top + rect.height / 2;
+        const maxR = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y));
+
+        if (typeof document.startViewTransition === "function") {
+          try {
+            const vt = document.startViewTransition(function () {
+              applyThemeDOM(mode, persist);
+            });
+            vt.ready.then(function () {
+              document.documentElement.animate(
+                { clipPath: ["circle(0px at " + x + "px " + y + "px)", "circle(" + maxR.toFixed(1) + "px at " + x + "px " + y + "px)"] },
+                { duration: 520, easing: "cubic-bezier(0.22, 1, 0.36, 1)", pseudoElement: "::view-transition-new(root)" }
+              );
+            }).catch(function () {});
+            return;
+          } catch (_) {}
+        }
+
+        root.classList.add("theme-morph");
+        applyThemeDOM(mode, persist);
+        const rip = document.createElement("div");
+        rip.className = "theme-ripple";
+        rip.style.setProperty("--tr-x", x.toFixed(1) + "px");
+        rip.style.setProperty("--tr-y", y.toFixed(1) + "px");
+        document.body.appendChild(rip);
+        clearTimeout(themeMorphTimer);
+        themeMorphTimer = setTimeout(function () {
+          root.classList.remove("theme-morph");
+          if (rip.parentNode) rip.parentNode.removeChild(rip);
+        }, 580);
+      }
+
+      applyThemeDOM(root.getAttribute("data-theme") || "system", false);
       themeBtns.forEach(function (b) {
-        b.addEventListener("click", function () { applyTheme(b.getAttribute("data-theme-choice"), true); });
+        b.addEventListener("click", function () { applyTheme(b.getAttribute("data-theme-choice"), true, b); });
       });
       if (mq) {
-        const onSys = function () { if (root.getAttribute("data-theme") === "system") applyTheme("system", false); };
+        const onSys = function () { if (root.getAttribute("data-theme") === "system") applyThemeDOM("system", false); };
         if (mq.addEventListener) mq.addEventListener("change", onSys);
         else if (mq.addListener) mq.addListener(onSys);
       }

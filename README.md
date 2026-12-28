@@ -1,13 +1,13 @@
 <div align="center">
 
 <p>
-  <img src="assets/banner.png?v=1.3.2" alt="GTA VI Discord Rich Presence (GTA 6 RPC Mod) Banner" width="840" />
+  <img src="assets/banner.png?v=2.0.0" alt="GTA VI Discord Rich Presence — Bring Leonida to your Discord profile." width="840" />
 </p>
 
 # GTA VI Discord Rich Presence (GTA 6 RPC Mod)
 
-**Live, spoiler-free Discord Rich Presence for *Grand Theft Auto VI* / *GTA 6* (`1.0.2.1`) on PC &amp; VISE**
-*Works with Discord, Equibop, and Vesktop on Windows, Linux, and SteamOS / Steam Deck.*
+**Bring Leonida to your Discord profile.**
+*Live, spoiler-free Discord Rich Presence for Grand Theft Auto VI (`1.0.2.1`) on PC &amp; VISE — works with Discord, Equibop, and Vesktop on Windows, Linux, and SteamOS.*
 
 <p>
   <b>Latest Release — v2.0.0:</b> Official Website, Live Web Dashboard &amp; Custom Image Studio (crop icons, portraits, custom Button 2 &amp; custom 3D Phone Wallpapers with auto accent matching), GTA6 Custom Radio live progress bar, Real Car Logos support, 60+ auto-detected PC runners &amp; KytyPS5, 1-click runner switcher &amp; 15s test presence, in-game feedback reporting, and a polished 3D Phone App! <i>Testing the PS5 Beta is still greatly appreciated &lt;3</i>
