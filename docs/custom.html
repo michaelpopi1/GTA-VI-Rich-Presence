@@ -192,6 +192,12 @@
       border-radius: 2px;
       background: linear-gradient(90deg, var(--accent-1), var(--accent-2));
     }
+    .nav-sep {
+      width: 1px;
+      height: 16px;
+      background: var(--border-strong);
+      flex-shrink: 0;
+    }
     .nav-right {
       display: inline-flex;
       align-items: center;
@@ -708,9 +714,10 @@
         <a href="index.html" data-site-href="">Home</a>
         <a href="index.html#playground" data-site-href="#playground">Playground</a>
         <a href="index.html#runners" data-site-href="#runners">Runners</a>
-        <a href="#top" class="active">Custom Studio</a>
         <a href="index.html#install" data-site-href="#install">Install</a>
         <a href="index.html#faq" data-site-href="#faq">FAQ</a>
+        <span class="nav-sep" aria-hidden="true"></span>
+        <a href="#top" class="active">Custom Studio</a>
       </nav>
       <div class="nav-right">
         <span id="connPill" class="status-pill"><span class="status-dot"></span><span id="connText">Preview Mode</span></span>

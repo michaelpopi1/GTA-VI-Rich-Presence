@@ -297,6 +297,12 @@
       border-radius: 2px;
       background: linear-gradient(90deg, var(--accent-1), var(--accent-2));
     }
+    .nav-sep {
+      width: 1px;
+      height: 16px;
+      background: var(--border-strong);
+      flex-shrink: 0;
+    }
     .nav-right {
       display: flex;
       align-items: center;
@@ -1520,9 +1526,10 @@
         <a href="#features" data-spy="features">Features</a>
         <a href="#runners" data-spy="runners">Runners</a>
         <a href="#gallery" data-spy="gallery">Screenshots</a>
-        <a href="custom.html">Custom Studio</a>
         <a href="#install" data-spy="install">Install</a>
         <a href="#faq" data-spy="faq">FAQ</a>
+        <span class="nav-sep" aria-hidden="true"></span>
+        <a href="custom.html">Custom Studio</a>
       </nav>
       <div class="nav-right">
         <div class="theme-switch" role="group" aria-label="Color theme">
@@ -1548,10 +1555,10 @@
         <a href="#features">Features</a>
         <a href="#runners">Runners</a>
         <a href="#gallery">Screenshots</a>
-        <a href="custom.html">Custom Studio</a>
         <a href="#install">Install</a>
         <a href="#changelog">Changelog</a>
         <a href="#faq">FAQ &amp; Help</a>
+        <a href="custom.html">Custom Studio</a>
       </div>
     </div>
   </header>
