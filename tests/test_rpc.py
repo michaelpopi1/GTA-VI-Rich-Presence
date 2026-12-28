@@ -568,7 +568,7 @@ class TestRunnerAndLuauChecks(unittest.TestCase):
             "phone_rt_feedback",
             '"Story & Character"',
             '"Song Link Button"',
-            '"Runner / VISE"',
+            '"Button 2"',
             '"Test Presence"',
             '"Phone Settings"',
             '"App Theme"',
@@ -587,11 +587,17 @@ class TestRunnerAndLuauChecks(unittest.TestCase):
             '"gtavi_icon"',
             '"phone_theme"',
             '"vise:vehicle_shop"',
-            '"Snap Photo Wallpaper"',
-            "capture_custom_phone_wallpaper",
+            '"Upload Wallpaper"',
+            '"Reload Wallpaper"',
+            "reload_custom_phone_wallpaper",
+            '"open_wallpaper"',
+            '"discord_rpc_bg_custom.png"',
+            '"discord_rpc_bg_custom_blur.png"',
             "0x3B87E6A5",
         ):
             self.assertIn(token, src, f"Missing expected feature marker: {token}")
+        self.assertNotIn('"Snap Photo Wallpaper"', src)
+        self.assertNotIn("capture_custom_phone_wallpaper", src)
         # Verify VISE 1.0.0 package assets stay in sync with flat scripts assets
         for img_name in ("discord_rpc_logo.png", "discord_rpc_bg_rain.png", "discord_rpc_bg_rain_blur.png", "discord_rpc_preview.png"):
             flat_img = (REPO_ROOT / "scripts" / img_name).read_bytes()
@@ -1716,6 +1722,198 @@ class TestRunnerAndLuauChecks(unittest.TestCase):
         self.assertTrue(u_def["avatar_url"].startswith("https://cdn.discordapp.com/embed/avatars/"))
         self.assertEqual(u_def["decoration_url"], "")
         self.assertIsNone(rpc.DiscordIPC._parse_ready_user({}))
+
+    def test_custom_wallpaper_upload_sync_and_clear(self) -> None:
+        import base64
+        import urllib.error
+        import urllib.request
+
+        fake_png = b"\x89PNG\r\n\x1a\n" + b"\x00\x00\x00\rIHDR" + b"W" * 64
+        fake_blur = b"\x89PNG\r\n\x1a\n" + b"\x00\x00\x00\rIHDR" + b"B" * 64
+
+        with tempfile.TemporaryDirectory() as td:
+            root = pathlib.Path(td)
+            cfg_path = root / "config.json"
+            scripts1 = root / "runner1" / "bin" / "scripts"
+            vise1 = scripts1 / ".data" / "discord_rpc.json"
+            vise1.parent.mkdir(parents=True)
+            vise1.write_text("{}", encoding="utf-8")
+
+            scripts2 = root / "runner2" / "bin" / "scripts"
+            vise2 = scripts2 / ".data" / "discord_rpc.json"
+            vise2.parent.mkdir(parents=True)
+            vise2.write_text("{}", encoding="utf-8")
+
+            cfg = json.loads(json.dumps(rpc.DEFAULT_CONFIG))
+            cfg["paths"]["vise_json"] = str(vise1)
+            rpc.save_config(cfg_path, cfg)
+
+            studio = rpc.CustomImageStudioServer(
+                cfg_path,
+                lambda: cfg,
+                vise_path_getter=lambda: vise1,
+            )
+            try:
+                studio.ensure_started(tab="images", anchor="phone-wallpaper")
+                self.assertIn("#phone-wallpaper", studio._build_url(tab="images", anchor="phone-wallpaper"))
+                headers = {"Content-Type": "application/json", "X-Studio-Token": studio.token}
+
+                # Reject non-PNG payload cleanly
+                bad_req = urllib.request.Request(
+                    f"http://127.0.0.1:{studio.port}/api/wallpaper",
+                    data=json.dumps({"image_b64": base64.b64encode(b"not-a-png").decode("ascii")}).encode("utf-8"),
+                    headers=headers,
+                    method="POST",
+                )
+                with self.assertRaises(urllib.error.HTTPError) as ctx:
+                    urllib.request.urlopen(bad_req, timeout=3)
+                self.assertEqual(ctx.exception.code, 400)
+                ctx.exception.close()
+
+                # Upload sharp + blurred PNGs
+                ok_req = urllib.request.Request(
+                    f"http://127.0.0.1:{studio.port}/api/wallpaper",
+                    data=json.dumps({
+                        "image_b64": "data:image/png;base64," + base64.b64encode(fake_png).decode("ascii"),
+                        "blur_b64": "data:image/png;base64," + base64.b64encode(fake_blur).decode("ascii"),
+                    }).encode("utf-8"),
+                    headers=headers,
+                    method="POST",
+                )
+                with urllib.request.urlopen(ok_req, timeout=3) as resp:
+                    res = json.loads(resp.read().decode("utf-8"))
+                self.assertTrue(res["ok"])
+                self.assertTrue(res["has_custom_wallpaper"])
+                self.assertGreaterEqual(res["wallpaper_version"], 1)
+
+                # Saved both canonically and into active runner scripts/
+                self.assertEqual((root / "custom_wallpaper.png").read_bytes(), fake_png)
+                self.assertEqual((root / "custom_wallpaper_blur.png").read_bytes(), fake_blur)
+                self.assertEqual((scripts1 / "discord_rpc_bg_custom.png").read_bytes(), fake_png)
+                self.assertEqual((scripts1 / "discord_rpc_bg_custom_blur.png").read_bytes(), fake_blur)
+
+                # Served via GET /custom-wallpaper.png and reported in /api/state
+                with urllib.request.urlopen(f"http://127.0.0.1:{studio.port}/custom-wallpaper.png", timeout=3) as resp:
+                    self.assertEqual(resp.read(), fake_png)
+                st_req = urllib.request.Request(
+                    f"http://127.0.0.1:{studio.port}/api/state",
+                    headers={"X-Studio-Token": studio.token},
+                )
+                with urllib.request.urlopen(st_req, timeout=3) as resp:
+                    st = json.loads(resp.read().decode("utf-8"))
+                self.assertTrue(st["has_custom_wallpaper"])
+                self.assertEqual(len(st["buttons"]), 2)
+
+                # Syncing to a second runner folder mirrors both files automatically
+                rpc._sync_custom_wallpaper_to_vise(cfg_path, cfg, vise2)
+                self.assertEqual((scripts2 / "discord_rpc_bg_custom.png").read_bytes(), fake_png)
+                self.assertEqual((scripts2 / "discord_rpc_bg_custom_blur.png").read_bytes(), fake_blur)
+
+                # Clearing removes canonical and active runner files
+                clr_req = urllib.request.Request(
+                    f"http://127.0.0.1:{studio.port}/api/wallpaper",
+                    data=b'{"clear":true}',
+                    headers=headers,
+                    method="POST",
+                )
+                with urllib.request.urlopen(clr_req, timeout=3) as resp:
+                    clr = json.loads(resp.read().decode("utf-8"))
+                self.assertTrue(clr["ok"])
+                self.assertFalse(clr["has_custom_wallpaper"])
+                self.assertFalse((root / "custom_wallpaper.png").exists())
+                self.assertFalse((scripts1 / "discord_rpc_bg_custom.png").exists())
+                self.assertFalse((scripts1 / "discord_rpc_bg_custom_blur.png").exists())
+            finally:
+                studio.stop()
+
+    def test_custom_button_2_validation_and_activity(self) -> None:
+        import urllib.error
+        import urllib.request
+
+        # Direct validator checks
+        ok_b2, err = rpc._sanitize_custom_button_2("Join My Discord", "https://discord.gg/leonida")
+        self.assertEqual(err, "")
+        self.assertEqual(ok_b2, {"label": "Join My Discord", "url": "https://discord.gg/leonida"})
+
+        self.assertIsNone(rpc._sanitize_custom_button_2("", "https://example.com")[0])
+        self.assertIsNone(rpc._sanitize_custom_button_2("x" * 33, "https://example.com")[0])
+        self.assertIsNone(rpc._sanitize_custom_button_2("Bad Scheme", "javascript:alert(1)")[0])
+        self.assertIsNone(rpc._sanitize_custom_button_2("Has Space", "https://example.com/my page")[0])
+
+        with tempfile.TemporaryDirectory() as td:
+            cfg_path = pathlib.Path(td) / "config.json"
+            cfg = json.loads(json.dumps(rpc.DEFAULT_CONFIG))
+            rpc.save_config(cfg_path, cfg)
+            refreshes: list[dict] = []
+            studio = rpc.CustomImageStudioServer(
+                cfg_path,
+                lambda: cfg,
+                on_display_changed=lambda applied: refreshes.append(applied),
+            )
+            try:
+                studio.ensure_started(tab="settings")
+                headers = {"Content-Type": "application/json", "X-Studio-Token": studio.token}
+
+                # Reject invalid URL via /api/display
+                bad = urllib.request.Request(
+                    f"http://127.0.0.1:{studio.port}/api/display",
+                    data=json.dumps({"button_2": {"label": "My Link", "url": "ftp://nope.test"}}).encode("utf-8"),
+                    headers=headers,
+                    method="POST",
+                )
+                with self.assertRaises(urllib.error.HTTPError) as ctx:
+                    urllib.request.urlopen(bad, timeout=3)
+                self.assertEqual(ctx.exception.code, 400)
+                ctx.exception.close()
+
+                # Save valid custom Button 2 + enable show_button_2
+                save_req = urllib.request.Request(
+                    f"http://127.0.0.1:{studio.port}/api/display",
+                    data=json.dumps({
+                        "button_2": {"label": "Watch My Stream", "url": "https://twitch.tv/vicecruiser"},
+                        "updates": {"show_button_2": True},
+                    }).encode("utf-8"),
+                    headers=headers,
+                    method="POST",
+                )
+                with urllib.request.urlopen(save_req, timeout=3) as resp:
+                    res = json.loads(resp.read().decode("utf-8"))
+                self.assertTrue(res["ok"])
+                self.assertTrue(res["display"]["show_button_2"])
+                self.assertFalse(res["display"]["button_2_use_runner"])
+                self.assertEqual(res["buttons"][1]["label"], "Watch My Stream")
+                self.assertEqual(res["buttons"][1]["url"], "https://twitch.tv/vicecruiser")
+                self.assertTrue(refreshes)
+
+                # Verify Discord activity outputs custom Button 2 even when a runner has a button_url
+                act = rpc.build_activity(
+                    cfg["display"],
+                    cfg["assets"],
+                    {"online": True, "region": "Vice City", "activity": "Driving", "protagonist": "Jason"},
+                    {},
+                    None,
+                    1700000000,
+                    buttons_cfg=cfg["buttons"],
+                    detected_runner="custom_runner",
+                    runners_cfg={"custom_runner": {"name": "CustomRunner", "button_label": "Runner Link", "button_url": "https://runner.example.com"}},
+                )
+                self.assertEqual(len(act["buttons"]), 2)
+                self.assertEqual(act["buttons"][1], {"label": "Watch My Stream", "url": "https://twitch.tv/vicecruiser"})
+
+                # Reset Button 2 back to VISE default
+                rst_req = urllib.request.Request(
+                    f"http://127.0.0.1:{studio.port}/api/display",
+                    data=b'{"reset_button_2":true}',
+                    headers=headers,
+                    method="POST",
+                )
+                with urllib.request.urlopen(rst_req, timeout=3) as resp:
+                    rst = json.loads(resp.read().decode("utf-8"))
+                self.assertTrue(rst["ok"])
+                self.assertEqual(rst["buttons"][1]["label"], "VISE Script Extender")
+                self.assertEqual(rst["buttons"][1]["url"], "https://github.com/letilav0/VISE")
+            finally:
+                studio.stop()
 
 
 if __name__ == "__main__":

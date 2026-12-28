@@ -18,6 +18,7 @@ Never modifies any game or Larp files.
 from __future__ import annotations
 
 import argparse
+import base64
 import fnmatch
 import ftplib
 import glob
@@ -5612,7 +5613,15 @@ def run_config_menu(config_path: Path) -> None:
                 btns.append({"label": "", "url": ""})
             lbl = input(f"Button {idx_b + 1} label (max 32 chars, blank to clear): ").strip()[:32]
             url = input(f"Button {idx_b + 1} https:// URL (blank to disable): ").strip() if lbl else ""
-            btns[idx_b] = {"label": lbl, "url": url}
+            if url and not url.startswith(("http://", "https://")):
+                print("Button URL must start with https:// or http:// — button not updated.")
+            else:
+                btns[idx_b] = {"label": lbl, "url": url[:512]}
+                if idx_b == 1 and lbl and url:
+                    cfg.setdefault("display", {})["button_2_use_runner"] = False
+                    cfg["display"]["show_button_2"] = True
+                    if cur_preset == "default":
+                        cfg["user_default_display"] = dict(cfg["display"])
         elif choice == "g":
             if cur_preset == "default":
                 cfg["display"]["song_button_service"] = (cur_svc % len(SONG_BUTTON_SERVICES)) + 1
@@ -6140,6 +6149,226 @@ def _save_custom_image_slot(config_path: Path, cfg: dict[str, Any], slot: str, u
     return {s: str(c_imgs.get(s) or "") for s in CUSTOM_IMAGE_SLOTS}
 
 
+CUSTOM_WALLPAPER_FILENAME = "discord_rpc_bg_custom.png"
+CUSTOM_WALLPAPER_BLUR_FILENAME = "discord_rpc_bg_custom_blur.png"
+_PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
+DEFAULT_BUTTON_2: dict[str, str] = {
+    "label": "VISE Script Extender",
+    "url": "https://github.com/letilav0/VISE",
+}
+
+
+def _canonical_wallpaper_paths(config_path: Path) -> tuple[Path, Path]:
+    base = config_path.parent
+    return base / "custom_wallpaper.png", base / "custom_wallpaper_blur.png"
+
+
+def _collect_wallpaper_target_dirs(
+    config_path: Path,
+    cfg: dict[str, Any],
+    vise_path: Optional[Path] = None,
+) -> list[Path]:
+    """Locate runner scripts/ (and VISE package assets/) directories where discord_rpc.luau loads wallpapers."""
+    dirs: list[Path] = []
+    seen: set[str] = set()
+
+    def _add(p: Optional[Path]) -> None:
+        if p is None:
+            return
+        try:
+            rp = p.resolve()
+        except OSError:
+            rp = p
+        key = str(rp)
+        if key not in seen and rp.is_dir() and not rp.is_symlink():
+            seen.add(key)
+            dirs.append(rp)
+
+    def _add_from_vise_json(vp: Optional[Path]) -> None:
+        if vp is None:
+            return
+        # vp is <runner>/bin/scripts/.data/discord_rpc.json (or vise_storage/discord_rpc.json)
+        s_dir = vp.parent.parent
+        _add(s_dir)
+        pkg_assets = s_dir.parent / "mods" / "gta-vi-rich-presence" / "assets"
+        _add(pkg_assets)
+
+    _add_from_vise_json(vise_path)
+    auto_vp = detect_vise_json(cfg.get("paths", {}).get("vise_json", "auto"))
+    _add_from_vise_json(auto_vp)
+    local_scripts = config_path.parent / "scripts"
+    if (local_scripts / "discord_rpc.luau").is_file() or (local_scripts / "discord_rpc_bg_rain.png").is_file():
+        _add(local_scripts)
+    return dirs
+
+
+def _atomic_write_bytes_safe(dest: Path, raw: bytes) -> bool:
+    try:
+        if dest.is_symlink():
+            return False
+        tmp = dest.with_name(dest.name + ".tmp")
+        if tmp.is_symlink():
+            return False
+        tmp.write_bytes(raw)
+        tmp.replace(dest)
+        return True
+    except OSError:
+        return False
+
+
+def _save_custom_wallpaper(
+    config_path: Path,
+    cfg: dict[str, Any],
+    png_bytes: bytes,
+    blur_bytes: Optional[bytes] = None,
+    vise_path: Optional[Path] = None,
+) -> tuple[bool, str, int]:
+    """Validate and save a custom 3D Phone App wallpaper PNG (+ optional frosted blur PNG) locally."""
+    if not png_bytes or len(png_bytes) > MAX_CUSTOM_IMAGE_BYTES or not png_bytes.startswith(_PNG_MAGIC):
+        return False, "Wallpaper must be a valid PNG image under 8 MB.", int(cfg.get("custom_wallpaper_version", 0) or 0)
+    if blur_bytes is not None and (not blur_bytes or len(blur_bytes) > MAX_CUSTOM_IMAGE_BYTES or not blur_bytes.startswith(_PNG_MAGIC)):
+        blur_bytes = None
+
+    canon_wp, canon_blur = _canonical_wallpaper_paths(config_path)
+    if not _atomic_write_bytes_safe(canon_wp, png_bytes):
+        return False, "Could not save custom wallpaper to disk.", int(cfg.get("custom_wallpaper_version", 0) or 0)
+    if blur_bytes:
+        _atomic_write_bytes_safe(canon_blur, blur_bytes)
+    else:
+        try:
+            if canon_blur.is_file() and not canon_blur.is_symlink():
+                canon_blur.unlink()
+        except OSError:
+            pass
+
+    synced = 0
+    for target_dir in _collect_wallpaper_target_dirs(config_path, cfg, vise_path=vise_path):
+        if _atomic_write_bytes_safe(target_dir / CUSTOM_WALLPAPER_FILENAME, png_bytes):
+            synced += 1
+        blur_dest = target_dir / CUSTOM_WALLPAPER_BLUR_FILENAME
+        if blur_bytes:
+            _atomic_write_bytes_safe(blur_dest, blur_bytes)
+        else:
+            try:
+                if blur_dest.is_file() and not blur_dest.is_symlink():
+                    blur_dest.unlink()
+            except OSError:
+                pass
+
+    ver = int(cfg.get("custom_wallpaper_version", 0) or 0) + 1
+    cfg["custom_wallpaper_version"] = ver
+    save_config(config_path, cfg)
+    return True, ("" if synced > 0 else "Saved locally — will sync automatically next time GTA VI runs."), ver
+
+
+def _clear_custom_wallpaper(
+    config_path: Path,
+    cfg: dict[str, Any],
+    vise_path: Optional[Path] = None,
+) -> int:
+    """Remove the user's custom 3D Phone App wallpaper locally and from all detected runner folders."""
+    for p in _canonical_wallpaper_paths(config_path):
+        try:
+            if p.is_file() and not p.is_symlink():
+                p.unlink()
+        except OSError:
+            pass
+    for target_dir in _collect_wallpaper_target_dirs(config_path, cfg, vise_path=vise_path):
+        for fname in (CUSTOM_WALLPAPER_FILENAME, CUSTOM_WALLPAPER_BLUR_FILENAME):
+            fp = target_dir / fname
+            try:
+                if fp.is_file() and not fp.is_symlink():
+                    fp.unlink()
+            except OSError:
+                pass
+    ver = int(cfg.get("custom_wallpaper_version", 0) or 0) + 1
+    cfg["custom_wallpaper_version"] = ver
+    save_config(config_path, cfg)
+    return ver
+
+
+def _sync_custom_wallpaper_to_vise(
+    config_path: Path,
+    cfg: dict[str, Any],
+    vise_path: Optional[Path],
+) -> None:
+    """Mirror saved custom_wallpaper.png (+ blur) into an active runner's scripts/ folder on game launch."""
+    if vise_path is None:
+        return
+    canon_wp, canon_blur = _canonical_wallpaper_paths(config_path)
+    if not canon_wp.is_file() or canon_wp.is_symlink():
+        return
+    try:
+        wp_stat = canon_wp.stat()
+    except OSError:
+        return
+    target_dirs: list[Path] = []
+    s_dir = vise_path.parent.parent
+    if s_dir.is_dir() and not s_dir.is_symlink():
+        target_dirs.append(s_dir)
+    pkg_assets = s_dir.parent / "mods" / "gta-vi-rich-presence" / "assets"
+    if pkg_assets.is_dir() and not pkg_assets.is_symlink():
+        target_dirs.append(pkg_assets)
+    for tdir in target_dirs:
+        dst = tdir / CUSTOM_WALLPAPER_FILENAME
+        need_copy = True
+        try:
+            if dst.is_file() and not dst.is_symlink():
+                ds = dst.stat()
+                if ds.st_size == wp_stat.st_size and ds.st_mtime >= wp_stat.st_mtime:
+                    need_copy = False
+        except OSError:
+            pass
+        if need_copy:
+            try:
+                _atomic_write_bytes_safe(dst, canon_wp.read_bytes())
+            except OSError:
+                pass
+        if canon_blur.is_file() and not canon_blur.is_symlink():
+            bdst = tdir / CUSTOM_WALLPAPER_BLUR_FILENAME
+            try:
+                bstat = canon_blur.stat()
+                need_b = not (bdst.is_file() and not bdst.is_symlink() and bdst.stat().st_size == bstat.st_size and bdst.stat().st_mtime >= bstat.st_mtime)
+                if need_b:
+                    _atomic_write_bytes_safe(bdst, canon_blur.read_bytes())
+            except OSError:
+                pass
+
+
+def _normalize_config_buttons(cfg: dict[str, Any]) -> list[dict[str, str]]:
+    """Return a clean 2-element list of Discord profile button dicts from cfg."""
+    defaults = DEFAULT_CONFIG["buttons"]
+    raw_btns = cfg.get("buttons") if isinstance(cfg.get("buttons"), list) else []
+    out: list[dict[str, str]] = []
+    for idx in range(2):
+        src = raw_btns[idx] if idx < len(raw_btns) and isinstance(raw_btns[idx], dict) else defaults[idx]
+        out.append({
+            "label": str(src.get("label") or defaults[idx]["label"]).strip()[:32],
+            "url": str(src.get("url") or defaults[idx]["url"]).strip()[:512],
+        })
+    return out
+
+
+def _sanitize_custom_button_2(label: Any, url: Any) -> tuple[Optional[dict[str, str]], str]:
+    """Validate custom Button 2 text (1-32 chars) and link (http/https, <= 512 chars, no spaces)."""
+    clean_lbl = str(label or "").strip()
+    clean_url = str(url or "").strip()
+    if not clean_lbl:
+        return None, "Button text cannot be empty."
+    if len(clean_lbl) > 32:
+        return None, "Discord button text must be 32 characters or fewer."
+    if not clean_url:
+        return None, "Button link cannot be empty."
+    if len(clean_url) > 512 or any(ch.isspace() or ord(ch) < 32 for ch in clean_url):
+        return None, "Button link must not contain spaces and must be 512 characters or fewer."
+    if not clean_url.startswith(("https://", "http://")):
+        return None, "Button link must start with https:// or http://."
+    parsed = urllib.parse.urlsplit(clean_url)
+    if not parsed.netloc or "." not in parsed.netloc:
+        return None, "Enter a valid website link (for example, https://discord.gg/...)."
+    return {"label": clean_lbl, "url": clean_url}, ""
+
+
 _DASHBOARD_BOOL_KEYS: frozenset[str] = frozenset({
     "enabled",
     "show_mission",
@@ -6266,10 +6495,25 @@ def _apply_dashboard_display_updates(
     *,
     preset_mode: Optional[str] = None,
     reset: bool = False,
+    button_2: Optional[dict[str, str]] = None,
+    reset_button_2: bool = False,
 ) -> tuple[dict[str, Any], dict[str, Any]]:
-    """Validate and apply Web Dashboard display setting updates to config.json."""
+    """Validate and apply Web Dashboard display & Button 2 updates to config.json."""
     disp = cfg.setdefault("display", dict(DEFAULT_CONFIG["display"]))
     applied: dict[str, Any] = {}
+
+    if reset_button_2:
+        btns = _normalize_config_buttons(cfg)
+        btns[1] = dict(DEFAULT_BUTTON_2)
+        cfg["buttons"] = btns
+        applied["button_2"] = dict(btns[1])
+    elif isinstance(button_2, dict):
+        btns = _normalize_config_buttons(cfg)
+        btns[1] = {"label": str(button_2["label"]), "url": str(button_2["url"])}
+        cfg["buttons"] = btns
+        disp["button_2_use_runner"] = False
+        applied["button_2_use_runner"] = False
+        applied["button_2"] = dict(btns[1])
 
     if reset:
         fresh = dict(DEFAULT_CONFIG["display"])
@@ -6512,6 +6756,7 @@ class CustomImageStudioServer:
         status_getter: Optional[Any] = None,
         on_display_changed: Optional[Any] = None,
         action_handler: Optional[Any] = None,
+        vise_path_getter: Optional[Any] = None,
     ) -> None:
         self.config_path = config_path
         self.cfg_getter = cfg_getter
@@ -6520,6 +6765,7 @@ class CustomImageStudioServer:
         self.status_getter = status_getter
         self.on_display_changed = on_display_changed
         self.action_handler = action_handler
+        self.vise_path_getter = vise_path_getter
         self.token = secrets.token_urlsafe(24)
         self._lock = threading.Lock()
         self._server: Optional[http.server.ThreadingHTTPServer] = None
@@ -6559,17 +6805,33 @@ class CustomImageStudioServer:
                     pass
         return None
 
-    def _build_url(self, tab: Optional[str] = None) -> str:
+    def _find_rain_wallpaper(self) -> Optional[bytes]:
+        for cand in (
+            SCRIPT_DIR / "scripts" / "discord_rpc_bg_rain.png",
+            SCRIPT_DIR / "assets" / "discord_rpc_bg_rain.png",
+            SCRIPT_DIR / "discord_rpc_bg_rain.png",
+            self.config_path.parent / "scripts" / "discord_rpc_bg_rain.png",
+        ):
+            if cand.is_file():
+                try:
+                    return cand.read_bytes()
+                except OSError:
+                    pass
+        return None
+
+    def _build_url(self, tab: Optional[str] = None, anchor: Optional[str] = None) -> str:
         base = f"http://127.0.0.1:{self.port}/?token={self.token}"
         if tab in ("images", "settings", "status"):
-            return f"{base}&tab={tab}"
+            base = f"{base}&tab={tab}"
+        if anchor:
+            base = f"{base}#{anchor}"
         return base
 
-    def ensure_started(self, tab: Optional[str] = None) -> str:
+    def ensure_started(self, tab: Optional[str] = None, anchor: Optional[str] = None) -> str:
         with self._lock:
             self._last_activity = time.monotonic()
             if self._server is not None:
-                return self._build_url(tab)
+                return self._build_url(tab, anchor)
 
             parent = self
 
@@ -6618,11 +6880,41 @@ class CustomImageStudioServer:
                         self.end_headers()
                         self.wfile.write(atlas)
                         return
+                    if parsed.path == "/custom-wallpaper.png":
+                        canon_wp, _ = _canonical_wallpaper_paths(parent.config_path)
+                        if not canon_wp.is_file() or canon_wp.is_symlink():
+                            self.send_error(404)
+                            return
+                        try:
+                            raw_wp = canon_wp.read_bytes()
+                        except OSError:
+                            self.send_error(404)
+                            return
+                        self.send_response(200)
+                        self.send_header("Content-Type", "image/png")
+                        self.send_header("Cache-Control", "no-store")
+                        self.send_header("Content-Length", str(len(raw_wp)))
+                        self.end_headers()
+                        self.wfile.write(raw_wp)
+                        return
+                    if parsed.path == "/rain-wallpaper.png":
+                        rain_wp = parent._find_rain_wallpaper()
+                        if rain_wp is None:
+                            self.send_error(404)
+                            return
+                        self.send_response(200)
+                        self.send_header("Content-Type", "image/png")
+                        self.send_header("Cache-Control", "max-age=300")
+                        self.send_header("Content-Length", str(len(rain_wp)))
+                        self.end_headers()
+                        self.wfile.write(rain_wp)
+                        return
                     if parsed.path == "/api/state":
                         if not self._check_token():
                             return
                         cur_cfg = parent.cfg_getter()
                         c_imgs = cur_cfg.get("custom_images") or {}
+                        canon_wp, _ = _canonical_wallpaper_paths(parent.config_path)
                         l1, l2 = ("Driving a Banshee in Vice City", "Chapter 1 • ★★ Wanted")
                         if parent.preview_getter is not None:
                             try:
@@ -6645,7 +6937,10 @@ class CustomImageStudioServer:
                             "website_url": WEBSITE_URL,
                             "active_preset": str(cur_cfg.get("active_preset", "default")),
                             "display": dict(cur_cfg.get("display") or DEFAULT_CONFIG["display"]),
+                            "buttons": _normalize_config_buttons(cur_cfg),
                             "custom_images": {s: str(c_imgs.get(s) or "") for s in CUSTOM_IMAGE_SLOTS},
+                            "has_custom_wallpaper": bool(canon_wp.is_file() and not canon_wp.is_symlink()),
+                            "wallpaper_version": int(cur_cfg.get("custom_wallpaper_version", 0) or 0),
                             "rpc_line1": l1,
                             "rpc_line2": l2,
                             "status": st_obj,
@@ -6707,6 +7002,16 @@ class CustomImageStudioServer:
                             updates = dict(decoded, **updates)
                         preset_mode = body.get("preset_mode")
                         reset_flag = bool(body.get("reset", False))
+                        reset_btn2 = bool(body.get("reset_button_2", False))
+                        sanitized_btn2: Optional[dict[str, str]] = None
+                        if isinstance(body.get("button_2"), dict):
+                            sanitized_btn2, btn2_err = _sanitize_custom_button_2(
+                                body["button_2"].get("label"),
+                                body["button_2"].get("url"),
+                            )
+                            if btn2_err:
+                                self._send_json(400, {"ok": False, "error": btn2_err})
+                                return
                         with parent._lock:
                             cur_cfg = parent.cfg_getter()
                             new_disp, applied = _apply_dashboard_display_updates(
@@ -6715,13 +7020,17 @@ class CustomImageStudioServer:
                                 updates,
                                 preset_mode=str(preset_mode) if preset_mode is not None else None,
                                 reset=reset_flag,
+                                button_2=sanitized_btn2,
+                                reset_button_2=reset_btn2,
                             )
                             act_preset = str(cur_cfg.get("active_preset", "default"))
+                            cur_btns = _normalize_config_buttons(cur_cfg)
                         if parent.on_display_changed is not None and applied:
                             parent.on_display_changed(applied)
                         self._send_json(200, {
                             "ok": True,
                             "display": new_disp,
+                            "buttons": cur_btns,
                             "active_preset": act_preset,
                             "applied": applied,
                         })
@@ -6815,6 +7124,55 @@ class CustomImageStudioServer:
                             parent.on_applied(slot, url)
                         self._send_json(200, {"ok": True, "url": url, "custom_images": updated})
                         return
+                    if parsed.path == "/api/wallpaper":
+                        max_wp_json = 16 * 1024 * 1024
+                        if clen <= 0 or clen > max_wp_json:
+                            self._send_json(413, {"ok": False, "error": "Wallpaper payload must be under 16 MB."})
+                            return
+                        try:
+                            body = json.loads(self.rfile.read(clen).decode("utf-8"))
+                        except Exception:
+                            self._send_json(400, {"ok": False, "error": "Malformed JSON."})
+                            return
+                        if not isinstance(body, dict):
+                            self._send_json(400, {"ok": False, "error": "Invalid JSON object."})
+                            return
+                        active_vp = parent.vise_path_getter() if parent.vise_path_getter is not None else None
+                        if body.get("clear"):
+                            with parent._lock:
+                                ver = _clear_custom_wallpaper(parent.config_path, parent.cfg_getter(), vise_path=active_vp)
+                            self._send_json(200, {"ok": True, "has_custom_wallpaper": False, "wallpaper_version": ver})
+                            return
+                        img_b64 = str(body.get("image_b64") or "").strip()
+                        blur_b64 = str(body.get("blur_b64") or "").strip()
+                        if img_b64.startswith("data:"):
+                            img_b64 = img_b64.split(",", 1)[-1]
+                        if blur_b64.startswith("data:"):
+                            blur_b64 = blur_b64.split(",", 1)[-1]
+                        try:
+                            png_bytes = base64.b64decode(img_b64, validate=True)
+                            blur_bytes = base64.b64decode(blur_b64, validate=True) if blur_b64 else None
+                        except Exception:
+                            self._send_json(400, {"ok": False, "error": "Invalid base64 PNG data."})
+                            return
+                        with parent._lock:
+                            ok_wp, note_wp, ver = _save_custom_wallpaper(
+                                parent.config_path,
+                                parent.cfg_getter(),
+                                png_bytes,
+                                blur_bytes=blur_bytes,
+                                vise_path=active_vp,
+                            )
+                        if not ok_wp:
+                            self._send_json(400, {"ok": False, "error": note_wp})
+                            return
+                        self._send_json(200, {
+                            "ok": True,
+                            "has_custom_wallpaper": True,
+                            "wallpaper_version": ver,
+                            "note": note_wp,
+                        })
+                        return
                     self._send_json(404, {"ok": False, "error": "Not found."})
 
             class _Server(http.server.ThreadingHTTPServer):
@@ -6826,10 +7184,10 @@ class CustomImageStudioServer:
             self.port = int(srv.server_address[1])
             self._thread = threading.Thread(target=srv.serve_forever, name="gta6-rpc-studio", daemon=True)
             self._thread.start()
-            return self._build_url(tab)
+            return self._build_url(tab, anchor)
 
-    def open_in_browser(self, tab: Optional[str] = None) -> str:
-        url = self.ensure_started(tab=tab)
+    def open_in_browser(self, tab: Optional[str] = None, anchor: Optional[str] = None) -> str:
+        url = self.ensure_started(tab=tab, anchor=anchor)
         try:
             webbrowser.open(url)
         except Exception:
@@ -6912,6 +7270,11 @@ def start_custom_image_action(
         url = studio.open_in_browser(tab="settings")
         print(f"[dashboard] Opened Web Dashboard at {url}")
         _send_desktop_notice("GTA VI Rich Presence", "Web Dashboard opened in your browser.")
+        return
+    if act == "open_wallpaper":
+        url = studio.open_in_browser(tab="images", anchor="phone-wallpaper")
+        print(f"[wallpaper] Opened Phone Wallpaper uploader at {url}")
+        _send_desktop_notice("GTA VI Rich Presence", "Upload & crop your custom 3D Phone Wallpaper in the browser.")
         return
 
     parts = act.split(":", 2)
@@ -8458,7 +8821,8 @@ def main() -> int:
             last_vo = studio_override_state.get("last_vise_overrides") or {}
             d_ov = studio_override_state.setdefault("display_overrides", {})
             for k, v in applied.items():
-                d_ov[k] = (v, last_vo.get(k))
+                if k in _DASHBOARD_BOOL_KEYS or k in _DASHBOARD_INT_RANGES:
+                    d_ov[k] = (v, last_vo.get(k))
             studio_override_state["force_refresh"] = True
 
     def _get_live_preview_lines() -> tuple[str, str]:
@@ -8477,6 +8841,7 @@ def main() -> int:
         on_applied=_on_custom_image_applied,
         status_getter=_get_live_dashboard_status,
         on_display_changed=_on_dashboard_display_changed,
+        vise_path_getter=lambda: cached_vise_path,
     )
     config_mtime = args.config_file.stat().st_mtime if args.config_file.exists() else 0.0
 
@@ -8648,6 +9013,8 @@ def main() -> int:
                 vise_live, vise_overrides = ps5_live, {}
             else:
                 vise_path = _resolve_vise_path(runner_dirs, force=(session_start is None))
+                if session_start is None and vise_path is not None:
+                    _sync_custom_wallpaper_to_vise(args.config_file, cfg, vise_path)
                 if not detected_runner:
                     detected_runner = infer_runner_id(set(), runner_dirs, vise_path)
                 if session_start is None:

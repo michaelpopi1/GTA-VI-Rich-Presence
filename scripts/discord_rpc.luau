@@ -1638,8 +1638,8 @@ menu_page:add_action(
 make_toggle("solo_character_icon", "Solo Portrait Only", "Always show your active character's portrait instead of the Jason & Lucia Together badge.", "solo_character_icon")
 make_toggle("show_runner_logo", "Use Runner Logo as Big Icon (If Available)", "Show the detected runner's logo (LarpCity, VODKA, Project ReVIve, PengVIn) as the main Discord image when available; otherwise uses your GTA VI icon.", "show_runner_logo")
 make_toggle("show_button_1", "Show Button 1 (Mod Link)", "Show the first clickable profile button on your Discord card.", "show_button_1")
-make_toggle("show_button_2", "Show Button 2 (Runner / VISE)", "Show the second clickable profile button on your Discord card.", "show_button_2")
-make_toggle("button_2_use_runner", "Button 2: Link to Runner", "Automatically link Button 2 to the detected runner (falls back to VISE when off or unknown).", "button_2_use_runner")
+make_toggle("show_button_2", "Show Button 2 (Custom / VISE)", "Show the second clickable profile button (customize text & link in Web Dashboard).", "show_button_2")
+make_toggle("button_2_use_runner", "Button 2: Link to Runner", "Use your detected runner link when available (off = Custom Button 2 / VISE).", "button_2_use_runner")
 
 make_section("sec_extras", "RADIO & EXTRAS", "Wanted stars, radio listening mode, timer, clock, weather, and speed.")
 make_toggle("show_wanted", "Show Wanted Stars", "Show active wanted level stars when pursued by police.", "show_wanted")
@@ -2877,6 +2877,10 @@ vise.on_tick(function(dt: number)
             heartbeat_accum_s = 0.0
             if cact == "open_studio" then
                 show_card_notice("Custom Image Studio opened on desktop.", 5.0)
+            elseif cact == "open_dashboard" then
+                show_card_notice("Web Dashboard opened on desktop.", 5.0)
+            elseif cact == "open_wallpaper" then
+                show_card_notice("Phone Wallpaper uploader opened on desktop.", 5.0)
             elseif string.sub(cact, 1, 10) == "paste_url:" then
                 show_card_notice("Applying URL from clipboard...", 5.0)
             elseif string.sub(cact, 1, 6) == "clear:" then
@@ -3169,7 +3173,7 @@ if vise.ui and vise.ui.on_menu then
                 ui_toggle("Solo Portrait Only (Hide Together Badge)", "solo_character_icon")
                 ui_toggle("Use Runner Logo as Big Icon (If Available)", "show_runner_logo")
                 ui_toggle("Profile Button 1 (Mod Link)", "show_button_1")
-                ui_toggle("Profile Button 2 (Runner / VISE Link)", "show_button_2")
+                ui_toggle("Profile Button 2 (Custom / VISE)", "show_button_2")
                 if cfg.show_button_2 then
                     ui_toggle("Button 2: Link to Detected Runner", "button_2_use_runner")
                 end
@@ -3684,17 +3688,29 @@ local function close_phone_app(force_now: boolean?)
     end
 end
 
-local PHONE_THEME_NAMES: { string } = { "Raindrops", "Dark", "Light", "Vice Sunset", "Discord", "Custom Photo" }
+local PHONE_THEME_NAMES: { string } = { "Raindrops", "Dark", "Light", "Vice Sunset", "Discord", "Custom" }
 local rain_bg_attempts = 0
 local rain_bg_next_try_s = 0.0
 local rain_bg_pic_key: string? = nil
 local rain_blur_pic_key: string? = nil
-local custom_wp_pic_key: string? = nil
-local custom_wp_tex_name = "gta6_discord_rpc_wp"
-local custom_wp_loaded_file = ""
-local custom_wp_attempts = 0
-local custom_wp_next_try_s = 0.0
-local pending_wp_snap = false
+local active_blur_tname = "gta6_discord_rpc_rain_blur"
+local wp_state: {
+    key: string?,
+    tname: string,
+    blur_key: string?,
+    blur_tname: string,
+    attempts: number,
+    next_try_s: number,
+    reload_on_open: boolean,
+} = {
+    key = nil,
+    tname = "gta6_discord_rpc_wp",
+    blur_key = nil,
+    blur_tname = "gta6_discord_rpc_wp_blur",
+    attempts = 0,
+    next_try_s = 0.0,
+    reload_on_open = false,
+}
 local pending_rpc_snap_slot = ""
 local prt_custom_slot_idx = 1
 local preview_atlas_attempts = 0
@@ -3758,90 +3774,76 @@ local function ensure_preview_atlas_key(): string?
     return preview_atlas_key
 end
 
-local function ensure_custom_wp_key(): (string?, string)
-    local fname = cfg.phone_wp_file
-    if type(fname) ~= "string" or fname == "" then
-        return nil, custom_wp_tex_name
-    end
-    if custom_wp_pic_key ~= nil and custom_wp_loaded_file == fname then
-        return custom_wp_pic_key, custom_wp_tex_name
-    end
-    if custom_wp_attempts >= 3 or uptime_s < custom_wp_next_try_s then
-        return custom_wp_pic_key, custom_wp_tex_name
+local function ensure_custom_wp_keys(force: boolean?): (string?, string, string?, string)
+    if not force then
+        if wp_state.key ~= nil then
+            return wp_state.key, wp_state.tname, wp_state.blur_key, wp_state.blur_tname
+        end
+        if wp_state.attempts >= 3 or uptime_s < wp_state.next_try_s then
+            return wp_state.key, wp_state.tname, wp_state.blur_key, wp_state.blur_tname
+        end
     end
     if not live.online or live.initial_loading or live.loading then
-        return nil, custom_wp_tex_name
+        return wp_state.key, wp_state.tname, wp_state.blur_key, wp_state.blur_tname
     end
-    custom_wp_attempts += 1
-    custom_wp_next_try_s = uptime_s + 5.0
     local gui = (vise :: any).gameui
-    if type(gui) == "table" and type(gui.picture_load) == "function" then
-        if custom_wp_pic_key ~= nil and type(gui.picture_release) == "function" then
-            pcall(gui.picture_release, custom_wp_pic_key)
-            custom_wp_pic_key = nil
+    if type(gui) ~= "table" or type(gui.picture_load) ~= "function" then
+        return wp_state.key, wp_state.tname, wp_state.blur_key, wp_state.blur_tname
+    end
+    if force then
+        if wp_state.key ~= nil and type(gui.picture_release) == "function" then
+            pcall(gui.picture_release, wp_state.key)
         end
-        local tname = "gta6_discord_rpc_wp_" .. tostring(cfg.phone_wp_seq)
-        local ok_pl, key = pcall(gui.picture_load, "vise_exports/" .. fname, tname)
-        if ok_pl and type(key) == "string" and key ~= "" then
-            custom_wp_pic_key = key
-            custom_wp_tex_name = tname
-            custom_wp_loaded_file = fname
+        if wp_state.blur_key ~= nil and type(gui.picture_release) == "function" then
+            pcall(gui.picture_release, wp_state.blur_key)
+        end
+        wp_state.key = nil
+        wp_state.blur_key = nil
+        wp_state.attempts = 0
+        wp_state.next_try_s = 0.0
+        cfg.phone_wp_seq += 1
+    end
+    wp_state.attempts += 1
+    wp_state.next_try_s = uptime_s + 5.0
+    local seq_str = tostring(cfg.phone_wp_seq)
+    local tname = "gta6_discord_rpc_wp_" .. seq_str
+    local btname = "gta6_discord_rpc_wp_blur_" .. seq_str
+    local key = load_pkg_or_flat_pic(gui, "discord_rpc_bg_custom.png", tname)
+    if key == nil and type(cfg.phone_wp_file) == "string" and cfg.phone_wp_file ~= "" then
+        local ok_leg, leg_key = pcall(gui.picture_load, "vise_exports/" .. cfg.phone_wp_file, tname)
+        if ok_leg and type(leg_key) == "string" and leg_key ~= "" then
+            key = leg_key
         end
     end
-    return custom_wp_pic_key, custom_wp_tex_name
+    if key ~= nil then
+        wp_state.key = key
+        wp_state.tname = tname
+        local bkey = load_pkg_or_flat_pic(gui, "discord_rpc_bg_custom_blur.png", btname)
+        if bkey ~= nil then
+            wp_state.blur_key = bkey
+            wp_state.blur_tname = btname
+        else
+            wp_state.blur_key = nil
+        end
+    end
+    return wp_state.key, wp_state.tname, wp_state.blur_key, wp_state.blur_tname
 end
 
-local function capture_custom_phone_wallpaper()
-    local scr = (vise :: any).screen
-    if type(scr) ~= "table" or type(scr.capture_png) ~= "function" then
-        show_card_notice("Update to VISE v1.1.0+ to snap a custom photo wallpaper.", 6.0)
-        return
-    end
-    local sw, sh = 1920, 1080
-    if UIKitDraw ~= nil and type(UIKitDraw.state) == "table" then
-        local dw = tonumber(UIKitDraw.state.screen_w)
-        local dh = tonumber(UIKitDraw.state.screen_h)
-        if dw ~= nil and dh ~= nil and dw >= 640 and dh >= 360 then
-            sw = math.floor(dw)
-            sh = math.floor(dh)
+local function reload_custom_phone_wallpaper(switch_theme: boolean, quiet: boolean?)
+    local wp_key = ensure_custom_wp_keys(true)
+    if wp_key ~= nil then
+        if switch_theme then
+            cfg.phone_theme = 6
         end
+        pending_save_cfg = true
+        phone_rt_rows_dirty = true
+        sync_menu_bridge()
+        if not quiet then
+            show_card_notice("Custom Phone Wallpaper applied!", 4.5)
+        end
+    elseif not quiet then
+        show_card_notice("No custom wallpaper uploaded yet — select Upload Wallpaper first.", 5.5)
     end
-    -- Left-center 9:16 crop avoids the 3D handset on the right side of the screen
-    local crop_w = math.max(320, math.min(sw, math.floor(sh * 9 / 16)))
-    local crop_x = math.max(0, math.floor((sw - crop_w) * 0.24))
-    cfg.phone_wp_seq += 1
-    local salt = math.floor(uptime_s * 10) % 100000
-    local fname = "discord_rpc_wp_" .. tostring(cfg.phone_wp_seq) .. "_" .. tostring(salt) .. ".png"
-    local ok_c, res1, res2 = pcall(scr.capture_png, fname, {
-        x = crop_x,
-        y = 0,
-        w = crop_w,
-        h = sh,
-        max_width = 512,
-        max_height = 896,
-    })
-    -- Fallback if window frame / DPI scaling makes explicit crop exceed captured bounds
-    if ok_c and res1 == false and type(res2) == "string" and string.find(string.lower(res2), "crop", 1, true) ~= nil then
-        cfg.phone_wp_seq += 1
-        fname = "discord_rpc_wp_" .. tostring(cfg.phone_wp_seq) .. "_" .. tostring(salt) .. ".png"
-        ok_c, res1, res2 = pcall(scr.capture_png, fname, { max_width = 896, max_height = 896 })
-    end
-    if not ok_c or res1 ~= true then
-        local err_txt = if not ok_c then tostring(res1) else tostring(res2 or "unavailable")
-        vise.log("discord_rpc: custom wallpaper capture failed: " .. err_txt)
-        show_card_notice("Photo capture requires Windows + VISE v1.1.0+.", 6.0)
-        return
-    end
-    cfg.phone_wp_file = fname
-    cfg.phone_theme = 6
-    custom_wp_attempts = 0
-    custom_wp_next_try_s = 0.0
-    custom_wp_loaded_file = ""
-    ensure_custom_wp_key()
-    pending_save_cfg = true
-    phone_rt_rows_dirty = true
-    sync_menu_bridge()
-    show_card_notice("Custom Phone Wallpaper captured & applied!", 5.0)
 end
 
 local function capture_custom_rpc_image(slot: string)
@@ -3903,11 +3905,17 @@ local function release_phone_rt_assets()
         end
         rain_blur_pic_key = nil
     end
-    if custom_wp_pic_key ~= nil then
+    if wp_state.key ~= nil then
         if can_rel then
-            pcall(gui.picture_release, custom_wp_pic_key)
+            pcall(gui.picture_release, wp_state.key)
         end
-        custom_wp_pic_key = nil
+        wp_state.key = nil
+    end
+    if wp_state.blur_key ~= nil then
+        if can_rel then
+            pcall(gui.picture_release, wp_state.blur_key)
+        end
+        wp_state.blur_key = nil
     end
     if preview_atlas_key ~= nil then
         if can_rel then
@@ -3917,9 +3925,8 @@ local function release_phone_rt_assets()
     end
     rain_bg_attempts = 0
     rain_bg_next_try_s = 0.0
-    custom_wp_attempts = 0
-    custom_wp_next_try_s = 0.0
-    custom_wp_loaded_file = ""
+    wp_state.attempts = 0
+    wp_state.next_try_s = 0.0
     preview_atlas_attempts = 0
     preview_atlas_next_try_s = 0.0
 end
@@ -4152,7 +4159,7 @@ local function build_phone_rt_rows(mode: string): { PhoneRtRow }
             sync_menu_bridge()
         end
         local btn2_idx = if not cfg.show_button_2 then 1 elseif cfg.button_2_use_runner then 2 else 3
-        local BTN2_LABELS = { "Off", "Runner", "VISE" }
+        local BTN2_LABELS = { "Off", "Runner", "Custom" }
         local function cycle_btn2(delta: number)
             if active_preset ~= "default" then
                 return
@@ -4212,8 +4219,8 @@ local function build_phone_rt_rows(mode: string): { PhoneRtRow }
             mk_toggle("Mod Link Button", "show_button_1", false, "Show Get GTA VI RPC Mod button on Discord"),
             {
                 kind = "choice",
-                label = "Runner / VISE",
-                desc = "2nd Discord button: Off, your Runner, or VISE (separate from Song Link)",
+                label = "Button 2",
+                desc = "2nd Discord button: Off, Runner, or Custom/VISE (edit text & link in Web Dashboard)",
                 unlocked = false,
                 value_text = BTN2_LABELS[btn2_idx] or "Off",
                 on_delta = cycle_btn2,
@@ -4296,7 +4303,11 @@ local function build_phone_rt_rows(mode: string): { PhoneRtRow }
     elseif mode == "phone" then
         local theme_idx = math.clamp(math.floor(tonumber(cfg.phone_theme) or 1), 1, #PHONE_THEME_NAMES)
         local function cycle_theme(delta: number)
-            cfg.phone_theme = ((theme_idx - 1 + delta) % #PHONE_THEME_NAMES) + 1
+            local next_idx = ((theme_idx - 1 + delta) % #PHONE_THEME_NAMES) + 1
+            cfg.phone_theme = next_idx
+            if next_idx == 6 then
+                ensure_custom_wp_keys(true)
+            end
             pending_save_cfg = true
             sync_menu_bridge()
         end
@@ -4304,7 +4315,7 @@ local function build_phone_rt_rows(mode: string): { PhoneRtRow }
             {
                 kind = "choice",
                 label = "App Theme",
-                desc = "Switch look: Raindrops, Dark, Light, Vice Sunset, Discord, Custom Photo",
+                desc = "Switch look: Raindrops, Dark, Light, Vice Sunset, Discord, or your Custom wallpaper",
                 unlocked = true,
                 value_text = PHONE_THEME_NAMES[theme_idx] or "Raindrops",
                 preview = "phone_theme",
@@ -4315,14 +4326,23 @@ local function build_phone_rt_rows(mode: string): { PhoneRtRow }
             },
             {
                 kind = "action",
-                label = "Snap Photo Wallpaper",
-                desc = if cfg.phone_wp_file ~= ""
-                    then "Capture a new live GTA VI photo as your 3D phone wallpaper (VISE 1.1.0+)"
-                    else "Snap a live GTA VI photo as your custom 3D phone wallpaper (VISE 1.1.0+)",
+                label = "Upload Wallpaper",
+                desc = "Opens Web Studio in your browser to upload & crop your own custom 3D phone wallpaper",
                 unlocked = true,
-                value_text = "Snap",
+                value_text = "Open",
                 on_select = function()
-                    pending_wp_snap = true
+                    wp_state.reload_on_open = true
+                    pending_custom_img_action = "open_wallpaper"
+                end,
+            },
+            {
+                kind = "action",
+                label = "Reload Wallpaper",
+                desc = "Apply your newly uploaded custom wallpaper live & switch to the Custom theme",
+                unlocked = true,
+                value_text = "Apply",
+                on_select = function()
+                    reload_custom_phone_wallpaper(true, false)
                 end,
             },
             mk_toggle("App Sounds", "phone_sounds", true, "Play subtle click and toggle sounds inside the phone app"),
@@ -4776,7 +4796,7 @@ local function prt_draw_card_box(D: any, T: { [string]: any }, blur_key: string?
         local ins = 3.5
         local bx, by, bw, bh = cx + ins, y + ins, cw - ins * 2, h - ins * 2
         D.image(
-            prt_tex("rain_blur", blur_key, "gta6_discord_rpc_rain_blur"),
+            prt_tex("bg_blur", blur_key, active_blur_tname),
             bx, by, bw, bh,
             T.white,
             { bx / sw, by / 1080, (bx + bw) / sw, (by + bh) / 1080 }
@@ -5083,7 +5103,7 @@ local function prt_draw_footer_card(D: any, T: { [string]: any }, blur_key: stri
         local tw, th, gap = if n_th >= 6 then 74 else 88, if n_th >= 6 then 58 else 66, if n_th >= 6 then 12 else 15
         local sx = 54 + (510 - (n_th * tw + (n_th - 1) * gap)) / 2
         local rain_thumb, _ = ensure_rain_bg_keys()
-        local wp_thumb, wp_tname = ensure_custom_wp_key()
+        local wp_thumb, wp_tname = ensure_custom_wp_keys(false)
         for i = 1, n_th do
             local tx = sx + (i - 1) * (tw + gap)
             local is_sel = (i == cur_theme)
@@ -5120,6 +5140,7 @@ local function draw_phone_rt_page(D: any, dt: number)
     if T.kind == "rain" then
         local rain_key, b_key = ensure_rain_bg_keys()
         blur_key = b_key
+        active_blur_tname = "gta6_discord_rpc_rain_blur"
         if rain_key ~= nil then
             D.image(prt_tex("rain", rain_key, "gta6_discord_rpc_rain"), 0, 0, w, 1080, T.white)
         else
@@ -5127,14 +5148,17 @@ local function draw_phone_rt_page(D: any, dt: number)
             D.shape("fade_down", 0, 0, w, 160, T.top_fade)
         end
     elseif T.kind == "photo" then
-        local wp_key, wp_tname = ensure_custom_wp_key()
+        local wp_key, wp_tname, wp_bkey, wp_btname = ensure_custom_wp_keys(false)
         if wp_key ~= nil then
+            blur_key = wp_bkey
+            active_blur_tname = wp_btname
             D.image(prt_tex("wp", wp_key, wp_tname), 0, 0, w, 1080, T.white)
             D.rect(0, 0, w, 1080, PRT_UI.photo_scrim)
             D.shape("fade_down", 0, 0, w, 180, T.top_fade)
         else
             local rain_key, b_key = ensure_rain_bg_keys()
             blur_key = b_key
+            active_blur_tname = "gta6_discord_rpc_rain_blur"
             if rain_key ~= nil then
                 D.image(prt_tex("rain", rain_key, "gta6_discord_rpc_rain"), 0, 0, w, 1080, T.white)
             else
@@ -5454,10 +5478,6 @@ end
 
 local function tick_phone_app_rt(safe_dt: number)
     ensure_phone_app_registered()
-    if pending_wp_snap then
-        pending_wp_snap = false
-        capture_custom_phone_wallpaper()
-    end
     if pending_rpc_snap_slot ~= "" then
         local snap_slot = pending_rpc_snap_slot
         pending_rpc_snap_slot = ""
@@ -5522,6 +5542,12 @@ local function tick_phone_app_rt(safe_dt: number)
         elseif ok_pl and type(clicks) == "number" and clicks > 0 then
             vise.log("discord_rpc: phone app open click (tile=" .. tostring(phone_app_tile_id) .. ", handset=" .. tostring(phone_rt_get_handset() ~= nil) .. ")")
             phone_rt_active = true
+            if wp_state.reload_on_open then
+                wp_state.reload_on_open = false
+                reload_custom_phone_wallpaper(true, true)
+            elseif cfg.phone_theme == 6 and wp_state.key == nil then
+                ensure_custom_wp_keys(true)
+            end
             phone_rt_age = 0.0
             phone_rt_warm = 0
             phone_rt_mode = "home"

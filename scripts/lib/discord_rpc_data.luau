@@ -1101,7 +1101,7 @@ Data.PHONE_THEMES = {
         danger = { 242, 63, 67, 1 }, sw_on = { 35, 165, 90, 1 }, sw_off = { 108, 112, 122, 1 },
         sw_lock = { 72, 75, 84, 1 }, sw_knob = { 255, 255, 255, 1 }, white = { 255, 255, 255, 1 },
     },
-    -- 6: Custom Photo (VISE v1.1.0+ vise.screen.capture_png wallpaper + dark translucent glass cards)
+    -- 6: Custom (user-uploaded 618x1080 wallpaper + screen-aligned frosted glass cards)
     {
         kind = "photo", bg = { 12, 12, 20, 1 }, gap = { 10, 10, 18, 1 }, top_fade = { 14, 14, 26, 0.68 },
         card = { 18, 18, 30, 0.66 }, card_sel = { 36, 36, 56, 0.78 }, border = { 252, 248, 255, 1 },
@@ -1279,7 +1279,7 @@ Data.PRT_UI = {
     runner_slots = { 14, 15, 16, 17 },
     runner_labels = { "Larp", "VODKA", "ReVIve", "PengVIn" },
     radio_slots = { 38, 34, 29, 28, 41, 32 },
-    theme_labels = { "Rain", "Dark", "Light", "Sunset", "Discord", "Photo" },
+    theme_labels = { "Rain", "Dark", "Light", "Sunset", "Discord", "Custom" },
     rain_thumb_uv = { 0.15, 0.12, 0.85, 0.52 },
     wp_thumb_uv = { 0.12, 0.10, 0.88, 0.55 },
 }
