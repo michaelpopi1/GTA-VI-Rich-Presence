@@ -2166,6 +2166,32 @@
       border: 1px solid var(--border-strong);
       box-shadow: var(--shadow-sm);
     }
+    .pt-swatch-plus {
+      width: 40px;
+      height: 40px;
+      border-radius: 9px;
+      flex-shrink: 0;
+      display: grid;
+      place-items: center;
+      border: 1.5px dashed var(--border-accent);
+      background: linear-gradient(135deg, rgba(244, 92, 168, 0.14), rgba(155, 92, 255, 0.16));
+      color: var(--accent-text);
+      overflow: hidden;
+      transition: border-color 0.16s ease, background 0.16s ease, transform 0.16s ease;
+    }
+    .pt-swatch-plus svg { width: 18px; height: 18px; display: block; }
+    .pt-swatch-plus img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .pt-btn--custom { border-style: dashed; border-color: var(--border-strong); }
+    .pt-btn--custom:hover { border-color: var(--border-accent); }
+    .pt-btn--custom:hover .pt-swatch-plus { transform: scale(1.04); }
+    .pt-btn--custom.active { border-style: solid; border-color: var(--border-accent); }
+    .pt-actions {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    .pt-actions [hidden] { display: none; }
     .pt-meta strong { display: block; font-size: 0.87rem; line-height: 1.2; color: var(--text); }
     .pt-meta span { display: block; font-size: 0.75rem; color: var(--muted); }
     .all-themes-grid {
@@ -3133,10 +3159,18 @@
                 <img class="pt-swatch-img" src="https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/phone-themes/swatch-discord.png?v=1.3.3" alt="" width="40" height="40" loading="lazy" />
                 <span class="pt-meta"><strong>Discord</strong><span>Authentic dark theme &amp; Blurple UI</span></span>
               </button>
+              <button type="button" class="pt-btn pt-btn--custom" id="phoneCustomBtn" data-pt="custom">
+                <span class="pt-swatch-plus" id="phoneCustomSwatch" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                </span>
+                <span class="pt-meta"><strong>Custom Wallpaper</strong><span id="phoneCustomSub">Upload your own</span></span>
+              </button>
             </div>
-            <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
+            <input type="file" id="phoneCustomInput" accept="image/png,image/jpeg,image/webp" hidden />
+            <div class="pt-actions">
               <button type="button" class="btn btn-sm" id="toggleAllThemesBtn">Compare All 5 Side-by-Side</button>
-              <span style="font-size:0.82rem;color:var(--faint);">+ 6th option: Snap any in-game view as your custom phone wallpaper!</span>
+              <button type="button" class="btn btn-sm" id="phoneCustomChangeBtn" hidden>Change Image</button>
+              <a class="btn btn-sm" id="phoneCustomStudioLink" href="custom.html#phone-wallpaper">Upload in Web Studio</a>
             </div>
             <div class="all-themes-grid" id="allThemesGrid" hidden>
               <figure class="theme-card"><img src="https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/phone-themes/raindrops.png?v=1.3.2" alt="Raindrops theme" loading="lazy" /><figcaption>Raindrops</figcaption></figure>
@@ -4784,27 +4818,241 @@
           title: 'Discord Blurple',
           desc: 'Matches Discord\'s own dark UI palette and signature Blurple highlights right inside Jason & Lucia\'s in-game smartphone.',
           img: RAW_BASE + 'phone-themes/discord.png?v=1.3.2'
+        },
+        custom: {
+          title: 'Custom Wallpaper',
+          desc: 'Upload any PNG, JPG, or WebP to preview your own wallpaper with automatic frosted-glass cards — or crop & install it locally in Web Studio.',
+          img: ''
         }
       };
 
       var phoneImg = document.getElementById('phoneThemeImg');
       var phoneTitle = document.getElementById('phoneThemeTitle');
       var phoneDesc = document.getElementById('phoneThemeDesc');
+      var phoneCustomBtn = document.getElementById('phoneCustomBtn');
+      var phoneCustomInput = document.getElementById('phoneCustomInput');
+      var phoneCustomSwatch = document.getElementById('phoneCustomSwatch');
+      var phoneCustomSub = document.getElementById('phoneCustomSub');
+      var phoneCustomChangeBtn = document.getElementById('phoneCustomChangeBtn');
+      var phoneCustomStudioLink = document.getElementById('phoneCustomStudioLink');
+
+      function applyPhoneThemeUi(key, data) {
+        document.querySelectorAll('#phoneThemeBtns .pt-btn').forEach(function (b) {
+          b.classList.toggle('active', b.getAttribute('data-pt') === key);
+        });
+        if (phoneCustomChangeBtn) phoneCustomChangeBtn.hidden = !(key === 'custom' && data.img);
+        if (phoneCustomStudioLink) phoneCustomStudioLink.classList.toggle('btn-primary', key === 'custom');
+        phoneImg.style.opacity = '0.35';
+        setTimeout(function () {
+          phoneImg.src = data.img;
+          phoneImg.alt = 'GTA VI Rich Presence Phone App ' + data.title + ' theme';
+          phoneTitle.textContent = data.title;
+          phoneDesc.textContent = data.desc;
+          phoneImg.style.opacity = '1';
+        }, 110);
+      }
+
+      function renderCustomPhonePreview(img) {
+        var W = 618, H = 1080;
+        var c = document.createElement('canvas');
+        c.width = W; c.height = H;
+        var ctx = c.getContext('2d');
+        var scale = Math.max(W / img.naturalWidth, H / img.naturalHeight);
+        var dw = img.naturalWidth * scale, dh = img.naturalHeight * scale;
+        var dx = (W - dw) / 2, dy = (H - dh) / 2;
+
+        // Sharp wallpaper base + dark scrim & top fade matching in-game Custom theme
+        ctx.drawImage(img, dx, dy, dw, dh);
+        ctx.fillStyle = 'rgba(10, 10, 18, 0.26)';
+        ctx.fillRect(0, 0, W, H);
+        var topGrad = ctx.createLinearGradient(0, 0, 0, 190);
+        topGrad.addColorStop(0, 'rgba(16, 12, 28, 0.72)');
+        topGrad.addColorStop(1, 'rgba(16, 12, 28, 0)');
+        ctx.fillStyle = topGrad;
+        ctx.fillRect(0, 0, W, 190);
+
+        // Pre-render blurred wallpaper for authentic frosted-glass cards
+        var bc = document.createElement('canvas');
+        bc.width = W; bc.height = H;
+        var bctx = bc.getContext('2d');
+        bctx.fillStyle = '#0e0a18';
+        bctx.fillRect(0, 0, W, H);
+        bctx.filter = 'blur(22px)';
+        bctx.drawImage(img, dx - 22, dy - 38, dw + 44, dh + 76);
+        bctx.filter = 'none';
+
+        function rrPath(g, x, y, w, h, r) {
+          g.beginPath();
+          g.moveTo(x + r, y);
+          g.arcTo(x + w, y, x + w, y + h, r);
+          g.arcTo(x + w, y + h, x, y + h, r);
+          g.arcTo(x, y + h, x, y, r);
+          g.arcTo(x, y, x + w, y, r);
+          g.closePath();
+        }
+        function drawFrostedCard(x, y, w, h, r, tint, borderCol) {
+          ctx.save();
+          rrPath(ctx, x, y, w, h, r);
+          ctx.clip();
+          ctx.drawImage(bc, 0, 0);
+          ctx.fillStyle = tint;
+          ctx.fillRect(x, y, w, h);
+          ctx.restore();
+          if (borderCol) {
+            ctx.save();
+            rrPath(ctx, x, y, w, h, r);
+            ctx.strokeStyle = borderCol;
+            ctx.lineWidth = 2.5;
+            ctx.stroke();
+            ctx.restore();
+          }
+        }
+
+        // Header
+        ctx.fillStyle = '#f8f6fe';
+        ctx.font = '800 34px "Plus Jakarta Sans", Inter, sans-serif';
+        ctx.fillText('Discord RPC', 32, 62);
+        ctx.fillStyle = '#4ae286';
+        ctx.font = '600 21px Inter, sans-serif';
+        ctx.fillText('Live • Custom', 32, 92);
+
+        // Top live Discord preview card
+        drawFrostedCard(32, 118, 554, 116, 14, 'rgba(18, 12, 28, 0.56)', 'rgba(255, 255, 255, 0.14)');
+        ctx.fillStyle = 'rgba(252, 142, 190, 0.92)';
+        ctx.font = '700 17px Inter, sans-serif';
+        ctx.fillText('Playing Grand Theft Auto VI', 136, 150);
+        ctx.fillStyle = '#f8f6fe';
+        ctx.font = '700 21px Inter, sans-serif';
+        ctx.fillText('Driving a Banshee in Vice City', 136, 179);
+        ctx.fillStyle = 'rgba(220, 212, 240, 0.85)';
+        ctx.font = '500 17px Inter, sans-serif';
+        ctx.fillText('Ch. 1 • ★★ Wanted', 136, 206);
+        // Mini VI badge inside card
+        ctx.save();
+        rrPath(ctx, 50, 138, 72, 72, 12);
+        var viGrad = ctx.createLinearGradient(50, 138, 122, 210);
+        viGrad.addColorStop(0, '#7c3aed');
+        viGrad.addColorStop(0.55, '#f45ca8');
+        viGrad.addColorStop(1, '#fb923c');
+        ctx.fillStyle = viGrad;
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '900 32px "Plus Jakarta Sans", Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('VI', 86, 185);
+        ctx.textAlign = 'left';
+        ctx.restore();
+
+        // Quick Controls section
+        ctx.fillStyle = 'rgba(248, 246, 254, 0.85)';
+        ctx.font = '700 19px Inter, sans-serif';
+        ctx.fillText('Quick Controls', 36, 272);
+
+        drawFrostedCard(32, 286, 554, 66, 14, 'rgba(46, 30, 66, 0.68)', 'rgba(252, 236, 248, 0.92)');
+        ctx.fillStyle = '#f8f6fe';
+        ctx.font = '700 22px Inter, sans-serif';
+        ctx.fillText('Discord RPC', 54, 326);
+        rrPath(ctx, 514, 305, 52, 28, 14);
+        ctx.fillStyle = '#40d680';
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(552, 319, 10.5, 0, Math.PI * 2);
+        ctx.fillStyle = '#ffffff';
+        ctx.fill();
+
+        drawFrostedCard(32, 366, 554, 66, 14, 'rgba(24, 18, 36, 0.56)', 'rgba(255, 255, 255, 0.12)');
+        ctx.fillStyle = '#f8f6fe';
+        ctx.font = '700 22px Inter, sans-serif';
+        ctx.fillText('Preset', 54, 406);
+        ctx.fillStyle = 'rgba(220, 212, 240, 0.85)';
+        ctx.textAlign = 'right';
+        ctx.font = '600 19px Inter, sans-serif';
+        ctx.fillText('< Default >', 562, 406);
+        ctx.textAlign = 'left';
+
+        // Settings rows
+        ctx.fillStyle = 'rgba(248, 246, 254, 0.85)';
+        ctx.font = '700 19px Inter, sans-serif';
+        ctx.fillText('Settings', 36, 474);
+        var menuRows = [
+          ['Story & Character', '4/6 ›'],
+          ['World & Action', '5/6 ›'],
+          ['Radio & Music', '3/5 ›'],
+          ['Icons & Links', 'Full ›'],
+          ['HUD & Extras', '4/6 ›'],
+          ['Phone Settings', 'Custom ›'],
+          ['System', '›']
+        ];
+        menuRows.forEach(function (row, idx) {
+          var ry = 490 + idx * 80;
+          drawFrostedCard(32, ry, 554, 66, 14, 'rgba(24, 18, 36, 0.54)', 'rgba(255, 255, 255, 0.11)');
+          ctx.fillStyle = '#f8f6fe';
+          ctx.font = '700 22px Inter, sans-serif';
+          ctx.fillText(row[0], 54, ry + 41);
+          ctx.fillStyle = 'rgba(210, 200, 232, 0.82)';
+          ctx.textAlign = 'right';
+          ctx.font = '600 19px Inter, sans-serif';
+          ctx.fillText(row[1], 562, ry + 41);
+          ctx.textAlign = 'left';
+        });
+
+        return c.toDataURL('image/png');
+      }
+
+      function handleCustomPhoneFile(file) {
+        if (!file) return;
+        var objUrl = URL.createObjectURL(file);
+        var img = new Image();
+        img.onload = function () {
+          URL.revokeObjectURL(objUrl);
+          var dataUrl = renderCustomPhonePreview(img);
+          PHONE_THEMES.custom.img = dataUrl;
+          PHONE_THEMES.custom.title = 'Custom Wallpaper (Live Preview)';
+          PHONE_THEMES.custom.desc = 'Your uploaded wallpaper with automatic frosted-glass cards! Open Web Studio from the mod to crop & apply it right inside GTA VI.';
+          if (phoneCustomSwatch) {
+            var thumbC = document.createElement('canvas');
+            thumbC.width = 80; thumbC.height = 80;
+            var tctx = thumbC.getContext('2d');
+            var sc = Math.max(80 / img.naturalWidth, 80 / img.naturalHeight);
+            tctx.drawImage(img, (80 - img.naturalWidth * sc) / 2, (80 - img.naturalHeight * sc) / 2, img.naturalWidth * sc, img.naturalHeight * sc);
+            phoneCustomSwatch.innerHTML = '<img src="' + thumbC.toDataURL('image/png') + '" alt="" />';
+            phoneCustomSwatch.style.borderStyle = 'solid';
+          }
+          if (phoneCustomSub) phoneCustomSub.textContent = 'Preview active';
+          applyPhoneThemeUi('custom', PHONE_THEMES.custom);
+        };
+        img.onerror = function () { URL.revokeObjectURL(objUrl); };
+        img.src = objUrl;
+      }
+
+      if (phoneCustomInput) {
+        phoneCustomInput.addEventListener('change', function () {
+          if (phoneCustomInput.files && phoneCustomInput.files[0]) {
+            handleCustomPhoneFile(phoneCustomInput.files[0]);
+          }
+          phoneCustomInput.value = '';
+        });
+      }
+      if (phoneCustomChangeBtn && phoneCustomInput) {
+        phoneCustomChangeBtn.addEventListener('click', function () {
+          phoneCustomInput.click();
+        });
+      }
+
       document.querySelectorAll('#phoneThemeBtns .pt-btn').forEach(function (btn) {
         btn.addEventListener('click', function () {
           var key = btn.getAttribute('data-pt');
+          if (key === 'custom') {
+            if (PHONE_THEMES.custom.img) {
+              applyPhoneThemeUi('custom', PHONE_THEMES.custom);
+            } else if (phoneCustomInput) {
+              phoneCustomInput.click();
+            }
+            return;
+          }
           var data = PHONE_THEMES[key];
           if (!data) return;
-          document.querySelectorAll('#phoneThemeBtns .pt-btn').forEach(function (b) { b.classList.remove('active'); });
-          btn.classList.add('active');
-          phoneImg.style.opacity = '0.35';
-          setTimeout(function () {
-            phoneImg.src = data.img;
-            phoneImg.alt = 'GTA VI Rich Presence Phone App ' + data.title + ' theme';
-            phoneTitle.textContent = data.title;
-            phoneDesc.textContent = data.desc;
-            phoneImg.style.opacity = '1';
-          }, 110);
+          applyPhoneThemeUi(key, data);
         });
       });
 
