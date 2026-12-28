@@ -3127,26 +3127,26 @@
       }
 
       var DISCORD_NAME_FONTS = {
-        1: { family: "'Bangers', cursive", gf: 'Bangers', size: '1.36rem', ls: '0.03em' },
-        2: { family: "'BioRhyme', serif", gf: 'BioRhyme:wght@700', size: '1.14rem', ls: '' },
-        3: { family: "'Cherry Bomb One', cursive", gf: 'Cherry+Bomb+One', size: '1.3rem', ls: '' },
-        4: { family: "'Chicle', cursive", gf: 'Chicle', size: '1.36rem', ls: '0.02em' },
-        5: { family: "'Space Mono', monospace", gf: 'Space+Mono:wght@700', size: '1.08rem', ls: '' },
-        6: { family: "'MuseoModerno', sans-serif", gf: 'MuseoModerno:wght@700', size: '1.22rem', ls: '' },
-        7: { family: "'UnifrakturMaguntia', serif", gf: 'UnifrakturMaguntia', size: '1.34rem', ls: '' },
-        8: { family: "'Pixelify Sans', monospace", gf: 'Pixelify+Sans:wght@700', size: '1.26rem', ls: '' },
-        9: { family: "'Cinzel Decorative', serif", gf: 'Cinzel+Decorative:wght@700', size: '1.16rem', ls: '' },
-        10: { family: "'Cinzel Decorative', serif", gf: 'Cinzel+Decorative:wght@700', size: '1.16rem', ls: '' },
-        11: { family: "'gg sans', 'Inter', sans-serif", gf: '', size: '1.18rem', ls: '' },
-        12: { family: "'Zilla Slab', serif", gf: 'Zilla+Slab:wght@700', size: '1.26rem', ls: '' }
+        1: { family: "'Bangers', cursive", css: 'https://fonts.googleapis.com/css2?family=Bangers&display=swap', size: '1.36rem', weight: '400', ls: '0.03em' },
+        2: { family: "'BioRhyme', serif", css: 'https://fonts.googleapis.com/css2?family=BioRhyme:wght@700&display=swap', size: '1.14rem', weight: '700', ls: '' },
+        3: { family: "'Cherry Bomb One', cursive", css: 'https://fonts.googleapis.com/css2?family=Cherry+Bomb+One&display=swap', size: '1.3rem', weight: '400', ls: '' },
+        4: { family: "'Chicle', cursive", css: 'https://fonts.googleapis.com/css2?family=Chicle&display=swap', size: '1.36rem', weight: '400', ls: '0.02em' },
+        5: { family: "'Space Mono', monospace", css: 'https://fonts.googleapis.com/css2?family=Space+Mono:wght@700&display=swap', size: '1.08rem', weight: '700', ls: '' },
+        6: { family: "'MuseoModerno', sans-serif", css: 'https://fonts.googleapis.com/css2?family=MuseoModerno:wght@700&display=swap', size: '1.22rem', weight: '700', ls: '' },
+        7: { family: "'UnifrakturMaguntia', serif", css: 'https://fonts.googleapis.com/css2?family=UnifrakturMaguntia&display=swap', size: '1.34rem', weight: '400', ls: '' },
+        8: { family: "'Pixelify Sans', monospace", css: 'https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@700&display=swap', size: '1.26rem', weight: '700', ls: '' },
+        9: { family: "'Almendra', serif", css: 'https://fonts.googleapis.com/css2?family=Almendra:wght@700&display=swap', size: '1.26rem', weight: '700', ls: '' },
+        10: { family: "'Sinistre', serif", css: 'https://cdn.jsdelivr.net/npm/@fontsource/sinistre/index.css', size: '1.32rem', weight: '400', ls: '' },
+        11: { family: "'gg sans', 'Inter', sans-serif", css: '', size: '1.18rem', weight: '700', ls: '' },
+        12: { family: "'Zilla Slab', serif", css: 'https://fonts.googleapis.com/css2?family=Zilla+Slab:wght@700&display=swap', size: '1.26rem', weight: '700', ls: '' }
       };
       var loadedNameFonts = {};
-      function ensureNameFontLoaded(gfParam) {
-        if (!gfParam || loadedNameFonts[gfParam]) return;
-        loadedNameFonts[gfParam] = true;
+      function ensureNameFontLoaded(cssUrl) {
+        if (!cssUrl || loadedNameFonts[cssUrl]) return;
+        loadedNameFonts[cssUrl] = true;
         var link = document.createElement('link');
         link.rel = 'stylesheet';
-        link.href = 'https://fonts.googleapis.com/css2?family=' + gfParam + '&display=swap';
+        link.href = cssUrl;
         document.head.appendChild(link);
       }
 
@@ -3154,6 +3154,7 @@
         if (!el) return;
         el.style.fontFamily = '';
         el.style.fontSize = '';
+        el.style.fontWeight = '';
         el.style.letterSpacing = '';
         el.style.color = '';
         el.style.background = '';
@@ -3165,9 +3166,10 @@
 
         var fontSpec = DISCORD_NAME_FONTS[styleObj.font_id];
         if (fontSpec) {
-          if (fontSpec.gf) ensureNameFontLoaded(fontSpec.gf);
+          if (fontSpec.css) ensureNameFontLoaded(fontSpec.css);
           el.style.fontFamily = fontSpec.family;
           if (fontSpec.size) el.style.fontSize = fontSpec.size;
+          if (fontSpec.weight) el.style.fontWeight = fontSpec.weight;
           if (fontSpec.ls) el.style.letterSpacing = fontSpec.ls;
         }
         var colors = Array.isArray(styleObj.colors)

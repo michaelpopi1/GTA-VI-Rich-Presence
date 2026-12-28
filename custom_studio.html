@@ -1785,6 +1785,7 @@
             const nameEl = document.getElementById("dcUserName");
             nameEl.textContent = activeUser.display_name || activeUser.username || "Discord User";
             nameEl.style.fontFamily = "";
+            nameEl.style.fontWeight = "";
             nameEl.style.color = "";
             nameEl.style.background = "";
             nameEl.style.webkitBackgroundClip = "";
@@ -1794,17 +1795,17 @@
             const dns = activeUser.display_name_style;
             if (dns && typeof dns === "object") {
               const fMap = {
-                1: ["'Bangers', cursive", "Bangers"],
-                2: ["'BioRhyme', serif", "BioRhyme:wght@700"],
-                3: ["'Cherry Bomb One', cursive", "Cherry+Bomb+One"],
-                4: ["'Chicle', cursive", "Chicle"],
-                5: ["'Space Mono', monospace", "Space+Mono:wght@700"],
-                6: ["'MuseoModerno', sans-serif", "MuseoModerno:wght@700"],
-                7: ["'UnifrakturMaguntia', serif", "UnifrakturMaguntia"],
-                8: ["'Pixelify Sans', monospace", "Pixelify+Sans:wght@700"],
-                9: ["'Cinzel Decorative', serif", "Cinzel+Decorative:wght@700"],
-                10: ["'Cinzel Decorative', serif", "Cinzel+Decorative:wght@700"],
-                12: ["'Zilla Slab', serif", "Zilla+Slab:wght@700"],
+                1: ["'Bangers', cursive", "https://fonts.googleapis.com/css2?family=Bangers&display=swap", "400"],
+                2: ["'BioRhyme', serif", "https://fonts.googleapis.com/css2?family=BioRhyme:wght@700&display=swap", "700"],
+                3: ["'Cherry Bomb One', cursive", "https://fonts.googleapis.com/css2?family=Cherry+Bomb+One&display=swap", "400"],
+                4: ["'Chicle', cursive", "https://fonts.googleapis.com/css2?family=Chicle&display=swap", "400"],
+                5: ["'Space Mono', monospace", "https://fonts.googleapis.com/css2?family=Space+Mono:wght@700&display=swap", "700"],
+                6: ["'MuseoModerno', sans-serif", "https://fonts.googleapis.com/css2?family=MuseoModerno:wght@700&display=swap", "700"],
+                7: ["'UnifrakturMaguntia', serif", "https://fonts.googleapis.com/css2?family=UnifrakturMaguntia&display=swap", "400"],
+                8: ["'Pixelify Sans', monospace", "https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@700&display=swap", "700"],
+                9: ["'Almendra', serif", "https://fonts.googleapis.com/css2?family=Almendra:wght@700&display=swap", "700"],
+                10: ["'Sinistre', serif", "https://cdn.jsdelivr.net/npm/@fontsource/sinistre/index.css", "400"],
+                12: ["'Zilla Slab', serif", "https://fonts.googleapis.com/css2?family=Zilla+Slab:wght@700&display=swap", "700"],
               };
               const fs = fMap[dns.font_id];
               if (fs) {
@@ -1812,10 +1813,11 @@
                   const lk = document.createElement("link");
                   lk.rel = "stylesheet";
                   lk.setAttribute("data-dfont", fs[1]);
-                  lk.href = "https://fonts.googleapis.com/css2?family=" + fs[1] + "&display=swap";
+                  lk.href = fs[1];
                   document.head.appendChild(lk);
                 }
                 nameEl.style.fontFamily = fs[0];
+                if (fs[2]) nameEl.style.fontWeight = fs[2];
               }
               const cols = Array.isArray(dns.colors) ? dns.colors.filter(function (c) { return /^#[0-9a-fA-F]{6}$/.test(c); }) : [];
               const c1 = cols[0] || "";
