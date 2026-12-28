@@ -1198,6 +1198,120 @@ class TestRunnerAndLuauChecks(unittest.TestCase):
                 else:
                     os.environ[env_key] = prev_env
 
+    def test_custom_images_validation_activity_and_studio_server(self) -> None:
+        # URL & image magic-byte validation
+        self.assertTrue(rpc._is_valid_custom_image_url("https://files.catbox.moe/abc123.gif"))
+        self.assertFalse(rpc._is_valid_custom_image_url("http://insecure.example/a.png"))
+        self.assertFalse(rpc._is_valid_custom_image_url("javascript:alert(1)"))
+        self.assertFalse(rpc._is_valid_custom_image_url("https://example.com/has space.png"))
+        self.assertTrue(rpc._is_expiring_discord_cdn_url("https://cdn.discordapp.com/attachments/1/2/a.png"))
+        self.assertFalse(rpc._is_expiring_discord_cdn_url("https://files.catbox.moe/abc123.png"))
+        self.assertEqual(rpc._detect_image_extension(b"\x89PNG\r\n\x1a\n" + b"\x00" * 16), ".png")
+        self.assertEqual(rpc._detect_image_extension(b"\xff\xd8\xff\xe0" + b"\x00" * 16), ".jpg")
+        self.assertEqual(rpc._detect_image_extension(b"GIF89a" + b"\x00" * 16), ".gif")
+        self.assertEqual(rpc._detect_image_extension(b"RIFF\x00\x00\x00\x00WEBP" + b"\x00" * 8), ".webp")
+        self.assertIsNone(rpc._detect_image_extension(b"MZ\x90\x00not_an_image_at_all"))
+
+        # build_activity with icon_option=6 & character_icon_style=6 (Custom)
+        cfg = json.loads((REPO_ROOT / "config.json").read_text(encoding="utf-8"))
+        display = dict(cfg["display"])
+        display["icon_option"] = 6
+        display["character_icon_style"] = 6
+        display["show_character_icon"] = True
+        custom_imgs = {
+            "large": "https://files.catbox.moe/custom_large.gif",
+            "jason": "https://files.catbox.moe/custom_jason.png",
+            "lucia": "",
+            "together": "https://files.catbox.moe/custom_duo.png",
+        }
+        live_jason = {"online": True, "protagonist": "Jason", "together": False, "activity": "On Foot", "region": "Vice City"}
+        act_j = rpc.build_activity(display, cfg["assets"], live_jason, {}, None, 1798400000, custom_images=custom_imgs)
+        assert act_j is not None
+        self.assertEqual(act_j["assets"]["large_image"], "https://files.catbox.moe/custom_large.gif")
+        self.assertEqual(act_j["assets"]["small_image"], "https://files.catbox.moe/custom_jason.png")
+
+        # Together custom portrait + Lucia blank gracefully falls back to built-in default portrait
+        live_duo = {"online": True, "protagonist": "Jason", "together": True, "activity": "On Foot", "region": "Vice City"}
+        act_duo = rpc.build_activity(display, cfg["assets"], live_duo, {}, None, 1798400000, custom_images=custom_imgs)
+        assert act_duo is not None
+        self.assertEqual(act_duo["assets"]["small_image"], "https://files.catbox.moe/custom_duo.png")
+
+        live_lucia = {"online": True, "protagonist": "Lucia", "together": False, "activity": "On Foot", "region": "Vice City"}
+        act_l = rpc.build_activity(display, cfg["assets"], live_lucia, {}, None, 1798400000, custom_images=custom_imgs)
+        assert act_l is not None
+        self.assertEqual(act_l["assets"]["small_image"], "lucia")
+
+        # Custom HTTPS images also work under Official GTA VI App ID
+        display_off = dict(display)
+        display_off["use_official_app_id"] = True
+        act_off = rpc.build_activity(display_off, cfg["assets"], live_jason, {}, None, 1798400000, custom_images=custom_imgs)
+        assert act_off is not None
+        self.assertEqual(act_off["assets"]["large_image"], "https://files.catbox.moe/custom_large.gif")
+        self.assertEqual(act_off["assets"]["small_image"], "https://files.catbox.moe/custom_jason.png")
+
+        # Studio HTML parity between repo root and docs/custom.html
+        self.assertEqual(
+            (REPO_ROOT / "custom_studio.html").read_bytes(),
+            (REPO_ROOT / "docs/custom.html").read_bytes(),
+        )
+
+        # Luau Custom Images phone screen + snapshot helper present
+        luau_src = (REPO_ROOT / "scripts/discord_rpc.luau").read_text(encoding="utf-8")
+        self.assertIn('elseif mode == "custom_img" then', luau_src)
+        self.assertIn("local function capture_custom_rpc_image(", luau_src)
+        self.assertIn("custom_img_action = live.custom_img_action", luau_src)
+
+        # Live local CustomImageStudioServer auth + save flow
+        import urllib.error
+        import urllib.request
+
+        with tempfile.TemporaryDirectory() as td:
+            cfg_path = pathlib.Path(td) / "config.json"
+            local_cfg = rpc.load_config(cfg_path)
+            applied: list[tuple[str, str]] = []
+            studio = rpc.CustomImageStudioServer(
+                cfg_path,
+                lambda: local_cfg,
+                preview_getter=lambda: ("Cruising Vice City", "Chapter 1"),
+                on_applied=lambda s, u: applied.append((s, u)),
+            )
+            try:
+                url = studio.ensure_started()
+                self.assertIn(f"127.0.0.1:{studio.port}", url)
+                # Unauthorized API call returns 403
+                with self.assertRaises(urllib.error.HTTPError) as ctx_err:
+                    urllib.request.urlopen(f"http://127.0.0.1:{studio.port}/api/state", timeout=3)
+                self.assertEqual(ctx_err.exception.code, 403)
+                ctx_err.exception.close()
+
+                # Authorized GET /api/state works
+                req_st = urllib.request.Request(
+                    f"http://127.0.0.1:{studio.port}/api/state",
+                    headers={"X-Studio-Token": studio.token},
+                )
+                with urllib.request.urlopen(req_st, timeout=3) as resp:
+                    st_body = json.loads(resp.read().decode("utf-8"))
+                self.assertTrue(st_body["ok"])
+                self.assertEqual(st_body["rpc_line1"], "Cruising Vice City")
+
+                # Authorized POST /api/save persists URL into config.json & triggers callback
+                req_sv = urllib.request.Request(
+                    f"http://127.0.0.1:{studio.port}/api/save",
+                    data=json.dumps({"slot": "large", "url": "https://files.catbox.moe/test99.png"}).encode("utf-8"),
+                    method="POST",
+                    headers={"Content-Type": "application/json", "X-Studio-Token": studio.token},
+                )
+                with urllib.request.urlopen(req_sv, timeout=3) as resp:
+                    sv_body = json.loads(resp.read().decode("utf-8"))
+                self.assertTrue(sv_body["ok"])
+                self.assertEqual(sv_body["custom_images"]["large"], "https://files.catbox.moe/test99.png")
+                self.assertEqual(applied, [("large", "https://files.catbox.moe/test99.png")])
+                reloaded = rpc.load_config(cfg_path)
+                self.assertEqual(reloaded["custom_images"]["large"], "https://files.catbox.moe/test99.png")
+                self.assertEqual(reloaded["display"]["icon_option"], 6)
+            finally:
+                studio.stop()
+
 
 if __name__ == "__main__":
     unittest.main()

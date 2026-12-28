@@ -52,81 +52,18 @@ type RegionAnchor = {
     radius: number,
 }
 
-local REGION_ANCHORS: { RegionAnchor } = {
-    { name = "Ocean Beach", region = "Ocean Beach", x = 1650.0, y = 750.0, radius = 1050.0 },
-    { name = "Washington Beach", region = "Washington Beach", x = 1250.0, y = 2350.0, radius = 1050.0 },
-    { name = "Vice Beach", region = "Vice Beach", x = 123.0, y = -1632.0, radius = 1500.0 },
-    { name = "Downtown Vice City", region = "Downtown Vice City", x = -500.0, y = -500.0, radius = 1200.0 },
-    { name = "Vice City Coast", region = "Vice City", x = -1102.0, y = 790.0, radius = 1650.0 },
-    { name = "East Vice City", region = "Vice City", x = -488.0, y = 1450.0, radius = 1500.0 },
-    { name = "Waning Sands", region = "Waning Sands", x = 100.0, y = 3950.0, radius = 1150.0 },
-    { name = "Ambrosia", region = "Ambrosia", x = -2700.0, y = 4050.0, radius = 1450.0 },
-    { name = "Hamlet", region = "Hamlet", x = -2650.0, y = -3350.0, radius = 1100.0 },
-    { name = "Watson Bay", region = "Watson Bay", x = -4950.0, y = -3400.0, radius = 1200.0 },
-    { name = "Vice Keys", region = "Vice Keys", x = -2450.0, y = -5950.0, radius = 1300.0 },
-    { name = "Vice Keys East", region = "Vice Keys", x = -1050.0, y = -5700.0, radius = 1250.0 },
-    { name = "Vice Keys West", region = "Vice Keys", x = -5700.0, y = -6600.0, radius = 1650.0 },
-    { name = "South Coast", region = "South Coast", x = -3067.0, y = -3686.0, radius = 1800.0 },
-    { name = "Grassrivers", region = "Grassrivers", x = -4495.0, y = -1800.0, radius = 2400.0 },
-    { name = "Port Gellhorn", region = "Port Gellhorn", x = -6374.0, y = 3600.0, radius = 2400.0 },
-    { name = "Mount Kalaga", region = "Mount Kalaga", x = -2868.0, y = 6300.0, radius = 3200.0 },
-}
+local REGION_ANCHORS: { RegionAnchor } = if PreviewData ~= nil and type(PreviewData.REGION_ANCHORS) == "table"
+    then PreviewData.REGION_ANCHORS
+    else {}
 
--- Binary-verified GTA VI 1.0.2.1 radio stations (JOAAT32 hash + wheel index)
-local RADIO_STATION_BY_HASH: { [number]: string } = {
-    [0xF3992334] = "AfroBank FM",
-    [0xF2082835] = "Back Country Radio",
-    [0x5869FB39] = "The Chamber 106.6",
-    [0xE3D4F136] = "Circoloco Records Radio",
-    [0xA9A65866] = "Cocoteo FM",
-    [0xCBC02B72] = "Dirty South Classics",
-    [0x6C585BEC] = "Emotion 98.3",
-    [0x89290E4E] = "Flash FM",
-    [0xBD3EE99F] = "Gloriana Blues Radio",
-    [0xBD4F1E73] = "Honey FM",
-    [0xEF31C3E4] = "Kaleidoscope FM",
-    [0x1E46DD6F] = "Radio La Ola",
-    [0x0D1D1DEF] = "Leonida Jazz Radio",
-    [0xFD094486] = "Thrillbilly Mud Club Radio",
-    [0x2D31AB60] = "Radio On-U",
-    [0xCBECB4F9] = "Stockyard FM",
-    [0x52D5C2C4] = "Symphony FM",
-    [0x914C61B6] = "The Vault",
-    [0xCBCA9AA8] = "The Wipe",
-    [0xA7E557A1] = "VCRR",
-    [0xF7AA5DA0] = "Vice City FM",
-    [0xC93A6878] = "V-Rock",
-    [0x8AA15692] = "WKTT",
-    [0xACBC6409] = "Worldwide FM",
-    [0x48548C26] = "Media Player",
-}
+-- Binary-verified GTA VI 1.0.2.1 radio stations (loaded from companion discord_rpc_data module)
+local RADIO_STATION_BY_HASH: { [number]: string } = if PreviewData ~= nil and type(PreviewData.RADIO_STATION_BY_HASH) == "table"
+    then PreviewData.RADIO_STATION_BY_HASH
+    else {}
 
-local RADIO_STATION_BY_INDEX: { [number]: string } = {
-    [0] = "AfroBank FM",
-    [1] = "Back Country Radio",
-    [2] = "The Chamber 106.6",
-    [3] = "Circoloco Records Radio",
-    [4] = "Cocoteo FM",
-    [5] = "Dirty South Classics",
-    [6] = "Emotion 98.3",
-    [7] = "Flash FM",
-    [8] = "Gloriana Blues Radio",
-    [9] = "Honey FM",
-    [10] = "Kaleidoscope FM",
-    [11] = "Radio La Ola",
-    [12] = "Leonida Jazz Radio",
-    [13] = "Thrillbilly Mud Club Radio",
-    [14] = "Radio On-U",
-    [15] = "Stockyard FM",
-    [16] = "Symphony FM",
-    [17] = "The Vault",
-    [18] = "The Wipe",
-    [19] = "VCRR",
-    [20] = "Vice City FM",
-    [21] = "V-Rock",
-    [22] = "WKTT",
-    [23] = "Worldwide FM",
-}
+local RADIO_STATION_BY_INDEX: { [number]: string } = if PreviewData ~= nil and type(PreviewData.RADIO_STATION_BY_INDEX) == "table"
+    then PreviewData.RADIO_STATION_BY_INDEX
+    else {}
 
 -- Verified GTA VI 1.0.2.1 interactive scenario hashes (loaded from companion discord_rpc_data module)
 local SCENARIO_ACTIVITY_BY_HASH: { [number]: string } = if PreviewData ~= nil and type(PreviewData.SCENARIO_ACTIVITY_BY_HASH) == "table"
@@ -257,7 +194,7 @@ local function load_icon_option(): number
     local v = read_cfg_val("icon_option", "cfg_icon_option")
     if type(v) == "number" then
         local n = math.floor(v)
-        if n >= 1 and n <= 5 then
+        if n >= 1 and n <= 6 then
             return n
         end
     end
@@ -268,7 +205,7 @@ local function load_character_icon_style(): number
     local v = read_cfg_val("character_icon_style", "cfg_character_icon_style")
     if type(v) == "number" then
         local n = math.floor(v)
-        if n >= 1 and n <= 5 then
+        if n >= 1 and n <= 6 then
             return n
         end
     end
@@ -602,6 +539,8 @@ local live = {
     update_check_req = 0,
     feedback_req = 0,
     feedback_cat = "",
+    custom_img_req = 0,
+    custom_img_action = "",
 }
 
 local poll_accum_s = POLL_INTERVAL_S - 0.15
@@ -633,6 +572,7 @@ local update_toast_checked = false
 local pending_test_update_popup = false
 local pending_manual_update_check = false
 local pending_feedback_cat = ""
+local pending_custom_img_action = ""
 
 -- Dynamic VISE Story Flow catalog (populated at runtime from vise.story.list_missions; zero mission titles hardcoded)
 type StoryMissionEntry = {
@@ -1745,6 +1685,8 @@ local function write_live_snapshot()
         update_check_req = live.update_check_req,
         feedback_req = live.feedback_req,
         feedback_cat = live.feedback_cat,
+        custom_img_req = live.custom_img_req,
+        custom_img_action = live.custom_img_action,
         heartbeat_s = HEARTBEAT_INTERVAL_S,
     })
 end
@@ -1760,8 +1702,8 @@ local menu_page = bridge:add_menu(
     "Toggle live GTA VI Discord/Equibop Rich Presence fields on or off."
 )
 
-local ICON_LABELS: { string } = { "Full Logo", "VI Logo", "Cover Art", "Mono VI", "Postcard" }
-local CHARACTER_ICON_LABELS: { string } = { "Default", "Alternate", "Cutesie", "Mog", "Aesthetic" }
+local ICON_LABELS: { string } = { "Full Logo", "VI Logo", "Cover Art", "Mono VI", "Postcard", "Custom" }
+local CHARACTER_ICON_LABELS: { string } = { "Default", "Alternate", "Cutesie", "Mog", "Aesthetic", "Custom" }
 local SONG_SERVICE_LABELS: { string } = { "Spotify", "YouTube Music", "Apple Music", "YouTube", "SoundCloud" }
 
 local function demo_label(): string
@@ -1888,12 +1830,12 @@ make_section("sec_buttons", "ICONS & BUTTONS", "Large icon style, runner brandin
 menu_page:add_action(
     "cycle_icon",
     "GTA VI Icon: " .. (ICON_LABELS[cfg.icon_option] or ("Option " .. tostring(cfg.icon_option))) .. " (Cycle)",
-    "Cycle GTA VI Large Icon styles: Full Logo, VI Logo, Cover Art, Mono VI, Dynamic Region Postcards.",
+    "Cycle GTA VI Large Icon styles: Full Logo, VI Logo, Cover Art, Mono VI, Postcard, Custom.",
     function()
         if active_preset ~= "default" then
             return
         end
-        cfg.icon_option = (cfg.icon_option % 5) + 1
+        cfg.icon_option = (cfg.icon_option % #ICON_LABELS) + 1
         on_manual_cfg_change()
         sync_menu_bridge()
     end
@@ -1901,11 +1843,19 @@ menu_page:add_action(
 menu_page:add_action(
     "cycle_char_icon",
     "Character Portrait: " .. (CHARACTER_ICON_LABELS[cfg.character_icon_style] or "Default") .. " (Cycle)",
-    "Cycle Jason, Lucia & Together portrait style: Default, Alternate, Cutesie, Mog, Aesthetic.",
+    "Cycle Jason, Lucia & Together portrait style: Default, Alternate, Cutesie, Mog, Aesthetic, Custom.",
     function()
         cfg.character_icon_style = (cfg.character_icon_style % #CHARACTER_ICON_LABELS) + 1
         pending_save_cfg = true
         sync_menu_bridge()
+    end
+)
+menu_page:add_action(
+    "open_custom_studio",
+    "Custom Images Studio (Browser)",
+    "Open the local drag-and-drop Custom Image Studio in your browser to upload or paste custom Discord RPC art.",
+    function()
+        pending_custom_img_action = "open_studio"
     end
 )
 make_toggle("solo_character_icon", "Solo Portrait Only", "Always show your active character's portrait instead of the Jason & Lucia Together badge.", "solo_character_icon")
@@ -3023,6 +2973,23 @@ vise.on_tick(function(dt: number)
                 show_card_notice("Sending report... Confirmation on desktop.", 5.0)
             end
         end
+        if pending_custom_img_action ~= "" then
+            local cact = pending_custom_img_action
+            pending_custom_img_action = ""
+            live.custom_img_req += 1
+            live.custom_img_action = cact
+            write_live_snapshot()
+            heartbeat_accum_s = 0.0
+            if cact == "open_studio" then
+                show_card_notice("Custom Image Studio opened on desktop.", 5.0)
+            elseif string.sub(cact, 1, 10) == "paste_url:" then
+                show_card_notice("Applying URL from clipboard...", 5.0)
+            elseif string.sub(cact, 1, 6) == "clear:" then
+                show_card_notice("Custom image cleared.", 4.5)
+            elseif string.sub(cact, 1, 12) == "upload_snap:" then
+                show_card_notice("Uploading GTA VI photo to Discord RPC...", 5.5)
+            end
+        end
     end
     -- Freeze activity grace timers while paused so pausing/alt-tabbing never expires a safe window
     if not live.paused then
@@ -3462,26 +3429,9 @@ local phone_rt_home_scroll = 0
 -- Only block hidden phone navigation + actions directly bound to D-Pad / A / B
 -- (sprint, jump, melee, reload, radio, character wheel, phone close) so players
 -- can still walk, drive, steer, look around, and move freely like a stock phone app!
-local PHONE_APP_BLOCK_CONTROLS: { number } = {
-    -- Hidden phone home screen & menu navigation (disabled right after sampling)
-    0x4CF871D0, -- phone open/close
-    0x911CB09E, 0x0DC15ADD, 0x6319DB71, -- menu up
-    0x4403F97F, 0xB1DA5574, 0x05CA7C52, -- menu down
-    0xAD7FCC5B, 0x1AF81D9E, 0xA65EBAB4, -- menu left
-    0x65F9EC5B, 0x82A9B758, 0xDEB34313, -- menu right
-    0x43DBF61F, 0x37933367, 0xC7B5340A, -- menu accept
-    0x308588E6, 0x22A3B800, 0x156F7119, -- menu cancel
-    0xFB56DD5B, 0x091178D0, 0x3D23549A, 0xEB4130DF, 0x1F8EEF84, 0x5418D8AB, -- frontend/script axes
-    0xD2EE3B1E, 0x82196002, 0x3ABBE990, 0xD25EFDCD, 0xDC264018, 0xDD833287, 0xD2C28BB4, 0xBE354011, -- cellphone_*
-    0x68F04D71, 0x03136198, 0x7CDDBE3E, 0xA1A6ECB5, 0xEC186E99, 0x4FA6140C, 0xB5380F59, -- phone_*
-    -- D-Pad / A / B gameplay collisions only (keeps movement, steering, driving & camera free!)
-    0x0F39B3D4, 0x972F8D1E, 0xE8342FF2, 0x580C4473, 0xF1301666, -- radar, char wheel, HUD, headlight
-    0xD9D0E1C0, 0x8FFC75D6, 0x65D24C98, -- jump, sprint, handbrake (A / Space)
-    0xB2F377E8, 0x215BD5F2, 0x72C288E6, 0xE30CD707, 0xDB096B85, 0x06052D11, -- melee, reload, duck, dive (B)
-    0x7DCA9C75, 0xB73BCA77, 0xF19BE385, 0xF6BB7378, 0x424BD2D2, -- talk, context, interact
-    0xD0842EDF, 0xF78D7337, 0x1DFC62AF, 0x038AC8CF, 0x22E0F7E7, 0x9785CE13, -- weapon/HUD/radio D-Pad
-    0x9D2AEA88, 0x27568539, 0x8DDDC16E, 0xB28245D7, -- cursor/map accept & cancel
-}
+local PHONE_APP_BLOCK_CONTROLS: { number } = if PreviewData ~= nil and type(PreviewData.PHONE_APP_BLOCK_CONTROLS) == "table"
+    then PreviewData.PHONE_APP_BLOCK_CONTROLS
+    else { 0x4CF871D0, 0x911CB09E, 0x4403F97F, 0xAD7FCC5B, 0x65F9EC5B, 0x43DBF61F, 0x308588E6 }
 
 local PHONE_NAV_PAD_HASHES: { [string]: { number } } = {
     up = { 0x911CB09E, 0x0DC15ADD, 0x6319DB71 },
@@ -3871,6 +3821,8 @@ local custom_wp_loaded_file = ""
 local custom_wp_attempts = 0
 local custom_wp_next_try_s = 0.0
 local pending_wp_snap = false
+local pending_rpc_snap_slot = ""
+local prt_custom_slot_idx = 1
 local preview_atlas_attempts = 0
 local preview_atlas_next_try_s = 0.0
 local preview_atlas_key: string? = nil
@@ -4018,6 +3970,50 @@ local function capture_custom_phone_wallpaper()
     show_card_notice("Custom Phone Wallpaper captured & applied!", 5.0)
 end
 
+local function capture_custom_rpc_image(slot: string)
+    local scr = (vise :: any).screen
+    if type(scr) ~= "table" or type(scr.capture_png) ~= "function" then
+        show_card_notice("Update to VISE v1.1.0+ to snap in-game photos.", 6.0)
+        return
+    end
+    local sw, sh = 1920, 1080
+    if UIKitDraw ~= nil and type(UIKitDraw.state) == "table" then
+        local dw = tonumber(UIKitDraw.state.screen_w)
+        local dh = tonumber(UIKitDraw.state.screen_h)
+        if dw ~= nil and dh ~= nil and dw >= 640 and dh >= 360 then
+            sw, sh = math.floor(dw), math.floor(dh)
+        end
+    end
+    local sq = math.max(320, math.min(sw, math.floor(sh * 0.78)))
+    local cx = math.max(0, math.min(sw - sq, math.floor((sw - sq) * 0.28)))
+    local cy = math.max(0, math.floor((sh - sq) * 0.5))
+    cfg.phone_wp_seq += 1
+    local salt = math.floor(uptime_s * 10) % 100000
+    local fname = "discord_rpc_custom_" .. slot .. "_" .. tostring(cfg.phone_wp_seq) .. "_" .. tostring(salt) .. ".png"
+    local ok_c, res1, res2 = pcall(scr.capture_png, fname, {
+        x = cx, y = cy, w = sq, h = sq, max_width = 512, max_height = 512,
+    })
+    if ok_c and res1 == false and type(res2) == "string" and string.find(string.lower(res2), "crop", 1, true) ~= nil then
+        cfg.phone_wp_seq += 1
+        fname = "discord_rpc_custom_" .. slot .. "_" .. tostring(cfg.phone_wp_seq) .. "_" .. tostring(salt) .. ".png"
+        ok_c, res1, res2 = pcall(scr.capture_png, fname, { max_width = 512, max_height = 512 })
+    end
+    if not ok_c or res1 ~= true then
+        local err_txt = if not ok_c then tostring(res1) else tostring(res2 or "unavailable")
+        show_card_notice("Could not snap photo (" .. err_txt .. ").", 5.5)
+        return
+    end
+    if slot == "large" then
+        cfg.icon_option = 6
+    else
+        cfg.character_icon_style = 6
+        cfg.show_character_icon = true
+    end
+    pending_save_cfg = true
+    sync_menu_bridge()
+    pending_custom_img_action = "upload_snap:" .. slot .. ":" .. fname
+end
+
 local function release_phone_rt_assets()
     local gui = (vise :: any).gameui
     local can_rel = type(gui) == "table" and type(gui.picture_release) == "function"
@@ -4087,13 +4083,14 @@ local PHONE_RT_PAGE_TITLES: { [string]: string } = {
     world = "World & Action",
     radio = "Radio & Music",
     icons = "Icons & Links",
+    custom_img = "Custom Images",
     extra = "HUD & Extras",
     app = "System",
     phone = "Phone Settings",
     report = "Report Issue",
 }
 
-local PHONE_RT_ICON_SHORT: { string } = { "Full", "VI", "Cover", "Mono", "Cards" }
+local PHONE_RT_ICON_SHORT: { string } = { "Full", "VI", "Cover", "Mono", "Cards", "Custom" }
 
 local PRT_GROUP_FIELDS: { [string]: { string } } = {
     story = { "show_mission", "show_chapter", "show_progress", "show_character", "show_character_icon", "show_menu_state" },
@@ -4128,6 +4125,8 @@ local function prt_page_subtitle(mode: string): string
         return "Theme, Sound & Haptics"
     elseif mode == "report" then
         return "Send coords & hashes (no personal info)"
+    elseif mode == "custom_img" then
+        return "Upload, snap, or paste Discord RPC art"
     elseif active_preset ~= "default" then
         return "Locked by " .. active_preset_label()
     end
@@ -4294,7 +4293,9 @@ local function build_phone_rt_rows(mode: string): { PhoneRtRow }
             {
                 kind = "choice",
                 label = "GTA VI Icon",
-                desc = "Large Discord artwork (Full, VI, Cover, Mono, Postcards)",
+                desc = if cfg.icon_option == 6
+                    then "Uses your Custom Large Image from Custom Images (falls back to Full Logo if unset)"
+                    else "Large Discord artwork (Full, VI, Cover, Mono, Postcards, Custom)",
                 unlocked = false,
                 value_text = ICON_LABELS[icon_idx] or "Full Logo",
                 preview = "gtavi_icon",
@@ -4306,7 +4307,9 @@ local function build_phone_rt_rows(mode: string): { PhoneRtRow }
             {
                 kind = "choice",
                 label = "Character Portrait",
-                desc = "Jason, Lucia & Together portrait badge style",
+                desc = if cfg.character_icon_style == 6
+                    then "Uses your Custom Jason, Lucia & Together images (falls back to Default if unset)"
+                    else "Jason, Lucia & Together portrait badge style",
                 unlocked = true,
                 value_text = CHARACTER_ICON_LABELS[cstyle_idx] or "Default",
                 preview = "char_portrait",
@@ -4314,6 +4317,14 @@ local function build_phone_rt_rows(mode: string): { PhoneRtRow }
                 on_select = function()
                     cycle_cstyle(1)
                 end,
+            },
+            {
+                kind = "sub",
+                label = "Custom Images",
+                desc = "Upload PNG/JPG/GIF in browser Studio, snap GTA VI photos, or paste image URLs",
+                unlocked = true,
+                target = "custom_img",
+                value_text = "Setup",
             },
             mk_toggle("Solo Portrait Only", "solo_character_icon", true, "Always show your active character instead of the Together portrait", "solo_portrait"),
             mk_toggle("Runner Logo", "show_runner_logo", false, "Use detected runner logo as main icon", "runner_logo"),
@@ -4327,6 +4338,68 @@ local function build_phone_rt_rows(mode: string): { PhoneRtRow }
                 on_delta = cycle_btn2,
                 on_select = function()
                     cycle_btn2(1)
+                end,
+            },
+        }
+    elseif mode == "custom_img" then
+        local SLOT_IDS = { "large", "jason", "lucia", "together" }
+        local SLOT_NAMES = { "Large Icon", "Jason", "Lucia", "Together" }
+        local s_idx = math.clamp(prt_custom_slot_idx, 1, 4)
+        local s_id = SLOT_IDS[s_idx]
+        local s_name = SLOT_NAMES[s_idx]
+        local function cycle_slot(delta: number)
+            prt_custom_slot_idx = ((s_idx - 1 + delta) % 4) + 1
+        end
+        return {
+            {
+                kind = "action",
+                label = "Open Upload Studio",
+                desc = "Opens drag-and-drop uploader, square cropper & live preview in your PC browser",
+                unlocked = true,
+                value_text = "Open",
+                on_select = function()
+                    pending_custom_img_action = "open_studio"
+                end,
+            },
+            {
+                kind = "choice",
+                label = "Target Slot",
+                desc = "Choose which Discord image slot Snap, Paste URL, and Clear apply to",
+                unlocked = true,
+                value_text = s_name,
+                on_delta = cycle_slot,
+                on_select = function()
+                    cycle_slot(1)
+                end,
+            },
+            {
+                kind = "action",
+                label = "Snap In-Game Photo",
+                desc = "Capture a 512x512 GTA VI screenshot for " .. s_name .. " & upload to Discord (catbox.moe)",
+                unlocked = true,
+                value_text = "Snap",
+                on_select = function()
+                    pending_rpc_snap_slot = s_id
+                end,
+            },
+            {
+                kind = "action",
+                label = "Paste URL (Clipboard)",
+                desc = "Apply an https:// image link from your PC clipboard to " .. s_name,
+                unlocked = true,
+                value_text = "Paste",
+                on_select = function()
+                    pending_custom_img_action = "paste_url:" .. s_id
+                end,
+            },
+            {
+                kind = "action",
+                label = "Clear Slot Image",
+                desc = "Reset " .. s_name .. " back to built-in GTA VI Rich Presence artwork",
+                unlocked = true,
+                value_text = "Clear",
+                on_select = function()
+                    pending_custom_img_action = "clear:" .. s_id
                 end,
             },
         }
@@ -4632,7 +4705,7 @@ local function handle_phone_rt_input()
                     phone_rt_feedback("select")
                 end
             elseif r.kind == "sub" and r.target ~= nil then
-                if phone_rt_mode == "app" then
+                if phone_rt_mode == "app" or phone_rt_mode == "icons" then
                     phone_rt_app_row = phone_rt_row
                 else
                     phone_rt_home_row = phone_rt_row
@@ -4647,7 +4720,7 @@ local function handle_phone_rt_input()
             end
         elseif phone_nav_pressed.accept then
             if r.kind == "sub" and r.target ~= nil then
-                if phone_rt_mode == "app" then
+                if phone_rt_mode == "app" or phone_rt_mode == "icons" then
                     phone_rt_app_row = phone_rt_row
                 else
                     phone_rt_home_row = phone_rt_row
@@ -4679,6 +4752,10 @@ local function handle_phone_rt_input()
         phone_rt_rows_dirty = true
         if phone_rt_mode == "report" then
             phone_rt_mode = "app"
+            phone_rt_row = phone_rt_app_row
+            phone_rt_scroll = 0
+        elseif phone_rt_mode == "custom_img" then
+            phone_rt_mode = "icons"
             phone_rt_row = phone_rt_app_row
             phone_rt_scroll = 0
         elseif phone_rt_mode ~= "home" then
@@ -5040,7 +5117,12 @@ local function prt_draw_footer_card(D: any, T: { [string]: any }, blur_key: stri
     end
 
     local has_strip = (pv == "phone_theme")
-        or (p_key ~= nil and (pv == "char_portrait" or pv == "solo_portrait" or pv == "portrait_badge" or pv == "gtavi_icon" or pv == "runner_logo" or pv == "radio_logos"))
+        or (p_key ~= nil and (
+            ((pv == "char_portrait" or pv == "solo_portrait" or pv == "portrait_badge") and cfg.character_icon_style ~= 6)
+            or (pv == "gtavi_icon" and cfg.icon_option ~= 6)
+            or pv == "runner_logo"
+            or pv == "radio_logos"
+        ))
     if not has_strip then
         local _, desc_h = prt_text_wrap(D, desc, 54, 0, 20, T.muted, 510, 3, false, true)
         local box_h = math.max(102, math.ceil(56 + desc_h + 18))
@@ -5318,14 +5400,16 @@ local function draw_phone_rt_page(D: any, dt: number)
         end
     else
         local list_top = 132
-        if locked and phone_rt_mode ~= "phone" and phone_rt_mode ~= "report" then
+        if locked and phone_rt_mode ~= "phone" and phone_rt_mode ~= "report" and phone_rt_mode ~= "custom_img" then
             prt_draw_card_box(D, T, blur_key, p_key, w, 32, 122, 554, 52, 12, T.panel, true)
             D.shape("lock", 54, 138, 20, 20, T.coral)
             prt_text_mid(D, "Locked by " .. active_preset_label() .. " \226\128\162 switch Preset to Default", 84, 148, 19, T.coral, 480, false, false)
             list_top = 194
         end
+        local row_h = if count >= 7 then 68 else 78
+        local row_step = if count >= 7 then 80 else 94
         for i = 1, count do
-            draw_phone_rt_row(D, T, blur_key, p_key, w, rows[i], list_top + (i - 1) * 94, 78, i == phone_rt_row, locked)
+            draw_phone_rt_row(D, T, blur_key, p_key, w, rows[i], list_top + (i - 1) * row_step, row_h, i == phone_rt_row, locked)
         end
     end
 
@@ -5513,6 +5597,11 @@ local function tick_phone_app_rt(safe_dt: number)
     if pending_wp_snap then
         pending_wp_snap = false
         capture_custom_phone_wallpaper()
+    end
+    if pending_rpc_snap_slot ~= "" then
+        local snap_slot = pending_rpc_snap_slot
+        pending_rpc_snap_slot = ""
+        capture_custom_rpc_image(snap_slot)
     end
     if hide_confirm_s > 0.0 then
         hide_confirm_s = math.max(0.0, hide_confirm_s - safe_dt)

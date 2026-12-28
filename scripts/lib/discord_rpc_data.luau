@@ -1156,4 +1156,63 @@ Data.SETTINGS_PRESETS = {
     },
 }
 
+Data.REGION_ANCHORS = {
+    { name = "Ocean Beach", region = "Ocean Beach", x = 1650.0, y = 750.0, radius = 1050.0 },
+    { name = "Washington Beach", region = "Washington Beach", x = 1250.0, y = 2350.0, radius = 1050.0 },
+    { name = "Vice Beach", region = "Vice Beach", x = 123.0, y = -1632.0, radius = 1500.0 },
+    { name = "Downtown Vice City", region = "Downtown Vice City", x = -500.0, y = -500.0, radius = 1200.0 },
+    { name = "Vice City Coast", region = "Vice City", x = -1102.0, y = 790.0, radius = 1650.0 },
+    { name = "East Vice City", region = "Vice City", x = -488.0, y = 1450.0, radius = 1500.0 },
+    { name = "Waning Sands", region = "Waning Sands", x = 100.0, y = 3950.0, radius = 1150.0 },
+    { name = "Ambrosia", region = "Ambrosia", x = -2700.0, y = 4050.0, radius = 1450.0 },
+    { name = "Hamlet", region = "Hamlet", x = -2650.0, y = -3350.0, radius = 1100.0 },
+    { name = "Watson Bay", region = "Watson Bay", x = -4950.0, y = -3400.0, radius = 1200.0 },
+    { name = "Vice Keys", region = "Vice Keys", x = -2450.0, y = -5950.0, radius = 1300.0 },
+    { name = "Vice Keys East", region = "Vice Keys", x = -1050.0, y = -5700.0, radius = 1250.0 },
+    { name = "Vice Keys West", region = "Vice Keys", x = -5700.0, y = -6600.0, radius = 1650.0 },
+    { name = "South Coast", region = "South Coast", x = -3067.0, y = -3686.0, radius = 1800.0 },
+    { name = "Grassrivers", region = "Grassrivers", x = -4495.0, y = -1800.0, radius = 2400.0 },
+    { name = "Port Gellhorn", region = "Port Gellhorn", x = -6374.0, y = 3600.0, radius = 2400.0 },
+    { name = "Mount Kalaga", region = "Mount Kalaga", x = -2868.0, y = 6300.0, radius = 3200.0 },
+}
+
+Data.RADIO_STATION_BY_HASH = {
+    [0xF3992334] = "AfroBank FM", [0xF2082835] = "Back Country Radio", [0x5869FB39] = "The Chamber 106.6",
+    [0xE3D4F136] = "Circoloco Records Radio", [0xA9A65866] = "Cocoteo FM", [0xCBC02B72] = "Dirty South Classics",
+    [0x6C585BEC] = "Emotion 98.3", [0x89290E4E] = "Flash FM", [0xBD3EE99F] = "Gloriana Blues Radio",
+    [0xBD4F1E73] = "Honey FM", [0xEF31C3E4] = "Kaleidoscope FM", [0x1E46DD6F] = "Radio La Ola",
+    [0x0D1D1DEF] = "Leonida Jazz Radio", [0xFD094486] = "Thrillbilly Mud Club Radio", [0x2D31AB60] = "Radio On-U",
+    [0xCBECB4F9] = "Stockyard FM", [0x52D5C2C4] = "Symphony FM", [0x914C61B6] = "The Vault",
+    [0xCBCA9AA8] = "The Wipe", [0xA7E557A1] = "VCRR", [0xF7AA5DA0] = "Vice City FM",
+    [0xC93A6878] = "V-Rock", [0x8AA15692] = "WKTT", [0xACBC6409] = "Worldwide FM", [0x48548C26] = "Media Player",
+}
+
+Data.RADIO_STATION_BY_INDEX = {
+    [0] = "AfroBank FM", [1] = "Back Country Radio", [2] = "The Chamber 106.6", [3] = "Circoloco Records Radio",
+    [4] = "Cocoteo FM", [5] = "Dirty South Classics", [6] = "Emotion 98.3", [7] = "Flash FM",
+    [8] = "Gloriana Blues Radio", [9] = "Honey FM", [10] = "Kaleidoscope FM", [11] = "Radio La Ola",
+    [12] = "Leonida Jazz Radio", [13] = "Thrillbilly Mud Club Radio", [14] = "Radio On-U", [15] = "Stockyard FM",
+    [16] = "Symphony FM", [17] = "The Vault", [18] = "The Wipe", [19] = "VCRR",
+    [20] = "Vice City FM", [21] = "V-Rock", [22] = "WKTT", [23] = "Worldwide FM",
+}
+
+Data.PHONE_APP_BLOCK_CONTROLS = {
+    0x4CF871D0,
+    0x911CB09E, 0x0DC15ADD, 0x6319DB71,
+    0x4403F97F, 0xB1DA5574, 0x05CA7C52,
+    0xAD7FCC5B, 0x1AF81D9E, 0xA65EBAB4,
+    0x65F9EC5B, 0x82A9B758, 0xDEB34313,
+    0x43DBF61F, 0x37933367, 0xC7B5340A,
+    0x308588E6, 0x22A3B800, 0x156F7119,
+    0xFB56DD5B, 0x091178D0, 0x3D23549A, 0xEB4130DF, 0x1F8EEF84, 0x5418D8AB,
+    0xD2EE3B1E, 0x82196002, 0x3ABBE990, 0xD25EFDCD, 0xDC264018, 0xDD833287, 0xD2C28BB4, 0xBE354011,
+    0x68F04D71, 0x03136198, 0x7CDDBE3E, 0xA1A6ECB5, 0xEC186E99, 0x4FA6140C, 0xB5380F59,
+    0x0F39B3D4, 0x972F8D1E, 0xE8342FF2, 0x580C4473, 0xF1301666,
+    0xD9D0E1C0, 0x8FFC75D6, 0x65D24C98,
+    0xB2F377E8, 0x215BD5F2, 0x72C288E6, 0xE30CD707, 0xDB096B85, 0x06052D11,
+    0x7DCA9C75, 0xB73BCA77, 0xF19BE385, 0xF6BB7378, 0x424BD2D2,
+    0xD0842EDF, 0xF78D7337, 0x1DFC62AF, 0x038AC8CF, 0x22E0F7E7, 0x9785CE13,
+    0x9D2AEA88, 0x27568539, 0x8DDDC16E, 0xB28245D7,
+}
+
 return Data

@@ -179,6 +179,9 @@ fi
 if [[ -f "$SRC_DIR/map_regions.json" ]]; then
   cp "$SRC_DIR/map_regions.json" "$INSTALL_DIR/map_regions.json"
 fi
+if [[ -f "$SRC_DIR/custom_studio.html" ]]; then
+  cp "$SRC_DIR/custom_studio.html" "$INSTALL_DIR/custom_studio.html"
+fi
 if [[ ! -f "$INSTALL_DIR/config.json" ]]; then
   cp "$SRC_DIR/config.json" "$INSTALL_DIR/config.json"
 else

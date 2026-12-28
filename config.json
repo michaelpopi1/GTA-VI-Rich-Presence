@@ -400,5 +400,11 @@
   "prefer_ingame_menu_toggles": true,
   "check_updates": true,
   "auto_hotfixes": true,
-  "feedback_url": "https://gta6-rpc-feedback.creeperclaw22.workers.dev/report"
+  "feedback_url": "https://gta6-rpc-feedback.creeperclaw22.workers.dev/report",
+  "custom_images": {
+    "large": "",
+    "jason": "",
+    "lucia": "",
+    "together": ""
+  }
 }

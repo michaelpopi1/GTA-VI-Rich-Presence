@@ -21,11 +21,13 @@ import argparse
 import fnmatch
 import ftplib
 import glob
+import http.server
 import io
 import json
 import os
 import platform
 import re
+import secrets
 import select
 import shutil
 import signal
@@ -462,6 +464,12 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "check_updates": True,
     "auto_hotfixes": True,
     "feedback_url": "https://gta6-rpc-feedback.creeperclaw22.workers.dev/report",
+    "custom_images": {
+        "large": "",
+        "jason": "",
+        "lucia": "",
+        "together": "",
+    },
 }
 
 ANSI_RE = re.compile(r"\x1b\[[0-9;]*m")
@@ -1945,10 +1953,10 @@ def read_vise_state(path: Optional[Path], min_mtime: Optional[float] = None) -> 
             if isinstance(val, bool):
                 overrides[k_dst] = val
         icon_opt = store.get("cfg_icon_option")
-        if isinstance(icon_opt, (int, float)) and 1 <= int(icon_opt) <= 5:
+        if isinstance(icon_opt, (int, float)) and 1 <= int(icon_opt) <= 6:
             overrides["icon_option"] = int(icon_opt)
         char_style = store.get("cfg_character_icon_style")
-        if isinstance(char_style, (int, float)) and 1 <= int(char_style) <= 5:
+        if isinstance(char_style, (int, float)) and 1 <= int(char_style) <= 6:
             overrides["character_icon_style"] = int(char_style)
         song_svc = store.get("cfg_song_button_service")
         if song_svc is not None:
@@ -1961,10 +1969,10 @@ def read_vise_state(path: Optional[Path], min_mtime: Optional[float] = None) -> 
                 if isinstance(val, bool):
                     overrides[k_dst] = val
             tbl_icon = cfg_tbl.get("icon_option")
-            if isinstance(tbl_icon, (int, float)) and 1 <= int(tbl_icon) <= 5:
+            if isinstance(tbl_icon, (int, float)) and 1 <= int(tbl_icon) <= 6:
                 overrides["icon_option"] = int(tbl_icon)
             tbl_cstyle = cfg_tbl.get("character_icon_style")
-            if isinstance(tbl_cstyle, (int, float)) and 1 <= int(tbl_cstyle) <= 5:
+            if isinstance(tbl_cstyle, (int, float)) and 1 <= int(tbl_cstyle) <= 6:
                 overrides["character_icon_style"] = int(tbl_cstyle)
             tbl_svc = cfg_tbl.get("song_button_service")
             if tbl_svc is not None:
@@ -3497,6 +3505,7 @@ def build_activity(
     map_regions: Optional[list[tuple[str, int, str, tuple[float, float, float, float], list[tuple[float, float]]]]] = None,
     detected_runner: Optional[str] = None,
     runners_cfg: Optional[dict[str, Any]] = None,
+    custom_images: Optional[dict[str, Any]] = None,
 ) -> Optional[dict[str, Any]]:
     if not display_cfg.get("enabled", True):
         return None
@@ -4049,8 +4058,9 @@ def build_activity(
     show_character_icon = bool(display_cfg.get("show_character_icon", True))
     use_official_app = bool(display_cfg.get("use_official_app_id", False))
     demo_opt = vise_live.get("demo_icon_option") if (vise_live and vise_live.get("demo")) else None
-    raw_opt = demo_opt if isinstance(demo_opt, (int, float)) and 1 <= int(demo_opt) <= 5 else display_cfg.get("icon_option", 1)
-    icon_option = int(raw_opt) if isinstance(raw_opt, (int, float)) and 1 <= int(raw_opt) <= 5 else 1
+    raw_opt = demo_opt if isinstance(demo_opt, (int, float)) and 1 <= int(demo_opt) <= 6 else display_cfg.get("icon_option", 1)
+    icon_option = int(raw_opt) if isinstance(raw_opt, (int, float)) and 1 <= int(raw_opt) <= 6 else 1
+    custom_imgs = custom_images if isinstance(custom_images, dict) else {}
 
     assets: dict[str, str] = {}
     imgs = [
@@ -4106,6 +4116,10 @@ def build_activity(
             r_name = str(runner_meta.get("name") or detected_runner or "").strip()
             if r_name:
                 large_hover = f"Running on {r_name} • Grand Theft Auto VI"
+    if not chosen_large and icon_option == 6:
+        c_large = str(custom_imgs.get("large") or "").strip()
+        if _is_valid_custom_image_url(c_large):
+            chosen_large = c_large
     if not chosen_large and not use_official_app and icon_option == 5 and online and region and not in_menu_override and not is_console_game:
         r_imgs = assets_cfg.get("region_images") or {}
         r_key = region_postcard
@@ -4143,34 +4157,48 @@ def build_activity(
             assets["large_text"] = large_hover[:128]
 
     # Small image badge: Jason & Lucia duo when traveling together, else active character
-    # Skipped when using Discord's official GTA VI entry since custom app asset keys do not exist there.
+    # Skipped when using Discord's official GTA VI entry unless using an external https:// custom portrait URL.
     # Character portrait presets apply across Jason, Lucia & Together as a unified set.
     char_imgs = assets_cfg.get("character_images") or {}
     try:
         char_style = int(display_cfg.get("character_icon_style", 1) or 1)
     except (TypeError, ValueError):
         char_style = 1
-    if char_style not in (1, 2, 3, 4, 5):
+    if char_style not in (1, 2, 3, 4, 5, 6):
         char_style = 1
-    char_style_suffix = {1: "", 2: "_alt", 3: "_cutesie", 4: "_mog", 5: "_aesthetic"}[char_style]
+    char_style_suffix = {1: "", 2: "_alt", 3: "_cutesie", 4: "_mog", 5: "_aesthetic", 6: ""}[char_style]
     small_img = ""
     small_txt = ""
-    if not use_official_app and show_character_icon and protagonist.lower() in ("jason", "lucia"):
+    if show_character_icon and protagonist.lower() in ("jason", "lucia"):
         p_low = protagonist.lower()
         solo_character_icon = bool(display_cfg.get("solo_character_icon", False))
-        if together and not solo_character_icon:
-            duo_img = str(char_imgs.get("together" + char_style_suffix) or char_imgs.get("together") or "").strip()
-            if duo_img:
-                small_img = duo_img
-                small_txt = "Jason & Lucia together"
+        if char_style == 6:
+            c_tog = str(custom_imgs.get("together") or "").strip()
+            c_solo = str(custom_imgs.get(p_low) or "").strip()
+            if together and not solo_character_icon:
+                if _is_valid_custom_image_url(c_tog):
+                    small_img = c_tog
+                    small_txt = "Jason & Lucia together"
+                elif _is_valid_custom_image_url(c_solo):
+                    small_img = c_solo
+                    small_txt = "Jason & Lucia together"
+            elif _is_valid_custom_image_url(c_solo):
+                small_img = c_solo
+                small_txt = f"Playing as {protagonist}"
+        if not small_img and not use_official_app:
+            if together and not solo_character_icon:
+                duo_img = str(char_imgs.get("together" + char_style_suffix) or char_imgs.get("together") or "").strip()
+                if duo_img:
+                    small_img = duo_img
+                    small_txt = "Jason & Lucia together"
+                else:
+                    small_img = str(char_imgs.get(p_low + char_style_suffix) or char_imgs.get(p_low) or "").strip()
+                    if small_img:
+                        small_txt = "Jason & Lucia together"
             else:
                 small_img = str(char_imgs.get(p_low + char_style_suffix) or char_imgs.get(p_low) or "").strip()
                 if small_img:
-                    small_txt = "Jason & Lucia together"
-        else:
-            small_img = str(char_imgs.get(p_low + char_style_suffix) or char_imgs.get(p_low) or "").strip()
-            if small_img:
-                small_txt = f"Playing as {protagonist}"
+                    small_txt = f"Playing as {protagonist}"
     if not use_official_app and not small_img:
         small_img = str(assets_cfg.get("fallback_small_image") or assets_cfg.get("small_image") or "").strip()
         small_txt = str(assets_cfg.get("fallback_small_text") or assets_cfg.get("small_text") or "").strip()
@@ -4309,7 +4337,7 @@ def run_config_menu(config_path: Path) -> None:
         assets = cfg["assets"]
         char_imgs = assets.setdefault("character_images", {"jason": "", "lucia": "", "together": ""})
         cur_opt = int(cfg["display"].get("icon_option", 1))
-        if cur_opt not in (1, 2, 3, 4, 5):
+        if cur_opt not in (1, 2, 3, 4, 5, 6):
             cur_opt = 1
         print("\n=== GTA VI Discord RPC Config ===")
         app_id = cfg.get("application_id") or "(NOT SET)"
@@ -4318,13 +4346,16 @@ def run_config_menu(config_path: Path) -> None:
         print(f"  [O] GTA VI Icon Option 2     : {assets.get('large_image_2') or '(none)'}  [{assets.get('large_label_2', 'VI Logo')}]")
         print(f"  [P] GTA VI Icon Option 3     : {assets.get('large_image_3') or '(none)'}  [{assets.get('large_label_3', 'Cover Art')}]")
         print(f"  [K] GTA VI Icon Option 4     : {assets.get('large_image_4') or '(none)'}  [{assets.get('large_label_4', 'Mono VI')}]")
-        opt_names = {1: "Full Logo", 2: "VI Logo", 3: "Cover Art", 4: "Mono VI", 5: "Dynamic Region Postcards"}
-        print(f"  [C] Active Large Icon        : Option {cur_opt} ({opt_names.get(cur_opt)})  (cycle 1 -> 5)")
+        opt_names = {1: "Full Logo", 2: "VI Logo", 3: "Cover Art", 4: "Mono VI", 5: "Dynamic Region Postcards", 6: "Custom Image"}
+        print(f"  [C] Active Large Icon        : Option {cur_opt} ({opt_names.get(cur_opt)})  (cycle 1 -> 6)")
         cur_cstyle = int(cfg["display"].get("character_icon_style", 1) or 1)
-        if cur_cstyle not in (1, 2, 3, 4, 5):
+        if cur_cstyle not in (1, 2, 3, 4, 5, 6):
             cur_cstyle = 1
-        cstyle_names = {1: "Default", 2: "Alternate", 3: "Cutesie", 4: "Mog", 5: "Aesthetic"}
-        print(f"  [E] Character Portrait Style : {cstyle_names.get(cur_cstyle)}  (cycle: Default / Alternate / Cutesie / Mog / Aesthetic)")
+        cstyle_names = {1: "Default", 2: "Alternate", 3: "Cutesie", 4: "Mog", 5: "Aesthetic", 6: "Custom"}
+        print(f"  [E] Character Portrait Style : {cstyle_names.get(cur_cstyle)}  (cycle: Default / Alternate / Cutesie / Mog / Aesthetic / Custom)")
+        c_imgs = cfg.setdefault("custom_images", dict(DEFAULT_CONFIG["custom_images"]))
+        c_set_cnt = sum(1 for k in CUSTOM_IMAGE_SLOTS if _is_valid_custom_image_url(str(c_imgs.get(k) or "")))
+        print(f"  [Y] Custom Image Studio      : Open drag-and-drop uploader & cropper in browser ({c_set_cnt}/4 slots set)")
         print(f"  [T] Large Image hover text   : {assets.get('large_text') or '(none)'}")
         print(f"  [J] Jason small icon key/URL : {char_imgs.get('jason') or '(none)'}")
         print(f"  [L] Lucia small icon key/URL : {char_imgs.get('lucia') or '(none)'}")
@@ -4385,14 +4416,18 @@ def run_config_menu(config_path: Path) -> None:
             assets["large_image_4"] = input("Enter Icon Option 4 asset key or https:// URL (blank to clear): ").strip()
         elif choice == "c":
             if cur_preset == "default":
-                cfg["display"]["icon_option"] = (cur_opt % 5) + 1
+                cfg["display"]["icon_option"] = (cur_opt % 6) + 1
                 cfg["user_default_display"] = dict(cfg["display"])
             else:
                 print("Switch preset to 'default' ([X]) to change individual icon settings.")
         elif choice == "e":
-            cfg["display"]["character_icon_style"] = (cur_cstyle % 5) + 1
+            cfg["display"]["character_icon_style"] = (cur_cstyle % 6) + 1
             if cur_preset == "default":
                 cfg["user_default_display"] = dict(cfg["display"])
+        elif choice == "y":
+            save_config(config_path, cfg)
+            run_custom_image_studio_cli(config_path)
+            cfg = load_config(config_path)
         elif choice == "t":
             assets["large_text"] = input("Enter large image hover text: ").strip()
         elif choice == "j":
@@ -4784,6 +4819,477 @@ def _copy_text_to_clipboard(text: str) -> bool:
             except Exception:
                 continue
     return False
+
+
+CUSTOM_IMAGE_SLOTS: tuple[str, ...] = ("large", "jason", "lucia", "together")
+MAX_CUSTOM_IMAGE_BYTES = 8 * 1024 * 1024
+CATBOX_UPLOAD_URL = "https://catbox.moe/user/api.php"
+_SAFE_SNAP_NAME_RE = re.compile(r"^[A-Za-z0-9_.-]{1,120}\.png$")
+_EXPIRING_DISCORD_CDN_RE = re.compile(r"^https://(?:cdn|media)\.discordapp\.(?:com|net)/attachments/", re.IGNORECASE)
+
+
+def _is_valid_custom_image_url(url: str) -> bool:
+    u = str(url or "").strip()
+    if not u or len(u) > 512 or not u.startswith("https://"):
+        return False
+    return not any(ch.isspace() or ord(ch) < 32 for ch in u)
+
+
+def _is_expiring_discord_cdn_url(url: str) -> bool:
+    return bool(_EXPIRING_DISCORD_CDN_RE.match(str(url or "").strip()))
+
+
+def _detect_image_extension(data: bytes) -> Optional[str]:
+    if len(data) < 12:
+        return None
+    if data.startswith(b"\x89PNG\r\n\x1a\n"):
+        return ".png"
+    if data.startswith(b"\xff\xd8\xff"):
+        return ".jpg"
+    if data[:6] in (b"GIF87a", b"GIF89a"):
+        return ".gif"
+    if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return ".webp"
+    return None
+
+
+def _read_text_from_clipboard() -> str:
+    """Best-effort clipboard read on Windows/Linux without external Python dependencies."""
+    if sys.platform == "win32":
+        try:
+            import ctypes
+            from ctypes import wintypes
+
+            user32 = ctypes.windll.user32
+            kernel32 = ctypes.windll.kernel32
+            user32.OpenClipboard.argtypes = [wintypes.HWND]
+            user32.OpenClipboard.restype = wintypes.BOOL
+            user32.GetClipboardData.argtypes = [wintypes.UINT]
+            user32.GetClipboardData.restype = wintypes.HANDLE
+            user32.CloseClipboard.argtypes = []
+            user32.CloseClipboard.restype = wintypes.BOOL
+            kernel32.GlobalLock.argtypes = [wintypes.HGLOBAL]
+            kernel32.GlobalLock.restype = ctypes.c_void_p
+            kernel32.GlobalUnlock.argtypes = [wintypes.HGLOBAL]
+            kernel32.GlobalUnlock.restype = wintypes.BOOL
+            if not user32.OpenClipboard(None):
+                return ""
+            try:
+                handle = user32.GetClipboardData(13)  # CF_UNICODETEXT
+                if not handle:
+                    return ""
+                ptr = kernel32.GlobalLock(handle)
+                if not ptr:
+                    return ""
+                try:
+                    return ctypes.wstring_at(ptr).strip()
+                finally:
+                    kernel32.GlobalUnlock(handle)
+            finally:
+                user32.CloseClipboard()
+        except Exception:
+            return ""
+    for cmd in (
+        ["wl-paste", "--no-newline"],
+        ["xclip", "-o", "-selection", "clipboard"],
+        ["xsel", "--clipboard", "--output"],
+    ):
+        if shutil.which(cmd[0]):
+            try:
+                res = subprocess.run(cmd, capture_output=True, text=True, timeout=2, check=True)
+                return res.stdout.strip()
+            except Exception:
+                continue
+    return ""
+
+
+def upload_image_to_catbox(
+    image_bytes: bytes,
+    filename: str = "image.png",
+    timeout: float = 25.0,
+) -> tuple[Optional[str], str]:
+    """Upload a validated PNG/JPG/WebP/GIF image to catbox.moe and return (https_url, error_msg)."""
+    if not image_bytes:
+        return None, "Image file is empty."
+    if len(image_bytes) > MAX_CUSTOM_IMAGE_BYTES:
+        return None, "Image is over 8 MB."
+    ext = _detect_image_extension(image_bytes)
+    if ext is None:
+        return None, "Unsupported image format (use PNG, JPG, WebP, or GIF)."
+    stem = re.sub(r"[^A-Za-z0-9_-]+", "_", Path(filename or "image").stem).strip("_")[:48] or "gta6_rpc"
+    safe_name = f"{stem}{ext}"
+    mime = {".png": "image/png", ".jpg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp"}[ext]
+    boundary = f"----GTA6RpcUpload{uuid.uuid4().hex}"
+    body = (
+        f"--{boundary}\r\n"
+        f'Content-Disposition: form-data; name="reqtype"\r\n\r\n'
+        f"fileupload\r\n"
+        f"--{boundary}\r\n"
+        f'Content-Disposition: form-data; name="fileToUpload"; filename="{safe_name}"\r\n'
+        f"Content-Type: {mime}\r\n\r\n"
+    ).encode("utf-8") + image_bytes + f"\r\n--{boundary}--\r\n".encode("utf-8")
+    req = urllib.request.Request(
+        CATBOX_UPLOAD_URL,
+        data=body,
+        method="POST",
+        headers={
+            "Content-Type": f"multipart/form-data; boundary={boundary}",
+            "User-Agent": f"GTA-VI-Rich-Presence/{APP_VERSION}",
+        },
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            raw_url = resp.read(512).decode("utf-8", errors="ignore").strip()
+        if raw_url.startswith("https://files.catbox.moe/") and _is_valid_custom_image_url(raw_url):
+            return raw_url, ""
+        return None, f"Unexpected upload response: {raw_url[:80] or 'empty'}"
+    except Exception as exc:
+        return None, f"Upload failed ({exc}). You can still paste any https:// image URL."
+
+
+def _save_custom_image_slot(config_path: Path, cfg: dict[str, Any], slot: str, url: str) -> dict[str, str]:
+    """Persist one custom image slot into cfg and config.json, activating Custom mode when set."""
+    c_imgs = cfg.setdefault("custom_images", dict(DEFAULT_CONFIG["custom_images"]))
+    for s in CUSTOM_IMAGE_SLOTS:
+        c_imgs.setdefault(s, "")
+    cleaned = url.strip()
+    c_imgs[slot] = cleaned
+    if cleaned:
+        if slot == "large":
+            cfg.setdefault("display", {})["icon_option"] = 6
+        else:
+            cfg.setdefault("display", {})["character_icon_style"] = 6
+            cfg.setdefault("display", {})["show_character_icon"] = True
+        if cfg.get("active_preset", "default") == "default":
+            cfg["user_default_display"] = dict(cfg["display"])
+    save_config(config_path, cfg)
+    return {s: str(c_imgs.get(s) or "") for s in CUSTOM_IMAGE_SLOTS}
+
+
+class CustomImageStudioServer:
+    """Ephemeral 127.0.0.1 HTTP server serving the browser Custom Image Studio (zero dependencies)."""
+
+    IDLE_TIMEOUT_SEC = 900.0
+
+    def __init__(
+        self,
+        config_path: Path,
+        cfg_getter: Any,
+        preview_getter: Optional[Any] = None,
+        on_applied: Optional[Any] = None,
+    ) -> None:
+        self.config_path = config_path
+        self.cfg_getter = cfg_getter
+        self.preview_getter = preview_getter
+        self.on_applied = on_applied
+        self.token = secrets.token_urlsafe(24)
+        self._lock = threading.Lock()
+        self._server: Optional[http.server.ThreadingHTTPServer] = None
+        self._thread: Optional[threading.Thread] = None
+        self._last_activity = 0.0
+        self.port: int = 0
+
+    def _find_studio_html(self) -> bytes:
+        for cand in (
+            SCRIPT_DIR / "custom_studio.html",
+            SCRIPT_DIR / "docs" / "custom.html",
+            self.config_path.parent / "custom_studio.html",
+        ):
+            if cand.is_file():
+                try:
+                    return cand.read_bytes()
+                except OSError:
+                    pass
+        return (
+            b"<!doctype html><html><body style='font-family:sans-serif;background:#0c0916;color:#fff;padding:32px'>"
+            b"<h2>GTA VI RPC Custom Image Studio</h2>"
+            b"<p>custom_studio.html not found next to gta6_rpc.py. Re-run install.cmd / install.sh to restore it.</p>"
+            b"</body></html>"
+        )
+
+    def _find_preview_atlas(self) -> Optional[bytes]:
+        for cand in (
+            SCRIPT_DIR / "scripts" / "discord_rpc_preview.png",
+            SCRIPT_DIR / "assets" / "discord_rpc_preview.png",
+            SCRIPT_DIR / "discord_rpc_preview.png",
+            self.config_path.parent / "scripts" / "discord_rpc_preview.png",
+        ):
+            if cand.is_file():
+                try:
+                    return cand.read_bytes()
+                except OSError:
+                    pass
+        return None
+
+    def ensure_started(self) -> str:
+        with self._lock:
+            self._last_activity = time.monotonic()
+            if self._server is not None:
+                return f"http://127.0.0.1:{self.port}/?token={self.token}"
+
+            parent = self
+
+            class _Handler(http.server.BaseHTTPRequestHandler):
+                def log_message(self, fmt: str, *args: Any) -> None:
+                    return
+
+                def _send_json(self, code: int, obj: dict[str, Any]) -> None:
+                    raw = json.dumps(obj).encode("utf-8")
+                    self.send_response(code)
+                    self.send_header("Content-Type", "application/json; charset=utf-8")
+                    self.send_header("Cache-Control", "no-store")
+                    self.send_header("Content-Length", str(len(raw)))
+                    self.end_headers()
+                    self.wfile.write(raw)
+
+                def _check_token(self) -> bool:
+                    got = str(self.headers.get("X-Studio-Token") or "")
+                    if not got or not secrets.compare_digest(got, parent.token):
+                        self._send_json(403, {"ok": False, "error": "Invalid session token."})
+                        return False
+                    parent._last_activity = time.monotonic()
+                    return True
+
+                def do_GET(self) -> None:
+                    parsed = urllib.parse.urlsplit(self.path)
+                    parent._last_activity = time.monotonic()
+                    if parsed.path in ("/", "/index.html", "/custom.html"):
+                        html = parent._find_studio_html()
+                        self.send_response(200)
+                        self.send_header("Content-Type", "text/html; charset=utf-8")
+                        self.send_header("Cache-Control", "no-store")
+                        self.send_header("Content-Length", str(len(html)))
+                        self.end_headers()
+                        self.wfile.write(html)
+                        return
+                    if parsed.path == "/preview-atlas.png":
+                        atlas = parent._find_preview_atlas()
+                        if atlas is None:
+                            self.send_error(404)
+                            return
+                        self.send_response(200)
+                        self.send_header("Content-Type", "image/png")
+                        self.send_header("Cache-Control", "max-age=300")
+                        self.send_header("Content-Length", str(len(atlas)))
+                        self.end_headers()
+                        self.wfile.write(atlas)
+                        return
+                    if parsed.path == "/api/state":
+                        if not self._check_token():
+                            return
+                        cur_cfg = parent.cfg_getter()
+                        c_imgs = cur_cfg.get("custom_images") or {}
+                        l1, l2 = ("Driving a Banshee in Vice City", "Chapter 1 • ★★ Wanted")
+                        if parent.preview_getter is not None:
+                            try:
+                                pl1, pl2 = parent.preview_getter()
+                                if pl1:
+                                    l1 = pl1
+                                if pl2:
+                                    l2 = pl2
+                            except Exception:
+                                pass
+                        self._send_json(200, {
+                            "ok": True,
+                            "custom_images": {s: str(c_imgs.get(s) or "") for s in CUSTOM_IMAGE_SLOTS},
+                            "rpc_line1": l1,
+                            "rpc_line2": l2,
+                        })
+                        return
+                    self.send_error(404)
+
+                def do_POST(self) -> None:
+                    parsed = urllib.parse.urlsplit(self.path)
+                    if not self._check_token():
+                        return
+                    try:
+                        clen = int(self.headers.get("Content-Length") or "0")
+                    except ValueError:
+                        self._send_json(400, {"ok": False, "error": "Invalid Content-Length."})
+                        return
+                    if parsed.path == "/api/save":
+                        if clen <= 0 or clen > 4096:
+                            self._send_json(400, {"ok": False, "error": "Invalid payload size."})
+                            return
+                        try:
+                            body = json.loads(self.rfile.read(clen).decode("utf-8"))
+                        except Exception:
+                            self._send_json(400, {"ok": False, "error": "Malformed JSON."})
+                            return
+                        slot = str(body.get("slot") or "").strip().lower()
+                        url = str(body.get("url") or "").strip()
+                        if slot not in CUSTOM_IMAGE_SLOTS:
+                            self._send_json(400, {"ok": False, "error": "Invalid image slot."})
+                            return
+                        if url and not _is_valid_custom_image_url(url):
+                            self._send_json(400, {"ok": False, "error": "URL must start with https:// and contain no spaces."})
+                            return
+                        with parent._lock:
+                            updated = _save_custom_image_slot(parent.config_path, parent.cfg_getter(), slot, url)
+                        if parent.on_applied is not None:
+                            parent.on_applied(slot, url)
+                        self._send_json(200, {"ok": True, "url": url, "custom_images": updated})
+                        return
+                    if parsed.path == "/api/upload":
+                        qs = urllib.parse.parse_qs(parsed.query)
+                        slot = str((qs.get("slot") or [""])[0]).strip().lower()
+                        fname = str((qs.get("filename") or ["image.png"])[0]).strip()
+                        if slot not in CUSTOM_IMAGE_SLOTS:
+                            self._send_json(400, {"ok": False, "error": "Invalid image slot."})
+                            return
+                        if clen <= 0 or clen > MAX_CUSTOM_IMAGE_BYTES:
+                            self._send_json(413, {"ok": False, "error": "Image must be between 1 byte and 8 MB."})
+                            return
+                        raw = self.rfile.read(clen)
+                        url, err = upload_image_to_catbox(raw, filename=fname)
+                        if not url:
+                            self._send_json(502, {"ok": False, "error": err})
+                            return
+                        with parent._lock:
+                            updated = _save_custom_image_slot(parent.config_path, parent.cfg_getter(), slot, url)
+                        if parent.on_applied is not None:
+                            parent.on_applied(slot, url)
+                        self._send_json(200, {"ok": True, "url": url, "custom_images": updated})
+                        return
+                    self._send_json(404, {"ok": False, "error": "Not found."})
+
+            class _Server(http.server.ThreadingHTTPServer):
+                daemon_threads = True
+                allow_reuse_address = True
+
+            srv = _Server(("127.0.0.1", 0), _Handler)
+            self._server = srv
+            self.port = int(srv.server_address[1])
+            self._thread = threading.Thread(target=srv.serve_forever, name="gta6-rpc-studio", daemon=True)
+            self._thread.start()
+            return f"http://127.0.0.1:{self.port}/?token={self.token}"
+
+    def open_in_browser(self) -> str:
+        url = self.ensure_started()
+        try:
+            webbrowser.open(url)
+        except Exception:
+            pass
+        return url
+
+    def check_idle_shutdown(self) -> None:
+        with self._lock:
+            if self._server is not None and (time.monotonic() - self._last_activity) >= self.IDLE_TIMEOUT_SEC:
+                srv = self._server
+                self._server = None
+                self.port = 0
+                threading.Thread(target=srv.shutdown, daemon=True).start()
+
+    def stop(self) -> None:
+        with self._lock:
+            srv = self._server
+            self._server = None
+            self.port = 0
+        if srv is not None:
+            try:
+                srv.shutdown()
+                srv.server_close()
+            except Exception:
+                pass
+
+
+def run_custom_image_studio_cli(config_path: Path) -> int:
+    """Open the local Custom Image Studio in the browser until Ctrl+C or Enter."""
+    cfg = load_config(config_path)
+    studio = CustomImageStudioServer(config_path, lambda: cfg)
+    url = studio.open_in_browser()
+    print(f"\nCustom Image Studio running at:\n  {url}")
+    print("Upload or paste custom images in your browser (changes save automatically).")
+    print("Press Enter (or Ctrl+C) here when finished to close the Studio...")
+    try:
+        input()
+    except (KeyboardInterrupt, EOFError):
+        pass
+    finally:
+        studio.stop()
+    return 0
+
+
+def start_custom_image_action(
+    action: str,
+    config_path: Path,
+    cfg: dict[str, Any],
+    studio: CustomImageStudioServer,
+    vise_path: Optional[Path] = None,
+    on_applied: Optional[Any] = None,
+) -> None:
+    """Handle an in-game 3D Phone App Custom Images action (open_studio, paste_url, upload_snap, clear)."""
+    act = str(action or "").strip()
+    if not act:
+        return
+    if act == "open_studio":
+        url = studio.open_in_browser()
+        print(f"[custom-images] Opened Studio at {url}")
+        _send_desktop_notice("GTA VI Rich Presence", "Custom Image Studio opened in your browser.")
+        return
+
+    parts = act.split(":", 2)
+    verb = parts[0].strip().lower()
+    slot = parts[1].strip().lower() if len(parts) >= 2 else ""
+    if slot not in CUSTOM_IMAGE_SLOTS:
+        return
+    slot_label = {"large": "Large Icon", "jason": "Jason Portrait", "lucia": "Lucia Portrait", "together": "Together Portrait"}[slot]
+
+    def _worker() -> None:
+        if verb == "clear":
+            _save_custom_image_slot(config_path, cfg, slot, "")
+            if on_applied is not None:
+                on_applied(slot, "")
+            msg = f"Cleared custom {slot_label} (back to built-in art)."
+            print(f"[custom-images] {msg}")
+            _send_desktop_notice("GTA VI Rich Presence", msg)
+            return
+
+        if verb == "paste_url":
+            clip = _read_text_from_clipboard()
+            if not _is_valid_custom_image_url(clip):
+                msg = "Clipboard does not contain a valid https:// image URL."
+                print(f"[custom-images] {msg}")
+                _send_desktop_notice("GTA VI Rich Presence", msg)
+                return
+            _save_custom_image_slot(config_path, cfg, slot, clip)
+            if on_applied is not None:
+                on_applied(slot, clip)
+            warn = " (Note: Discord attachment links expire after ~24h.)" if _is_expiring_discord_cdn_url(clip) else ""
+            msg = f"Applied custom {slot_label} from clipboard!{warn}"
+            print(f"[custom-images] {msg}")
+            _send_desktop_notice("GTA VI Rich Presence", msg)
+            return
+
+        if verb == "upload_snap" and len(parts) == 3:
+            fname = parts[2].strip()
+            if not _SAFE_SNAP_NAME_RE.match(fname):
+                return
+            if not vise_path:
+                _send_desktop_notice("GTA VI Rich Presence", "Could not locate VISE scripts folder for snapshot upload.")
+                return
+            snap_file = vise_path.parent.parent / "vise_exports" / fname
+            if not snap_file.is_file() or snap_file.is_symlink():
+                _send_desktop_notice("GTA VI Rich Presence", f"Snapshot file not found ({fname}).")
+                return
+            try:
+                raw = snap_file.read_bytes()
+            except OSError as exc:
+                _send_desktop_notice("GTA VI Rich Presence", f"Could not read snapshot: {exc}")
+                return
+            url, err = upload_image_to_catbox(raw, filename=fname)
+            if not url:
+                print(f"[custom-images] Snapshot upload failed: {err}")
+                _send_desktop_notice("GTA VI Rich Presence", f"Snapshot upload failed: {err}")
+                return
+            _save_custom_image_slot(config_path, cfg, slot, url)
+            if on_applied is not None:
+                on_applied(slot, url)
+            msg = f"Snapped & applied custom {slot_label} to Discord!"
+            print(f"[custom-images] {msg} ({url})")
+            _send_desktop_notice("GTA VI Rich Presence", msg)
+
+    threading.Thread(target=_worker, name="gta6-rpc-custom-img", daemon=True).start()
 
 
 def build_feedback_payload(
@@ -5718,6 +6224,7 @@ def run_status_diagnostics(config_path: Path, ps5_override: Optional[dict[str, A
         map_regions=map_regions,
         detected_runner=detected_runner,
         runners_cfg=cfg.get("runners"),
+        custom_images=cfg.get("custom_images"),
     )
     print(f"Preview RPC : {json.dumps(act)}")
     return 0
@@ -5935,6 +6442,7 @@ def main() -> int:
     parser.add_argument("--sync-hotfix", action="store_true", help="Fetch latest data-only hotfix.json (links, runners, locations, radio) and exit")
     parser.add_argument("--status", action="store_true", help="Print full diagnostic status (paths, VISE JSON, IPC) and exit")
     parser.add_argument("--config", action="store_true", help="Open interactive config menu")
+    parser.add_argument("--custom-images", action="store_true", help="Open browser Custom Image Studio to upload/crop custom Discord RPC art")
     parser.add_argument("--config-file", type=Path, default=DEFAULT_CONFIG_PATH, help="Path to config.json")
     parser.add_argument("--test", action="store_true", help="Send a live test presence to Equibop/Discord for 15s")
     parser.add_argument("--verbose", "-v", action="store_true", help="Log presence updates to stdout")
@@ -5974,6 +6482,8 @@ def main() -> int:
     if args.config:
         run_config_menu(args.config_file)
         return 0
+    if args.custom_images:
+        return run_custom_image_studio_cli(args.config_file)
     if args.install_autostart:
         install_autostart(args.config_file)
         return 0
@@ -6056,6 +6566,7 @@ def main() -> int:
             radio_tracks=radio_tracks,
             vehicles=vehicles,
             map_regions=map_regions,
+            custom_images=cfg.get("custom_images"),
         )
         ok = ipc.set_activity(act)
         print(f"[ok] Sent test activity (ok={ok}): {json.dumps(act)}")
@@ -6135,7 +6646,41 @@ def main() -> int:
     last_synced_update_hint: Optional[tuple[Optional[Path], str]] = None
     last_update_check_req: Optional[int] = None
     last_feedback_req: Optional[int] = None
+    last_custom_img_req: Optional[int] = None
     warned_runner_rpc_conflict: set[str] = set()
+    studio_override_lock = threading.Lock()
+    studio_override_state: dict[str, Any] = {
+        "large_base": None,
+        "char_base": None,
+        "force_refresh": False,
+        "last_vise_icon": None,
+        "last_vise_cstyle": None,
+        "last_l1": "Driving a Banshee in Vice City",
+        "last_l2": "Chapter 1 • ★★ Wanted",
+    }
+
+    def _on_custom_image_applied(slot: str, url: str) -> None:
+        with studio_override_lock:
+            if url:
+                if slot == "large":
+                    studio_override_state["large_base"] = studio_override_state.get("last_vise_icon")
+                else:
+                    studio_override_state["char_base"] = studio_override_state.get("last_vise_cstyle")
+            else:
+                if slot == "large":
+                    studio_override_state["large_base"] = None
+            studio_override_state["force_refresh"] = True
+
+    def _get_live_preview_lines() -> tuple[str, str]:
+        with studio_override_lock:
+            return str(studio_override_state["last_l1"]), str(studio_override_state["last_l2"])
+
+    studio_server = CustomImageStudioServer(
+        args.config_file,
+        lambda: cfg,
+        preview_getter=_get_live_preview_lines,
+        on_applied=_on_custom_image_applied,
+    )
     config_mtime = args.config_file.stat().st_mtime if args.config_file.exists() else 0.0
 
     def _resolve_vise_path(r_dirs: list[Path], force: bool = False) -> Optional[Path]:
@@ -6276,6 +6821,8 @@ def main() -> int:
                     last_synced_update_hint = None
                     last_update_check_req = None
                     last_feedback_req = None
+                    last_custom_img_req = None
+                studio_server.check_idle_shutdown()
                 if cfg.get("check_updates", True):
                     cached_upd = read_cached_update()
                     hint_ver = str(cached_upd["latest"]) if (cached_upd and cached_upd.get("update_available")) else ""
@@ -6344,6 +6891,27 @@ def main() -> int:
             display_cfg = dict(cfg["display"])
             if cfg.get("prefer_ingame_menu_toggles", True) and vise_overrides:
                 display_cfg.update(vise_overrides)
+            with studio_override_lock:
+                cur_vi_icon = vise_overrides.get("icon_option") if vise_overrides else None
+                cur_vi_cstyle = vise_overrides.get("character_icon_style") if vise_overrides else None
+                studio_override_state["last_vise_icon"] = cur_vi_icon
+                studio_override_state["last_vise_cstyle"] = cur_vi_cstyle
+                if studio_override_state["large_base"] is not None:
+                    if cur_vi_icon != studio_override_state["large_base"]:
+                        studio_override_state["large_base"] = None
+                    else:
+                        display_cfg["icon_option"] = 6
+                if studio_override_state["char_base"] is not None:
+                    if cur_vi_cstyle != studio_override_state["char_base"]:
+                        studio_override_state["char_base"] = None
+                    else:
+                        display_cfg["character_icon_style"] = 6
+                        display_cfg["show_character_icon"] = True
+                if studio_override_state["force_refresh"]:
+                    studio_override_state["force_refresh"] = False
+                    last_payload_json = None
+                    cooldown_until = 0.0
+            studio_server.check_idle_shutdown()
 
             eff_app_id = OFFICIAL_GTA6_APP_ID if display_cfg.get("use_official_app_id") else str(cfg.get("application_id", "")).strip()
             if eff_app_id and eff_app_id != ipc.client_id:
@@ -6394,7 +6962,33 @@ def main() -> int:
                 map_regions=map_regions,
                 detected_runner=detected_runner,
                 runners_cfg=cfg.get("runners"),
+                custom_images=cfg.get("custom_images"),
             )
+            if isinstance(activity, dict):
+                with studio_override_lock:
+                    if activity.get("details"):
+                        studio_override_state["last_l1"] = str(activity["details"])
+                    if activity.get("state"):
+                        studio_override_state["last_l2"] = str(activity["state"])
+
+            if not using_ps5 and vise_live and isinstance(vise_live.get("custom_img_req"), (int, float)):
+                cur_cireq = int(vise_live["custom_img_req"])
+                if last_custom_img_req is None:
+                    last_custom_img_req = cur_cireq
+                elif cur_cireq > last_custom_img_req:
+                    last_custom_img_req = cur_cireq
+                    ci_act = str(vise_live.get("custom_img_action") or "").strip()
+                    if ci_act:
+                        start_custom_image_action(
+                            ci_act,
+                            args.config_file,
+                            cfg,
+                            studio_server,
+                            vise_path=vise_path,
+                            on_applied=_on_custom_image_applied,
+                        )
+                elif cur_cireq < last_custom_img_req:
+                    last_custom_img_req = cur_cireq
 
             if not using_ps5 and vise_live and isinstance(vise_live.get("feedback_req"), (int, float)):
                 cur_fbreq = int(vise_live["feedback_req"])
@@ -6479,6 +7073,7 @@ def main() -> int:
 
             time.sleep(poll_sec)
     finally:
+        studio_server.stop()
         if ps5_bridge is not None:
             ps5_bridge.stop()
         if ipc.connected:
