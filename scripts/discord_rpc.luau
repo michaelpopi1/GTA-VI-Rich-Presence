@@ -4413,7 +4413,7 @@ local function build_phone_rt_rows(mode: string): { PhoneRtRow }
             {
                 kind = "toggle",
                 label = "Match App Icons",
-                desc = "Switch to a clean circular Discord logo matching GTA VI's other apps (off = default palm logo; refreshes next phone open)",
+                desc = "Use a circular Discord icon matching GTA VI's other apps (off = default icon; refreshes next phone open)",
                 field = "phone_icon_match",
                 unlocked = true,
                 toggle_val = cfg.phone_icon_match == true,
