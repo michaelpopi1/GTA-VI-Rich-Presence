@@ -3830,6 +3830,10 @@ class CustomRadioCompanion:
     def set_radio_dir(self, radio_dir: Optional[Path]) -> None:
         self._radio_dir = radio_dir
 
+    @property
+    def radio_dir(self) -> Optional[Path]:
+        return self._radio_dir
+
     def _read_ini_station_name(self) -> str:
         if self._radio_dir is None:
             return ""
@@ -5882,6 +5886,78 @@ def _sync_update_hint_to_vise_json(vise_path: Optional[Path], latest: str, curre
         pass
 
 
+def _linux_desktop_env() -> dict[str, str]:
+    """Ensure GUI/Wayland/D-Bus env vars are populated when launched from systemd --user."""
+    env = os.environ.copy()
+    if not sys.platform.startswith("linux"):
+        return env
+    runtime_dir = env.get("XDG_RUNTIME_DIR", "").strip()
+    if not runtime_dir:
+        try:
+            cand = f"/run/user/{os.getuid()}"
+            if os.path.isdir(cand):
+                runtime_dir = cand
+                env["XDG_RUNTIME_DIR"] = runtime_dir
+        except Exception:
+            pass
+    if runtime_dir and not env.get("DBUS_SESSION_BUS_ADDRESS"):
+        bus = os.path.join(runtime_dir, "bus")
+        if os.path.exists(bus):
+            env["DBUS_SESSION_BUS_ADDRESS"] = f"unix:path={bus}"
+    if runtime_dir and not env.get("WAYLAND_DISPLAY"):
+        for wl in ("wayland-0", "wayland-1"):
+            if os.path.exists(os.path.join(runtime_dir, wl)):
+                env["WAYLAND_DISPLAY"] = wl
+                break
+    if not env.get("DISPLAY"):
+        for xnum in ("0", "1"):
+            if os.path.exists(f"/tmp/.X11-unix/X{xnum}"):
+                env["DISPLAY"] = f":{xnum}"
+                break
+    return env
+
+
+def _open_url_in_browser(url: str) -> bool:
+    """Open a local dashboard/studio URL reliably across Linux (Wayland/KDE/X11), Windows, and macOS."""
+    if sys.platform.startswith("linux"):
+        env = _linux_desktop_env()
+        openers: list[list[str]] = []
+        for bin_name in ("xdg-open", "kde-open", "kde-open5"):
+            exe = shutil.which(bin_name)
+            if exe:
+                openers.append([exe, url])
+        gio = shutil.which("gio")
+        if gio:
+            openers.append([gio, "open", url])
+        for cmd in openers:
+            try:
+                subprocess.Popen(
+                    cmd,
+                    env=env,
+                    stdin=subprocess.DEVNULL,
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                    start_new_session=True,
+                )
+                return True
+            except OSError:
+                continue
+        try:
+            return bool(webbrowser.open(url))
+        except Exception:
+            return False
+    if sys.platform == "win32":
+        try:
+            os.startfile(url)  # type: ignore[attr-defined]
+            return True
+        except Exception:
+            pass
+    try:
+        return bool(webbrowser.open(url))
+    except Exception:
+        return False
+
+
 def _send_desktop_notice(title: str, body: str) -> None:
     """Send a quiet native desktop notification on Linux/SteamOS or Windows when available."""
     if sys.platform.startswith("linux") and shutil.which("notify-send"):
@@ -5893,8 +5969,11 @@ def _send_desktop_notice(title: str, body: str) -> None:
                     title,
                     body,
                 ],
+                env=_linux_desktop_env(),
+                stdin=subprocess.DEVNULL,
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
+                start_new_session=True,
             )
         except OSError:
             pass
@@ -7188,10 +7267,8 @@ class CustomImageStudioServer:
 
     def open_in_browser(self, tab: Optional[str] = None, anchor: Optional[str] = None) -> str:
         url = self.ensure_started(tab=tab, anchor=anchor)
-        try:
-            webbrowser.open(url)
-        except Exception:
-            pass
+        if not _open_url_in_browser(url):
+            print(f"[dashboard] Open this URL in your browser: {url}")
         return url
 
     def check_idle_shutdown(self) -> None:
@@ -8049,6 +8126,19 @@ def install_autostart(config_path: Path) -> None:
         "WantedBy=default.target\n"
     )
     service_file.write_text(unit, encoding="utf-8")
+    subprocess.run(
+        [
+            "systemctl",
+            "--user",
+            "import-environment",
+            "DISPLAY",
+            "WAYLAND_DISPLAY",
+            "XDG_CURRENT_DESKTOP",
+            "XDG_SESSION_TYPE",
+            "DBUS_SESSION_BUS_ADDRESS",
+        ],
+        check=False,
+    )
     subprocess.run(["systemctl", "--user", "daemon-reload"], check=False)
     subprocess.run(["systemctl", "--user", "enable", "--now", "gta6-discord-rpc.service"], check=False)
     subprocess.run(["systemctl", "--user", "restart", "gta6-discord-rpc.service"], check=False)

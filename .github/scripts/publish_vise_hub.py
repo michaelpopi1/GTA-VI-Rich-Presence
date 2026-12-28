@@ -34,6 +34,7 @@ PACKAGE_FILES: tuple[tuple[str, str], ...] = (
     ("scripts/discord_rpc.luau", "scripts/discord_rpc.luau"),
     ("scripts/lib/discord_rpc_data.luau", "scripts/lib/discord_rpc_data.luau"),
     ("assets/discord_rpc_logo.png", "assets/discord_rpc_logo.png"),
+    ("assets/discord_rpc_logo_clean.png", "assets/discord_rpc_logo_clean.png"),
     ("assets/discord_rpc_bg_rain.png", "assets/discord_rpc_bg_rain.png"),
     ("assets/discord_rpc_bg_rain_blur.png", "assets/discord_rpc_bg_rain_blur.png"),
     ("assets/discord_rpc_preview.png", "assets/discord_rpc_preview.png"),

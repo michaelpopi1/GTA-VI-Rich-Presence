@@ -264,6 +264,7 @@ local cfg = {
     use_mph = load_bool("cfg_use_mph", true),
     check_updates = load_bool("cfg_check_updates", true),
     show_phone_app = load_bool("cfg_show_phone_app", true),
+    phone_icon_match = load_bool("cfg_phone_icon_match", false),
     phone_sounds = load_bool("cfg_phone_sounds", true),
     phone_vibrate = load_bool("cfg_phone_vibrate", true),
     phone_theme = (function(): number
@@ -438,6 +439,7 @@ local function persist_config()
         use_mph = cfg.use_mph,
         check_updates = cfg.check_updates,
         show_phone_app = cfg.show_phone_app,
+        phone_icon_match = cfg.phone_icon_match,
         phone_sounds = cfg.phone_sounds,
         phone_vibrate = cfg.phone_vibrate,
         phone_theme = cfg.phone_theme,
@@ -777,41 +779,87 @@ local function lookup_addon_vehicle(model_hash: string): (string, string, string
     return "", "", ""
 end
 
--- In-game Discord x VI logo texture (loaded lazily once after world load; retries with backoff if PNG not ready yet)
-local rpc_logo_attempts = 0
-local rpc_logo_next_try_s = 0.0
-local rpc_logo_pic_key: string? = nil
-local rpc_logo_last_err = ""
+-- In-game phone app logos (Vice City palm icon by default + optional clean GTA VI-matched circular icon)
+local rpc_logo_state: {
+    clean_key: string?,
+    classic_key: string?,
+    clean_attempts: number,
+    classic_attempts: number,
+    next_try_s: number,
+    last_err: string,
+} = {
+    clean_key = nil,
+    classic_key = nil,
+    clean_attempts = 0,
+    classic_attempts = 0,
+    next_try_s = 0.0,
+    last_err = "",
+}
 
-local function ensure_rpc_logo_key(): string?
-    if rpc_logo_pic_key ~= nil then
-        return rpc_logo_pic_key
+local function load_rpc_logo_variant(gui: any, filename: string, tex_name: string): string?
+    local logo_paths = if (vise :: any).mod ~= nil
+        then { "@/assets/" .. filename, filename, "assets/" .. filename }
+        else { filename, "@/assets/" .. filename, "assets/" .. filename }
+    for _, lp in ipairs(logo_paths) do
+        local ok_pl, key, reason = pcall(gui.picture_load, lp, tex_name)
+        if ok_pl and type(key) == "string" and key ~= "" then
+            rpc_logo_state.last_err = ""
+            return key
+        elseif ok_pl and reason ~= nil then
+            rpc_logo_state.last_err = tostring(reason)
+        end
     end
-    if rpc_logo_attempts >= 3 or uptime_s < rpc_logo_next_try_s then
-        return nil
+    return nil
+end
+
+local function ensure_rpc_logo_key(force: boolean?): (string?, string)
+    local want_match = cfg.phone_icon_match == true
+    if want_match and rpc_logo_state.clean_key ~= nil then
+        return rpc_logo_state.clean_key, "gta6_discord_rpc_logo_clean"
+    end
+    if not want_match and rpc_logo_state.classic_key ~= nil then
+        return rpc_logo_state.classic_key, "gta6_discord_rpc_logo"
+    end
+    local attempts = if want_match then rpc_logo_state.clean_attempts else rpc_logo_state.classic_attempts
+    if not force and (attempts >= 3 or uptime_s < rpc_logo_state.next_try_s) then
+        if want_match and rpc_logo_state.classic_key ~= nil then
+            return rpc_logo_state.classic_key, "gta6_discord_rpc_logo"
+        end
+        return nil, if want_match then "gta6_discord_rpc_logo_clean" else "gta6_discord_rpc_logo"
     end
     if not live.online or live.initial_loading or live.loading then
-        return nil
+        return nil, if want_match then "gta6_discord_rpc_logo_clean" else "gta6_discord_rpc_logo"
     end
-    rpc_logo_attempts += 1
-    rpc_logo_next_try_s = uptime_s + 5.0
+    if want_match then
+        rpc_logo_state.clean_attempts += 1
+    else
+        rpc_logo_state.classic_attempts += 1
+    end
+    rpc_logo_state.next_try_s = uptime_s + 5.0
     local gui = (vise :: any).gameui
     if type(gui) == "table" and type(gui.picture_load) == "function" then
-        local logo_paths = if (vise :: any).mod ~= nil
-            then { "@/assets/discord_rpc_logo.png", "discord_rpc_logo.png", "assets/discord_rpc_logo.png" }
-            else { "discord_rpc_logo.png", "@/assets/discord_rpc_logo.png", "assets/discord_rpc_logo.png" }
-        for _, lp in ipairs(logo_paths) do
-            local ok_pl, key, reason = pcall(gui.picture_load, lp, "gta6_discord_rpc_logo")
-            if ok_pl and type(key) == "string" and key ~= "" then
-                rpc_logo_pic_key = key
-                rpc_logo_last_err = ""
-                break
-            elseif ok_pl and reason ~= nil then
-                rpc_logo_last_err = tostring(reason)
+        if want_match then
+            local clean_k = load_rpc_logo_variant(gui, "discord_rpc_logo_clean.png", "gta6_discord_rpc_logo_clean")
+            if clean_k ~= nil then
+                rpc_logo_state.clean_key = clean_k
+                return clean_k, "gta6_discord_rpc_logo_clean"
+            end
+            -- Graceful fallback if older install only copied discord_rpc_logo.png
+            if rpc_logo_state.classic_key == nil then
+                rpc_logo_state.classic_key = load_rpc_logo_variant(gui, "discord_rpc_logo.png", "gta6_discord_rpc_logo")
+            end
+            if rpc_logo_state.classic_key ~= nil then
+                return rpc_logo_state.classic_key, "gta6_discord_rpc_logo"
+            end
+        else
+            local classic_k = load_rpc_logo_variant(gui, "discord_rpc_logo.png", "gta6_discord_rpc_logo")
+            if classic_k ~= nil then
+                rpc_logo_state.classic_key = classic_k
+                return classic_k, "gta6_discord_rpc_logo"
             end
         end
     end
-    return rpc_logo_pic_key
+    return nil, if want_match then "gta6_discord_rpc_logo_clean" else "gta6_discord_rpc_logo"
 end
 
 local function show_card_notice(body: string, seconds: number?): boolean
@@ -3993,7 +4041,7 @@ local function prt_page_subtitle(mode: string): string
     elseif mode == "app" then
         return "Mod, Updates & Danger Zone"
     elseif mode == "phone" then
-        return "Theme, Sound & Haptics"
+        return "Theme, Icon, Sound & Haptics"
     elseif mode == "report" then
         return "Send coords & hashes (no personal info)"
     elseif mode == "custom_img" then
@@ -4069,6 +4117,16 @@ local function build_phone_rt_rows(mode: string): { PhoneRtRow }
                 on_delta = cycle_preset,
                 on_select = function()
                     cycle_preset(1)
+                end,
+            },
+            {
+                kind = "action",
+                label = "Open Web Controls",
+                desc = "Opens the live Web Dashboard in your PC browser for settings, custom images & diagnostics",
+                unlocked = true,
+                value_text = "Open",
+                on_select = function()
+                    pending_custom_img_action = "open_dashboard"
                 end,
             },
             { kind = "sub", label = "Story & Character", unlocked = true, target = "story", value_text = tostring(st_on) .. "/" .. tostring(st_tot) },
@@ -4343,6 +4401,31 @@ local function build_phone_rt_rows(mode: string): { PhoneRtRow }
                 value_text = "Apply",
                 on_select = function()
                     reload_custom_phone_wallpaper(true, false)
+                end,
+            },
+            {
+                kind = "toggle",
+                label = "Match App Icons",
+                desc = "Switch to a clean circular Discord logo matching GTA VI's other apps (off = default palm logo; refreshes next phone open)",
+                field = "phone_icon_match",
+                unlocked = true,
+                toggle_val = cfg.phone_icon_match == true,
+                on_select = function()
+                    cfg.phone_icon_match = not (cfg.phone_icon_match == true)
+                    pending_save_cfg = true
+                    sync_menu_bridge()
+                    local new_key = ensure_rpc_logo_key(true)
+                    if new_key ~= nil and phone_app_tile_id ~= nil then
+                        local gui = (vise :: any).gameui
+                        local phone = if type(gui) == "table" then gui.phone else nil
+                        if type(phone) == "table" and type(phone.app_add) == "function" then
+                            local ok_re, tid_re = pcall(phone.app_add, "discord_rpc", "Discord RPC", new_key)
+                            if ok_re and type(tid_re) == "number" then
+                                phone_app_tile_id = tid_re
+                                phone_app_using_fallback_icon = false
+                            end
+                        end
+                    end
                 end,
             },
             mk_toggle("App Sounds", "phone_sounds", true, "Play subtle click and toggle sounds inside the phone app"),
@@ -4700,49 +4783,48 @@ local function active_phone_theme(): { [string]: any }
     return PHONE_THEMES[idx]
 end
 
-local function prt_text(D: any, s: string, x: number, y: number, size: number, color: { number }, max_w: number, right: boolean?, bold: boolean?)
+local function prt_text(D: any, s: string, x: number, y: number, size: number, color: { number }, max_w: number, right: boolean?, _bold: boolean?)
     D.text(s, x, y, {
         size = size,
         color = color,
         max_width = max_w,
         align = if right then "right" else "left",
-        face = if bold then "bold" else "plain",
+        face = "plain",
         capline = true,
     })
 end
 
-local function prt_text_wrap(D: any, s: string, x: number, y: number, size: number, color: { number }, wrap_w: number, line_gap: number?, bold: boolean?, measure: boolean?): (number, number)
+local function prt_text_wrap(D: any, s: string, x: number, y: number, size: number, color: { number }, wrap_w: number, line_gap: number?, _bold: boolean?, measure: boolean?): (number, number)
     return D.text(s, x, y, {
         size = size,
         color = color,
         wrap = wrap_w,
         line_gap = line_gap or 3,
         align = "left",
-        face = if bold then "bold" else "plain",
+        face = "plain",
         capline = true,
         measure = measure == true,
     })
 end
 
-local function prt_text_center(D: any, s: string, cx: number, y: number, size: number, color: { number }, bold: boolean?)
+local function prt_text_center(D: any, s: string, cx: number, y: number, size: number, color: { number }, _bold: boolean?)
     D.text(s, cx, y, {
         size = size,
         color = color,
         align = "center",
-        face = if bold then "bold" else "plain",
+        face = "plain",
         capline = true,
     })
 end
 
-local function prt_text_mid(D: any, s: string, x: number, mid_y: number, size: number, color: { number }, max_w: number, right: boolean?, bold: boolean?)
-    local face = if bold then "bold" else "plain"
-    local ch = D.cap_height(size, face)
+local function prt_text_mid(D: any, s: string, x: number, mid_y: number, size: number, color: { number }, max_w: number, right: boolean?, _bold: boolean?)
+    local ch = D.cap_height(size, "plain")
     D.text(s, x, mid_y - ch / 2, {
         size = size,
         color = color,
         max_width = max_w,
         align = if right then "right" else "left",
-        face = face,
+        face = "plain",
         capline = true,
     })
 end
@@ -4948,7 +5030,7 @@ local function draw_phone_rt_row(D: any, T: { [string]: any }, blur_key: string?
         local val_col = if is_locked_row then T.muted else T.ink
         local val_txt = r.value_text or ""
         D.shape("chevron_right", right_x - 18, mid_y - 9, 18, 18, arrow_col)
-        local tw = D.measure(val_txt, 22, if is_sel then "bold" else "plain")
+        local tw = D.measure(val_txt, 22, "plain")
         local tx = right_x - 24
         prt_text_mid(D, val_txt, tx, mid_y, 22, val_col, 205, true, is_sel)
         D.shape("chevron_left", tx - math.min(tw, 205) - 24, mid_y - 9, 18, 18, arrow_col)
@@ -5175,7 +5257,7 @@ local function draw_phone_rt_page(D: any, dt: number)
         D.shape("fade_down", 0, 0, w, 160, T.top_fade)
     end
 
-    local logo_key = ensure_rpc_logo_key()
+    local logo_key, logo_tname = ensure_rpc_logo_key()
     local p_key = ensure_preview_atlas_key()
     local sub_txt = prt_page_subtitle(phone_rt_mode)
     if phone_rt_mode == "home" then
@@ -5188,7 +5270,7 @@ local function draw_phone_rt_page(D: any, dt: number)
             else T.green
         prt_text(D, st_label, 32, 72, 22, st_col, 445, false, false)
         if logo_key ~= nil then
-            D.image(prt_tex("logo", logo_key, "gta6_discord_rpc_logo"), 518, 26, 68, 68, T.white)
+            D.image(prt_tex("logo", logo_key, logo_tname), 518, 26, 68, 68, T.white)
         end
     else
         D.shape("chevron_left", 24, 37, 24, 24, T.muted)
@@ -5196,7 +5278,7 @@ local function draw_phone_rt_page(D: any, dt: number)
         local sub_col = if active_preset ~= "default" and phone_rt_mode ~= "app" and phone_rt_mode ~= "phone" and phone_rt_mode ~= "report" then T.coral else T.muted
         prt_text(D, sub_txt, 56, 72, 21, sub_col, 445, false, false)
         if logo_key ~= nil then
-            D.image(prt_tex("logo", logo_key, "gta6_discord_rpc_logo"), 528, 30, 58, 58, T.white)
+            D.image(prt_tex("logo", logo_key, logo_tname), 528, 30, 58, 58, T.white)
         end
     end
 
@@ -5208,8 +5290,10 @@ local function draw_phone_rt_page(D: any, dt: number)
     local locked = active_preset ~= "default"
 
     if phone_rt_mode == "home" then
-        -- Keep full-sized native cards and smoothly scroll when selecting the bottom row
-        local target_sy = if phone_rt_row >= 9 then 84.0 else 0.0
+        -- Keep full-sized native cards and smoothly scroll when selecting the bottom rows
+        local target_sy = if phone_rt_row >= 10 then 162.0
+            elseif phone_rt_row == 9 then 84.0
+            else 0.0
         local lerp_k = math.min(1.0, math.max(0.0, dt) * 16.0)
         phone_rt_home_scroll += (target_sy - phone_rt_home_scroll) * lerp_k
         if math.abs(target_sy - phone_rt_home_scroll) < 0.5 then
@@ -5221,54 +5305,66 @@ local function draw_phone_rt_page(D: any, dt: number)
         -- Refresh cached preview text/slots only when telemetry or config changes
         prt_ensure_preview_cache()
 
-        -- Frosted Discord Rich Presence live card with real artwork, character portrait badge & elapsed timer
-        prt_draw_card_box(D, T, blur_key, p_key, w, 32, 118 - sy, 554, 116, 13, T.panel, false)
-        local tx = 54
-        local tw = 510
-        if p_key ~= nil then
-            prt_draw_preview_tile(D, p_key, prt_prev_large, 48, 134 - sy, 82, T.white)
-            if prt_prev_small ~= nil then
-                prt_draw_preview_tile(D, p_key, prt_prev_small, 102, 188 - sy, 32, T.white)
-            end
-            tx = 148
-            tw = 420
-        end
-        local card_hdr = if not cfg.enabled then "Discord RPC Paused"
-            elseif prt_prev_listening then "Listening on Discord"
-            elseif demo_preset_index > 0 then "Test Presence Active"
-            else "Playing Grand Theft Auto VI"
-        local card_hdr_col = if not cfg.enabled then T.muted
-            elseif prt_prev_listening then T.green
-            elseif demo_preset_index > 0 then T.coral
-            else T.hdr_accent
-        prt_text(D, card_hdr, tx, 130 - sy, 16, card_hdr_col, tw, false, true)
-        prt_text(D, prt_prev_l1, tx, 152 - sy, 21, T.ink, tw, false, true)
-        prt_text(D, prt_prev_l2, tx, 180 - sy, 18, T.muted, tw, false, false)
-        if cfg.enabled and cfg.show_elapsed then
-            local cur_sec = math.max(0, math.floor(uptime_s))
-            if cur_sec ~= prt_prev_elapsed_sec then
-                prt_prev_elapsed_sec = cur_sec
-                prt_prev_elapsed_str = prt_format_elapsed(cur_sec)
-            end
+        -- Frosted Discord Rich Presence live card (skipped when scrolled fully above clip to preserve sprite budget)
+        if 234 - sy > 108 then
+            prt_draw_card_box(D, T, blur_key, p_key, w, 32, 118 - sy, 554, 116, 13, T.panel, false)
+            local tx = 54
+            local tw = 510
             if p_key ~= nil then
-                prt_draw_preview_tile(D, p_key, 46, tx, 204 - sy, 18, T.green)
-                prt_text_mid(D, prt_prev_elapsed_str, tx + 24, 213 - sy, 16, T.green, tw - 26, false, true)
-            else
-                D.shape("circle", tx, 209 - sy, 8, 8, T.green)
-                prt_text_mid(D, prt_prev_elapsed_str, tx + 15, 213 - sy, 16, T.green, tw - 20, false, true)
+                prt_draw_preview_tile(D, p_key, prt_prev_large, 48, 134 - sy, 82, T.white)
+                if prt_prev_small ~= nil then
+                    prt_draw_preview_tile(D, p_key, prt_prev_small, 102, 188 - sy, 32, T.white)
+                end
+                tx = 148
+                tw = 420
+            end
+            local card_hdr = if not cfg.enabled then "Discord RPC Paused"
+                elseif prt_prev_listening then "Listening on Discord"
+                elseif demo_preset_index > 0 then "Test Presence Active"
+                else "Playing Grand Theft Auto VI"
+            local card_hdr_col = if not cfg.enabled then T.muted
+                elseif prt_prev_listening then T.green
+                elseif demo_preset_index > 0 then T.coral
+                else T.hdr_accent
+            prt_text(D, card_hdr, tx, 130 - sy, 16, card_hdr_col, tw, false, true)
+            prt_text(D, prt_prev_l1, tx, 152 - sy, 21, T.ink, tw, false, true)
+            prt_text(D, prt_prev_l2, tx, 180 - sy, 18, T.muted, tw, false, false)
+            if cfg.enabled and cfg.show_elapsed then
+                local cur_sec = math.max(0, math.floor(uptime_s))
+                if cur_sec ~= prt_prev_elapsed_sec then
+                    prt_prev_elapsed_sec = cur_sec
+                    prt_prev_elapsed_str = prt_format_elapsed(cur_sec)
+                end
+                if p_key ~= nil then
+                    prt_draw_preview_tile(D, p_key, 46, tx, 204 - sy, 18, T.green)
+                    prt_text_mid(D, prt_prev_elapsed_str, tx + 24, 213 - sy, 16, T.green, tw - 26, false, true)
+                else
+                    D.shape("circle", tx, 209 - sy, 8, 8, T.green)
+                    prt_text_mid(D, prt_prev_elapsed_str, tx + 15, 213 - sy, 16, T.green, tw - 20, false, true)
+                end
             end
         end
 
-        -- Section 1: Quick Controls (Rows 1-2; full 64 px height, 14 px vertical gap)
-        prt_text(D, "Quick Controls", 32, 250 - sy, 23, T.ink, 360, false, true)
-        for i = 1, math.min(2, count) do
-            draw_phone_rt_row(D, T, blur_key, p_key, w, rows[i], 286 + (i - 1) * 78 - sy, 64, i == phone_rt_row, locked)
+        -- Section 1: Quick Controls (Rows 1-3; full 64 px height, 14 px vertical gap)
+        if 280 - sy > 108 then
+            prt_text(D, "Quick Controls", 32, 250 - sy, 23, T.ink, 360, false, true)
+        end
+        for i = 1, math.min(3, count) do
+            local ry = 286 + (i - 1) * 78 - sy
+            if ry + 64 > 108 and ry < 1080 then
+                draw_phone_rt_row(D, T, blur_key, p_key, w, rows[i], ry, 64, i == phone_rt_row, locked)
+            end
         end
 
-        -- Section 2: Settings (Rows 3-9; full 70 px height, 14 px vertical gap)
-        prt_text(D, "Settings", 32, 456 - sy, 23, T.ink, 360, false, true)
-        for i = 3, count do
-            draw_phone_rt_row(D, T, blur_key, p_key, w, rows[i], 492 + (i - 3) * 84 - sy, 70, i == phone_rt_row, locked)
+        -- Section 2: Settings (Rows 4-10; full 70 px height, 14 px vertical gap)
+        if 562 - sy > 108 then
+            prt_text(D, "Settings", 32, 532 - sy, 23, T.ink, 360, false, true)
+        end
+        for i = 4, count do
+            local ry = 568 + (i - 4) * 84 - sy
+            if ry + 70 > 108 and ry < 1076 then
+                draw_phone_rt_row(D, T, blur_key, p_key, w, rows[i], ry, 70, i == phone_rt_row, locked)
+            end
         end
         D.clip(nil)
     elseif phone_rt_mode == "app" then
@@ -5449,8 +5545,8 @@ local function ensure_phone_app_registered()
             phone_app_tile_id = tid
             phone_app_using_fallback_icon = used_fallback
             phone_app_add_err_logged = ""
-            local extra = if used_fallback and rpc_logo_last_err ~= ""
-                then " [logo fallback: " .. rpc_logo_last_err .. "]"
+            local extra = if used_fallback and rpc_logo_state.last_err ~= ""
+                then " [logo fallback: " .. rpc_logo_state.last_err .. "]"
                 elseif used_fallback then " [stock icon fallback]"
                 else " [custom icon]"
             vise.log("discord_rpc: phone app registered (tile=" .. tostring(tid) .. extra .. ")")
@@ -5461,7 +5557,7 @@ local function ensure_phone_app_registered()
                 vise.log("discord_rpc: phone.app_add pending (" .. err_msg .. ")")
             end
         end
-    elseif phone_app_using_fallback_icon and rpc_logo_attempts < 3 then
+    elseif phone_app_using_fallback_icon and (rpc_logo_state.clean_attempts < 3 or rpc_logo_state.classic_attempts < 3) then
         local upgraded = ensure_rpc_logo_key()
         if upgraded ~= nil then
             local ok_up, tid_up = pcall(phone.app_add, "discord_rpc", "Discord RPC", upgraded)
@@ -5640,10 +5736,16 @@ vise.on_unload(function(reason: string)
     end
     PhoneAppRT.release_assets()
     local v_any = vise :: any
-    if rpc_logo_pic_key ~= nil and type(v_any.gameui) == "table" and type(v_any.gameui.picture_release) == "function" then
-        pcall(v_any.gameui.picture_release, rpc_logo_pic_key)
+    if type(v_any.gameui) == "table" and type(v_any.gameui.picture_release) == "function" then
+        if rpc_logo_state.clean_key ~= nil then
+            pcall(v_any.gameui.picture_release, rpc_logo_state.clean_key)
+        end
+        if rpc_logo_state.classic_key ~= nil then
+            pcall(v_any.gameui.picture_release, rpc_logo_state.classic_key)
+        end
     end
-    rpc_logo_pic_key = nil
+    rpc_logo_state.clean_key = nil
+    rpc_logo_state.classic_key = nil
     local exports_api = v_any.exports
     if type(exports_api) == "table" and type(exports_api.revoke) == "function" then
         for i = 1, #PROVIDED_EXPORTS do

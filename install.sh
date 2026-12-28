@@ -104,6 +104,7 @@ PY
     "$HOME/Games"/*/Darner*/bin/scripts \
     "$HOME/Games"/*/Darner*/native/scripts \
     "$HOME/Games"/*/Darner*/scripts \
+    "$HOME/Games"/*/*/native/scripts \
     "$HOME/Games"/*/vodka-continued*/scripts \
     "$HOME/Games"/*/VodkaContinued*/scripts \
     "$HOME/Games"/*/tequila*/scripts \
@@ -186,6 +187,9 @@ fi
 if [[ -f "$SRC_DIR/scripts/discord_rpc_logo.png" ]]; then
   cp "$SRC_DIR/scripts/discord_rpc_logo.png" "$INSTALL_DIR/discord_rpc_logo.png"
 fi
+if [[ -f "$SRC_DIR/scripts/discord_rpc_logo_clean.png" ]]; then
+  cp "$SRC_DIR/scripts/discord_rpc_logo_clean.png" "$INSTALL_DIR/discord_rpc_logo_clean.png"
+fi
 if [[ -f "$SRC_DIR/scripts/discord_rpc_preview.png" ]]; then
   cp "$SRC_DIR/scripts/discord_rpc_preview.png" "$INSTALL_DIR/discord_rpc_preview.png"
 fi
@@ -239,6 +243,9 @@ if [[ "$NO_VISE" -eq 0 && -n "$SCRIPTS_DIR" ]]; then
   fi
   if [[ -f "$SRC_DIR/scripts/discord_rpc_logo.png" ]]; then
     cp "$SRC_DIR/scripts/discord_rpc_logo.png" "$SCRIPTS_ABS/discord_rpc_logo.png"
+  fi
+  if [[ -f "$SRC_DIR/scripts/discord_rpc_logo_clean.png" ]]; then
+    cp "$SRC_DIR/scripts/discord_rpc_logo_clean.png" "$SCRIPTS_ABS/discord_rpc_logo_clean.png"
   fi
   if [[ -f "$SRC_DIR/scripts/discord_rpc_bg_rain.png" ]]; then
     cp "$SRC_DIR/scripts/discord_rpc_bg_rain.png" "$SCRIPTS_ABS/discord_rpc_bg_rain.png"

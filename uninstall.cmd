@@ -61,6 +61,9 @@ if defined VISE_DIR if exist "!VISE_DIR!\discord_rpc.luau" (
 if defined VISE_DIR if exist "!VISE_DIR!\discord_rpc_logo.png" (
     del /f /q "!VISE_DIR!\discord_rpc_logo.png" >nul 2>&1
 )
+if defined VISE_DIR if exist "!VISE_DIR!\discord_rpc_logo_clean.png" (
+    del /f /q "!VISE_DIR!\discord_rpc_logo_clean.png" >nul 2>&1
+)
 if defined VISE_DIR if exist "!VISE_DIR!\discord_rpc_bg_rain.png" (
     del /f /q "!VISE_DIR!\discord_rpc_bg_rain.png" >nul 2>&1
 )

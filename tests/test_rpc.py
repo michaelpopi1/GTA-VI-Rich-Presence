@@ -558,7 +558,12 @@ class TestRunnerAndLuauChecks(unittest.TestCase):
             '"v" .. ver .. " is out on GitHub, PortWatch & VISE!"',
             'require, "ui_kit_draw"',
             "GRAPHICS::_ALLOCATE_RENDER_TARGET",
-            '"@/assets/discord_rpc_logo.png"',
+            '"discord_rpc_logo.png"',
+            '"discord_rpc_logo_clean.png"',
+            '"Open Web Controls"',
+            '"Match App Icons"',
+            'phone_icon_match = load_bool("cfg_phone_icon_match", false)',
+            'face = "plain"',
             '"discord_rpc_bg_rain.png"',
             '"discord_rpc_bg_rain_blur.png"',
             '"discord_rpc_preview.png"',
@@ -599,7 +604,7 @@ class TestRunnerAndLuauChecks(unittest.TestCase):
         self.assertNotIn('"Snap Photo Wallpaper"', src)
         self.assertNotIn("capture_custom_phone_wallpaper", src)
         # Verify VISE 1.0.0 package assets stay in sync with flat scripts assets
-        for img_name in ("discord_rpc_logo.png", "discord_rpc_bg_rain.png", "discord_rpc_bg_rain_blur.png", "discord_rpc_preview.png"):
+        for img_name in ("discord_rpc_logo.png", "discord_rpc_logo_clean.png", "discord_rpc_bg_rain.png", "discord_rpc_bg_rain_blur.png", "discord_rpc_preview.png"):
             flat_img = (REPO_ROOT / "scripts" / img_name).read_bytes()
             pkg_img = (REPO_ROOT / "assets" / img_name).read_bytes()
             self.assertEqual(flat_img, pkg_img, f"assets/{img_name} must match scripts/{img_name}")
@@ -1914,6 +1919,15 @@ class TestRunnerAndLuauChecks(unittest.TestCase):
                 self.assertEqual(rst["buttons"][1]["url"], "https://github.com/letilav0/VISE")
             finally:
                 studio.stop()
+
+    def test_custom_radio_dir_property_and_linux_browser_launcher(self) -> None:
+        comp = rpc.CustomRadioCompanion(enable_os_media=False)
+        self.assertIsNone(comp.radio_dir)
+        sample_dir = pathlib.Path("/tmp/gta6-custom-radio-test")
+        comp.set_radio_dir(sample_dir)
+        self.assertEqual(comp.radio_dir, sample_dir)
+        env = rpc._linux_desktop_env()
+        self.assertIsInstance(env, dict)
 
 
 if __name__ == "__main__":
