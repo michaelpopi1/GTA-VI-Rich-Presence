@@ -607,14 +607,15 @@ class TestRunnerAndLuauChecks(unittest.TestCase):
             "PAD::SET_CONTROL_SHAKE",
             "phone_rt_feedback",
             '"Story & Character"',
-            '"Song Link Button"',
+            '"World & Driving"',
+            '"Clock, Cash & Speed"',
             '"Button 2"',
             '"Test Presence"',
             '"Phone Settings"',
             '"App Theme"',
             '"App Sounds"',
             '"App Vibration"',
-            '"Danger Zone"',
+            '"DANGER ZONE"',
             '"Are you sure?"',
             '"Report Issue & Debug"',
             '"copy_debug"',
@@ -1655,7 +1656,7 @@ class TestRunnerAndLuauChecks(unittest.TestCase):
 
         # 3. 3D Phone App includes Open Web Dashboard action
         luau_src = (REPO_ROOT / "scripts/discord_rpc.luau").read_text(encoding="utf-8")
-        self.assertIn('label = "Open Web Dashboard"', luau_src)
+        self.assertIn('label = "Open Web Controls"', luau_src)
         self.assertIn('arm_web_sync_nonce("open_dashboard")', luau_src)
 
         # 4. Live Web Dashboard API endpoints (/api/state, /api/display, /api/action) + auth guard

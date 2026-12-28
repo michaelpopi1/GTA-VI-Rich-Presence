@@ -1289,8 +1289,8 @@ Data.PHONE_SFX_CUE = {
 }
 
 Data.PHONE_RT_PAGE_TITLES = {
-    story = "Story & Character", world = "World & Action", radio = "Radio & Music",
-    icons = "Icons & Links", custom_img = "Custom Images", extra = "HUD & Extras",
+    story = "Story & Character", world = "World & Driving", radio = "Radio & Music",
+    icons = "Icons & Links", custom_img = "Custom Images", extra = "Clock, Cash & Speed",
     app = "System", phone = "Phone Settings", report = "Report Issue",
 }
 
@@ -1674,6 +1674,13 @@ Data.PRT_TOGGLE_ROWS = {
     world_bot = {
         { "Wanted Stars", "show_wanted", false, "Live police wanted level on your card" },
         { "Live Weather", "show_weather", false, "Current Leonida sky & storm conditions" },
+    },
+    radio = {
+        { "Radio Station", "show_radio", false, "Show the Leonida radio station you're listening to" },
+        { "Listening Mode", "radio_listening_mode", false, "Show 'Listening to' card with live song progress bar" },
+        { "Station Logo", "radio_station_icon", false, "Show the radio station logo as your main Discord icon", "radio_logos" },
+        { "Album Cover Art", "show_song_cover_art", false, "Show song album artwork when music plays on the radio" },
+        { "Song Link Button", "show_song_button", false, "Add a clickable button on Discord to open the playing song" },
     },
 }
 

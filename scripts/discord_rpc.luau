@@ -1597,146 +1597,77 @@ end
 make_toggle("enabled", "Enable Discord RPC", "Master switch for Discord / Equibop Rich Presence.", "enabled")
 make_toggle("use_official_app_id", "Official Discord GTA VI Entry", "Use Discord's official Grand Theft Auto VI game entry (for Recent Activity & Library; hides custom icons/portraits, keeps all live text & Song Cover Art).", "use_official_app_id")
 make_toggle("check_updates", "Auto-Check for Updates", "Quietly check GitHub Releases for new mod updates every 12 hours.", "check_updates")
-make_toggle("show_phone_app", "In-Game Phone App", "Show the Discord RPC app on Jason & Lucia's smartphone (on by default; disable to free a phone grid slot).", "show_phone_app")
-menu_page:add_action(
-    "cycle_preset",
-    "Settings Preset: " .. active_preset_label() .. " (Cycle)",
-    "Switch between Default (editable), Minimal, Max, and Streamer presets without overwriting your Default settings.",
-    function()
-        local cur_idx = 0
-        for i = 1, #PRESET_ORDER do
-            if PRESET_ORDER[i].id == active_preset then
-                cur_idx = i
-                break
-            end
-        end
-        local next_entry = PRESET_ORDER[(cur_idx % #PRESET_ORDER) + 1]
-        apply_settings_preset(next_entry.id)
-        sync_menu_bridge()
+make_toggle("show_phone_app", "In-Game Phone App", "Show the Discord RPC app on Jason & Lucia's phone.", "show_phone_app")
+menu_page:add_action("cycle_preset", "Settings Preset: " .. active_preset_label() .. " (Cycle)", "Switch between Default, Minimal, Max, and Streamer presets.", function()
+    local cur_idx = 0
+    for i = 1, #PRESET_ORDER do
+        if PRESET_ORDER[i].id == active_preset then cur_idx = i break end
     end
-)
+    apply_settings_preset(PRESET_ORDER[(cur_idx % #PRESET_ORDER) + 1].id)
+    sync_menu_bridge()
+end)
 
 make_section("sec_core", "CORE DISPLAY", "Mission, location, character, vehicle, and activity settings.")
 add_menu_toggles("core")
-menu_page:add_action(
-    "cycle_real_cars",
-    "Real Car Names: " .. (REAL_CAR_NAME_LABELS[cfg.real_car_names] or "Auto") .. " (Cycle)",
-    "Auto-detect Real Car Logos (carswap.dll) & live in-game car names, always use real brand names, or keep fictional GTA VI names.",
-    function()
-        cfg.real_car_names = (cfg.real_car_names % #REAL_CAR_NAME_LABELS) + 1
-        pending_save_cfg = true
-        sync_menu_bridge()
-    end
-)
-make_toggle("show_menu_state", "Show Paused / Loading State", "Show when you are paused, in the main menu, or on a loading screen.", "show_menu_state")
+menu_page:add_action("cycle_real_cars", "Real Car Names: " .. (REAL_CAR_NAME_LABELS[cfg.real_car_names] or "Auto") .. " (Cycle)", "Auto-detect Real Car Logos, force real brand names, or keep GTA VI names.", function()
+    cfg.real_car_names = (cfg.real_car_names % #REAL_CAR_NAME_LABELS) + 1
+    pending_save_cfg = true
+    sync_menu_bridge()
+end)
+make_toggle("show_menu_state", "Show Paused / Loading State", "Show paused, main menu, or loading screen states.", "show_menu_state")
 
-make_section("sec_buttons", "ICONS & BUTTONS", "Large icon style, runner branding, and clickable profile buttons.")
-menu_page:add_action(
-    "cycle_icon",
-    "GTA VI Icon: " .. (ICON_LABELS[cfg.icon_option] or ("Option " .. tostring(cfg.icon_option))) .. " (Cycle)",
-    "Cycle GTA VI Large Icon styles: Full Logo, VI Logo, Cover Art, Mono VI, Postcard, Custom.",
-    function()
-        if active_preset ~= "default" then
-            return
-        end
-        cfg.icon_option = (cfg.icon_option % #ICON_LABELS) + 1
-        on_manual_cfg_change()
-        sync_menu_bridge()
-    end
-)
-menu_page:add_action(
-    "cycle_char_icon",
-    "Character Portrait: " .. (CHARACTER_ICON_LABELS[cfg.character_icon_style] or "Default") .. " (Cycle)",
-    "Cycle Jason, Lucia & Together portrait style: Default, Alternate, Cutesie, Mog, Aesthetic, Custom.",
-    function()
-        cfg.character_icon_style = (cfg.character_icon_style % #CHARACTER_ICON_LABELS) + 1
-        pending_save_cfg = true
-        sync_menu_bridge()
-    end
-)
-menu_page:add_action(
-    "open_custom_studio",
-    "Custom Images Studio (Browser)",
-    "Open the local drag-and-drop Custom Image Studio in your browser to upload or paste custom Discord RPC art.",
-    function()
-        pending_custom_img_action = "open_studio"
-    end
-)
+make_section("sec_buttons", "ICONS & BUTTONS", "Large icon style, runner branding, and profile buttons.")
+menu_page:add_action("cycle_icon", "GTA VI Icon: " .. (ICON_LABELS[cfg.icon_option] or ("Option " .. tostring(cfg.icon_option))) .. " (Cycle)", "Cycle Large Icon styles.", function()
+    if active_preset ~= "default" then return end
+    cfg.icon_option = (cfg.icon_option % #ICON_LABELS) + 1
+    on_manual_cfg_change()
+    sync_menu_bridge()
+end)
+menu_page:add_action("cycle_char_icon", "Character Portrait: " .. (CHARACTER_ICON_LABELS[cfg.character_icon_style] or "Default") .. " (Cycle)", "Cycle Jason, Lucia & Together portrait style.", function()
+    cfg.character_icon_style = (cfg.character_icon_style % #CHARACTER_ICON_LABELS) + 1
+    pending_save_cfg = true
+    sync_menu_bridge()
+end)
+menu_page:add_action("open_custom_studio", "Custom Images Studio (Browser)", "Open Custom Image Studio in your browser.", function()
+    pending_custom_img_action = "open_studio"
+end)
 add_menu_toggles("buttons")
 
 make_section("sec_extras", "RADIO & EXTRAS", "Wanted stars, radio listening mode, timer, clock, weather, and speed.")
 add_menu_toggles("radio")
-menu_page:add_action(
-    "cycle_song_service",
-    "Song Button Service: " .. (SONG_SERVICE_LABELS[cfg.song_button_service] or "Spotify") .. " (Cycle)",
-    "Choose which music platform the Song Link Button opens: Spotify, YouTube Music, Apple Music, YouTube, or SoundCloud.",
-    function()
-        if active_preset ~= "default" then
-            return
-        end
-        cfg.song_button_service = (cfg.song_button_service % #SONG_SERVICE_LABELS) + 1
-        on_manual_cfg_change()
-        sync_menu_bridge()
-    end
-)
+menu_page:add_action("cycle_song_service", "Song Button Service: " .. (SONG_SERVICE_LABELS[cfg.song_button_service] or "Spotify") .. " (Cycle)", "Music platform opened by the Song Link button.", function()
+    if active_preset ~= "default" then return end
+    cfg.song_button_service = (cfg.song_button_service % #SONG_SERVICE_LABELS) + 1
+    on_manual_cfg_change()
+    sync_menu_bridge()
+end)
 add_menu_toggles("extras")
 
 make_section("sec_demo", "DEMO & RESET", "Screenshot presets and factory reset.")
-menu_page:add_action(
-    "cycle_demo",
-    "Demo / Test Mode: " .. demo_label(),
-    "Push sample RPC presets to Discord/Equibop for testing & screenshots (cycles back to Live Game).",
-    function()
-        demo_preset_index = (demo_preset_index + 1) % (#DEMO_PRESETS + 1)
-        if demo_preset_index > 0 then
-            demo_icon_override = DEMO_PRESETS[demo_preset_index].icon_option or cfg.icon_option
-            demo_radio_icon_override = DEMO_PRESETS[demo_preset_index].radio_station_icon == true
-        else
-            demo_icon_override = nil
-            demo_radio_icon_override = nil
-        end
-        pending_save_cfg = true
-        sync_menu_bridge()
+menu_page:add_action("cycle_demo", "Demo / Test Mode: " .. demo_label(), "Preview sample RPC cards on Discord.", function()
+    demo_preset_index = (demo_preset_index + 1) % (#DEMO_PRESETS + 1)
+    if demo_preset_index > 0 then
+        demo_icon_override = DEMO_PRESETS[demo_preset_index].icon_option or cfg.icon_option
+        demo_radio_icon_override = DEMO_PRESETS[demo_preset_index].radio_station_icon == true
+    else
+        demo_icon_override = nil
+        demo_radio_icon_override = nil
     end
-)
-menu_page:add_action(
-    "check_updates_now",
-    "Check for Updates Now",
-    "Ask the companion bridge to check GitHub Releases & data hotfixes right now (shows result on desktop).",
-    function()
-        pending_manual_update_check = true
-    end
-)
-menu_page:add_action(
-    "test_update_popup",
-    "Test Update Notification Popup",
-    "Show a sample native GTA VI update notification card with the mod icon right now.",
-    function()
-        pending_test_update_popup = true
-    end
-)
-menu_page:add_action(
-    "restore_factory",
-    "Restore Factory Defaults...",
-    "Requires clicking twice within 5 seconds to reset all Default settings back to factory defaults.",
-    function()
-        if active_preset ~= "default" then
-            return
-        end
-        if reset_confirm_s > 0.0 then
-            restore_factory_defaults()
-        else
-            reset_confirm_s = 5.0
-        end
-        sync_menu_bridge()
-    end
-)
-menu_page:add_action(
-    "preset_locked_notice",
-    "[Locked: " .. active_preset_label() .. " — Switch to Default to edit]",
-    "Individual display settings are hidden while using Minimal, Max, or Streamer. Cycle Settings Preset back to Default to customize.",
-    function() end
-)
+    pending_save_cfg = true
+    sync_menu_bridge()
+end)
+menu_page:add_action("check_updates_now", "Check for Updates Now", "Check GitHub Releases & data hotfixes now.", function()
+    pending_manual_update_check = true
+end)
+menu_page:add_action("test_update_popup", "Test Update Notification Popup", "Show a sample GTA VI update notification card.", function()
+    pending_test_update_popup = true
+end)
+menu_page:add_action("restore_factory", "Restore Factory Defaults...", "Click twice within 5s to reset Default settings.", function()
+    if active_preset ~= "default" then return end
+    if reset_confirm_s > 0.0 then restore_factory_defaults() else reset_confirm_s = 5.0 end
+    sync_menu_bridge()
+end)
+menu_page:add_action("preset_locked_notice", "[Locked: " .. active_preset_label() .. " — Switch to Default to edit]", "Cycle Settings Preset back to Default to customize.", function() end)
 
 -- Build full (Default) vs locked (Minimal/Max/Streamer) item lists for vise-menu
 do
@@ -4043,13 +3974,13 @@ local function prt_page_subtitle(mode: string): string
         end
         return active_preset_label() .. " Preset"
     elseif mode == "app" then
-        return "Mod, Updates & Danger Zone"
+        return "Updates, Previews & Reset"
     elseif mode == "phone" then
-        return "Theme, Icon, Sound & Haptics"
+        return "Wallpaper, Theme, Icon & Sounds"
     elseif mode == "report" then
-        return "Send coords & hashes (no personal info)"
+        return "Sends coords & hashes only (no personal info)"
     elseif mode == "custom_img" then
-        return "Upload, snap, or paste Discord RPC art"
+        return "Upload, snap, or paste Discord card art"
     elseif active_preset ~= "default" then
         return "Locked by " .. active_preset_label()
     end
@@ -4134,10 +4065,10 @@ local function build_phone_rt_rows(mode: string): { PhoneRtRow }
                 end,
             },
             { kind = "sub", label = "Story & Character", unlocked = true, target = "story", value_text = tostring(st_on) .. "/" .. tostring(st_tot) },
-            { kind = "sub", label = "World & Action", unlocked = true, target = "world", value_text = tostring(wo_on) .. "/" .. tostring(wo_tot) },
+            { kind = "sub", label = "World & Driving", unlocked = true, target = "world", value_text = tostring(wo_on) .. "/" .. tostring(wo_tot) },
             { kind = "sub", label = "Radio & Music", unlocked = true, target = "radio", value_text = tostring(ra_on) .. "/" .. tostring(ra_tot) },
             { kind = "sub", label = "Icons & Links", unlocked = true, target = "icons", value_text = icon_short },
-            { kind = "sub", label = "HUD & Extras", unlocked = true, target = "extra", value_text = tostring(ex_on) .. "/" .. tostring(ex_tot) },
+            { kind = "sub", label = "Clock, Cash & Speed", unlocked = true, target = "extra", value_text = tostring(ex_on) .. "/" .. tostring(ex_tot) },
             { kind = "sub", label = "Phone Settings", unlocked = true, target = "phone", value_text = PHONE_THEME_NAMES[theme_idx] or "Raindrops" },
             { kind = "sub", label = "System", unlocked = true, target = "app", value_text = if demo_preset_index > 0 then (DEMO_PRESETS[demo_preset_index].short or "Test") else "" },
         }
@@ -4185,24 +4116,19 @@ local function build_phone_rt_rows(mode: string): { PhoneRtRow }
             on_manual_cfg_change()
             sync_menu_bridge()
         end
-        return {
-            mk_toggle("Radio Station", "show_radio", false, "Show active Leonida radio station name"),
-            mk_toggle("Listening Mode", "radio_listening_mode", false, "Discord Listening card + song progress"),
-            mk_toggle("Station Logo", "radio_station_icon", false, "Show station art as the big Discord icon", "radio_logos"),
-            mk_toggle("Song Cover Art", "show_song_cover_art", false, "Show track album art when music plays"),
-            mk_toggle("Song Link Button", "show_song_button", false, "Clickable link to playing track on card"),
-            {
-                kind = "choice",
-                label = "Music App",
-                desc = "Service opened by the Song Link button",
-                unlocked = false,
-                value_text = SONG_SERVICE_LABELS[svc_idx] or "Spotify",
-                on_delta = cycle_svc,
-                on_select = function()
-                    cycle_svc(1)
-                end,
-            },
-        }
+        local out: { PhoneRtRow } = {}
+        local rdefs = if PreviewData ~= nil and type(PreviewData.PRT_TOGGLE_ROWS) == "table" then PreviewData.PRT_TOGGLE_ROWS.radio else nil
+        if type(rdefs) == "table" then
+            for _, d in ipairs(rdefs) do
+                table.insert(out, mk_toggle(d[1], d[2], d[3], d[4], d[5]))
+            end
+        end
+        table.insert(out, {
+            kind = "choice", label = "Music App", desc = "Service opened by the Song Link button",
+            unlocked = false, value_text = SONG_SERVICE_LABELS[svc_idx] or "Spotify",
+            on_delta = cycle_svc, on_select = function() cycle_svc(1) end,
+        })
+        return out
     elseif mode == "icons" then
         local icon_idx = math.clamp(cfg.icon_option, 1, #ICON_LABELS)
         local function cycle_icon(delta: number)
@@ -4473,12 +4399,12 @@ local function build_phone_rt_rows(mode: string): { PhoneRtRow }
             then DEMO_PRESETS[demo_preset_index].short
             else "Live"
         return {
-            mk_toggle("Official GTA VI", "use_official_app_id", true, "Use Discord verified GTA VI entry (hides art)"),
-            mk_toggle("Auto Updates", "check_updates", true, "Check GitHub every 12h for mod updates"),
+            mk_toggle("Official Discord Entry", "use_official_app_id", true, "Use Discord's verified GTA VI entry (hides custom artwork)"),
+            mk_toggle("Auto Updates", "check_updates", true, "Quietly check GitHub every 12h for new releases"),
             {
                 kind = "action",
                 label = "Check for Updates",
-                desc = "Check GitHub for new releases & hotfixes now",
+                desc = "Check GitHub for new releases & hotfixes right now",
                 unlocked = true,
                 value_text = "Check",
                 on_select = function()
@@ -4489,7 +4415,7 @@ local function build_phone_rt_rows(mode: string): { PhoneRtRow }
                 kind = "choice",
                 label = "Test Presence",
                 desc = if demo_preset_index == 0
-                    then "Cycle sample Discord cards (Live = off)"
+                    then "Preview sample GTA VI cards on Discord (Live = off)"
                     else demo_label(),
                 unlocked = true,
                 value_text = demo_short,
@@ -4500,29 +4426,9 @@ local function build_phone_rt_rows(mode: string): { PhoneRtRow }
                 end,
             },
             {
-                kind = "action",
-                label = "Test Update Popup",
-                desc = "Preview the native GTA VI update notification card",
-                unlocked = true,
-                value_text = "Show",
-                on_select = function()
-                    pending_test_update_popup = true
-                end,
-            },
-            {
-                kind = "action",
-                label = "Open Web Dashboard",
-                desc = "Open browser Dashboard (live settings, presets, diagnostics & images)",
-                unlocked = true,
-                value_text = "Open",
-                on_select = function()
-                    arm_web_sync_nonce("open_dashboard")
-                end,
-            },
-            {
                 kind = "sub",
                 label = "Report Issue & Debug",
-                desc = "Report wrong location, vehicle, song, or copy debug info",
+                desc = "Report a missing location, car, or song, or copy debug info",
                 unlocked = true,
                 target = "report",
                 value_text = "",
@@ -4531,7 +4437,7 @@ local function build_phone_rt_rows(mode: string): { PhoneRtRow }
                 kind = "danger",
                 label = if reset_confirm_s > 0.0 then "Are you sure?" else "Reset Defaults",
                 desc = if locked then "Switch Preset to Default to reset"
-                    elseif reset_confirm_s > 0.0 then "Press A again within 5s to reset all Default toggles"
+                    elseif reset_confirm_s > 0.0 then "Press again within 5s to restore default toggles"
                     else "Restore factory Default display toggles (asks to confirm)",
                 unlocked = false,
                 value_text = if locked then "" elseif reset_confirm_s > 0.0 then "Reset" else "",
@@ -4552,8 +4458,8 @@ local function build_phone_rt_rows(mode: string): { PhoneRtRow }
                 kind = "danger",
                 label = if hide_confirm_s > 0.0 then "Are you sure?" else "Hide Phone App",
                 desc = if hide_confirm_s > 0.0
-                    then "Press A again within 5s to hide (re-enable in Web Dashboard or F4)"
-                    else "Remove tile from phone (re-enable anytime in Web Dashboard or F4)",
+                    then "Press again within 5s to hide (re-enable in Web Dashboard or F4)"
+                    else "Remove icon from phone (re-enable anytime in Web Dashboard or F4)",
                 unlocked = true,
                 value_text = if hide_confirm_s > 0.0 then "Hide" else "",
                 on_select = function()
@@ -5056,7 +4962,7 @@ local function prt_draw_footer_card(D: any, T: { [string]: any }, blur_key: stri
     if pv == "test_presence" and demo_preset_index > 0 and p_key ~= nil then
         prt_ensure_preview_cache()
         local box_h = 118
-        local box_y = 1034 - box_h
+        local box_y = 1030 - box_h
         prt_draw_card_box(D, T, blur_key, p_key, sw, 32, box_y, 554, box_h, 13, T.panel, false)
         prt_draw_preview_tile(D, p_key, prt_prev_large, 48, box_y + 18, 82, T.white)
         if prt_prev_small ~= nil then
@@ -5073,18 +4979,20 @@ local function prt_draw_footer_card(D: any, T: { [string]: any }, blur_key: stri
 
     local has_strip = (pv == "phone_theme")
         or (p_key ~= nil and (
-            ((pv == "char_portrait" or pv == "solo_portrait" or pv == "portrait_badge") and cfg.character_icon_style ~= 6)
-            or (pv == "gtavi_icon" and cfg.icon_option ~= 6)
+            pv == "char_portrait"
+            or pv == "solo_portrait"
+            or pv == "portrait_badge"
+            or pv == "gtavi_icon"
             or pv == "runner_logo"
             or pv == "radio_logos"
         ))
     if not has_strip then
         local _, desc_h = prt_text_wrap(D, desc, 54, 0, 20, T.muted, 510, 3, false, true)
-        local box_h = math.max(102, math.ceil(56 + desc_h + 18))
-        local box_y = 1034 - box_h
+        local box_h = math.max(98, math.ceil(54 + desc_h + 16))
+        local box_y = 1030 - box_h
         prt_draw_card_box(D, T, blur_key, p_key, sw, 32, box_y, 554, box_h, 13, T.panel, false)
-        prt_text(D, cur_row.label, 54, box_y + 22, 20, title_col, 510, false, true)
-        prt_text_wrap(D, desc, 54, box_y + 56, 20, T.muted, 510, 3, false, false)
+        prt_text(D, cur_row.label, 54, box_y + 20, 20, title_col, 510, false, true)
+        prt_text_wrap(D, desc, 54, box_y + 54, 20, T.muted, 510, 3, false, false)
         return
     end
 
@@ -5093,8 +5001,8 @@ local function prt_draw_footer_card(D: any, T: { [string]: any }, blur_key: stri
         elseif pv == "gtavi_icon" or pv == "runner_logo" then 106
         else 114
     local _, desc_h = prt_text_wrap(D, desc, 54, 0, 19, T.muted, 510, 2, false, true)
-    local box_h = math.ceil(56 + strip_h + 12 + desc_h + 18)
-    local box_y = 1034 - box_h
+    local box_h = math.ceil(54 + strip_h + 12 + desc_h + 16)
+    local box_y = 1030 - box_h
     prt_draw_card_box(D, T, blur_key, p_key, sw, 32, box_y, 554, box_h, 13, T.panel, false)
     prt_text(D, cur_row.label, 54, box_y + 20, 20, title_col, 340, false, true)
     if cur_row.value_text ~= nil and cur_row.value_text ~= "" then
@@ -5132,7 +5040,19 @@ local function prt_draw_footer_card(D: any, T: { [string]: any }, blur_key: stri
             prt_text_center(D, lbl, tx + sz / 2, sy + sz + 12, 17, if is_hi then T.ink elseif is_dim then T.muted else T.ink, is_hi)
         end
     elseif pv == "gtavi_icon" then
-        if cfg.icon_option == 5 then
+        if cfg.icon_option == 6 then
+            local cl_k, cl_tn = ensure_custom_slot_key("large", false)
+            local sz = 78
+            local sx = 54 + (510 - sz) / 2
+            D.image(prt_tex("preview", p_key :: string, "gta6_discord_rpc_preview"), sx - 6, sy - 6, sz + 12, sz + 12, T.border, PREVIEW_SQ_RING_UV)
+            if cl_k ~= nil then
+                D.image(prt_tex("c_large", cl_k, cl_tn), sx, sy, sz, sz, T.white)
+                prt_text_center(D, "Custom Art", sx + sz / 2, sy + sz + 12, 17, T.ink, true)
+            else
+                prt_draw_preview_tile(D, p_key :: string, 0, sx, sy, sz, PRT_UI.dim_48)
+                prt_text_center(D, "Not Uploaded", sx + sz / 2, sy + sz + 12, 17, T.muted, false)
+            end
+        elseif cfg.icon_option == 5 then
             local r_slots = PRT_UI.region_slots
             local r_labels = PRT_UI.region_labels
             local sz, gap = 74, 12
@@ -5196,7 +5116,7 @@ local function prt_draw_footer_card(D: any, T: { [string]: any }, blur_key: stri
         for i = 1, n_th do
             local tx = sx + (i - 1) * (tw + gap)
             local is_sel = (i == cur_theme)
-            local th_t = PHONE_THEMES[i]
+            local th_t = if i == 6 and is_sel then T else PHONE_THEMES[i]
             if is_sel then
                 if p_key ~= nil then
                     D.image(prt_tex("preview", p_key, "gta6_discord_rpc_preview"), tx - 6, sy - 6, tw + 12, th + 12, T.border, PREVIEW_TH_RING_UV)
@@ -5268,26 +5188,29 @@ local function draw_phone_rt_page(D: any, dt: number)
     local p_key = ensure_preview_atlas_key()
     local sub_txt = prt_page_subtitle(phone_rt_mode)
     if phone_rt_mode == "home" then
-        prt_text(D, "Discord RPC", 32, 32, 34, T.ink, 445, false, true)
+        prt_text(D, "Discord RPC", 32, 30, 34, T.ink, 445, false, true)
         local st_label = if not cfg.enabled then "Paused"
             elseif demo_preset_index > 0 then ("Test Mode \226\128\162 " .. (DEMO_PRESETS[demo_preset_index].short or "Demo"))
             else ("Live \226\128\162 " .. active_preset_label())
         local st_col = if not cfg.enabled then T.muted
             elseif demo_preset_index > 0 then T.coral
             else T.green
-        prt_text(D, st_label, 32, 72, 22, st_col, 445, false, false)
+        D.shape("circle", 34, 75, 10, 10, st_col)
+        prt_text(D, st_label, 52, 70, 21, st_col, 430, false, false)
         if logo_key ~= nil then
-            D.image(prt_tex("logo", logo_key, logo_tname), 518, 26, 68, 68, T.white)
+            D.image(prt_tex("logo", logo_key, logo_tname), 518, 24, 68, 68, T.white)
         end
     else
-        D.shape("chevron_left", 24, 37, 24, 24, T.muted)
-        prt_text(D, PHONE_RT_PAGE_TITLES[phone_rt_mode] or "Settings", 56, 32, 32, T.ink, 445, false, true)
+        D.shape("chevron_left", 24, 35, 24, 24, T.accent)
+        prt_text(D, PHONE_RT_PAGE_TITLES[phone_rt_mode] or "Settings", 56, 30, 32, T.ink, 445, false, true)
         local sub_col = if active_preset ~= "default" and phone_rt_mode ~= "app" and phone_rt_mode ~= "phone" and phone_rt_mode ~= "report" then T.coral else T.muted
-        prt_text(D, sub_txt, 56, 72, 21, sub_col, 445, false, false)
+        prt_text(D, sub_txt, 56, 70, 20, sub_col, 445, false, false)
         if logo_key ~= nil then
-            D.image(prt_tex("logo", logo_key, logo_tname), 528, 30, 58, 58, T.white)
+            D.image(prt_tex("logo", logo_key, logo_tname), 528, 28, 58, 58, T.white)
         end
     end
+    -- Crisp subtle divider separating fixed header from page content
+    D.rect(32, 104, 554, 1, T.sw_off)
 
     local rows = get_phone_rt_rows(phone_rt_mode)
     local count = #rows
@@ -5297,9 +5220,10 @@ local function draw_phone_rt_page(D: any, dt: number)
     local locked = active_preset ~= "default"
 
     if phone_rt_mode == "home" then
-        -- Keep full-sized native cards and smoothly scroll when selecting the bottom rows
-        local target_sy = if phone_rt_row >= 10 then 162.0
-            elseif phone_rt_row == 9 then 84.0
+        -- Smooth scroll keeping focused row cleanly above bottom nav bar
+        local target_sy = if phone_rt_row >= 10 then 186.0
+            elseif phone_rt_row == 9 then 104.0
+            elseif phone_rt_row == 8 then 24.0
             else 0.0
         local lerp_k = math.min(1.0, math.max(0.0, dt) * 16.0)
         phone_rt_home_scroll += (target_sy - phone_rt_home_scroll) * lerp_k
@@ -5307,14 +5231,19 @@ local function draw_phone_rt_page(D: any, dt: number)
             phone_rt_home_scroll = target_sy
         end
         local sy = math.floor(phone_rt_home_scroll + 0.5)
-        D.clip({ 0, 108, w, 972 })
+        D.clip({ 0, 106, w, 932 })
 
         -- Refresh cached preview text/slots only when telemetry or config changes
         prt_ensure_preview_cache()
 
-        -- Frosted Discord Rich Presence live card (skipped when scrolled fully above clip to preserve sprite budget)
-        if 234 - sy > 108 then
+        -- Frosted Discord Rich Presence live hero card (skipped when scrolled above clip)
+        if 234 - sy > 106 then
             prt_draw_card_box(D, T, blur_key, p_key, w, 32, 118 - sy, 554, 116, 13, T.panel, false)
+            local card_bar_col = if not cfg.enabled then T.muted
+                elseif prt_prev_listening then T.green
+                elseif demo_preset_index > 0 then T.coral
+                else T.accent
+            D.rect(36, 130 - sy, 4, 92, card_bar_col)
             local tx = 54
             local tw = 510
             if p_key ~= nil then
@@ -5323,9 +5252,9 @@ local function draw_phone_rt_page(D: any, dt: number)
                     cl_k, cl_tn = ensure_custom_slot_key("large", false)
                 end
                 if cl_k ~= nil then
-                    D.image(prt_tex("c_large", cl_k, cl_tn), 48, 134 - sy, 82, 82, T.white)
+                    D.image(prt_tex("c_large", cl_k, cl_tn), 50, 134 - sy, 82, 82, T.white)
                 else
-                    prt_draw_preview_tile(D, p_key, prt_prev_large, 48, 134 - sy, 82, T.white)
+                    prt_draw_preview_tile(D, p_key, prt_prev_large, 50, 134 - sy, 82, T.white)
                 end
                 if prt_prev_small ~= nil then
                     local cs_k: string?, cs_tn = nil, ""
@@ -5333,14 +5262,14 @@ local function draw_phone_rt_page(D: any, dt: number)
                         cs_k, cs_tn = ensure_custom_slot_key(prt_prev_small_slot, false)
                     end
                     if cs_k ~= nil then
-                        D.rect(100, 186 - sy, 36, 36, T.panel)
-                        D.image(prt_tex("c_" .. prt_prev_small_slot, cs_k, cs_tn), 102, 188 - sy, 32, 32, T.white)
+                        D.rect(101, 185 - sy, 36, 36, T.panel)
+                        D.image(prt_tex("c_" .. prt_prev_small_slot, cs_k, cs_tn), 103, 187 - sy, 32, 32, T.white)
                     else
-                        prt_draw_preview_tile(D, p_key, prt_prev_small, 102, 188 - sy, 32, T.white)
+                        prt_draw_preview_tile(D, p_key, prt_prev_small, 104, 188 - sy, 32, T.white)
                     end
                 end
-                tx = 148
-                tw = 420
+                tx = 150
+                tw = 418
             end
             local card_hdr = if not cfg.enabled then "Discord RPC Paused"
                 elseif prt_prev_listening then "Listening on Discord"
@@ -5369,60 +5298,74 @@ local function draw_phone_rt_page(D: any, dt: number)
             end
         end
 
-        -- Section 1: Quick Controls (Rows 1-3; full 64 px height, 14 px vertical gap)
-        if 280 - sy > 108 then
-            prt_text(D, "Quick Controls", 32, 250 - sy, 23, T.ink, 360, false, true)
+        -- Section 1: Quick Controls (Rows 1-3)
+        if 276 - sy > 106 then
+            prt_text(D, "QUICK CONTROLS", 34, 250 - sy, 17, T.accent, 360, false, true)
         end
         for i = 1, math.min(3, count) do
-            local ry = 286 + (i - 1) * 78 - sy
-            if ry + 64 > 108 and ry < 1080 then
+            local ry = 280 + (i - 1) * 76 - sy
+            if ry + 64 > 106 and ry < 1038 then
                 draw_phone_rt_row(D, T, blur_key, p_key, w, rows[i], ry, 64, i == phone_rt_row, locked)
             end
         end
 
-        -- Section 2: Settings (Rows 4-10; full 70 px height, 14 px vertical gap)
-        if 562 - sy > 108 then
-            prt_text(D, "Settings", 32, 532 - sy, 23, T.ink, 360, false, true)
+        -- Section 2: Settings (Rows 4-10)
+        if 552 - sy > 106 then
+            prt_text(D, "SETTINGS", 34, 526 - sy, 17, T.accent, 360, false, true)
         end
         for i = 4, count do
-            local ry = 568 + (i - 4) * 84 - sy
-            if ry + 70 > 108 and ry < 1076 then
-                draw_phone_rt_row(D, T, blur_key, p_key, w, rows[i], ry, 70, i == phone_rt_row, locked)
+            local ry = 556 + (i - 4) * 82 - sy
+            if ry + 68 > 106 and ry < 1038 then
+                draw_phone_rt_row(D, T, blur_key, p_key, w, rows[i], ry, 68, i == phone_rt_row, locked)
             end
         end
         D.clip(nil)
+
+        -- Subtle vertical scroll indicator on the right edge (1 sprite)
+        local sb_frac = math.clamp(sy / 186.0, 0.0, 1.0)
+        D.rect(600, 124 + math.floor(sb_frac * 690), 4, 200, T.sw_off)
     elseif phone_rt_mode == "app" then
-        prt_text(D, "General & Updates", 32, 118, 23, T.ink, 360, false, true)
-        for i = 1, math.min(7, count) do
-            draw_phone_rt_row(D, T, blur_key, p_key, w, rows[i], 150 + (i - 1) * 66, 56, i == phone_rt_row, locked)
+        prt_text(D, "GENERAL & UPDATES", 34, 120, 17, T.accent, 360, false, true)
+        for i = 1, math.min(5, count) do
+            draw_phone_rt_row(D, T, blur_key, p_key, w, rows[i], 148 + (i - 1) * 72, 60, i == phone_rt_row, locked)
         end
-        if count > 7 then
-            prt_text(D, "Danger Zone", 32, 624, 23, T.danger, 360, false, true)
-            for i = 8, count do
-                draw_phone_rt_row(D, T, blur_key, p_key, w, rows[i], 656 + (i - 8) * 66, 56, i == phone_rt_row, locked)
+        if count > 5 then
+            prt_text(D, "DANGER ZONE", 34, 524, 17, T.danger, 360, false, true)
+            for i = 6, count do
+                draw_phone_rt_row(D, T, blur_key, p_key, w, rows[i], 552 + (i - 6) * 72, 60, i == phone_rt_row, locked)
             end
         end
     else
-        local list_top = 132
+        local list_top = 128
         if locked and phone_rt_mode ~= "phone" and phone_rt_mode ~= "report" and phone_rt_mode ~= "custom_img" then
-            prt_draw_card_box(D, T, blur_key, p_key, w, 32, 122, 554, 52, 12, T.panel, true)
-            D.shape("lock", 54, 138, 20, 20, T.coral)
-            prt_text_mid(D, "Locked by " .. active_preset_label() .. " \226\128\162 switch Preset to Default", 84, 148, 19, T.coral, 480, false, false)
-            list_top = 194
+            prt_draw_card_box(D, T, blur_key, p_key, w, 32, 120, 554, 52, 12, T.panel, true)
+            D.shape("lock", 54, 136, 20, 20, T.coral)
+            prt_text_mid(D, "Locked by " .. active_preset_label() .. " \226\128\162 switch Preset to Default", 84, 146, 19, T.coral, 480, false, false)
+            list_top = 188
         end
-        local row_h = if count >= 7 then 68 else 78
-        local row_step = if count >= 7 then 80 else 94
+        local row_h = if count >= 7 then 66 else 74
+        local row_step = if count >= 7 then 78 else 88
         for i = 1, count do
             draw_phone_rt_row(D, T, blur_key, p_key, w, rows[i], list_top + (i - 1) * row_step, row_h, i == phone_rt_row, locked)
         end
     end
 
-    if phone_rt_mode ~= "home" then
-        local cur_row = rows[phone_rt_row]
-        if cur_row ~= nil then
-            prt_draw_footer_card(D, T, blur_key, p_key, w, cur_row)
-        end
+    local cur_row = rows[phone_rt_row]
+    if phone_rt_mode ~= "home" and cur_row ~= nil then
+        prt_draw_footer_card(D, T, blur_key, p_key, w, cur_row)
     end
+
+    -- Subtle adaptive bottom control legend (zero extra sprites; matches controller vs keyboard)
+    local back_lbl = if phone_rt_mode == "home" then "Close" else "Back"
+    local nav_hint = if cur_row ~= nil and cur_row.kind == "choice" then
+        (if phone_nav_last_kb then ("Left/Right: Change  \226\128\162  Enter: Next  \226\128\162  Esc: " .. back_lbl) else ("D-Pad: Change  \226\128\162  A: Next  \226\128\162  B: " .. back_lbl))
+    elseif cur_row ~= nil and cur_row.kind == "toggle" then
+        (if phone_nav_last_kb then ("Enter: Toggle  \226\128\162  Esc: " .. back_lbl) else ("A: Toggle  \226\128\162  B: " .. back_lbl))
+    elseif cur_row ~= nil and cur_row.kind == "sub" then
+        (if phone_nav_last_kb then ("Enter: Open  \226\128\162  Esc: " .. back_lbl) else ("A: Open  \226\128\162  B: " .. back_lbl))
+    else
+        (if phone_nav_last_kb then ("Enter: Select  \226\128\162  Esc: " .. back_lbl) else ("A: Select  \226\128\162  B: " .. back_lbl))
+    prt_text_center(D, nav_hint, w / 2, 1048, 16, T.muted, false)
 end
 
 local function render_phone_rt(dt: number)
