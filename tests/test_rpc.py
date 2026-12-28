@@ -637,11 +637,12 @@ class TestRunnerAndLuauChecks(unittest.TestCase):
             '"discord_rpc_bg_custom_blur.png"',
             "phone_app_gui_gen",
             "replace_phone_tile_icon",
-            "phone RT attach unconfirmed",
             "phone_app_overlay_active or phone_app_block_grace_s > 0.0",
             "0x3B87E6A5",
         ):
             self.assertIn(token, src, f"Missing expected feature marker: {token}")
+        # Phone app must never auto-close when _GET_ENTITY_RENDER_TARGET_ID keeps returning stock RT ID (e.g. cur=35, want=32767)
+        self.assertNotIn("phone RT attach unconfirmed", src)
         # Phone app must never stall app_poll behind phone_rt_closing, and must keep live.online updated when RPC is paused
         self.assertNotIn("not phone_rt_active and not phone_rt_closing", src)
         sample_idx = src.index("local function sample_state()")

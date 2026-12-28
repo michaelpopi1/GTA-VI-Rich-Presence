@@ -5357,15 +5357,6 @@ local function render_phone_rt(dt: number)
                 -- Game switched away from our display (e.g. incoming story call)
                 close_phone_app(false)
                 return
-            elseif phone_rt_age > 1.2 then
-                if not phone_rt_err_logged then
-                    phone_rt_err_logged = true
-                    vise.log("discord_rpc: phone RT attach unconfirmed (cur=" .. tostring(current) .. ", want=" .. tostring(phone_rt_id) .. ")")
-                end
-                close_phone_app(true)
-                return
-            else
-                phone_rt_put_id(e, phone_rt_id :: number)
             end
         end
     end
