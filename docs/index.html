@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>GTA VI Discord Rich Presence Mod (GTA 6 RPC) — Live PC Status for VISE</title>
-  <meta name="description" content="Free, spoiler-free GTA VI (GTA 6) Discord Rich Presence mod for PC &amp; VISE — 3D in-game phone app, Listening radio mode, 160 Leonida regions &amp; 323 vehicles." />
+  <meta name="description" content="Free, spoiler-free GTA VI (GTA 6) Discord Rich Presence mod for PC &amp; VISE — 3D in-game phone app, Listening radio mode, GTA6 Custom Radio, Real Car Logos, Custom Image Studio, 160 Leonida regions &amp; 323 vehicles." />
   <meta name="robots" content="index, follow, max-image-preview:large" />
   <meta name="color-scheme" content="light dark" />
   <meta name="theme-color" content="#0c0916" id="meta-theme-color" />
@@ -15,7 +15,7 @@
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="GTA VI Discord Rich Presence" />
   <meta property="og:title" content="GTA VI Discord Rich Presence Mod (GTA 6 RPC)" />
-  <meta property="og:description" content="Live, spoiler-free Discord Rich Presence for Grand Theft Auto VI (1.0.2.1) on PC &amp; VISE — 3D in-game phone app, radio Listening mode, 160 regions, 323 vehicles &amp; 60+ runners." />
+  <meta property="og:description" content="Live, spoiler-free Discord Rich Presence for Grand Theft Auto VI (1.0.2.1) on PC &amp; VISE — 3D in-game phone app, radio Listening mode, GTA6 Custom Radio, Real Car Logos, 160 regions &amp; 60+ runners." />
   <meta property="og:url" content="https://michaelpopi1.github.io/GTA-VI-Rich-Presence/" />
   <meta property="og:image" content="https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/banner.png" />
   <meta property="og:image:width" content="1280" />
@@ -25,7 +25,7 @@
   <!-- Twitter / X -->
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="GTA VI Discord Rich Presence Mod (GTA 6 RPC)" />
-  <meta name="twitter:description" content="Free, spoiler-free GTA 6 Discord RPC mod for PC &amp; VISE — 3D in-game smartphone app, live radio Listening mode, 160 Leonida regions &amp; 323 vehicles." />
+  <meta name="twitter:description" content="Free, spoiler-free GTA 6 Discord RPC mod for PC &amp; VISE — 3D in-game smartphone app, live radio Listening mode, Custom Radio, Real Car Logos &amp; 60+ runners." />
   <meta name="twitter:image" content="https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/banner.png" />
 
   <!-- Apply saved or system theme before first paint to prevent flash -->
@@ -33,7 +33,7 @@
     (function () {
       var pref = 'system';
       try {
-        var saved = localStorage.getItem('gta6_rpc_theme');
+        var saved = localStorage.getItem('gta6_rpc_theme') || localStorage.getItem('gta6-rpc-theme');
         if (saved === 'light' || saved === 'dark' || saved === 'system') pref = saved;
       } catch (e) {}
       var isDark = pref === 'dark' || (pref === 'system' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
@@ -54,7 +54,7 @@
         "@type": "SoftwareApplication",
         "name": "GTA VI Discord Rich Presence",
         "alternateName": ["GTA VI Rich Presence", "GTA 6 Discord Rich Presence", "GTA 6 RPC Mod", "GTA VI RPC"],
-        "description": "Live, spoiler-free, zero-dependency Discord Rich Presence mod for Grand Theft Auto VI (1.0.2.1) on PC and VISE. Features a 3D in-game smartphone app, Discord Listening radio mode with 25 station logos, 160 Leonida map regions, 2,051 precise places, 323 vehicles, 5 character portrait sets, and 60+ PC runners.",
+        "description": "Live, spoiler-free, zero-dependency Discord Rich Presence mod for Grand Theft Auto VI (1.0.2.1) on PC and VISE. Features a 3D in-game smartphone app, Discord Listening radio mode with 25 station logos, GTA6 Custom Radio & Real Car Logos support, Custom Image Studio, 160 Leonida map regions, 2,051 precise places, 323 vehicles, 5 character portrait sets, and 60+ PC runners.",
         "url": "https://michaelpopi1.github.io/GTA-VI-Rich-Presence/",
         "downloadUrl": "https://github.com/michaelpopi1/GTA-VI-Rich-Presence/releases/latest",
         "softwareVersion": "1.3.0",
@@ -99,10 +99,10 @@
           },
           {
             "@type": "Question",
-            "name": "Does GTA VI Rich Presence require VISE?",
+            "name": "Does GTA VI Rich Presence work with GTA6 Custom Radio and Real Car Logos?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "VISE is recommended for full live telemetry — including exact Leonida regions, 323 vehicle names, Listening radio mode, character portraits, live racing, and the 3D in-game phone app. Without VISE, the bridge still works in automatic fallback mode using read-only save headers and runner logs."
+              "text": "Yes. Both community mods are automatically supported out of the box: GTA6 Custom Radio streams live custom station names, song titles, artists, album art, and a live progress bar (via Windows SMTC / Linux MPRIS, state.ini, local audio headers, and iTunes/Deezer metadata), while Real Car Logos automatically displays real brand and model names via live GXT2 text reads and a 179-vehicle fallback table."
             }
           },
           {
@@ -126,7 +126,7 @@
             "name": "Which GTA VI PC runners are supported?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Over 60 GTA VI (1.0.2.1) PC runners are auto-detected, including LarpCity, larp-more-better, Coroq, Kelvaroq, Clancy, Project ReVIve, PengVIn, Tequila, Anachronic, Vodka Continued, Darner, Jaxe, LarpSandwich, CoinTosser, Fidelity, xmem, Vesper, plus an optional PS5 Beta LAN bridge."
+              "text": "Over 60 GTA VI (1.0.2.1) PC runners are auto-detected, including LarpCity, larp-more-better, Coroq, Kelvaroq, Clancy, Project ReVIve, PengVIn, Tequila, Anachronic, Vodka Continued, Darner, Jaxe, LarpSandwich, CoinTosser, Fidelity, Polka, Warp, Suspect, Beer, xmem, Vesper, KytyPS5, plus an optional PS5 Beta LAN bridge."
             }
           }
         ]
@@ -136,11 +136,11 @@
   </script>
 
   <style>
-    /* Light theme tokens (default base, overridden by dark) */
+    /* Light theme tokens */
     :root {
       --bg: #f8f6fc;
       --bg-glow: linear-gradient(180deg, rgba(255, 114, 176, 0.2) 0%, rgba(255, 166, 118, 0.12) 220px, rgba(162, 108, 255, 0.06) 440px, transparent 680px);
-      --nav-bg: rgba(248, 246, 252, 0.8);
+      --nav-bg: rgba(248, 246, 252, 0.84);
       --surface: #ffffff;
       --surface-subtle: #f2eef9;
       --surface-hover: #ece6f6;
@@ -156,6 +156,9 @@
       --accent-text: #b8236f;
       --link: #7c3aed;
       --green: #16a34a;
+      --green-soft: rgba(22, 163, 74, 0.12);
+      --amber: #d97706;
+      --amber-soft: rgba(217, 119, 6, 0.12);
       --title-grad: linear-gradient(135deg, #171326 20%, #6d28d9 72%, #db3c8c 100%);
       --stat-grad: linear-gradient(135deg, #c72879 0%, #6d28d9 100%);
       --shadow-sm: 0 2px 10px rgba(23, 19, 38, 0.05);
@@ -168,17 +171,17 @@
       --dialog-bg: #ffffff;
       --dialog-backdrop: rgba(15, 11, 28, 0.72);
       --radius: 16px;
-      --max: 1080px;
+      --max: 1120px;
     }
 
-    /* Dark theme tokens (explicit dark OR system prefers-color-scheme: dark) */
+    /* Dark theme tokens */
     :root[data-resolved-theme="dark"] {
       --bg: #0c0916;
       --bg-glow: linear-gradient(180deg, rgba(255, 92, 168, 0.22) 0%, rgba(255, 134, 96, 0.1) 220px, rgba(145, 76, 255, 0.08) 440px, transparent 700px);
-      --nav-bg: rgba(12, 9, 22, 0.76);
+      --nav-bg: rgba(12, 9, 22, 0.78);
       --surface: rgba(24, 19, 41, 0.88);
-      --surface-subtle: rgba(255, 255, 255, 0.045);
-      --surface-hover: rgba(255, 255, 255, 0.09);
+      --surface-subtle: rgba(255, 255, 255, 0.048);
+      --surface-hover: rgba(255, 255, 255, 0.095);
       --border: rgba(255, 255, 255, 0.095);
       --border-strong: rgba(255, 255, 255, 0.22);
       --border-accent: rgba(244, 114, 182, 0.42);
@@ -191,10 +194,13 @@
       --accent-text: #ffc8e5;
       --link: #c4a3ff;
       --green: #34d399;
+      --green-soft: rgba(52, 211, 153, 0.14);
+      --amber: #fbbf24;
+      --amber-soft: rgba(251, 191, 36, 0.14);
       --title-grad: linear-gradient(135deg, #ffffff 25%, #f5d0eb 70%, #cbb4ff 100%);
       --stat-grad: linear-gradient(135deg, #ff74b8 0%, #b48cff 100%);
       --shadow-sm: 0 2px 10px rgba(0, 0, 0, 0.25);
-      --shadow-md: 0 14px 36px rgba(0, 0, 0, 0.35);
+      --shadow-md: 0 14px 36px rgba(0, 0, 0, 0.36);
       --shadow-hero: 0 28px 72px rgba(0, 0, 0, 0.58);
       --code-bg: rgba(255, 255, 255, 0.08);
       --code-text: #ffd6ec;
@@ -222,7 +228,8 @@
 
     a { color: inherit; text-decoration: none; }
     img { max-width: 100%; height: auto; display: block; }
-    button { font: inherit; }
+    button, input { font: inherit; color: inherit; }
+    :focus-visible { outline: 2px solid var(--accent-1); outline-offset: 2px; border-radius: 6px; }
 
     .container {
       width: 100%;
@@ -235,7 +242,7 @@
     .nav {
       position: sticky;
       top: 0;
-      z-index: 40;
+      z-index: 50;
       backdrop-filter: blur(16px);
       -webkit-backdrop-filter: blur(16px);
       background: var(--nav-bg);
@@ -254,8 +261,9 @@
       gap: 10px;
       font-weight: 700;
       letter-spacing: -0.015em;
-      font-size: 0.98rem;
+      font-size: 0.96rem;
       white-space: nowrap;
+      flex-shrink: 0;
     }
     .brand img {
       width: 30px;
@@ -266,17 +274,34 @@
     .nav-links {
       display: flex;
       align-items: center;
-      gap: 22px;
-      font-size: 0.9rem;
-      font-weight: 500;
+      gap: 18px;
+      font-size: 0.88rem;
+      font-weight: 550;
       color: var(--muted);
     }
-    .nav-links a { transition: color 0.15s ease; }
-    .nav-links a:hover { color: var(--text); }
+    .nav-links a {
+      padding: 6px 2px;
+      position: relative;
+      transition: color 0.15s ease;
+      white-space: nowrap;
+    }
+    .nav-links a:hover,
+    .nav-links a.active { color: var(--text); }
+    .nav-links a.active::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: -2px;
+      height: 2px;
+      border-radius: 2px;
+      background: linear-gradient(90deg, var(--accent-1), var(--accent-2));
+    }
     .nav-right {
       display: flex;
       align-items: center;
-      gap: 10px;
+      gap: 8px;
+      flex-shrink: 0;
     }
 
     /* Theme Switcher (System / Light / Dark) */
@@ -309,23 +334,62 @@
       color: var(--text);
       box-shadow: var(--shadow-sm);
     }
-    .theme-btn svg {
-      width: 15px;
-      height: 15px;
-      display: block;
+    .theme-btn svg { width: 15px; height: 15px; display: block; }
+
+    /* Mobile Hamburger */
+    .menu-toggle {
+      display: none;
+      align-items: center;
+      justify-content: center;
+      width: 36px;
+      height: 36px;
+      padding: 0;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface-subtle);
+      color: var(--text);
+      cursor: pointer;
+    }
+    .menu-toggle svg { width: 18px; height: 18px; display: block; }
+    .mobile-drawer {
+      display: none;
+      border-top: 1px solid var(--border);
+      background: var(--nav-bg);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      padding: 12px 20px 18px;
+    }
+    .mobile-drawer.open { display: block; }
+    .mobile-drawer-links {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+    .mobile-drawer-links a {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 40px;
+      padding: 0 12px;
+      border-radius: 10px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      font-size: 0.88rem;
+      font-weight: 600;
+      color: var(--text);
     }
 
-    /* Buttons (strictly centered optically across all OSes) */
+    /* Buttons */
     .btn {
       display: inline-flex;
       align-items: center;
       justify-content: center;
       gap: 8px;
       min-height: 44px;
-      padding: 0 20px;
+      padding: 0 19px;
       border-radius: 11px;
       font-weight: 600;
-      font-size: 0.93rem;
+      font-size: 0.92rem;
       line-height: 1;
       text-align: center;
       white-space: nowrap;
@@ -336,12 +400,7 @@
       cursor: pointer;
       transition: transform 0.15s ease, border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
     }
-    .btn svg {
-      width: 16px;
-      height: 16px;
-      flex-shrink: 0;
-      display: block;
-    }
+    .btn svg { width: 16px; height: 16px; flex-shrink: 0; display: block; }
     .btn:hover {
       transform: translateY(-1px);
       border-color: var(--border-strong);
@@ -361,16 +420,13 @@
     }
     .btn-sm {
       min-height: 36px;
-      padding: 0 15px;
-      font-size: 0.87rem;
+      padding: 0 14px;
+      font-size: 0.85rem;
       border-radius: 9px;
     }
 
     /* Hero */
-    .hero {
-      padding: 58px 0 32px;
-      text-align: center;
-    }
+    .hero { padding: 54px 0 28px; text-align: center; }
     .eyebrow {
       display: inline-flex;
       align-items: center;
@@ -384,7 +440,7 @@
       color: var(--accent-text);
       background: var(--accent-soft);
       border: 1px solid var(--border-accent);
-      margin-bottom: 20px;
+      margin-bottom: 18px;
     }
     .eyebrow .dot {
       width: 7px;
@@ -407,9 +463,9 @@
       color: transparent;
     }
     .lead {
-      margin: 0 auto 28px;
-      max-width: 700px;
-      font-size: clamp(1rem, 1.75vw, 1.15rem);
+      margin: 0 auto 26px;
+      max-width: 720px;
+      font-size: clamp(0.99rem, 1.7vw, 1.14rem);
       color: var(--muted);
     }
     .lead strong { color: var(--text); font-weight: 650; }
@@ -425,7 +481,7 @@
       flex-wrap: wrap;
       justify-content: center;
       gap: 8px;
-      margin-bottom: 34px;
+      margin-bottom: 32px;
     }
     .pill {
       display: inline-flex;
@@ -434,7 +490,7 @@
       gap: 5px;
       padding: 6px 12px;
       border-radius: 999px;
-      font-size: 0.82rem;
+      font-size: 0.81rem;
       line-height: 1.1;
       color: var(--muted);
       background: var(--surface);
@@ -455,10 +511,10 @@
       display: grid;
       grid-template-columns: repeat(6, 1fr);
       gap: 12px;
-      margin: 26px 0 56px;
+      margin: 26px 0 36px;
     }
     .stat {
-      padding: 18px 12px;
+      padding: 17px 10px;
       border-radius: 14px;
       background: var(--surface);
       border: 1px solid var(--border);
@@ -466,7 +522,7 @@
       text-align: center;
     }
     .stat-num {
-      font-size: 1.5rem;
+      font-size: 1.46rem;
       font-weight: 800;
       letter-spacing: -0.02em;
       line-height: 1.15;
@@ -477,17 +533,35 @@
     }
     .stat-lbl {
       margin-top: 4px;
-      font-size: 0.79rem;
+      font-size: 0.78rem;
       color: var(--muted);
       line-height: 1.3;
     }
 
-    /* Sections */
-    section { padding: 48px 0; }
+    /* Sections & Scroll Reveal */
+    section { padding: 52px 0; scroll-margin-top: 68px; }
+    .reveal {
+      opacity: 0;
+      transform: translateY(16px);
+      transition: opacity 0.45s ease, transform 0.45s ease;
+    }
+    .reveal.in-view { opacity: 1; transform: none; }
+    @media (prefers-reduced-motion: reduce) {
+      .reveal { opacity: 1; transform: none; transition: none; }
+    }
     .sec-head {
       text-align: center;
-      max-width: 680px;
+      max-width: 700px;
       margin: 0 auto 34px;
+    }
+    .sec-kicker {
+      display: inline-block;
+      font-size: 0.75rem;
+      font-weight: 750;
+      text-transform: uppercase;
+      letter-spacing: 0.09em;
+      color: var(--accent-1);
+      margin-bottom: 8px;
     }
     h2 {
       margin: 0 0 10px;
@@ -496,16 +570,317 @@
       line-height: 1.18;
       font-weight: 780;
     }
-    .sec-head p { margin: 0; color: var(--muted); font-size: 0.98rem; }
+    .sec-head p { margin: 0; color: var(--muted); font-size: 0.97rem; }
+
+    /* ======================================================
+       INTERACTIVE DISCORD CARD PLAYGROUND
+       ====================================================== */
+    .playground-shell {
+      display: grid;
+      grid-template-columns: 0.94fr 1.06fr;
+      gap: 24px;
+      align-items: start;
+      padding: 26px;
+      border-radius: 22px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow-md);
+    }
+    .pg-stage {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      position: sticky;
+      top: 84px;
+    }
+    .discord-window {
+      border-radius: 16px;
+      background: #111214;
+      color: #dbdee1;
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      box-shadow: 0 22px 54px rgba(0, 0, 0, 0.45);
+      overflow: hidden;
+      font-family: "gg sans", "Segoe UI", Roboto, sans-serif;
+    }
+    .dw-banner {
+      height: 58px;
+      background: linear-gradient(125deg, #d93b8b 0%, #6d28d9 55%, #1e1b4b 100%);
+      position: relative;
+    }
+    .dw-profile-row {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      padding: 0 18px;
+      margin-top: -28px;
+      position: relative;
+      z-index: 2;
+    }
+    .dw-avatar-wrap {
+      position: relative;
+      width: 62px;
+      height: 62px;
+      border-radius: 50%;
+      border: 5px solid #111214;
+      background: #1e1f22;
+      flex-shrink: 0;
+    }
+    .dw-avatar {
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      background-repeat: no-repeat;
+    }
+    .dw-online {
+      position: absolute;
+      right: -2px;
+      bottom: -2px;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #23a55a;
+      border: 4px solid #111214;
+    }
+    .dw-tag {
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 4px 9px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.07);
+      color: #b5bac1;
+      margin-bottom: 6px;
+    }
+    .dw-name-block { padding: 8px 18px 12px; border-bottom: 1px solid rgba(255, 255, 255, 0.07); }
+    .dw-display { font-size: 1.02rem; font-weight: 750; color: #f2f3f5; line-height: 1.2; }
+    .dw-handle { font-size: 0.79rem; color: #949ba4; }
+
+    .dw-activity { padding: 14px 18px 18px; }
+    .dw-act-hdr {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.73rem;
+      font-weight: 700;
+      color: #b5bac1;
+      margin-bottom: 11px;
+    }
+    .dw-body { display: flex; align-items: center; gap: 14px; }
+    .dw-art-wrap {
+      position: relative;
+      width: 84px;
+      height: 84px;
+      flex-shrink: 0;
+    }
+    .dw-large-tile {
+      width: 84px;
+      height: 84px;
+      border-radius: 10px;
+      background-color: #1e1f22;
+      background-repeat: no-repeat;
+      overflow: hidden;
+      display: block;
+    }
+    .dw-small-tile {
+      position: absolute;
+      right: -5px;
+      bottom: -5px;
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      background-color: #1e1f22;
+      background-repeat: no-repeat;
+      border: 3px solid #111214;
+    }
+    .dw-small-tile[hidden] { display: none; }
+    .dw-info { min-width: 0; flex: 1; }
+    .dw-title {
+      font-size: 0.94rem;
+      font-weight: 700;
+      color: #f2f3f5;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .dw-line {
+      font-size: 0.83rem;
+      color: #dbdee1;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .dw-sub {
+      font-size: 0.79rem;
+      color: #b5bac1;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .dw-time {
+      margin-top: 4px;
+      font-size: 0.77rem;
+      font-weight: 600;
+      color: #23a55a;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .dw-time svg { width: 15px; height: 15px; display: block; flex-shrink: 0; }
+    .dw-progress { margin-top: 9px; }
+    .dw-bar-track {
+      height: 4px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.16);
+      overflow: hidden;
+    }
+    .dw-bar-fill {
+      height: 100%;
+      width: 38%;
+      border-radius: 999px;
+      background: #f2f3f5;
+      transition: width 0.4s linear;
+    }
+    .dw-bar-times {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.71rem;
+      font-weight: 600;
+      color: #b5bac1;
+      margin-top: 4px;
+      font-variant-numeric: tabular-nums;
+    }
+    .dw-buttons {
+      display: grid;
+      gap: 7px;
+      margin-top: 13px;
+    }
+    .dw-btn {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 32px;
+      padding: 0 12px;
+      border-radius: 6px;
+      background: #2b2d31;
+      color: #f2f3f5;
+      font-size: 0.8rem;
+      font-weight: 600;
+      border: 0;
+      cursor: default;
+    }
+    .pg-studio-cta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 13px 15px;
+      border-radius: 13px;
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      font-size: 0.84rem;
+      color: var(--muted);
+    }
+    .pg-studio-cta strong { color: var(--text); display: block; font-size: 0.87rem; }
+
+    .pg-controls { display: flex; flex-direction: column; gap: 16px; }
+    .pg-group-lbl {
+      font-size: 0.74rem;
+      font-weight: 750;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      color: var(--faint);
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .chip-row { display: flex; flex-wrap: wrap; gap: 7px; }
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      min-height: 34px;
+      padding: 0 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface-subtle);
+      color: var(--muted);
+      font-size: 0.82rem;
+      font-weight: 600;
+      line-height: 1;
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+    .chip:hover { color: var(--text); border-color: var(--border-strong); background: var(--surface-hover); }
+    .chip.active {
+      background: linear-gradient(135deg, var(--accent-1), var(--accent-2));
+      border-color: transparent;
+      color: #ffffff;
+      box-shadow: 0 4px 14px rgba(155, 92, 255, 0.25);
+    }
+    .chip-mini-tile {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background-repeat: no-repeat;
+      flex-shrink: 0;
+    }
+    .toggle-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+    .pg-toggle {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 9px 12px;
+      border-radius: 11px;
+      border: 1px solid var(--border);
+      background: var(--surface-subtle);
+      font-size: 0.83rem;
+      font-weight: 600;
+      color: var(--text);
+      cursor: pointer;
+      transition: border-color 0.14s ease, background-color 0.14s ease;
+    }
+    .pg-toggle:hover { border-color: var(--border-strong); background: var(--surface-hover); }
+    .pg-switch {
+      width: 34px;
+      height: 20px;
+      border-radius: 999px;
+      background: var(--border-strong);
+      position: relative;
+      flex-shrink: 0;
+      transition: background-color 0.16s ease;
+    }
+    .pg-switch::after {
+      content: "";
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #ffffff;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
+      transition: transform 0.16s ease;
+    }
+    .pg-toggle[aria-pressed="true"] {
+      border-color: var(--border-accent);
+      background: var(--accent-soft);
+    }
+    .pg-toggle[aria-pressed="true"] .pg-switch {
+      background: linear-gradient(135deg, var(--accent-1), var(--accent-2));
+    }
+    .pg-toggle[aria-pressed="true"] .pg-switch::after { transform: translateX(14px); }
 
     /* Feature Cards */
-    .grid-3 {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 16px;
-    }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
     .card {
-      padding: 24px;
+      padding: 23px;
       border-radius: var(--radius);
       background: var(--surface);
       border: 1px solid var(--border);
@@ -524,30 +899,282 @@
       width: 38px;
       height: 38px;
       border-radius: 10px;
-      margin-bottom: 14px;
+      margin-bottom: 13px;
       color: var(--accent-text);
       background: var(--accent-soft);
       border: 1px solid var(--border-accent);
     }
     .card-icon svg { width: 19px; height: 19px; display: block; }
-    .card h3 {
-      margin: 0 0 8px;
-      font-size: 1.08rem;
-      font-weight: 700;
-      letter-spacing: -0.015em;
-    }
-    .card p {
-      margin: 0;
-      font-size: 0.92rem;
-      color: var(--muted);
-    }
+    .card h3 { margin: 0 0 8px; font-size: 1.06rem; font-weight: 700; letter-spacing: -0.015em; }
+    .card p { margin: 0; font-size: 0.91rem; color: var(--muted); }
 
-    /* Gallery */
-    .gallery-grid {
+    /* Mod Integrations Strip */
+    .integrations-grid {
       display: grid;
       grid-template-columns: repeat(2, 1fr);
-      gap: 18px;
+      gap: 16px;
+      margin-top: 22px;
     }
+    .int-card {
+      padding: 20px 22px;
+      border-radius: var(--radius);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow-sm);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .int-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .int-top h3 { margin: 0; font-size: 1.03rem; font-weight: 720; }
+    .int-badge {
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: var(--green-soft);
+      color: var(--green);
+      border: 1px solid rgba(52, 211, 153, 0.28);
+    }
+    .int-card p { margin: 0; font-size: 0.9rem; color: var(--muted); }
+    .int-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: auto;
+      padding-top: 4px;
+    }
+    .int-link {
+      font-size: 0.84rem;
+      font-weight: 650;
+      color: var(--link);
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+    .demo-swap-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border-accent);
+      background: var(--accent-soft);
+      color: var(--accent-text);
+      font-size: 0.78rem;
+      font-weight: 650;
+      cursor: pointer;
+    }
+
+    /* ======================================================
+       SEARCHABLE RUNNER COMPATIBILITY CHECKER
+       ====================================================== */
+    .runner-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .runner-search-wrap {
+      position: relative;
+      flex: 1;
+      min-width: 240px;
+      max-width: 420px;
+    }
+    .runner-search-wrap svg {
+      position: absolute;
+      left: 13px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 16px;
+      height: 16px;
+      color: var(--faint);
+      pointer-events: none;
+    }
+    .runner-search {
+      width: 100%;
+      height: 42px;
+      padding: 0 14px 0 38px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      font-size: 0.9rem;
+      box-shadow: var(--shadow-sm);
+    }
+    .runner-search:focus { border-color: var(--accent-1); outline: none; }
+    .runner-meta {
+      font-size: 0.83rem;
+      color: var(--muted);
+      margin-bottom: 14px;
+    }
+    .runner-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+    }
+    .runner-card {
+      padding: 13px 14px;
+      border-radius: 14px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow-sm);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      transition: border-color 0.16s ease, transform 0.16s ease;
+    }
+    .runner-card:hover { border-color: var(--border-accent); transform: translateY(-1px); }
+    .runner-head { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .runner-logo {
+      width: 36px;
+      height: 36px;
+      border-radius: 9px;
+      object-fit: cover;
+      background-color: var(--surface-subtle);
+      background-repeat: no-repeat;
+      border: 1px solid var(--border);
+      flex-shrink: 0;
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      font-size: 0.78rem;
+      color: var(--accent-text);
+    }
+    .runner-name {
+      font-weight: 700;
+      font-size: 0.91rem;
+      line-height: 1.2;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .runner-os { font-size: 0.74rem; color: var(--faint); }
+    .runner-tags { display: flex; flex-wrap: wrap; gap: 5px; }
+    .rtag {
+      font-size: 0.69rem;
+      font-weight: 650;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: var(--surface-subtle);
+      color: var(--muted);
+      border: 1px solid var(--border);
+    }
+    .rtag.ok { background: var(--green-soft); color: var(--green); border-color: rgba(52, 211, 153, 0.25); }
+    .rtag.warn { background: var(--amber-soft); color: var(--amber); border-color: rgba(251, 191, 36, 0.28); }
+    .runner-tip {
+      font-size: 0.75rem;
+      line-height: 1.4;
+      color: var(--muted);
+      background: var(--surface-subtle);
+      border-radius: 8px;
+      padding: 6px 8px;
+    }
+    .runner-empty {
+      text-align: center;
+      padding: 28px 18px;
+      border-radius: 14px;
+      background: var(--surface);
+      border: 1px dashed var(--border-strong);
+      color: var(--muted);
+      font-size: 0.92rem;
+    }
+
+    /* ======================================================
+       INTERACTIVE 3D PHONE THEME SWITCHER + GALLERY
+       ====================================================== */
+    .phone-showcase {
+      display: grid;
+      grid-template-columns: 310px 1fr;
+      gap: 28px;
+      align-items: center;
+      padding: 26px;
+      border-radius: 22px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow-md);
+      margin-bottom: 24px;
+    }
+    .phone-frame {
+      position: relative;
+      width: 100%;
+      max-width: 280px;
+      margin: 0 auto;
+      padding: 10px;
+      border-radius: 30px;
+      background: #141221;
+      border: 2px solid rgba(255, 255, 255, 0.14);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+      cursor: zoom-in;
+    }
+    .phone-frame img {
+      width: 100%;
+      border-radius: 22px;
+      display: block;
+      transition: opacity 0.2s ease;
+    }
+    .phone-info h3 { margin: 0 0 6px; font-size: 1.25rem; font-weight: 760; }
+    .phone-info > p { margin: 0 0 18px; color: var(--muted); font-size: 0.94rem; }
+    .phone-theme-list {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    .pt-btn {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--surface-subtle);
+      text-align: left;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .pt-btn:hover { border-color: var(--border-strong); background: var(--surface-hover); }
+    .pt-btn.active {
+      border-color: var(--border-accent);
+      background: var(--accent-soft);
+      box-shadow: var(--shadow-sm);
+    }
+    .pt-swatch {
+      width: 26px;
+      height: 26px;
+      border-radius: 8px;
+      flex-shrink: 0;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+    }
+    .pt-meta strong { display: block; font-size: 0.87rem; line-height: 1.2; color: var(--text); }
+    .pt-meta span { display: block; font-size: 0.75rem; color: var(--muted); }
+    .all-themes-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 12px;
+      margin-top: 16px;
+    }
+    .all-themes-grid[hidden] { display: none; }
+    .theme-card { margin: 0; text-align: center; cursor: zoom-in; }
+    .theme-card img {
+      border-radius: 14px;
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow-md);
+      transition: transform 0.18s ease;
+    }
+    .theme-card:hover img { transform: translateY(-3px); }
+    .theme-card figcaption { margin-top: 7px; font-size: 0.82rem; font-weight: 550; color: var(--muted); }
+
+    /* Gallery */
+    .gallery-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 18px; }
     .shot {
       margin: 0;
       border-radius: var(--radius);
@@ -566,54 +1193,15 @@
     .shot.wide { grid-column: 1 / -1; }
     .shot figcaption {
       padding: 14px 18px;
-      font-size: 0.89rem;
+      font-size: 0.88rem;
       color: var(--muted);
       border-top: 1px solid var(--border);
     }
     .shot figcaption strong { color: var(--text); }
 
-    /* Phone Themes Strip */
-    .themes-box {
-      margin-top: 22px;
-      padding: 24px;
-      border-radius: var(--radius);
-      background: var(--surface);
-      border: 1px solid var(--border);
-      box-shadow: var(--shadow-sm);
-    }
-    .themes-box h3 {
-      margin: 0 0 18px;
-      text-align: center;
-      font-size: 1.05rem;
-      font-weight: 700;
-    }
-    .themes-grid {
-      display: grid;
-      grid-template-columns: repeat(5, 1fr);
-      gap: 14px;
-    }
-    .theme-card {
-      margin: 0;
-      text-align: center;
-      cursor: zoom-in;
-    }
-    .theme-card img {
-      border-radius: 14px;
-      border: 1px solid var(--border);
-      box-shadow: var(--shadow-md);
-      transition: transform 0.18s ease;
-    }
-    .theme-card:hover img { transform: translateY(-3px); }
-    .theme-card figcaption {
-      margin-top: 8px;
-      font-size: 0.84rem;
-      font-weight: 500;
-      color: var(--muted);
-    }
-
     /* Install Tabs */
     .install-wrap {
-      max-width: 840px;
+      max-width: 860px;
       margin: 0 auto;
       border-radius: 18px;
       background: var(--surface);
@@ -631,13 +1219,14 @@
       display: inline-flex;
       align-items: center;
       justify-content: center;
+      gap: 6px;
       min-height: 48px;
-      padding: 0 16px;
+      padding: 0 14px;
       border: 0;
       background: transparent;
       color: var(--muted);
       font-weight: 650;
-      font-size: 0.93rem;
+      font-size: 0.92rem;
       line-height: 1;
       text-align: center;
       cursor: pointer;
@@ -658,7 +1247,7 @@
       display: grid;
       gap: 14px;
       color: var(--muted);
-      font-size: 0.95rem;
+      font-size: 0.94rem;
     }
     .steps li strong { color: var(--text); }
     .steps a {
@@ -667,9 +1256,7 @@
       text-decoration: underline;
       text-underline-offset: 3px;
     }
-    code, pre {
-      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-    }
+    code, pre { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
     code {
       padding: 2px 6px;
       border-radius: 6px;
@@ -690,12 +1277,7 @@
       border: 1px solid var(--border);
       overflow-x: auto;
     }
-    .code-row code {
-      background: transparent;
-      color: inherit;
-      padding: 0;
-      font-size: 0.88rem;
-    }
+    .code-row code { background: transparent; color: inherit; padding: 0; font-size: 0.87rem; }
     .copy-btn {
       display: inline-flex;
       align-items: center;
@@ -711,82 +1293,174 @@
       line-height: 1;
       cursor: pointer;
       flex-shrink: 0;
-      transition: background-color 0.15s ease;
     }
     .copy-btn:hover { background: rgba(255, 255, 255, 0.16); }
 
-    /* FAQ */
-    .faq-list {
-      max-width: 840px;
+    /* Live Changelog */
+    .changelog-list {
+      max-width: 860px;
       margin: 0 auto;
       display: grid;
-      gap: 10px;
+      gap: 12px;
     }
+    .rel-card {
+      padding: 20px 22px;
+      border-radius: var(--radius);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow-sm);
+    }
+    .rel-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+    }
+    .rel-title-row { display: inline-flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .rel-tag {
+      font-size: 0.82rem;
+      font-weight: 750;
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent-text);
+      border: 1px solid var(--border-accent);
+    }
+    .rel-name { font-weight: 700; font-size: 1.02rem; }
+    .rel-meta { font-size: 0.8rem; color: var(--faint); }
+    .rel-notes {
+      margin: 0;
+      padding-left: 18px;
+      display: grid;
+      gap: 5px;
+      font-size: 0.9rem;
+      color: var(--muted);
+    }
+
+    /* FAQ + Quick Troubleshooting */
+    .help-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 22px;
+      align-items: start;
+    }
+    .help-col-title {
+      font-size: 0.82rem;
+      font-weight: 750;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--faint);
+      margin: 0 0 12px 4px;
+    }
+    .faq-list { display: grid; gap: 10px; }
     details.faq {
       border-radius: 14px;
       background: var(--surface);
       border: 1px solid var(--border);
       box-shadow: var(--shadow-sm);
-      padding: 16px 20px;
+      padding: 15px 18px;
       transition: border-color 0.15s ease;
     }
     details.faq[open] { border-color: var(--border-accent); }
     details.faq summary {
       cursor: pointer;
       font-weight: 650;
-      font-size: 0.98rem;
+      font-size: 0.94rem;
       list-style: none;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 14px;
+      gap: 12px;
     }
     details.faq summary::-webkit-details-marker { display: none; }
     details.faq summary::after {
       content: "+";
-      font-size: 1.25rem;
+      font-size: 1.2rem;
       font-weight: 500;
       color: var(--accent-1);
       line-height: 1;
       flex-shrink: 0;
     }
     details.faq[open] summary::after { content: "−"; }
-    details.faq p {
-      margin: 12px 0 2px;
-      color: var(--muted);
-      font-size: 0.93rem;
-    }
+    details.faq p { margin: 11px 0 2px; color: var(--muted); font-size: 0.9rem; }
 
-    /* Lightbox */
+    /* Upgraded Lightbox */
     dialog#lightbox {
-      max-width: min(94vw, 1280px);
-      max-height: 92vh;
-      padding: 12px;
+      max-width: min(95vw, 1280px);
+      max-height: 94vh;
+      padding: 14px;
       border: 1px solid var(--border-strong);
-      border-radius: 16px;
+      border-radius: 18px;
       background: var(--dialog-bg);
       color: var(--text);
       box-shadow: var(--shadow-hero);
+      overflow: visible;
     }
     dialog#lightbox::backdrop {
       background: var(--dialog-backdrop);
       backdrop-filter: blur(8px);
     }
-    #lightbox-img {
-      max-height: 80vh;
-      margin: 0 auto;
-      border-radius: 10px;
+    .lb-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 10px;
     }
+    .lb-counter { font-size: 0.82rem; font-weight: 650; color: var(--muted); }
+    .lb-close {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface-subtle);
+      color: var(--text);
+      font-size: 1.15rem;
+      cursor: pointer;
+    }
+    .lb-close:hover { background: var(--surface-hover); }
+    .lb-stage {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    #lightbox-img { max-height: 75vh; max-width: 100%; border-radius: 10px; }
+    .lb-nav {
+      position: absolute;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 42px;
+      height: 42px;
+      border-radius: 50%;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      background: rgba(12, 9, 22, 0.72);
+      color: #ffffff;
+      font-size: 1.35rem;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      backdrop-filter: blur(8px);
+    }
+    .lb-nav:hover { background: rgba(244, 92, 168, 0.82); }
+    .lb-prev { left: 10px; }
+    .lb-next { right: 10px; }
     #lightbox-cap {
       margin: 10px 4px 2px;
       text-align: center;
-      font-size: 0.89rem;
+      font-size: 0.88rem;
       color: var(--muted);
     }
 
     /* Footer */
     footer {
-      margin-top: 40px;
+      margin-top: 36px;
       padding: 36px 0 48px;
       border-top: 1px solid var(--border);
       color: var(--muted);
@@ -800,31 +1474,37 @@
       gap: 16px;
       margin-bottom: 14px;
     }
-    .footer-links {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 18px;
-    }
+    .footer-links { display: flex; flex-wrap: wrap; gap: 18px; }
     .footer-links a { transition: color 0.15s ease; }
     .footer-links a:hover { color: var(--text); }
-    .disclaimer {
-      font-size: 0.8rem;
-      color: var(--faint);
-      margin: 0;
-    }
+    .disclaimer { font-size: 0.8rem; color: var(--faint); margin: 0; }
 
-    @media (max-width: 960px) {
+    @media (max-width: 1020px) {
+      .playground-shell { grid-template-columns: 1fr; }
+      .pg-stage { position: static; }
+      .runner-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .phone-showcase { grid-template-columns: 1fr; }
+      .help-grid { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 980px) {
+      .nav-links { display: none; }
+      .menu-toggle { display: inline-flex; }
+    }
+    @media (max-width: 900px) {
       .stats { grid-template-columns: repeat(3, 1fr); }
-      .grid-3 { grid-template-columns: repeat(2, 1fr); }
-      .themes-grid { grid-template-columns: repeat(3, 1fr); }
+      .grid-3, .integrations-grid { grid-template-columns: repeat(2, 1fr); }
+      .all-themes-grid { grid-template-columns: repeat(3, 1fr); }
     }
     @media (max-width: 680px) {
-      .nav-links { display: none; }
-      .brand span { font-size: 0.92rem; }
+      .brand span { font-size: 0.9rem; }
       .stats { grid-template-columns: repeat(2, 1fr); }
-      .grid-3, .gallery-grid { grid-template-columns: 1fr; }
-      .themes-grid { grid-template-columns: repeat(2, 1fr); }
-      .hero { padding-top: 38px; }
+      .grid-3, .grid-2, .integrations-grid, .gallery-grid { grid-template-columns: 1fr; }
+      .runner-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .phone-theme-list, .toggle-grid { grid-template-columns: 1fr; }
+      .all-themes-grid { grid-template-columns: repeat(2, 1fr); }
+      .hero { padding-top: 36px; }
+      .playground-shell, .phone-showcase { padding: 18px; }
+      .nav-dl-btn { display: none; }
     }
   </style>
 </head>
@@ -836,11 +1516,13 @@
         <span>GTA VI Rich Presence</span>
       </a>
       <nav class="nav-links" aria-label="Primary">
-        <a href="#features">Features</a>
-        <a href="#gallery">Screenshots</a>
+        <a href="#playground" data-spy="playground">Playground</a>
+        <a href="#features" data-spy="features">Features</a>
+        <a href="#runners" data-spy="runners">Runners</a>
+        <a href="#gallery" data-spy="gallery">Screenshots</a>
         <a href="custom.html">Custom Studio</a>
-        <a href="#install">Install</a>
-        <a href="#faq">FAQ</a>
+        <a href="#install" data-spy="install">Install</a>
+        <a href="#faq" data-spy="faq">FAQ</a>
       </nav>
       <div class="nav-right">
         <div class="theme-switch" role="group" aria-label="Color theme">
@@ -854,7 +1536,22 @@
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
           </button>
         </div>
-        <a class="btn btn-primary btn-sm" href="https://github.com/michaelpopi1/GTA-VI-Rich-Presence/releases/latest">Download</a>
+        <a class="btn btn-primary btn-sm nav-dl-btn" id="nav-dl-btn" href="https://github.com/michaelpopi1/GTA-VI-Rich-Presence/releases/latest">Download</a>
+        <button class="menu-toggle" id="menuToggle" type="button" aria-expanded="false" aria-controls="mobileDrawer" aria-label="Open menu">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg>
+        </button>
+      </div>
+    </div>
+    <div id="mobileDrawer" class="mobile-drawer">
+      <div class="container mobile-drawer-links">
+        <a href="#playground">Playground</a>
+        <a href="#features">Features</a>
+        <a href="#runners">Runners</a>
+        <a href="#gallery">Screenshots</a>
+        <a href="custom.html">Custom Studio</a>
+        <a href="#install">Install</a>
+        <a href="#changelog">Changelog</a>
+        <a href="#faq">FAQ &amp; Help</a>
       </div>
     </div>
   </header>
@@ -869,19 +1566,20 @@
 
         <h1>GTA VI Discord Rich Presence</h1>
         <p class="lead">
-          Live, spoiler-free <strong>GTA 6 Discord RPC mod</strong> for <em>Grand Theft Auto VI</em> (<code>1.0.2.1</code>) on PC &amp; <strong>VISE</strong> — with a <strong>3D in-game smartphone app</strong>, Discord <strong>Listening</strong> radio mode, <strong>160 Leonida regions</strong>, and <strong>323 exact vehicles</strong>.
+          Live, spoiler-free <strong>GTA 6 Discord RPC mod</strong> for <em>Grand Theft Auto VI</em> (<code>1.0.2.1</code>) on PC &amp; <strong>VISE</strong> — with a <strong>3D in-game smartphone app</strong>, Discord <strong>Listening</strong> radio mode, <strong>GTA6 Custom Radio</strong> &amp; <strong>Real Car Logos</strong> support, and <strong>60+ PC runners</strong>.
         </p>
 
         <div class="cta-row">
-          <a class="btn btn-primary" href="https://github.com/michaelpopi1/GTA-VI-Rich-Presence/releases/latest">
+          <a class="btn btn-primary" id="hero-dl-btn" href="https://github.com/michaelpopi1/GTA-VI-Rich-Presence/releases/latest">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-            <span>Download</span>
+            <span id="hero-dl-label">Download</span>
           </a>
           <a class="btn" href="https://vise.website/mod/gta-vi-rich-presence-rpc"><span>VISE Mod Hub</span></a>
           <a class="btn" href="https://portwatch-vi.xyz/mods/#gta-vi-rich-presence"><span>PortWatch</span></a>
+          <a class="btn" href="custom.html"><span>Custom Image Studio</span></a>
           <a class="btn" href="https://github.com/michaelpopi1/GTA-VI-Rich-Presence">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
-            <span>GitHub Repo</span>
+            <span>GitHub</span>
           </a>
         </div>
 
@@ -889,7 +1587,8 @@
           <span class="pill"><b>Clients:</b> Discord, Equibop &amp; Vesktop</span>
           <span class="pill"><b>OS:</b> Windows 10/11, Linux &amp; SteamOS</span>
           <span class="pill"><b>Safety:</b> Read-Only (Zero Game Edits)</span>
-          <span class="pill" id="live-stars-pill" hidden><b id="live-stars-count">34</b> GitHub Stars</span>
+          <span class="pill" id="live-downloads-pill" hidden><b id="live-downloads-count">0</b> Total Downloads</span>
+          <span class="pill" id="live-stars-pill" hidden><b id="live-stars-count">0</b> GitHub Stars</span>
         </div>
 
         <div class="hero-frame">
@@ -905,19 +1604,153 @@
         <div class="stats" aria-label="Mod Highlights">
           <div class="stat"><div class="stat-num">160</div><div class="stat-lbl">Leonida Regions</div></div>
           <div class="stat"><div class="stat-num">2,051</div><div class="stat-lbl">Precise Places</div></div>
-          <div class="stat"><div class="stat-num">323+</div><div class="stat-lbl">Exact Vehicles</div></div>
-          <div class="stat"><div class="stat-num">25</div><div class="stat-lbl">Radio Logos</div></div>
+          <div class="stat"><div class="stat-num">323+</div><div class="stat-lbl">Vehicles (+179 Real)</div></div>
+          <div class="stat"><div class="stat-num">25+</div><div class="stat-lbl">Radio + Custom</div></div>
           <div class="stat"><div class="stat-num">60+</div><div class="stat-lbl">PC Runners</div></div>
           <div class="stat"><div class="stat-num">0</div><div class="stat-lbl">Game Edits</div></div>
         </div>
       </div>
     </section>
 
-    <section id="features">
+    <!-- INTERACTIVE DISCORD CARD PLAYGROUND -->
+    <section id="playground" class="reveal">
       <div class="container">
         <div class="sec-head">
+          <span class="sec-kicker">Interactive Preview</span>
+          <h2>Try Your Discord Card Live</h2>
+          <p>Switch activities, character portraits, Leonida postcards, Real Car Logos, and Listening radio mode to see exactly how your profile looks in Discord.</p>
+        </div>
+
+        <div class="playground-shell">
+          <div class="pg-stage">
+            <div class="discord-window" aria-live="polite">
+              <div class="dw-banner"></div>
+              <div class="dw-profile-row">
+                <div class="dw-avatar-wrap">
+                  <div id="pgAvatar" class="dw-avatar"></div>
+                  <span class="dw-online" aria-hidden="true"></span>
+                </div>
+                <span class="dw-tag" id="pgModeTag">VISE Live Telemetry</span>
+              </div>
+              <div class="dw-name-block">
+                <div class="dw-display">Vice Cruiser</div>
+                <div class="dw-handle">@leonida.player</div>
+              </div>
+              <div class="dw-activity">
+                <div class="dw-act-hdr">
+                  <span id="pgActHdr">Playing</span>
+                  <span id="pgStationHint"></span>
+                </div>
+                <div class="dw-body">
+                  <div class="dw-art-wrap">
+                    <div id="pgLarge" class="dw-large-tile" title="Grand Theft Auto VI"></div>
+                    <div id="pgSmall" class="dw-small-tile" title="Playing as Jason"></div>
+                  </div>
+                  <div class="dw-info">
+                    <div id="pgTitle" class="dw-title">Grand Theft Auto VI</div>
+                    <div id="pgLine1" class="dw-line">Driving a Banshee in Vice City</div>
+                    <div id="pgLine2" class="dw-sub">Chapter 1 • ★★ Wanted</div>
+                    <div id="pgElapsed" class="dw-time">
+                      <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M6.4 5h11.2a4.6 4.6 0 0 1 4.5 3.7l.8 4.4a4 4 0 0 1-3.9 4.7c-1.4 0-2.6-.7-3.3-1.8l-.6-.9a1.2 1.2 0 0 0-1-.5H9.9c-.4 0-.8.2-1 .5l-.6.9a3.9 3.9 0 0 1-3.3 1.8 4 4 0 0 1-3.9-4.7l.8-4.4A4.6 4.6 0 0 1 6.4 5ZM7 8.5a.8.8 0 0 1 .8.8v1.1h1.1a.8.8 0 1 1 0 1.6H7.8v1.1a.8.8 0 1 1-1.6 0V12H5.1a.8.8 0 1 1 0-1.6h1.1V9.3a.8.8 0 0 1 .8-.8Zm10.7 1a1.25 1.25 0 1 0 0 2.5 1.25 1.25 0 0 0 0-2.5Zm-2.6 2.7a1.25 1.25 0 1 0 0 2.5 1.25 1.25 0 0 0 0-2.5Z" clip-rule="evenodd"/></svg>
+                      <span id="pgClock">14:28</span>
+                    </div>
+                  </div>
+                </div>
+                <div id="pgProgressWrap" class="dw-progress" hidden>
+                  <div class="dw-bar-track"><div id="pgBarFill" class="dw-bar-fill"></div></div>
+                  <div class="dw-bar-times"><span id="pgBarCur">1:12</span><span id="pgBarEnd">3:36</span></div>
+                </div>
+                <div id="pgButtons" class="dw-buttons">
+                  <div class="dw-btn">Get GTA VI RPC Mod</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="pg-studio-cta">
+              <div>
+                <strong>Want your own PNG, JPG, or animated GIF?</strong>
+                <span>Crop and apply custom artwork or in-game photos in seconds.</span>
+              </div>
+              <a class="btn btn-sm btn-primary" href="custom.html">Custom Studio</a>
+            </div>
+          </div>
+
+          <div class="pg-controls">
+            <div>
+              <div class="pg-group-lbl"><span>Activity Scenario</span></div>
+              <div class="chip-row" id="pgScenarios">
+                <button type="button" class="chip active" data-sc="driving">Driving</button>
+                <button type="button" class="chip" data-sc="radio">Radio Listening</button>
+                <button type="button" class="chip" data-sc="custom_radio">GTA6 Custom Radio</button>
+                <button type="button" class="chip" data-sc="racing">Live Racing</button>
+                <button type="button" class="chip" data-sc="joysystem">JoySystem</button>
+                <button type="button" class="chip" data-sc="shootout">Shootout</button>
+              </div>
+            </div>
+
+            <div>
+              <div class="pg-group-lbl"><span>Large Icon Style</span></div>
+              <div class="chip-row" id="pgIcons">
+                <button type="button" class="chip active" data-icon="0">Full Logo</button>
+                <button type="button" class="chip" data-icon="1">VI Logo</button>
+                <button type="button" class="chip" data-icon="2">Cover Art</button>
+                <button type="button" class="chip" data-icon="3">Mono VI</button>
+                <button type="button" class="chip" data-icon="postcard">Region Postcards</button>
+                <button type="button" class="chip" data-icon="14">Runner Logo</button>
+              </div>
+            </div>
+
+            <div id="pgRegionRow" hidden>
+              <div class="pg-group-lbl"><span>Leonida Postcard Region</span></div>
+              <div class="chip-row" id="pgRegions">
+                <button type="button" class="chip active" data-reg="8" data-regname="Vice City">Vice City</button>
+                <button type="button" class="chip" data-reg="9" data-regname="Leonida Keys">Leonida Keys</button>
+                <button type="button" class="chip" data-reg="10" data-regname="Grassrivers">Grassrivers</button>
+                <button type="button" class="chip" data-reg="11" data-regname="Port Gellhorn">Port Gellhorn</button>
+                <button type="button" class="chip" data-reg="12" data-regname="Ambrosia">Ambrosia</button>
+                <button type="button" class="chip" data-reg="13" data-regname="Mount Kalaga">Mount Kalaga</button>
+              </div>
+            </div>
+
+            <div>
+              <div class="pg-group-lbl"><span>Character &amp; Portrait Set</span></div>
+              <div class="chip-row" id="pgChars" style="margin-bottom:8px;">
+                <button type="button" class="chip active" data-char="0">Jason</button>
+                <button type="button" class="chip" data-char="1">Lucia</button>
+                <button type="button" class="chip" data-char="2">Jason &amp; Lucia</button>
+              </div>
+              <div class="chip-row" id="pgPortraitSets">
+                <button type="button" class="chip active" data-pset="0">Default</button>
+                <button type="button" class="chip" data-pset="1">Alternate</button>
+                <button type="button" class="chip" data-pset="2">Cutesie</button>
+                <button type="button" class="chip" data-pset="3">Mog</button>
+                <button type="button" class="chip" data-pset="4">Aesthetic</button>
+              </div>
+            </div>
+
+            <div>
+              <div class="pg-group-lbl"><span>Live Options</span></div>
+              <div class="toggle-grid">
+                <button type="button" class="pg-toggle" data-opt="realCars" aria-pressed="false"><span>Real Car Logos</span><span class="pg-switch"></span></button>
+                <button type="button" class="pg-toggle" data-opt="chapter" aria-pressed="true"><span>Story Chapter</span><span class="pg-switch"></span></button>
+                <button type="button" class="pg-toggle" data-opt="wanted" aria-pressed="true"><span>Wanted Stars</span><span class="pg-switch"></span></button>
+                <button type="button" class="pg-toggle" data-opt="money" aria-pressed="false"><span>Cash ($42,850)</span><span class="pg-switch"></span></button>
+                <button type="button" class="pg-toggle" data-opt="speed" aria-pressed="false"><span>Live Speed</span><span class="pg-switch"></span></button>
+                <button type="button" class="pg-toggle" data-opt="button" aria-pressed="true"><span>Profile Button</span><span class="pg-switch"></span></button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- FEATURES + COMMUNITY MOD INTEGRATIONS -->
+    <section id="features" class="reveal">
+      <div class="container">
+        <div class="sec-head">
+          <span class="sec-kicker">Features &amp; Integrations</span>
           <h2>Built for Real GTA 6 PC Gameplay</h2>
-          <p>Reads live telemetry directly from your game through VISE — zero fake statuses, zero story spoilers, and zero third-party dependencies.</p>
+          <p>Reads live telemetry directly through VISE — zero fake statuses, zero story spoilers, and automatic support for your favorite community mods.</p>
         </div>
 
         <div class="grid-3">
@@ -966,17 +1799,139 @@
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
             </span>
             <h3>60+ Runners &amp; Cross-Platform</h3>
-            <p>Supports LarpCity, larp-more-better, Coroq, Kelvaroq, Clancy, Project ReVIve, PengVIn, Tequila, Anachronic, Vodka Continued, xmem, Vesper, and PS5 Beta — on Windows (signed Python), Linux, and SteamOS.</p>
+            <p>Supports LarpCity, larp-more-better, Coroq, Kelvaroq, Clancy, Project ReVIve, PengVIn, Tequila, Anachronic, Vodka Continued, xmem, Vesper, KytyPS5, and PS5 Beta — on Windows (signed Python), Linux, and SteamOS.</p>
+          </article>
+        </div>
+
+        <!-- Community Mod Integrations Spotlight -->
+        <div class="integrations-grid">
+          <article class="int-card">
+            <div class="int-top">
+              <h3>GTA6 Custom Radio Integration</h3>
+              <span class="int-badge">Auto-Detected</span>
+            </div>
+            <p>Shows your live custom station name (including all 89 extra stations &amp; station groups), song title, artist, album art, and a 4-tier live Discord progress bar across Spotify, Apple Music, TIDAL, YouTube, SoundCloud &amp; local music.</p>
+            <div class="int-foot">
+              <a class="int-link" href="https://github.com/kunaiss/GTA-6-Custom-Radio-Station" target="_blank" rel="noopener">GTA6 Custom Radio on GitHub →</a>
+              <button type="button" class="demo-swap-pill" id="jumpCustomRadioBtn">Preview in Playground</button>
+            </div>
+          </article>
+
+          <article class="int-card">
+            <div class="int-top">
+              <h3>Real Car Logos Integration</h3>
+              <span class="int-badge">Auto-Detected</span>
+            </div>
+            <p>Reads patched real brand &amp; model names straight from GTA VI's memory across all 13 languages plus a built-in 179-car fallback when <code>carswap.dll</code> is active — with an optional <strong>Auto / Always On / Off</strong> Phone App toggle.</p>
+            <div class="int-foot">
+              <a class="int-link" href="https://github.com/robin00795/gta6-real-car-logos" target="_blank" rel="noopener">Real Car Logos on GitHub →</a>
+              <button type="button" class="demo-swap-pill" id="carSwapDemoBtn">Banshee → Dodge Viper SRT</button>
+            </div>
+          </article>
+
+          <article class="int-card">
+            <div class="int-top">
+              <h3>Custom Image Studio</h3>
+              <span class="int-badge">Built-In</span>
+            </div>
+            <p>Drag-and-drop PNG, JPG, WebP (with interactive 512×512 square &amp; circular cropper), animated GIFs, or direct <code>https://</code> URLs — plus one-tap in-game photo snaps straight from the 3D Phone App.</p>
+            <div class="int-foot">
+              <a class="int-link" href="custom.html">Open Custom Image Studio →</a>
+            </div>
+          </article>
+
+          <article class="int-card">
+            <div class="int-top">
+              <h3>VISE 1.2.0+ &amp; Mod-to-Mod API</h3>
+              <span class="int-badge">Open Event API</span>
+            </div>
+            <p>Supports VISE v1.0+ packages, live sprite-budget diagnostics, and a public <code>discord_rpc:set_activity</code> event bus so other Luau mods can push custom activities or tracks onto Discord with zero setup.</p>
+            <div class="int-foot">
+              <a class="int-link" href="https://github.com/letilav0/VISE" target="_blank" rel="noopener">VISE Script Extender →</a>
+            </div>
           </article>
         </div>
       </div>
     </section>
 
-    <section id="gallery">
+    <!-- SEARCHABLE RUNNER COMPATIBILITY CHECKER -->
+    <section id="runners" class="reveal">
       <div class="container">
         <div class="sec-head">
-          <h2>See GTA VI Rich Presence in Action</h2>
-          <p>Click any screenshot to zoom in. Every card updates live as you explore Leonida.</p>
+          <span class="sec-kicker">Compatibility</span>
+          <h2>Searchable Runner Checker</h2>
+          <p>Auto-detects 60+ GTA VI (<code>1.0.2.1</code>) PC runners &amp; launchers with official logos, dynamic profile buttons, and built-in RPC conflict alerts.</p>
+        </div>
+
+        <div class="runner-toolbar">
+          <div class="runner-search-wrap">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <input id="runnerSearch" class="runner-search" type="search" placeholder="Search runner (e.g. Larp, Tequila, Coroq, Vodka Continued, Linux, PS5)..." aria-label="Search supported GTA VI runners" />
+          </div>
+          <div class="chip-row" id="runnerFilters" role="group" aria-label="Filter runners by platform">
+            <button type="button" class="chip active" data-os="all">All</button>
+            <button type="button" class="chip" data-os="windows">Windows</button>
+            <button type="button" class="chip" data-os="linux">Linux / SteamOS</button>
+            <button type="button" class="chip" data-os="ps5">PS5 / Emu</button>
+          </div>
+        </div>
+
+        <div id="runnerMeta" class="runner-meta">Showing all featured runners (+ 25+ additional runners via automatic VISE fallback)</div>
+        <div id="runnerGrid" class="runner-grid"></div>
+        <div id="runnerEmpty" class="runner-empty" hidden>No matching featured runner found — if your runner loads <strong>VISE</strong>, GTA VI Rich Presence will still detect it automatically via VISE storage fallback!</div>
+      </div>
+    </section>
+
+    <!-- INTERACTIVE PHONE THEME SWITCHER + GALLERY -->
+    <section id="gallery" class="reveal">
+      <div class="container">
+        <div class="sec-head">
+          <span class="sec-kicker">Showcase</span>
+          <h2>3D Phone App &amp; Live Screenshots</h2>
+          <p>Switch themes interactively below or click any screenshot to open the full-screen lightbox (use <code>←</code> / <code>→</code> keys to browse).</p>
+        </div>
+
+        <div class="phone-showcase">
+          <div class="phone-frame" id="phoneFrameZoom" title="Click to zoom">
+            <img id="phoneThemeImg" src="https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/phone-themes/raindrops.png" alt="GTA VI Rich Presence Phone App Raindrops theme" width="618" height="1080" loading="lazy" />
+          </div>
+          <div class="phone-info">
+            <h3 id="phoneThemeTitle">Raindrops (Default)</h3>
+            <p id="phoneThemeDesc">Frosted Vice City raindrops wallpaper with true screen-aligned Gaussian glass blur behind every card and live Discord status preview at the top.</p>
+            <div class="phone-theme-list" id="phoneThemeBtns">
+              <button type="button" class="pt-btn active" data-pt="raindrops">
+                <span class="pt-swatch" style="background:linear-gradient(135deg,#38bdf8,#6366f1);"></span>
+                <span class="pt-meta"><strong>Raindrops</strong><span>Frosted blur (Default)</span></span>
+              </button>
+              <button type="button" class="pt-btn" data-pt="dark">
+                <span class="pt-swatch" style="background:linear-gradient(135deg,#1e1b2e,#090710);"></span>
+                <span class="pt-meta"><strong>Dark</strong><span>Clean OLED midnight</span></span>
+              </button>
+              <button type="button" class="pt-btn" data-pt="light">
+                <span class="pt-swatch" style="background:linear-gradient(135deg,#f8f6fc,#ddd6fe);"></span>
+                <span class="pt-meta"><strong>Light</strong><span>Bright daytime frost</span></span>
+              </button>
+              <button type="button" class="pt-btn" data-pt="vice-sunset">
+                <span class="pt-swatch" style="background:linear-gradient(135deg,#f45ca8,#fb923c);"></span>
+                <span class="pt-meta"><strong>Vice Sunset</strong><span>Leonida neon dusk</span></span>
+              </button>
+              <button type="button" class="pt-btn" data-pt="discord">
+                <span class="pt-swatch" style="background:linear-gradient(135deg,#5865f2,#313338);"></span>
+                <span class="pt-meta"><strong>Discord</strong><span>Authentic Blurple UI</span></span>
+              </button>
+            </div>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
+              <button type="button" class="btn btn-sm" id="toggleAllThemesBtn">Compare All 5 Side-by-Side</button>
+              <span style="font-size:0.82rem;color:var(--faint);">+ 6th option: Snap any in-game view as your custom phone wallpaper!</span>
+            </div>
+            <div class="all-themes-grid" id="allThemesGrid" hidden>
+              <figure class="theme-card"><img src="https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/phone-themes/raindrops.png" alt="Raindrops theme" loading="lazy" /><figcaption>Raindrops</figcaption></figure>
+              <figure class="theme-card"><img src="https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/phone-themes/dark.png" alt="Dark theme" loading="lazy" /><figcaption>Dark</figcaption></figure>
+              <figure class="theme-card"><img src="https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/phone-themes/light.png" alt="Light theme" loading="lazy" /><figcaption>Light</figcaption></figure>
+              <figure class="theme-card"><img src="https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/phone-themes/vice-sunset.png" alt="Vice Sunset theme" loading="lazy" /><figcaption>Vice Sunset</figcaption></figure>
+              <figure class="theme-card"><img src="https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/phone-themes/discord.png" alt="Discord theme" loading="lazy" /><figcaption>Discord</figcaption></figure>
+            </div>
+          </div>
         </div>
 
         <div class="gallery-grid">
@@ -1001,38 +1956,14 @@
             <figcaption><strong>Live In-Game Controls &amp; Native Update Alerts</strong> — instant previews, demo presets, and one-click update checks.</figcaption>
           </figure>
         </div>
-
-        <div class="themes-box">
-          <h3>In-Game Phone App Themes</h3>
-          <div class="themes-grid">
-            <figure class="theme-card">
-              <img src="https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/phone-themes/raindrops.png" alt="GTA VI Rich Presence Phone App Raindrops theme" width="618" height="1080" loading="lazy" />
-              <figcaption>Raindrops (Default)</figcaption>
-            </figure>
-            <figure class="theme-card">
-              <img src="https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/phone-themes/dark.png" alt="GTA VI Rich Presence Phone App Dark theme" width="618" height="1080" loading="lazy" />
-              <figcaption>Dark</figcaption>
-            </figure>
-            <figure class="theme-card">
-              <img src="https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/phone-themes/light.png" alt="GTA VI Rich Presence Phone App Light theme" width="618" height="1080" loading="lazy" />
-              <figcaption>Light</figcaption>
-            </figure>
-            <figure class="theme-card">
-              <img src="https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/phone-themes/vice-sunset.png" alt="GTA VI Rich Presence Phone App Vice Sunset theme" width="618" height="1080" loading="lazy" />
-              <figcaption>Vice Sunset</figcaption>
-            </figure>
-            <figure class="theme-card">
-              <img src="https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/phone-themes/discord.png" alt="GTA VI Rich Presence Phone App Discord theme" width="618" height="1080" loading="lazy" />
-              <figcaption>Discord</figcaption>
-            </figure>
-          </div>
-        </div>
       </div>
     </section>
 
-    <section id="install">
+    <!-- QUICK INSTALL -->
+    <section id="install" class="reveal">
       <div class="container">
         <div class="sec-head">
+          <span class="sec-kicker">Get Started</span>
           <h2>Quick Install</h2>
           <p>Zero Python setup required on Windows — ships with official digitally signed Embeddable Python and readable plain-text source.</p>
         </div>
@@ -1046,8 +1977,8 @@
 
           <div class="tab-panel" role="tabpanel" id="panel-win" aria-labelledby="tab-win">
             <ol class="steps">
-              <li>Install <a href="https://github.com/letilav0/VISE">VISE (VI Script Extender)</a> into your GTA VI runner folder (for Coroq / Kelvaroq, use VISE Manager's <code>VISE-Hook</code> folder and add <code>vise_kelvaroq_hook.dll</code> in the Mods tab).</li>
-              <li>Download <code>gta6-discord-rpc-windows-x64.zip</code> from <a href="https://github.com/michaelpopi1/GTA-VI-Rich-Presence/releases/latest">GitHub Releases</a> and extract it.</li>
+              <li>Install <a href="https://github.com/letilav0/VISE">VISE (VI Script Extender v1.2.0+)</a> into your GTA VI runner folder (for Coroq / Kelvaroq, use VISE Manager's <code>VISE-Hook</code> folder and add <code>vise_kelvaroq_hook.dll</code> in the Mods tab).</li>
+              <li>Download <a id="win-zip-link" href="https://github.com/michaelpopi1/GTA-VI-Rich-Presence/releases/latest"><code>gta6-discord-rpc-windows-x64.zip</code></a> and extract it.</li>
               <li>Double-click <code>install.cmd</code> — it auto-detects your VISE scripts folder, installs the Luau script &amp; phone app assets, configures silent Windows startup, and starts the background bridge immediately.</li>
               <li>Launch GTA VI and open the <strong>Discord RPC</strong> app on your in-game smartphone (or press <code>F4</code> → Extensions → Discord Rich Presence) to customize everything live.</li>
             </ol>
@@ -1055,14 +1986,14 @@
 
           <div class="tab-panel" role="tabpanel" id="panel-linux" aria-labelledby="tab-linux" hidden>
             <ol class="steps">
-              <li>Download <code>gta6-discord-rpc-linux.tar.gz</code> from <a href="https://github.com/michaelpopi1/GTA-VI-Rich-Presence/releases/latest">GitHub Releases</a> and extract it.</li>
+              <li>Download <a id="linux-tar-link" href="https://github.com/michaelpopi1/GTA-VI-Rich-Presence/releases/latest"><code>gta6-discord-rpc-linux.tar.gz</code></a> and extract it.</li>
               <li>Run the installer (installs the VISE Luau script and a lightweight <code>systemd --user</code> background service):
                 <div class="code-row">
                   <code id="linux-cmd">chmod +x install.sh &amp;&amp; ./install.sh</code>
                   <button class="copy-btn" type="button" data-copy="linux-cmd">Copy</button>
                 </div>
               </li>
-              <li>Ensure <strong>Discord</strong>, <strong>Equibop</strong>, or <strong>Vesktop</strong> (with arRPC enabled) is running, then launch GTA VI.</li>
+              <li>Ensure <strong>Discord</strong>, <strong>Equibop</strong>, or <strong>Vesktop</strong> (with <code>arRPC</code> enabled) is running, then launch GTA VI.</li>
             </ol>
           </div>
 
@@ -1076,41 +2007,101 @@
       </div>
     </section>
 
-    <section id="faq">
+    <!-- LIVE CHANGELOG -->
+    <section id="changelog" class="reveal">
       <div class="container">
         <div class="sec-head">
-          <h2>Frequently Asked Questions</h2>
-          <p>Quick answers about setup, safety, supported runners, and Discord clients.</p>
+          <span class="sec-kicker">What's New</span>
+          <h2>Latest Releases</h2>
+          <p>Pulled automatically from GitHub Releases — always up to date with every patch and feature drop.</p>
+        </div>
+        <div id="changelogList" class="changelog-list">
+          <article class="rel-card">
+            <div class="rel-head">
+              <div class="rel-title-row">
+                <span class="rel-tag">v1.3.0</span>
+                <span class="rel-name">3D In-Game Smartphone App, 5 Portrait Sets &amp; VISE 1.0+ Packages</span>
+              </div>
+              <span class="rel-meta">GitHub Release</span>
+            </div>
+            <ul class="rel-notes">
+              <li>3D in-game smartphone app rendered straight onto Jason &amp; Lucia's phone screen with 5 themes, custom wallpaper snaps, XAudio2 sounds, and controller haptics.</li>
+              <li>5 unified Character Portrait sets (Default, Alternate, Cutesie, Mog, Aesthetic) + live street race detection and native GTA VI update notification cards.</li>
+              <li>VISE v1.0.0+ package support, 60+ auto-detected PC runners, and major Luau/Python performance overhaul.</li>
+            </ul>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- FAQ + QUICK TROUBLESHOOTING -->
+    <section id="faq" class="reveal">
+      <div class="container">
+        <div class="sec-head">
+          <span class="sec-kicker">Help &amp; Answers</span>
+          <h2>FAQ &amp; Quick Troubleshooting</h2>
+          <p>Answers on installation, privacy, runner conflicts, and community mod compatibility.</p>
         </div>
 
-        <div class="faq-list">
-          <details class="faq">
-            <summary>How do I install Discord Rich Presence for GTA VI (GTA 6) on PC?</summary>
-            <p>Install VISE (VI Script Extender) in your GTA VI runner folder, download the latest release for Windows or Linux/SteamOS from GitHub Releases, and run <code>install.cmd</code> (Windows) or <code>./install.sh</code> (Linux). You can also grab the VISE script package directly from VISE Mod Hub and pair it with the companion bridge.</p>
-          </details>
-          <details class="faq">
-            <summary>Does GTA VI Rich Presence require VISE?</summary>
-            <p>VISE is recommended for full live telemetry — exact Leonida regions, 323 vehicle names, Listening radio mode, character portraits, live racing, and the 3D in-game smartphone app. Without VISE, the bridge still works in automatic fallback mode using read-only save headers and runner logs.</p>
-          </details>
-          <details class="faq">
-            <summary>Does it work with Equibop, Vesktop, Linux, and Steam Deck?</summary>
-            <p>Yes. GTA VI Rich Presence natively supports official Discord, Equibop, and Vesktop (including Flatpak and Snap installs) on Windows 10/11, Linux desktop, and SteamOS / Steam Deck.</p>
-          </details>
-          <details class="faq">
-            <summary>Is GTA VI Rich Presence safe, open-source, and spoiler-free?</summary>
-            <p>Yes. The entire project is GPL-3.0 open-source, strictly read-only (zero game files are ever modified), ships zero unsigned <code>.exe</code> files on Windows (official digitally signed Embeddable Python + readable <code>gta6_rpc.py</code>), and contains zero story spoilers.</p>
-          </details>
-          <details class="faq">
-            <summary>Which GTA VI PC runners are supported?</summary>
-            <p>Over 60 GTA VI (<code>1.0.2.1</code>) PC runners are auto-detected, including LarpCity, larp-more-better, Coroq, Kelvaroq, Clancy, Project ReVIve, PengVIn, Tequila, Anachronic, Vodka Continued, Darner, Jaxe, LarpSandwich, CoinTosser, Fidelity, xmem, Vesper, plus an optional PS5 Beta LAN bridge.</p>
-          </details>
+        <div class="help-grid">
+          <div>
+            <h3 class="help-col-title">Frequently Asked Questions</h3>
+            <div class="faq-list">
+              <details class="faq">
+                <summary>Does GTA VI Rich Presence require VISE?</summary>
+                <p>VISE (<code>v1.2.0+</code> recommended) unlocks full live telemetry — exact Leonida regions, 323 vehicles, Listening radio mode, Custom Radio, Real Car Logos, character portraits, live racing, and the 3D phone app. Without VISE, the bridge still works in automatic read-only fallback mode.</p>
+              </details>
+              <details class="faq">
+                <summary>Does it work with Equibop, Vesktop, Linux, and Steam Deck?</summary>
+                <p>Yes! Official Discord, Equibop, and Vesktop (including Flatpak and Snap installs) are all natively supported on Windows 10/11, Linux desktop, and SteamOS / Steam Deck.</p>
+              </details>
+              <details class="faq">
+                <summary>Is it safe, open-source, and spoiler-free?</summary>
+                <p>100%. The entire project is GPL-3.0 open-source, strictly read-only (zero game files are ever modified), ships zero unsigned <code>.exe</code> files on Windows, and contains zero story mission spoilers.</p>
+              </details>
+              <details class="faq">
+                <summary>How do Real Car Logos &amp; GTA6 Custom Radio work?</summary>
+                <p>Both are detected automatically! With Real Car Logos installed, Discord displays real brand &amp; model names (toggleable via <em>Real Car Names: Auto / Always On / Off</em>). With GTA6 Custom Radio, custom stations and songs stream straight into Listening Mode with a live progress bar.</p>
+              </details>
+            </div>
+          </div>
+
+          <div>
+            <h3 class="help-col-title">Quick Troubleshooting</h3>
+            <div class="faq-list">
+              <details class="faq">
+                <summary>Tequila or Coroq is overriding my Discord status</summary>
+                <p>Both launchers include a built-in basic Discord RPC that competes with this mod. Turn it off in <strong>Tequila → Settings → Game &amp; Paths → Discord Rich Presence</strong> (or in <strong>Coroq Settings</strong>), then restart the game.</p>
+              </details>
+              <details class="faq">
+                <summary>Nothing shows up on Discord / Equibop / Vesktop</summary>
+                <p>Make sure Discord's <strong>Display current activity as a status message</strong> is ON (and on Equibop/Vesktop, enable <strong>arRPC</strong> in Settings). Run <code>gta6_rpc.cmd --status</code> (Windows) or <code>python3 gta6_rpc.py --status</code> (Linux) to check IPC and VISE paths instantly.</p>
+              </details>
+              <details class="faq">
+                <summary>The 3D Phone App isn't showing on Jason/Lucia's phone</summary>
+                <p>The 3D Phone App requires <strong>VISE v1.0.0+</strong> (<code>v1.2.0+</code> recommended) with the full VISE install (not a stripped runner host). You can also check <code>F4 → Extensions → Discord Rich Presence → In-Game Phone App</code>.</p>
+              </details>
+              <details class="faq">
+                <summary>Still stuck or found a wrong location/vehicle?</summary>
+                <p>Open <strong>System → Report Issue</strong> right inside the 3D Phone App (sends spoiler-free coords &amp; hashes with zero personal info, or copies a clean debug snapshot) — or open an issue on <a href="https://github.com/michaelpopi1/GTA-VI-Rich-Presence/issues" style="color:var(--link);text-decoration:underline;">GitHub Issues</a>.</p>
+              </details>
+            </div>
+          </div>
         </div>
       </div>
     </section>
   </main>
 
   <dialog id="lightbox" aria-label="Zoomed screenshot">
-    <img id="lightbox-img" src="" alt="" />
+    <div class="lb-top">
+      <span id="lbCounter" class="lb-counter"></span>
+      <button id="lbClose" class="lb-close" type="button" aria-label="Close lightbox">×</button>
+    </div>
+    <div class="lb-stage">
+      <button id="lbPrev" class="lb-nav lb-prev" type="button" aria-label="Previous screenshot">‹</button>
+      <img id="lightbox-img" src="" alt="" />
+      <button id="lbNext" class="lb-nav lb-next" type="button" aria-label="Next screenshot">›</button>
+    </div>
     <p id="lightbox-cap"></p>
   </dialog>
 
@@ -1119,6 +2110,7 @@
       <div class="footer-row">
         <div><strong>GTA VI Discord Rich Presence</strong> • GPL-3.0 Open Source by <a href="https://github.com/michaelpopi1" style="text-decoration: underline;">michaelpopi1</a></div>
         <div class="footer-links">
+          <a href="custom.html">Custom Studio</a>
           <a href="https://github.com/michaelpopi1/GTA-VI-Rich-Presence">GitHub</a>
           <a href="https://github.com/michaelpopi1/GTA-VI-Rich-Presence/releases/latest">Releases</a>
           <a href="https://vise.website/mod/gta-vi-rich-presence-rpc">VISE Mod Hub</a>
@@ -1136,6 +2128,12 @@
 
   <script>
     (function () {
+      var RAW_BASE = 'https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/';
+      var ATLAS_URL = RAW_BASE + 'discord_rpc_preview.png';
+
+      // ======================================================
+      // 1. Theme Switcher (Shared with custom.html)
+      // ======================================================
       var root = document.documentElement;
       var metaTheme = document.getElementById('meta-theme-color');
       var themeBtns = document.querySelectorAll('[data-theme-choice]');
@@ -1151,38 +2149,531 @@
           b.setAttribute('aria-pressed', b.getAttribute('data-theme-choice') === pref ? 'true' : 'false');
         });
         if (persist) {
-          try { localStorage.setItem('gta6_rpc_theme', pref); } catch (e) {}
+          try {
+            localStorage.setItem('gta6_rpc_theme', pref);
+            localStorage.setItem('gta6-rpc-theme', pref);
+          } catch (e) {}
         }
       }
 
       applyTheme(root.getAttribute('data-theme') || 'system', false);
       themeBtns.forEach(function (b) {
-        b.addEventListener('click', function () {
-          applyTheme(b.getAttribute('data-theme-choice'), true);
-        });
+        b.addEventListener('click', function () { applyTheme(b.getAttribute('data-theme-choice'), true); });
       });
       if (mq) {
-        var onSystemChange = function () {
-          if (root.getAttribute('data-theme') === 'system') applyTheme('system', false);
-        };
-        if (mq.addEventListener) mq.addEventListener('change', onSystemChange);
-        else if (mq.addListener) mq.addListener(onSystemChange);
+        var onSys = function () { if (root.getAttribute('data-theme') === 'system') applyTheme('system', false); };
+        if (mq.addEventListener) mq.addEventListener('change', onSys);
+        else if (mq.addListener) mq.addListener(onSys);
       }
 
-      // OS Install Tabs
-      var tabs = document.querySelectorAll('[role="tab"]');
-      tabs.forEach(function (tab) {
-        tab.addEventListener('click', function () {
-          tabs.forEach(function (t) {
-            var active = t === tab;
-            t.setAttribute('aria-selected', active ? 'true' : 'false');
-            var panel = document.getElementById(t.getAttribute('aria-controls'));
-            if (panel) panel.hidden = !active;
+      // ======================================================
+      // 2. Mobile Nav Drawer & Scroll Spy
+      // ======================================================
+      var menuToggle = document.getElementById('menuToggle');
+      var mobileDrawer = document.getElementById('mobileDrawer');
+      if (menuToggle && mobileDrawer) {
+        menuToggle.addEventListener('click', function () {
+          var open = mobileDrawer.classList.toggle('open');
+          menuToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+        });
+        mobileDrawer.querySelectorAll('a').forEach(function (a) {
+          a.addEventListener('click', function () {
+            mobileDrawer.classList.remove('open');
+            menuToggle.setAttribute('aria-expanded', 'false');
           });
+        });
+      }
+
+      var spyLinks = document.querySelectorAll('.nav-links a[data-spy]');
+      if ('IntersectionObserver' in window) {
+        var revealObs = new IntersectionObserver(function (entries) {
+          entries.forEach(function (entry) {
+            if (entry.isIntersecting) {
+              entry.target.classList.add('in-view');
+              revealObs.unobserve(entry.target);
+            }
+          });
+        }, { threshold: 0.01 });
+        document.querySelectorAll('.reveal').forEach(function (el) { revealObs.observe(el); });
+
+        var spyObs = new IntersectionObserver(function (entries) {
+          entries.forEach(function (entry) {
+            if (entry.isIntersecting) {
+              var id = entry.target.id;
+              spyLinks.forEach(function (l) { l.classList.toggle('active', l.getAttribute('data-spy') === id); });
+            }
+          });
+        }, { rootMargin: '-32% 0px -56% 0px' });
+        spyLinks.forEach(function (l) {
+          var sec = document.getElementById(l.getAttribute('data-spy'));
+          if (sec) spyObs.observe(sec);
+        });
+      } else {
+        document.querySelectorAll('.reveal').forEach(function (el) { el.classList.add('in-view'); });
+      }
+
+      // ======================================================
+      // 3. Sprite Atlas Helper (640x800, 8x10 grid of 80x80 tiles with 2px gutter)
+      // ======================================================
+      function paintAtlasTile(el, slot, sizePx) {
+        var col = slot % 8;
+        var row = Math.floor(slot / 8);
+        var scale = sizePx / 76;
+        el.style.backgroundImage = 'url("' + ATLAS_URL + '")';
+        el.style.backgroundSize = (640 * scale).toFixed(2) + 'px ' + (800 * scale).toFixed(2) + 'px';
+        el.style.backgroundPosition = (-(col * 80 + 2) * scale).toFixed(2) + 'px ' + (-(row * 80 + 2) * scale).toFixed(2) + 'px';
+      }
+
+      // ======================================================
+      // 4. Interactive Live Discord Card Playground
+      // ======================================================
+      var PORTRAIT_SETS = [
+        [4, 5, 6],
+        [48, 49, 50],
+        [51, 52, 53],
+        [54, 55, 56],
+        [57, 58, 59]
+      ];
+      var pg = {
+        scenario: 'driving',
+        icon: '0',
+        regionSlot: 8,
+        regionName: 'Vice City',
+        charIdx: 0,
+        portraitSet: 0,
+        realCars: false,
+        chapter: true,
+        wanted: true,
+        money: false,
+        speed: false,
+        button: true,
+        elapsedSec: 14 * 60 + 28,
+        trackSec: 72,
+        trackDur: 216
+      };
+
+      var pgAvatar = document.getElementById('pgAvatar');
+      var pgLarge = document.getElementById('pgLarge');
+      var pgSmall = document.getElementById('pgSmall');
+      var pgActHdr = document.getElementById('pgActHdr');
+      var pgStationHint = document.getElementById('pgStationHint');
+      var pgTitle = document.getElementById('pgTitle');
+      var pgLine1 = document.getElementById('pgLine1');
+      var pgLine2 = document.getElementById('pgLine2');
+      var pgElapsed = document.getElementById('pgElapsed');
+      var pgClock = document.getElementById('pgClock');
+      var pgProgressWrap = document.getElementById('pgProgressWrap');
+      var pgBarFill = document.getElementById('pgBarFill');
+      var pgBarCur = document.getElementById('pgBarCur');
+      var pgBarEnd = document.getElementById('pgBarEnd');
+      var pgButtons = document.getElementById('pgButtons');
+      var pgModeTag = document.getElementById('pgModeTag');
+      var pgRegionRow = document.getElementById('pgRegionRow');
+
+      function fmtMMSS(sec) {
+        var m = Math.floor(sec / 60);
+        var s = Math.floor(sec % 60);
+        return m + ':' + (s < 10 ? '0' : '') + s;
+      }
+
+      function renderPlayground() {
+        var charSlot = PORTRAIT_SETS[pg.portraitSet][pg.charIdx];
+        var charLabels = ['Playing as Jason', 'Playing as Lucia', 'Jason & Lucia'];
+        paintAtlasTile(pgAvatar, charSlot, 52);
+        paintAtlasTile(pgSmall, charSlot, 24);
+        pgSmall.title = charLabels[pg.charIdx] || 'Grand Theft Auto VI';
+        pgSmall.hidden = false;
+        pgRegionRow.hidden = pg.icon !== 'postcard';
+
+        var isListening = (pg.scenario === 'radio' || pg.scenario === 'custom_radio');
+        var carName = pg.realCars ? 'Dodge Viper SRT' : 'Banshee';
+        var largeSlot = pg.icon === 'postcard' ? pg.regionSlot : parseInt(pg.icon, 10);
+        var largeCustomUrl = '';
+        var largeTitle = pg.icon === 'postcard' ? pg.regionName : (pg.icon === '14' ? 'LarpCity Runner' : 'Grand Theft Auto VI');
+        var buttons = [];
+
+        if (isListening) {
+          pgActHdr.textContent = 'Listening to Grand Theft Auto VI';
+          pgElapsed.style.display = 'none';
+          pgProgressWrap.hidden = false;
+          if (pg.scenario === 'radio') {
+            pgModeTag.textContent = 'Stock Leonida Radio';
+            pgStationHint.textContent = 'Flash FM';
+            pgTitle.textContent = 'Out of Touch';
+            pgLine1.textContent = 'Daryl Hall & John Oates';
+            pgLine2.textContent = 'Flash FM';
+            pg.trackDur = 248;
+            largeSlot = 28;
+            largeTitle = 'Flash FM';
+            if (pg.button) buttons.push('Listen on Spotify');
+          } else {
+            pgModeTag.textContent = 'GTA6 Custom Radio';
+            pgStationHint.textContent = 'Synthwave FM';
+            pgTitle.textContent = 'Nightcall';
+            pgLine1.textContent = 'Kavinsky';
+            pgLine2.textContent = 'Synthwave FM';
+            pg.trackDur = 258;
+            largeTitle = 'Synthwave FM — Nightcall';
+            largeCustomUrl = 'https://is1-ssl.mzstatic.com/image/thumb/Music125/v4/c1/2d/fe/c12dfe8f-cdf6-e179-d69a-8ec35f760266/00602537248681.rgb.jpg/600x600bb.jpg';
+            if (pg.button) buttons.push('Listen on Spotify');
+          }
+          var pct = Math.min(100, (pg.trackSec / pg.trackDur) * 100);
+          pgBarFill.style.width = pct.toFixed(1) + '%';
+          pgBarCur.textContent = fmtMMSS(pg.trackSec);
+          pgBarEnd.textContent = fmtMMSS(pg.trackDur);
+        } else {
+          pgActHdr.textContent = 'Playing';
+          pgStationHint.textContent = '';
+          pgElapsed.style.display = 'inline-flex';
+          pgProgressWrap.hidden = true;
+          pgTitle.textContent = 'Grand Theft Auto VI';
+
+          var l1 = '';
+          var bot = [];
+          var spdTxt = pg.speed ? ' (118 MPH)' : '';
+          if (pg.scenario === 'driving') {
+            pgModeTag.textContent = pg.realCars ? 'Real Car Logos Active' : 'VISE Live Telemetry';
+            var fullCar = 'Driving a ' + carName + ' in ' + pg.regionName;
+            if (fullCar.length <= 36) {
+              l1 = fullCar + spdTxt;
+            } else {
+              l1 = 'Driving a ' + carName + spdTxt;
+              bot.push(pg.regionName);
+            }
+          } else if (pg.scenario === 'racing') {
+            pgModeTag.textContent = 'Live Street Race';
+            l1 = 'Racing a ' + carName + (pg.speed ? ' (146 MPH)' : '');
+            bot.push(pg.regionName);
+          } else if (pg.scenario === 'joysystem') {
+            pgModeTag.textContent = 'JoySystem Arcade';
+            l1 = 'Playing Tenebrae Lux (JoySystem)';
+            largeSlot = 18;
+            largeTitle = 'Tenebrae Lux (JoySystem)';
+          } else if (pg.scenario === 'shootout') {
+            pgModeTag.textContent = 'Live Combat';
+            l1 = 'In a Shootout in ' + pg.regionName;
+          }
+
+          if (pg.chapter) bot.push(bot.length ? 'Ch. 1' : 'Chapter 1');
+          if (pg.wanted) bot.push(pg.scenario === 'shootout' ? '★★★★ Wanted' : '★★ Wanted');
+          if (pg.money) bot.push('$42,850');
+          if (!bot.length) bot.push('Free Roam • Leonida');
+
+          pgLine1.textContent = l1;
+          pgLine2.textContent = bot.join(' • ');
+          pgClock.textContent = fmtMMSS(pg.elapsedSec);
+          if (pg.button) buttons.push('Get GTA VI RPC Mod');
+        }
+
+        pgLarge.title = largeTitle;
+        if (largeCustomUrl) {
+          pgLarge.style.backgroundImage = 'url("' + largeCustomUrl + '")';
+          pgLarge.style.backgroundSize = 'cover';
+          pgLarge.style.backgroundPosition = 'center';
+        } else {
+          paintAtlasTile(pgLarge, largeSlot, 84);
+        }
+
+        pgButtons.innerHTML = '';
+        pgButtons.hidden = buttons.length === 0;
+        buttons.forEach(function (lbl) {
+          var b = document.createElement('div');
+          b.className = 'dw-btn';
+          b.textContent = lbl;
+          pgButtons.appendChild(b);
+        });
+      }
+
+      function bindChips(containerId, attr, onPick) {
+        var box = document.getElementById(containerId);
+        if (!box) return;
+        box.querySelectorAll('.chip').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            box.querySelectorAll('.chip').forEach(function (b) { b.classList.remove('active'); });
+            btn.classList.add('active');
+            onPick(btn.getAttribute(attr), btn);
+            renderPlayground();
+          });
+        });
+      }
+      bindChips('pgScenarios', 'data-sc', function (v) { pg.scenario = v; });
+      bindChips('pgIcons', 'data-icon', function (v) { pg.icon = v; });
+      bindChips('pgRegions', 'data-reg', function (v, btn) {
+        pg.regionSlot = parseInt(v, 10);
+        pg.regionName = btn.getAttribute('data-regname') || 'Vice City';
+      });
+      bindChips('pgChars', 'data-char', function (v) { pg.charIdx = parseInt(v, 10); });
+      bindChips('pgPortraitSets', 'data-pset', function (v) { pg.portraitSet = parseInt(v, 10); });
+
+      document.querySelectorAll('.pg-toggle').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var key = btn.getAttribute('data-opt');
+          pg[key] = !pg[key];
+          btn.setAttribute('aria-pressed', pg[key] ? 'true' : 'false');
+          renderPlayground();
         });
       });
 
-      // Copy command buttons
+      // Interactive shortcut buttons in Mod Integrations cards
+      var jumpCrBtn = document.getElementById('jumpCustomRadioBtn');
+      if (jumpCrBtn) {
+        jumpCrBtn.addEventListener('click', function () {
+          var targetChip = document.querySelector('#pgScenarios [data-sc="custom_radio"]');
+          if (targetChip) targetChip.click();
+          document.getElementById('playground').scrollIntoView({ behavior: 'smooth' });
+        });
+      }
+      var carSwapBtn = document.getElementById('carSwapDemoBtn');
+      if (carSwapBtn) {
+        var carDemoPairs = [
+          'Banshee → Dodge Viper SRT',
+          "'88 Comet Retro → '88 Porsche 911",
+          'Infernus Classic → \'96 Lamborghini Diablo',
+          'Baller ST-D → Range Rover'
+        ];
+        var carDemoIdx = 0;
+        carSwapBtn.addEventListener('click', function () {
+          carDemoIdx = (carDemoIdx + 1) % carDemoPairs.length;
+          carSwapBtn.textContent = carDemoPairs[carDemoIdx];
+          if (!pg.realCars) {
+            var rcBtn = document.querySelector('.pg-toggle[data-opt="realCars"]');
+            if (rcBtn) rcBtn.click();
+          }
+        });
+      }
+
+      renderPlayground();
+      setInterval(function () {
+        pg.elapsedSec += 1;
+        pg.trackSec = (pg.trackSec + 1) % pg.trackDur;
+        if (pg.scenario === 'radio' || pg.scenario === 'custom_radio') {
+          pgBarFill.style.width = Math.min(100, (pg.trackSec / pg.trackDur) * 100).toFixed(1) + '%';
+          pgBarCur.textContent = fmtMMSS(pg.trackSec);
+        } else {
+          pgClock.textContent = fmtMMSS(pg.elapsedSec);
+        }
+      }, 1000);
+
+      // ======================================================
+      // 5. Searchable Runner Compatibility Checker
+      // ======================================================
+      var RUNNERS = [
+        { name: 'LarpCity', os: ['windows', 'linux'], atlas: 14, vise: true, url: 'https://git.larpcity.xyz/larpcity/larp' },
+        { name: 'larp-more-better', os: ['windows', 'linux'], atlas: 14, vise: true, url: 'https://github.com/larp-more-better/larp-more-better' },
+        { name: 'Tequila', os: ['windows'], img: 'runners/runner_tequila.png', vise: true, tip: 'Disable Tequila → Settings → Game & Paths → Discord Rich Presence so it won\'t conflict.', url: 'https://github.com/recompdev/tequila' },
+        { name: 'Coroq', os: ['windows'], img: 'runners/runner_coroq.png', vise: true, tip: 'Use VISE-Hook (vise_kelvaroq_hook.dll) & turn off Coroq\'s built-in Discord status.', url: 'https://git.gtahub.st/InternalEXE/coroq' },
+        { name: 'Vodka Continued', os: ['windows'], img: 'runners/runner_vodka_continued.png', vise: true, url: 'https://git.gtahub.st/ClemEsBot1/vodka-continued' },
+        { name: 'Anachronic', os: ['windows'], img: 'runners/runner_anachronic.png', vise: true, url: 'https://git.gtahub.st/LITH/anachronic' },
+        { name: 'Kelvaroq', os: ['windows'], img: 'runners/runner_kelvaroq.png', vise: true, url: 'https://github.com/fablinoo/kelvaroq' },
+        { name: 'Clancy', os: ['windows'], img: 'runners/runner_clancy.png', vise: true, url: 'https://github.com/ka1qux/clancy-larp' },
+        { name: 'Project ReVIve', os: ['windows'], atlas: 16, vise: true, url: 'https://github.com/VictoryX-dev/Revive' },
+        { name: 'VIctory Bogdy', os: ['windows'], img: 'runners/runner_victory_bogdy.png', vise: true, url: 'https://git.victorybogdy.com/victory-bogdy/victory-bogdy' },
+        { name: 'PengVIn', os: ['linux'], atlas: 17, vise: true, url: 'https://radicle.network/nodes/iris.radicle.network/rad:z2K8fticzSEZb5PF9YDFk2GHY3V3b' },
+        { name: 'larc (Linux)', os: ['linux'], img: 'runners/runner_larc_linux.png', vise: true, url: 'https://git.gtahub.st/Ritchietos/larc-linux' },
+        { name: 'xmem / Vesper', os: ['linux', 'windows'], initials: 'XM', vise: true },
+        { name: 'Darner', os: ['windows'], img: 'runners/runner_darner.png', vise: true, url: 'https://git.gtahub.st/TrustNo1/Darner' },
+        { name: 'Jaxe', os: ['windows'], img: 'runners/runner_jaxe.png', vise: true, url: 'https://git.gtahub.st/MrEikka/jaxe' },
+        { name: 'LarpSandwich', os: ['windows'], img: 'runners/runner_larpsandwich.png', vise: true, url: 'https://git.gtahub.st/MochaMishu/LarpSandwich_Native' },
+        { name: 'CNF-Larp', os: ['windows'], atlas: 14, vise: true, url: 'https://git.gtahub.st/recklessfish/CNF-Larp' },
+        { name: 'Polka', os: ['windows'], img: 'runners/runner_polka.png', vise: true, url: 'https://github.com/polka-port/polka' },
+        { name: 'Warp', os: ['windows'], img: 'runners/runner_warp.png', vise: true, url: 'https://git.gtahub.st/Lumice/warp' },
+        { name: 'Suspect', os: ['windows'], img: 'runners/runner_suspect.png', vise: true, url: 'https://github.com/DKSus17/Suspect' },
+        { name: 'Beer', os: ['windows'], img: 'runners/runner_beer.png', vise: true, url: 'https://git.gtahub.st/Beer-XOF/Beer' },
+        { name: 'Hustler AMD', os: ['windows'], img: 'runners/runner_hustler_amd.png', vise: true, url: 'https://git.gtahub.st/Macko/hustler-amd' },
+        { name: 'VCRR', os: ['windows'], img: 'runners/runner_vcrr.png', vise: true, url: 'https://github.com/sh4rron/vcrr' },
+        { name: 'Kestrel-Next', os: ['windows'], img: 'runners/runner_kestrel_next.png', vise: true, url: 'https://github.com/niansi12580/kestrel-next' },
+        { name: 'Yotikz', os: ['windows'], img: 'runners/runner_yotikz.png', vise: true, url: 'https://github.com/Kosko4578/yotikz' },
+        { name: 'Mandy', os: ['windows'], img: 'runners/runner_mandy.png', vise: true, url: 'https://github.com/MandyFR/mandy' },
+        { name: 'VILocity', os: ['windows'], img: 'runners/runner_vilocity.png', vise: true, url: 'https://gitlab.com/voidopcode0x/vilocity' },
+        { name: 'X2Win', os: ['windows'], img: 'runners/runner_x2win.png', vise: true, url: 'https://codefloe.com/X2Win-scarlett/X2Win' },
+        { name: 'CoinTosser', os: ['windows'], initials: 'CT', vise: true, url: 'https://git.gtahub.st/skodar/CoinTosser' },
+        { name: 'Fidelity', os: ['windows'], initials: 'FI', vise: true, url: 'https://git.gtahub.st/808squigg/Fidelity' },
+        { name: 'Nerr', os: ['windows'], initials: 'NR', vise: true, url: 'https://git.gtahub.st/Nerr/larp-nerr' },
+        { name: 'VODKA (Legacy)', os: ['windows'], atlas: 15, vise: true },
+        { name: 'KytyPS5', os: ['windows', 'linux', 'ps5'], img: 'runners/runner_kyty_ps5.png', vise: false, tip: 'Title-gated GTA VI detection (PPSA38500 / PPSA01547).', url: 'https://github.com/KytyPS5/KytyPS5' },
+        { name: 'PS5 (Leonida Menu)', os: ['ps5'], img: 'runners/runner_ps5_leonida.png', vise: false, tip: 'PS5 Beta LAN bridge via etaHEN + Leonida SDK.', url: 'https://github.com/xS3Cx/Leonida-SDK-PS5' },
+        { name: 'PS5 (etaHEN)', os: ['ps5'], img: 'runners/runner_ps5_etahen.png', vise: false, tip: 'PS5 Beta LAN bridge — enable via --ps5 <IP> or --config [Z].', url: 'https://github.com/etaHEN/etaHEN' }
+      ];
+
+      var runnerGrid = document.getElementById('runnerGrid');
+      var runnerSearch = document.getElementById('runnerSearch');
+      var runnerMeta = document.getElementById('runnerMeta');
+      var runnerEmpty = document.getElementById('runnerEmpty');
+      var runnerOsFilter = 'all';
+
+      function renderRunners() {
+        var q = (runnerSearch ? runnerSearch.value : '').trim().toLowerCase();
+        var filtered = RUNNERS.filter(function (r) {
+          if (runnerOsFilter !== 'all' && r.os.indexOf(runnerOsFilter) === -1) return false;
+          if (!q) return true;
+          var hay = (r.name + ' ' + r.os.join(' ') + ' ' + (r.tip || '')).toLowerCase();
+          return hay.indexOf(q) !== -1;
+        });
+
+        runnerGrid.innerHTML = '';
+        runnerEmpty.hidden = filtered.length > 0;
+        runnerMeta.textContent = 'Showing ' + filtered.length + ' of ' + RUNNERS.length + ' featured runners (+ 25+ additional runners via automatic VISE fallback)';
+
+        filtered.forEach(function (r) {
+          var card = document.createElement('article');
+          card.className = 'runner-card';
+
+          var head = document.createElement('div');
+          head.className = 'runner-head';
+
+          var logo;
+          if (r.img) {
+            logo = document.createElement('img');
+            logo.className = 'runner-logo';
+            logo.src = RAW_BASE + r.img;
+            logo.alt = r.name + ' logo';
+            logo.loading = 'lazy';
+          } else if (typeof r.atlas === 'number') {
+            logo = document.createElement('div');
+            logo.className = 'runner-logo';
+            paintAtlasTile(logo, r.atlas, 34);
+          } else {
+            logo = document.createElement('div');
+            logo.className = 'runner-logo';
+            logo.textContent = r.initials || r.name.slice(0, 2).toUpperCase();
+          }
+
+          var titleWrap = document.createElement('div');
+          titleWrap.style.minWidth = '0';
+          var nameEl = document.createElement(r.url ? 'a' : 'div');
+          nameEl.className = 'runner-name';
+          nameEl.textContent = r.name;
+          if (r.url) {
+            nameEl.href = r.url;
+            nameEl.target = '_blank';
+            nameEl.rel = 'noopener';
+            nameEl.style.display = 'block';
+          }
+          var osEl = document.createElement('div');
+          osEl.className = 'runner-os';
+          osEl.textContent = r.os.map(function (o) {
+            return o === 'windows' ? 'Windows' : o === 'linux' ? 'Linux / SteamOS' : 'PS5';
+          }).join(' • ');
+          titleWrap.appendChild(nameEl);
+          titleWrap.appendChild(osEl);
+          head.appendChild(logo);
+          head.appendChild(titleWrap);
+          card.appendChild(head);
+
+          var tags = document.createElement('div');
+          tags.className = 'runner-tags';
+          tags.innerHTML = '<span class="rtag ok">Auto-Detected</span>'
+            + (r.vise ? '<span class="rtag">VISE</span>' : '<span class="rtag">LAN / Emu</span>')
+            + (r.tip && /conflict|built-in/i.test(r.tip) ? '<span class="rtag warn">RPC Tip</span>' : '');
+          card.appendChild(tags);
+
+          if (r.tip) {
+            var tipEl = document.createElement('div');
+            tipEl.className = 'runner-tip';
+            tipEl.textContent = r.tip;
+            card.appendChild(tipEl);
+          }
+
+          runnerGrid.appendChild(card);
+        });
+      }
+
+      if (runnerSearch) runnerSearch.addEventListener('input', renderRunners);
+      document.querySelectorAll('#runnerFilters .chip').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          document.querySelectorAll('#runnerFilters .chip').forEach(function (b) { b.classList.remove('active'); });
+          btn.classList.add('active');
+          runnerOsFilter = btn.getAttribute('data-os') || 'all';
+          renderRunners();
+        });
+      });
+      renderRunners();
+
+      // ======================================================
+      // 6. Interactive 3D Phone Theme Switcher
+      // ======================================================
+      var PHONE_THEMES = {
+        raindrops: {
+          title: 'Raindrops (Default)',
+          desc: 'Frosted Vice City raindrops wallpaper with true screen-aligned Gaussian glass blur behind every card and a live Discord status preview at the top.',
+          img: RAW_BASE + 'phone-themes/raindrops.png'
+        },
+        dark: {
+          title: 'Dark Glass',
+          desc: 'Deep midnight OLED theme with crisp high-contrast labels, subtle border glows, and distraction-free late-night readability.',
+          img: RAW_BASE + 'phone-themes/dark.png'
+        },
+        light: {
+          title: 'Light Frost',
+          desc: 'Bright daytime smartphone aesthetic with crisp dark typography and clean elevated cards that stay readable even in bright Vice Beach sunlight.',
+          img: RAW_BASE + 'phone-themes/light.png'
+        },
+        'vice-sunset': {
+          title: 'Vice Sunset',
+          desc: 'Signature Leonida sunset magenta, warm coral, and violet gradients inspired by Vice City at golden hour.',
+          img: RAW_BASE + 'phone-themes/vice-sunset.png'
+        },
+        discord: {
+          title: 'Discord Blurple',
+          desc: 'Matches Discord\'s own dark UI palette and signature Blurple highlights right inside Jason & Lucia\'s in-game smartphone.',
+          img: RAW_BASE + 'phone-themes/discord.png'
+        }
+      };
+
+      var phoneImg = document.getElementById('phoneThemeImg');
+      var phoneTitle = document.getElementById('phoneThemeTitle');
+      var phoneDesc = document.getElementById('phoneThemeDesc');
+      document.querySelectorAll('#phoneThemeBtns .pt-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var key = btn.getAttribute('data-pt');
+          var data = PHONE_THEMES[key];
+          if (!data) return;
+          document.querySelectorAll('#phoneThemeBtns .pt-btn').forEach(function (b) { b.classList.remove('active'); });
+          btn.classList.add('active');
+          phoneImg.style.opacity = '0.35';
+          setTimeout(function () {
+            phoneImg.src = data.img;
+            phoneImg.alt = 'GTA VI Rich Presence Phone App ' + data.title + ' theme';
+            phoneTitle.textContent = data.title;
+            phoneDesc.textContent = data.desc;
+            phoneImg.style.opacity = '1';
+          }, 110);
+        });
+      });
+
+      var toggleAllBtn = document.getElementById('toggleAllThemesBtn');
+      var allThemesGrid = document.getElementById('allThemesGrid');
+      if (toggleAllBtn && allThemesGrid) {
+        toggleAllBtn.addEventListener('click', function () {
+          var show = allThemesGrid.hidden;
+          allThemesGrid.hidden = !show;
+          toggleAllBtn.textContent = show ? 'Hide Side-by-Side' : 'Compare All 5 Side-by-Side';
+        });
+      }
+
+      // ======================================================
+      // 7. OS-Auto-Selected Install Tabs + Copy Command
+      // ======================================================
+      var tabs = document.querySelectorAll('[role="tab"]');
+      function activateTab(tab) {
+        tabs.forEach(function (t) {
+          var active = t === tab;
+          t.setAttribute('aria-selected', active ? 'true' : 'false');
+          var panel = document.getElementById(t.getAttribute('aria-controls'));
+          if (panel) panel.hidden = !active;
+        });
+      }
+      tabs.forEach(function (tab) {
+        tab.addEventListener('click', function () { activateTab(tab); });
+      });
+
+      var ua = (navigator.userAgent || '').toLowerCase();
+      var isLinuxUser = ua.indexOf('linux') !== -1 && ua.indexOf('android') === -1;
+      if (isLinuxUser) {
+        var linuxTab = document.getElementById('tab-linux');
+        if (linuxTab) activateTab(linuxTab);
+      }
+
       document.querySelectorAll('[data-copy]').forEach(function (btn) {
         btn.addEventListener('click', function () {
           var target = document.getElementById(btn.getAttribute('data-copy'));
@@ -1195,48 +2686,168 @@
         });
       });
 
-      // Click-to-zoom lightbox
+      // ======================================================
+      // 8. Upgraded Lightbox (Prev/Next + Keyboard + Counter)
+      // ======================================================
       var dlg = document.getElementById('lightbox');
       var dlgImg = document.getElementById('lightbox-img');
       var dlgCap = document.getElementById('lightbox-cap');
-      if (dlg && dlg.showModal) {
+      var lbCounter = document.getElementById('lbCounter');
+      var lbItems = [];
+      var lbIndex = 0;
+
+      function collectLightboxItems() {
+        lbItems = [];
         document.querySelectorAll('.shot, .theme-card').forEach(function (fig) {
-          fig.addEventListener('click', function () {
-            var im = fig.querySelector('img');
-            var cap = fig.querySelector('figcaption');
-            if (!im) return;
-            dlgImg.src = im.src;
-            dlgImg.alt = im.alt || '';
-            dlgCap.textContent = cap ? cap.textContent : '';
+          var im = fig.querySelector('img');
+          var cap = fig.querySelector('figcaption');
+          if (im) lbItems.push({ el: fig, src: im.src, alt: im.alt || '', cap: cap ? cap.textContent : '' });
+        });
+      }
+      collectLightboxItems();
+
+      function showLightboxAt(idx) {
+        if (!lbItems.length) return;
+        lbIndex = (idx + lbItems.length) % lbItems.length;
+        var item = lbItems[lbIndex];
+        dlgImg.src = item.src;
+        dlgImg.alt = item.alt;
+        dlgCap.textContent = item.cap;
+        lbCounter.textContent = (lbIndex + 1) + ' / ' + lbItems.length;
+      }
+
+      if (dlg && dlg.showModal) {
+        lbItems.forEach(function (item, idx) {
+          item.el.addEventListener('click', function () {
+            showLightboxAt(idx);
             dlg.showModal();
           });
         });
-        dlg.addEventListener('click', function (e) {
-          if (e.target === dlg || e.target === dlgImg) dlg.close();
+        var phoneZoom = document.getElementById('phoneFrameZoom');
+        if (phoneZoom) {
+          phoneZoom.addEventListener('click', function () {
+            dlgImg.src = phoneImg.src;
+            dlgImg.alt = phoneImg.alt;
+            dlgCap.textContent = phoneTitle.textContent + ' — ' + phoneDesc.textContent;
+            lbCounter.textContent = 'Phone Theme Preview';
+            dlg.showModal();
+          });
+        }
+        document.getElementById('lbClose').addEventListener('click', function () { dlg.close(); });
+        document.getElementById('lbPrev').addEventListener('click', function () { showLightboxAt(lbIndex - 1); });
+        document.getElementById('lbNext').addEventListener('click', function () { showLightboxAt(lbIndex + 1); });
+        dlg.addEventListener('click', function (e) { if (e.target === dlg) dlg.close(); });
+        dlg.addEventListener('keydown', function (e) {
+          if (e.key === 'ArrowLeft') { e.preventDefault(); showLightboxAt(lbIndex - 1); }
+          else if (e.key === 'ArrowRight') { e.preventDefault(); showLightboxAt(lbIndex + 1); }
         });
       }
 
-      // Live release tag & GitHub star count
+      // ======================================================
+      // 9. Live GitHub Stats, OS Download Links & Changelog
+      // ======================================================
       fetch('https://api.github.com/repos/michaelpopi1/GTA-VI-Rich-Presence')
         .then(function (r) { return r.ok ? r.json() : null; })
         .then(function (d) {
           if (d && typeof d.stargazers_count === 'number' && d.stargazers_count > 0) {
             var el = document.getElementById('live-stars-count');
             var pill = document.getElementById('live-stars-pill');
-            if (el && pill) {
-              el.textContent = d.stargazers_count.toLocaleString();
-              pill.hidden = false;
-            }
+            if (el && pill) { el.textContent = d.stargazers_count.toLocaleString(); pill.hidden = false; }
           }
         })
         .catch(function () {});
 
-      fetch('https://api.github.com/repos/michaelpopi1/GTA-VI-Rich-Presence/releases/latest')
+      fetch('https://api.github.com/repos/michaelpopi1/GTA-VI-Rich-Presence/releases?per_page=10')
         .then(function (r) { return r.ok ? r.json() : null; })
-        .then(function (d) {
-          if (d && d.tag_name) {
+        .then(function (releases) {
+          if (!Array.isArray(releases) || !releases.length) return;
+          var totalDl = 0;
+          releases.forEach(function (rel) {
+            (rel.assets || []).forEach(function (a) { totalDl += (a.download_count || 0); });
+          });
+          if (totalDl > 0) {
+            var dlEl = document.getElementById('live-downloads-count');
+            var dlPill = document.getElementById('live-downloads-pill');
+            if (dlEl && dlPill) { dlEl.textContent = totalDl.toLocaleString(); dlPill.hidden = false; }
+          }
+
+          var latest = releases[0];
+          if (latest && latest.tag_name) {
             var badge = document.getElementById('live-release-badge');
-            if (badge) badge.textContent = 'Latest Release: ' + d.tag_name + ' • Open-Source (GPL-3.0)';
+            if (badge) badge.textContent = 'Latest Release: ' + latest.tag_name + ' • Open-Source (GPL-3.0)';
+
+            var winAsset = null;
+            var linuxAsset = null;
+            (latest.assets || []).forEach(function (a) {
+              var n = (a.name || '').toLowerCase();
+              if (n.indexOf('windows') !== -1 && n.endsWith('.zip')) winAsset = a.browser_download_url;
+              if (n.indexOf('linux') !== -1 && n.endsWith('.tar.gz')) linuxAsset = a.browser_download_url;
+            });
+            var winLink = document.getElementById('win-zip-link');
+            var linuxLink = document.getElementById('linux-tar-link');
+            if (winAsset && winLink) winLink.href = winAsset;
+            if (linuxAsset && linuxLink) linuxLink.href = linuxAsset;
+
+            var heroDl = document.getElementById('hero-dl-btn');
+            var heroLbl = document.getElementById('hero-dl-label');
+            if (isLinuxUser && linuxAsset && heroDl && heroLbl) {
+              heroDl.href = linuxAsset;
+              heroLbl.textContent = 'Download for Linux (' + latest.tag_name + ')';
+            } else if (!isLinuxUser && ua.indexOf('windows') !== -1 && winAsset && heroDl && heroLbl) {
+              heroDl.href = winAsset;
+              heroLbl.textContent = 'Download for Windows (' + latest.tag_name + ')';
+            }
+          }
+
+          // Render latest 3 releases cleanly
+          var cl = document.getElementById('changelogList');
+          if (cl) {
+            cl.innerHTML = '';
+            releases.slice(0, 3).forEach(function (rel) {
+              var card = document.createElement('article');
+              card.className = 'rel-card';
+              var pub = rel.published_at ? new Date(rel.published_at).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }) : '';
+              var relDl = (rel.assets || []).reduce(function (s, a) { return s + (a.download_count || 0); }, 0);
+              var bullets = (rel.body || '').split(/\r?\n/).map(function (l) {
+                return l.replace(/^[\s\-*•]+/, '').replace(/\*\*(.*?)\*\*/g, '$1').replace(/`([^`]+)`/g, '$1').trim();
+              }).filter(function (l) {
+                return l.length > 8 && !l.startsWith('#') && !/^https?:\/\//i.test(l) && !/^---+$/.test(l) && !/^install/i.test(l) && !/^\|\s*/.test(l);
+              }).slice(0, 5);
+
+              var head = document.createElement('div');
+              head.className = 'rel-head';
+              var titleRow = document.createElement('div');
+              titleRow.className = 'rel-title-row';
+              var tagA = document.createElement('a');
+              tagA.className = 'rel-tag';
+              tagA.href = (typeof rel.html_url === 'string' && rel.html_url.indexOf('https://') === 0) ? rel.html_url : 'https://github.com/michaelpopi1/GTA-VI-Rich-Presence/releases';
+              tagA.target = '_blank';
+              tagA.rel = 'noopener';
+              tagA.textContent = rel.tag_name || '';
+              var nameSpan = document.createElement('span');
+              nameSpan.className = 'rel-name';
+              nameSpan.textContent = (rel.name || rel.tag_name || '').replace(/^GTA VI .*?—\s*/i, '');
+              titleRow.appendChild(tagA);
+              titleRow.appendChild(nameSpan);
+              var metaSpan = document.createElement('span');
+              metaSpan.className = 'rel-meta';
+              metaSpan.textContent = pub ? pub + (relDl > 0 ? ' • ' + relDl.toLocaleString() + ' downloads' : '') : '';
+              head.appendChild(titleRow);
+              head.appendChild(metaSpan);
+              card.appendChild(head);
+
+              if (bullets.length) {
+                var ul = document.createElement('ul');
+                ul.className = 'rel-notes';
+                bullets.forEach(function (b) {
+                  var li = document.createElement('li');
+                  li.textContent = b;
+                  ul.appendChild(li);
+                });
+                card.appendChild(ul);
+              }
+              cl.appendChild(card);
+            });
           }
         })
         .catch(function () {});
