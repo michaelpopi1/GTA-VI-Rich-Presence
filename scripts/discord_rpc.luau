@@ -285,6 +285,10 @@ local cfg = {
         local v = read_cfg_val("phone_wp_seq", "cfg_phone_wp_seq")
         return if type(v) == "number" and v >= 0 then math.floor(v) else 0
     end)(),
+    web_prefs_rev = (function(): number
+        local v = read_cfg_val("web_prefs_rev", "cfg_web_prefs_rev")
+        return if type(v) == "number" and v >= 0 then math.floor(v) else 0
+    end)(),
 }
 
 local PRESET_FIELDS: { string } = if PreviewData ~= nil and type(PreviewData.PRESET_FIELDS) == "table"
@@ -445,7 +449,24 @@ local function persist_config()
         phone_theme = cfg.phone_theme,
         phone_wp_file = cfg.phone_wp_file,
         phone_wp_seq = cfg.phone_wp_seq,
+        web_prefs_rev = cfg.web_prefs_rev,
     })
+end
+
+-- Apply any newer Web Dashboard phone toggles (Show/Hide 3D Phone App & Match App Icons)
+-- Always calls require() so VISE watches scripts/lib/discord_rpc_web_prefs.luau for instant live hot-reload.
+do
+    local ok_wp_mod, web_prefs = pcall(require, "discord_rpc_web_prefs")
+    if ok_wp_mod and type(web_prefs) == "table" and type(web_prefs.rev) == "number" and web_prefs.rev > cfg.web_prefs_rev then
+        if type(web_prefs.show_phone_app) == "boolean" then
+            cfg.show_phone_app = web_prefs.show_phone_app
+        end
+        if type(web_prefs.phone_icon_match) == "boolean" then
+            cfg.phone_icon_match = web_prefs.phone_icon_match
+        end
+        cfg.web_prefs_rev = math.floor(web_prefs.rev)
+        persist_config()
+    end
 end
 
 -- ---------------------------------------------------------------------------
@@ -1607,6 +1628,15 @@ local function make_section(id: string, title: string, desc: string)
     menu_page:add_action(id, "--- " .. title .. " ---", desc, function() end)
 end
 
+local function add_menu_toggles(group: string)
+    local tbl = if PreviewData ~= nil and type(PreviewData.MENU_TOGGLES) == "table" then PreviewData.MENU_TOGGLES[group] else nil
+    if type(tbl) == "table" then
+        for _, t in ipairs(tbl) do
+            make_toggle(t[1], t[2], t[3], t[1])
+        end
+    end
+end
+
 make_toggle("enabled", "Enable Discord RPC", "Master switch for Discord / Equibop Rich Presence.", "enabled")
 make_toggle("use_official_app_id", "Official Discord GTA VI Entry", "Use Discord's official Grand Theft Auto VI game entry (for Recent Activity & Library; hides custom icons/portraits, keeps all live text & Song Cover Art).", "use_official_app_id")
 make_toggle("check_updates", "Auto-Check for Updates", "Quietly check GitHub Releases for new mod updates every 12 hours.", "check_updates")
@@ -1630,15 +1660,7 @@ menu_page:add_action(
 )
 
 make_section("sec_core", "CORE DISPLAY", "Mission, location, character, vehicle, and activity settings.")
-make_toggle("show_mission", "Show Mission / Free Roam", "Show live active mission title (via VISE Story Flow) and latest story mission.", "show_mission")
-make_toggle("show_chapter", "Show Story Chapter", "Show current GTA VI story chapter (Chapter 1-5) live from VISE Story Flow (spoiler-free).", "show_chapter")
-make_toggle("show_progress", "Show Story Progress %", "Show story completion percentage from save header.", "show_progress")
-make_toggle("show_location", "Show World Location", "Show current Leonida region (Vice City, Vice Keys, etc.).", "show_location")
-make_toggle("show_precise_location", "Precise Location (Houses & Shops)", "Show exact safehouses, shops, and landmarks when nearby (e.g. Jason's House).", "show_precise_location")
-make_toggle("show_character", "Show Character Text", "Show whether you are playing as Jason or Lucia in text.", "show_character")
-make_toggle("show_character_icon", "Character Small Icon (Jason/Lucia)", "Show Jason or Lucia in the Discord RPC small image badge.", "show_character_icon")
-make_toggle("show_activity", "Show Activity", "Show On Foot / Driving / Flying / Minigames state.", "show_activity")
-make_toggle("show_vehicle", "Show Vehicle Name", "Show the exact vehicle you are driving, riding, flying, or boating (e.g. Driving a Banshee).", "show_vehicle")
+add_menu_toggles("core")
 menu_page:add_action(
     "cycle_real_cars",
     "Real Car Names: " .. (REAL_CAR_NAME_LABELS[cfg.real_car_names] or "Auto") .. " (Cycle)",
@@ -1683,19 +1705,10 @@ menu_page:add_action(
         pending_custom_img_action = "open_studio"
     end
 )
-make_toggle("solo_character_icon", "Solo Portrait Only", "Always show your active character's portrait instead of the Jason & Lucia Together badge.", "solo_character_icon")
-make_toggle("show_runner_logo", "Use Runner Logo as Big Icon (If Available)", "Show the detected runner's logo (LarpCity, VODKA, Project ReVIve, PengVIn) as the main Discord image when available; otherwise uses your GTA VI icon.", "show_runner_logo")
-make_toggle("show_button_1", "Show Button 1 (Mod Link)", "Show the first clickable profile button on your Discord card.", "show_button_1")
-make_toggle("show_button_2", "Show Button 2 (Custom / VISE)", "Show the second clickable profile button (customize text & link in Web Dashboard).", "show_button_2")
-make_toggle("button_2_use_runner", "Button 2: Link to Runner", "Use your detected runner link when available (off = Custom Button 2 / VISE).", "button_2_use_runner")
+add_menu_toggles("buttons")
 
 make_section("sec_extras", "RADIO & EXTRAS", "Wanted stars, radio listening mode, timer, clock, weather, and speed.")
-make_toggle("show_wanted", "Show Wanted Stars", "Show active wanted level stars when pursued by police.", "show_wanted")
-make_toggle("show_radio", "Show Radio Station", "Show the currently playing Leonida radio station when tuned in.", "show_radio")
-make_toggle("radio_listening_mode", "Listening To Radio Song", "Switch Discord status to 'Listening to <Song>' with a progress bar when music plays on the radio.", "radio_listening_mode")
-make_toggle("radio_station_icon", "Radio Station as Big Icon", "Show the active radio station logo as the big Discord image while listening (falls back to your GTA VI icon if not uploaded).", "radio_station_icon")
-make_toggle("show_song_cover_art", "Song Cover Art as Big Icon", "Look up and display the playing radio song's album cover art on Discord (default off; falls back to radio station logo).", "show_song_cover_art")
-make_toggle("show_song_button", "Show Song Link Button (Radio)", "Show a clickable search button on Discord while a radio song is playing (separate from Button 2; default off).", "show_song_button")
+add_menu_toggles("radio")
 menu_page:add_action(
     "cycle_song_service",
     "Song Button Service: " .. (SONG_SERVICE_LABELS[cfg.song_button_service] or "Spotify") .. " (Cycle)",
@@ -1709,13 +1722,7 @@ menu_page:add_action(
         sync_menu_bridge()
     end
 )
-make_toggle("show_elapsed", "Show Elapsed Timer", "Show live session elapsed time on Discord.", "show_elapsed")
-make_toggle("show_clock", "Show In-Game Clock", "Show current Leonida in-game time.", "show_clock")
-make_toggle("use_12h_clock", "Clock Format: 12h (off = 24h)", "Switch displayed in-game clock between 12-hour (6:45 PM) and 24-hour (18:45).", "use_12h_clock")
-make_toggle("show_weather", "Show Leonida Weather", "Show current in-game weather (e.g. Clear, Rain, Thunderstorm).", "show_weather")
-make_toggle("show_money", "Show Cash / Money", "Show your current cash balance (wallet + bank) on Discord (default off).", "show_money")
-make_toggle("show_speed", "Show Vehicle Speed", "Show live speed while in a vehicle.", "show_speed")
-make_toggle("use_mph", "Speed Units: MPH (off = KM/H)", "Switch displayed vehicle speed between MPH and KM/H.", "use_mph")
+add_menu_toggles("extras")
 
 make_section("sec_demo", "DEMO & RESET", "Screenshot presets and factory reset.")
 menu_page:add_action(
@@ -4569,8 +4576,8 @@ local function build_phone_rt_rows(mode: string): { PhoneRtRow }
                 kind = "danger",
                 label = if hide_confirm_s > 0.0 then "Are you sure?" else "Hide Phone App",
                 desc = if hide_confirm_s > 0.0
-                    then "Press A again within 5s to hide (re-enable in VISE F4)"
-                    else "Remove tile from phone (asks to confirm; re-enable in F4)",
+                    then "Press A again within 5s to hide (re-enable in Web Dashboard or F4)"
+                    else "Remove tile from phone (re-enable anytime in Web Dashboard or F4)",
                 unlocked = true,
                 value_text = if hide_confirm_s > 0.0 then "Hide" else "",
                 on_select = function()

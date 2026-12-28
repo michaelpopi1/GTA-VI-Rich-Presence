@@ -568,6 +568,8 @@ class TestRunnerAndLuauChecks(unittest.TestCase):
             '"discord_rpc_bg_rain_blur.png"',
             '"discord_rpc_preview.png"',
             '"discord_rpc_data"',
+            '"discord_rpc_web_prefs"',
+            "web_prefs_rev",
             '"@/assets/discord_rpc_sfx/"',
             "PAD::SET_CONTROL_SHAKE",
             "phone_rt_feedback",
@@ -2005,6 +2007,52 @@ class TestRunnerAndLuauChecks(unittest.TestCase):
                     urllib.request.urlopen(bomb_req, timeout=3)
                 self.assertEqual(ctx.exception.code, 400)
                 ctx.exception.close()
+            finally:
+                studio.stop()
+
+    def test_web_dashboard_phone_app_visibility_live_sync(self) -> None:
+        import urllib.request
+
+        with tempfile.TemporaryDirectory() as td:
+            root = pathlib.Path(td)
+            cfg_path = root / "config.json"
+            scripts_dir = root / "runner" / "bin" / "scripts"
+            vise_json = scripts_dir / ".data" / "discord_rpc.json"
+            vise_json.parent.mkdir(parents=True)
+            vise_json.write_text(json.dumps({"cfg": {"show_phone_app": False, "phone_icon_match": False, "web_prefs_rev": 0}}), encoding="utf-8")
+
+            cfg = json.loads(json.dumps(rpc.DEFAULT_CONFIG))
+            cfg["paths"]["vise_json"] = str(vise_json)
+            rpc.save_config(cfg_path, cfg)
+
+            studio = rpc.CustomImageStudioServer(cfg_path, lambda: cfg, vise_path_getter=lambda: vise_json)
+            try:
+                studio.ensure_started()
+                headers = {"Content-Type": "application/json", "X-Studio-Token": studio.token}
+
+                # /api/state reflects in-game hide (show_phone_app=False) before any web override
+                st_req = urllib.request.Request(f"http://127.0.0.1:{studio.port}/api/state", headers={"X-Studio-Token": studio.token})
+                with urllib.request.urlopen(st_req, timeout=3) as resp:
+                    st = json.loads(resp.read().decode("utf-8"))
+                self.assertFalse(st["display"]["show_phone_app"])
+
+                # Re-enabling Show 3D Phone App + Match Icons in Web Dashboard writes scripts/lib/discord_rpc_web_prefs.luau
+                upd_req = urllib.request.Request(
+                    f"http://127.0.0.1:{studio.port}/api/display",
+                    data=json.dumps({"updates": {"show_phone_app": True, "phone_icon_match": True}}).encode("utf-8"),
+                    headers=headers,
+                    method="POST",
+                )
+                with urllib.request.urlopen(upd_req, timeout=3) as resp:
+                    res = json.loads(resp.read().decode("utf-8"))
+                self.assertTrue(res["ok"])
+                self.assertTrue(res["display"]["show_phone_app"])
+                self.assertTrue(res["display"]["phone_icon_match"])
+
+                prefs_luau = (scripts_dir / "lib" / "discord_rpc_web_prefs.luau").read_text(encoding="utf-8")
+                self.assertIn("show_phone_app = true", prefs_luau)
+                self.assertIn("phone_icon_match = true", prefs_luau)
+                self.assertGreater(cfg["web_prefs_rev"], 0)
             finally:
                 studio.stop()
 

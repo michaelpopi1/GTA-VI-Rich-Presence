@@ -260,6 +260,10 @@ if [[ "$NO_VISE" -eq 0 && -n "$SCRIPTS_DIR" ]]; then
     mkdir -p "$SCRIPTS_ABS/lib"
     cp "$SRC_DIR/scripts/lib/discord_rpc_data.luau" "$SCRIPTS_ABS/lib/discord_rpc_data.luau"
   fi
+  if [[ -f "$SRC_DIR/scripts/lib/discord_rpc_web_prefs.luau" && ! -f "$SCRIPTS_ABS/lib/discord_rpc_web_prefs.luau" ]]; then
+    mkdir -p "$SCRIPTS_ABS/lib"
+    cp "$SRC_DIR/scripts/lib/discord_rpc_web_prefs.luau" "$SCRIPTS_ABS/lib/discord_rpc_web_prefs.luau"
+  fi
   if [[ -d "$SRC_DIR/scripts/discord_rpc_sfx" ]]; then
     mkdir -p "$SCRIPTS_ABS/discord_rpc_sfx"
     cp "$SRC_DIR/scripts/discord_rpc_sfx/"*.wav "$SCRIPTS_ABS/discord_rpc_sfx/" 2>/dev/null || true

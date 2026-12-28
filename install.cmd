@@ -321,6 +321,10 @@ if defined SCRIPTS_DIR (
         if not exist "!SCRIPTS_DIR!\lib" mkdir "!SCRIPTS_DIR!\lib"
         copy /y "%SRC_DIR%\scripts\lib\discord_rpc_data.luau" "!SCRIPTS_DIR!\lib\discord_rpc_data.luau" >nul
     )
+    if exist "%SRC_DIR%\scripts\lib\discord_rpc_web_prefs.luau" if not exist "!SCRIPTS_DIR!\lib\discord_rpc_web_prefs.luau" (
+        if not exist "!SCRIPTS_DIR!\lib" mkdir "!SCRIPTS_DIR!\lib"
+        copy /y "%SRC_DIR%\scripts\lib\discord_rpc_web_prefs.luau" "!SCRIPTS_DIR!\lib\discord_rpc_web_prefs.luau" >nul
+    )
     if exist "%SRC_DIR%\scripts\discord_rpc_sfx\*.wav" (
         if not exist "!SCRIPTS_DIR!\discord_rpc_sfx" mkdir "!SCRIPTS_DIR!\discord_rpc_sfx"
         copy /y "%SRC_DIR%\scripts\discord_rpc_sfx\*.wav" "!SCRIPTS_DIR!\discord_rpc_sfx\" >nul

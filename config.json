@@ -396,7 +396,9 @@
     "show_money": false,
     "show_speed": false,
     "show_elapsed": true,
-    "use_mph": true
+    "use_mph": true,
+    "show_phone_app": true,
+    "phone_icon_match": false
   },
   "prefer_ingame_menu_toggles": true,
   "check_updates": true,

@@ -1572,4 +1572,42 @@ function Data.format_preview(cfg: { [string]: any }, v: { [string]: any }): (str
     return line1, line2
 end
 
+Data.MENU_TOGGLES = {
+    core = {
+        { "show_mission", "Show Mission / Free Roam", "Show live active mission title (via VISE Story Flow) and latest story mission." },
+        { "show_chapter", "Show Story Chapter", "Show current GTA VI story chapter (Chapter 1-5) live from VISE Story Flow (spoiler-free)." },
+        { "show_progress", "Show Story Progress %", "Show story completion percentage from save header." },
+        { "show_location", "Show World Location", "Show current Leonida region (Vice City, Vice Keys, etc.)." },
+        { "show_precise_location", "Precise Location (Houses & Shops)", "Show exact safehouses, shops, and landmarks when nearby (e.g. Jason's House)." },
+        { "show_character", "Show Character Text", "Show whether you are playing as Jason or Lucia in text." },
+        { "show_character_icon", "Character Small Icon (Jason/Lucia)", "Show Jason or Lucia in the Discord RPC small image badge." },
+        { "show_activity", "Show Activity", "Show On Foot / Driving / Flying / Minigames state." },
+        { "show_vehicle", "Show Vehicle Name", "Show the exact vehicle you are driving, riding, flying, or boating (e.g. Driving a Banshee)." },
+    },
+    buttons = {
+        { "solo_character_icon", "Solo Portrait Only", "Always show your active character's portrait instead of the Jason & Lucia Together badge." },
+        { "show_runner_logo", "Use Runner Logo as Big Icon (If Available)", "Show the detected runner's logo as the main Discord image when available; otherwise uses your GTA VI icon." },
+        { "show_button_1", "Show Button 1 (Mod Link)", "Show the first clickable profile button on your Discord card." },
+        { "show_button_2", "Show Button 2 (Custom / VISE)", "Show the second clickable profile button (customize text & link in Web Dashboard)." },
+        { "button_2_use_runner", "Button 2: Link to Runner", "Use your detected runner link when available (off = Custom Button 2 / VISE)." },
+    },
+    radio = {
+        { "show_wanted", "Show Wanted Stars", "Show active wanted level stars when pursued by police." },
+        { "show_radio", "Show Radio Station", "Show the currently playing Leonida radio station when tuned in." },
+        { "radio_listening_mode", "Listening To Radio Song", "Switch Discord status to 'Listening to <Song>' with a progress bar when music plays on the radio." },
+        { "radio_station_icon", "Radio Station as Big Icon", "Show the active radio station logo as the big Discord image while listening." },
+        { "show_song_cover_art", "Song Cover Art as Big Icon", "Look up and display the playing radio song's album cover art on Discord (default off)." },
+        { "show_song_button", "Show Song Link Button (Radio)", "Show a clickable search button on Discord while a radio song is playing (default off)." },
+    },
+    extras = {
+        { "show_elapsed", "Show Elapsed Timer", "Show live session elapsed time on Discord." },
+        { "show_clock", "Show In-Game Clock", "Show current Leonida in-game time." },
+        { "use_12h_clock", "Clock Format: 12h (off = 24h)", "Switch displayed in-game clock between 12-hour (6:45 PM) and 24-hour (18:45)." },
+        { "show_weather", "Show Leonida Weather", "Show current in-game weather (e.g. Clear, Rain, Thunderstorm)." },
+        { "show_money", "Show Cash / Money", "Show your current cash balance (wallet + bank) on Discord (default off)." },
+        { "show_speed", "Show Vehicle Speed", "Show live speed while in a vehicle." },
+        { "use_mph", "Speed Units: MPH (off = KM/H)", "Switch displayed vehicle speed between MPH and KM/H." },
+    },
+}
+
 return Data

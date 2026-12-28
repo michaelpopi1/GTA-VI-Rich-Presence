@@ -462,6 +462,8 @@ DEFAULT_CONFIG: dict[str, Any] = {
         "show_speed": False,
         "show_elapsed": True,
         "use_mph": True,
+        "show_phone_app": True,
+        "phone_icon_match": False,
     },
     "prefer_ingame_menu_toggles": True,
     "check_updates": True,
@@ -1953,6 +1955,7 @@ def read_vise_state(path: Optional[Path], min_mtime: Optional[float] = None) -> 
             "cfg_use_mph": "use_mph",
             "cfg_check_updates": "check_updates",
             "cfg_show_phone_app": "show_phone_app",
+            "cfg_phone_icon_match": "phone_icon_match",
         }
         overrides = {}
         # Read legacy top-level cfg_* keys first, then let consolidated single-table "cfg" (v1.3.0+) take precedence.
@@ -1991,6 +1994,9 @@ def read_vise_state(path: Optional[Path], min_mtime: Optional[float] = None) -> 
             tbl_rc = cfg_tbl.get("real_car_names")
             if isinstance(tbl_rc, (int, float)) and 1 <= int(tbl_rc) <= 3:
                 overrides["real_car_names"] = int(tbl_rc)
+            tbl_wpr = cfg_tbl.get("web_prefs_rev")
+            if isinstance(tbl_wpr, (int, float)) and int(tbl_wpr) >= 0:
+                overrides["web_prefs_rev"] = int(tbl_wpr)
 
         if len(_VISE_STATE_CACHE) >= 16:
             _VISE_STATE_CACHE.clear()
@@ -6505,6 +6511,8 @@ _DASHBOARD_BOOL_KEYS: frozenset[str] = frozenset({
     "show_speed",
     "show_elapsed",
     "use_mph",
+    "show_phone_app",
+    "phone_icon_match",
 })
 
 _DASHBOARD_INT_RANGES: dict[str, tuple[int, int]] = {
@@ -6651,7 +6659,10 @@ def _apply_dashboard_display_updates(
     if isinstance(updates, dict):
         if updates and cfg.get("active_preset", "default") != "default":
             # Unlock editable default preset when user explicitly edits individual toggles
-            only_global = all(k in ("enabled", "use_official_app_id", "character_icon_style", "real_car_names") for k in updates)
+            only_global = all(
+                k in ("enabled", "use_official_app_id", "character_icon_style", "real_car_names", "show_phone_app", "phone_icon_match")
+                for k in updates
+            )
             if not only_global:
                 cfg["active_preset"] = "default"
         for k, v in updates.items():
@@ -6673,6 +6684,40 @@ def _apply_dashboard_display_updates(
         cfg["user_default_display"] = dict(disp)
     save_config(config_path, cfg)
     return dict(disp), applied
+
+
+def _sync_web_prefs_to_vise(
+    config_path: Path,
+    cfg: dict[str, Any],
+    vise_path: Optional[Path] = None,
+) -> int:
+    """Write scripts/lib/discord_rpc_web_prefs.luau so VISE hot-reloads Show/Hide Phone App & Icon live."""
+    disp = cfg.get("display") or {}
+    show_app = bool(disp.get("show_phone_app", True))
+    icon_match = bool(disp.get("phone_icon_match", False))
+    prev_rev = int(cfg.get("web_prefs_rev", 0) or 0)
+    rev = max(prev_rev + 1, int(time.time() * 1000))
+    cfg["web_prefs_rev"] = rev
+    save_config(config_path, cfg)
+
+    luau_src = (
+        "--!strict\n"
+        "-- Auto-updated by GTA VI RPC Web Dashboard (safe to delete)\n"
+        "return {\n"
+        f"    rev = {rev},\n"
+        f"    show_phone_app = {'true' if show_app else 'false'},\n"
+        f"    phone_icon_match = {'true' if icon_match else 'false'},\n"
+        "}\n"
+    ).encode("utf-8")
+
+    for target_dir in _collect_wallpaper_target_dirs(config_path, cfg, vise_path=vise_path):
+        lib_dir = target_dir / "lib"
+        try:
+            lib_dir.mkdir(parents=True, exist_ok=True)
+        except OSError:
+            continue
+        _atomic_write_bytes_safe(lib_dir / "discord_rpc_web_prefs.luau", luau_src)
+    return rev
 
 
 def collect_dashboard_status(
@@ -7066,12 +7111,23 @@ class CustomImageStudioServer:
                                 st_obj = parent.status_getter() or {}
                             except Exception:
                                 st_obj = {}
+                        disp_out = dict(cur_cfg.get("display") or DEFAULT_CONFIG["display"])
+                        active_vp = parent.vise_path_getter() if parent.vise_path_getter is not None else None
+                        if active_vp is not None and active_vp.is_file():
+                            _, v_ov = read_vise_state(active_vp)
+                            vise_wpr = int(v_ov.get("web_prefs_rev", 0) or 0)
+                            local_wpr = int(cur_cfg.get("web_prefs_rev", 0) or 0)
+                            if vise_wpr >= local_wpr:
+                                if isinstance(v_ov.get("show_phone_app"), bool):
+                                    disp_out["show_phone_app"] = v_ov["show_phone_app"]
+                                if isinstance(v_ov.get("phone_icon_match"), bool):
+                                    disp_out["phone_icon_match"] = v_ov["phone_icon_match"]
                         self._send_json(200, {
                             "ok": True,
                             "app_version": APP_VERSION,
                             "website_url": WEBSITE_URL,
                             "active_preset": str(cur_cfg.get("active_preset", "default")),
-                            "display": dict(cur_cfg.get("display") or DEFAULT_CONFIG["display"]),
+                            "display": disp_out,
                             "buttons": _normalize_config_buttons(cur_cfg),
                             "custom_images": {s: str(c_imgs.get(s) or "") for s in CUSTOM_IMAGE_SLOTS},
                             "has_custom_wallpaper": bool(canon_wp.is_file() and not canon_wp.is_symlink()),
@@ -7162,6 +7218,9 @@ class CustomImageStudioServer:
                             )
                             act_preset = str(cur_cfg.get("active_preset", "default"))
                             cur_btns = _normalize_config_buttons(cur_cfg)
+                            if reset_flag or "show_phone_app" in applied or "phone_icon_match" in applied:
+                                active_vp = parent.vise_path_getter() if parent.vise_path_getter is not None else None
+                                _sync_web_prefs_to_vise(parent.config_path, cur_cfg, vise_path=active_vp)
                         if parent.on_display_changed is not None and applied:
                             parent.on_display_changed(applied)
                         self._send_json(200, {

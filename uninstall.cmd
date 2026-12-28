@@ -76,6 +76,9 @@ if defined VISE_DIR if exist "!VISE_DIR!\discord_rpc_preview.png" (
 if defined VISE_DIR if exist "!VISE_DIR!\lib\discord_rpc_data.luau" (
     del /f /q "!VISE_DIR!\lib\discord_rpc_data.luau" >nul 2>&1
 )
+if defined VISE_DIR if exist "!VISE_DIR!\lib\discord_rpc_web_prefs.luau" (
+    del /f /q "!VISE_DIR!\lib\discord_rpc_web_prefs.luau" >nul 2>&1
+)
 if defined VISE_DIR if exist "!VISE_DIR!\discord_rpc_sfx" (
     rmdir /s /q "!VISE_DIR!\discord_rpc_sfx" >nul 2>&1
 )
