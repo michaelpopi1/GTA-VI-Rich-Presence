@@ -1758,7 +1758,7 @@ bridge:sync(true)
 local TEXT_LABEL_BUF = buffer.create(256)
 local CUSTOM_RADIO_HASH = 0xF60CF1EA
 local RADIO_OFF_HASH = 0x077E9145
-local veh_label_cache: { [string]: { name: string, make: string } } = {}
+local veh_label_cache: { [string]: { name: string, make: string, tries: number } } = {}
 
 local function read_text_label(hash: number): string
     if type(hash) ~= "number" or hash == 0 then
@@ -1786,7 +1786,7 @@ local function lookup_game_vehicle_labels(vmodel: string): (string, string)
         return "", ""
     end
     local cached = veh_label_cache[vmodel]
-    if cached ~= nil then
+    if cached ~= nil and (cached.name ~= "" or cached.make ~= "" or cached.tries >= 3) then
         return cached.name, cached.make
     end
     local gname = ""
@@ -1799,7 +1799,8 @@ local function lookup_game_vehicle_labels(vmodel: string): (string, string)
     if ok_mk and type(mk_hash) == "number" and mk_hash ~= 0 then
         gmake = read_text_label(mk_hash)
     end
-    veh_label_cache[vmodel] = { name = gname, make = gmake }
+    local prev_tries = if cached ~= nil then cached.tries else 0
+    veh_label_cache[vmodel] = { name = gname, make = gmake, tries = prev_tries + 1 }
     return gname, gmake
 end
 
@@ -2669,26 +2670,27 @@ local function sample_state()
             veh_radio_active = not (ok_lon and loc_radio_on == false)
         end
         local ok_ri, r_idx = pcall(vise.native.call, "AUDIO::GET_PLAYER_RADIO_STATION_INDEX", "->i32")
-        local radio_off = (not veh_radio_active) or (ok_ri and type(r_idx) == "number" and (r_idx == 255 or r_idx < 0))
-        if not radio_off then
+        if veh_radio_active then
             local ok_er, er_hash = pcall(vise.native.call, "AUDIO::_GET_ENTITY_RADIO_STATION", "h->u32", veh)
             local ok_rh, p_hash = pcall(vise.native.call, "AUDIO::_GET_PLAYER_RADIO_STATION_HASH", "->u32")
             local r_hash = if ok_er and type(er_hash) == "number" and er_hash ~= 0 then er_hash elseif ok_rh and type(p_hash) == "number" then p_hash else 0
-            local st_name = if r_hash ~= 0 then RADIO_STATION_BY_HASH[r_hash] else nil
-            if st_name ~= nil then
-                live.radio_station = st_name
-                active_station_hash = r_hash
-            else
-                local custom_st = resolve_custom_station(r_hash)
-                if custom_st ~= nil then
-                    live.radio_station = custom_st
-                    live.radio_is_custom = true
+            if r_hash ~= RADIO_OFF_HASH then
+                local st_name = if r_hash ~= 0 then RADIO_STATION_BY_HASH[r_hash] else nil
+                if st_name ~= nil then
+                    live.radio_station = st_name
                     active_station_hash = r_hash
-                elseif ok_ri and type(r_idx) == "number" then
-                    local by_idx = RADIO_STATION_BY_INDEX[r_idx]
-                    if by_idx ~= nil then
-                        live.radio_station = by_idx
+                else
+                    local custom_st = resolve_custom_station(r_hash)
+                    if custom_st ~= nil then
+                        live.radio_station = custom_st
+                        live.radio_is_custom = true
                         active_station_hash = r_hash
+                    elseif ok_ri and type(r_idx) == "number" and r_idx >= 0 and r_idx ~= 255 then
+                        local by_idx = RADIO_STATION_BY_INDEX[r_idx]
+                        if by_idx ~= nil then
+                            live.radio_station = by_idx
+                            active_station_hash = r_hash
+                        end
                     end
                 end
             end
@@ -2698,25 +2700,26 @@ local function sample_state()
         -- never ambient/world radios sitting nearby.
         local ok_ron, radio_on = pcall(vise.native.call, "AUDIO::_GET_LOCAL_PLAYER_RADIO_IS_ON", "->b")
         local ok_ri, r_idx = pcall(vise.native.call, "AUDIO::GET_PLAYER_RADIO_STATION_INDEX", "->i32")
-        local valid_personal_idx = ok_ri and type(r_idx) == "number" and r_idx >= 0 and r_idx < 128
-        if ok_ron and radio_on == true and valid_personal_idx then
+        if ok_ron and radio_on == true then
             local ok_rh, r_hash = pcall(vise.native.call, "AUDIO::_GET_PLAYER_RADIO_STATION_HASH", "->u32")
             local h_val = if ok_rh and type(r_hash) == "number" then r_hash else 0
-            local st_name = if h_val ~= 0 then RADIO_STATION_BY_HASH[h_val] else nil
-            if st_name ~= nil then
-                live.radio_station = st_name
-                active_station_hash = h_val
-            else
-                local custom_st = resolve_custom_station(h_val)
-                if custom_st ~= nil then
-                    live.radio_station = custom_st
-                    live.radio_is_custom = true
+            if h_val ~= RADIO_OFF_HASH then
+                local st_name = if h_val ~= 0 then RADIO_STATION_BY_HASH[h_val] else nil
+                if st_name ~= nil then
+                    live.radio_station = st_name
                     active_station_hash = h_val
-                elseif type(r_idx) == "number" and r_idx <= 24 then
-                    local by_idx = RADIO_STATION_BY_INDEX[r_idx]
-                    if by_idx ~= nil then
-                        live.radio_station = by_idx
+                else
+                    local custom_st = resolve_custom_station(h_val)
+                    if custom_st ~= nil then
+                        live.radio_station = custom_st
+                        live.radio_is_custom = true
                         active_station_hash = h_val
+                    elseif ok_ri and type(r_idx) == "number" and r_idx >= 0 and r_idx <= 24 then
+                        local by_idx = RADIO_STATION_BY_INDEX[r_idx]
+                        if by_idx ~= nil then
+                            live.radio_station = by_idx
+                            active_station_hash = h_val
+                        end
                     end
                 end
             end

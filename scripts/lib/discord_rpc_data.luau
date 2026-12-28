@@ -1316,6 +1316,19 @@ end
 
 Data.format_clock = format_clock
 
+local FICTIONAL_GTA_MAKES: { [string]: boolean } = {
+    albany = true, annis = true, benefactor = true, bf = true, bollokan = true, bravado = true,
+    brute = true, buckingham = true, canis = true, chariot = true, cheval = true, classique = true,
+    coil = true, declasse = true, dewbauchee = true, dinka = true, dundreary = true, emperor = true,
+    enus = true, fathom = true, gallivanter = true, grotti = true, hijak = true, hvy = true,
+    imponte = true, invetero = true, jobuilt = true, karin = true, kraken = true, lampadati = true,
+    lcc = true, maibatsu = true, mammoth = true, maxwell = true, mtl = true, nagasaki = true,
+    obey = true, ocelot = true, overflod = true, pegassi = true, penaud = true, pfister = true,
+    principe = true, progen = true, rune = true, schyster = true, shitzu = true, speedophile = true,
+    stanley = true, truffade = true, ubermacht = true, vapid = true, vulcar = true, vysser = true,
+    weeny = true, western = true, willard = true, zirconium = true,
+}
+
 function Data.format_preview(cfg: { [string]: any }, v: { [string]: any }): (string, string)
     if not cfg.enabled then
         return "(RPC Paused)", "Turn on Discord RPC above"
@@ -1354,9 +1367,16 @@ function Data.format_preview(cfg: { [string]: any }, v: { [string]: any }): (str
         end
         if cfg.real_car_names ~= 3 and type(v.vehicle_game_name) == "string" and v.vehicle_game_name ~= "" then
             local gm = if type(v.vehicle_game_make) == "string" then v.vehicle_game_make else ""
-            if veh_name == nil or (gm ~= "" and string.lower(v.vehicle_game_name) ~= string.lower(veh_name)) then
-                if gm ~= "" and string.find(string.lower(v.vehicle_game_name), string.lower(gm), 1, true) == nil then
-                    veh_name = gm .. " " .. v.vehicle_game_name
+            local gm_low = string.lower(gm)
+            local is_real_make = gm_low ~= "" and gm_low ~= "null" and gm_low ~= "none" and gm_low ~= "-" and not FICTIONAL_GTA_MAKES[gm_low]
+            if veh_name == nil or is_real_make then
+                if is_real_make and string.find(string.lower(v.vehicle_game_name), gm_low, 1, true) == nil then
+                    local yr, rest = string.match(v.vehicle_game_name, "^('%d%d)%s+(.+)$")
+                    if yr ~= nil and rest ~= nil then
+                        veh_name = yr .. " " .. gm .. " " .. rest
+                    else
+                        veh_name = gm .. " " .. v.vehicle_game_name
+                    end
                 else
                     veh_name = v.vehicle_game_name
                 end

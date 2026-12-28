@@ -3318,8 +3318,9 @@ def read_audio_duration_sec(path: Path) -> float:
                         fmt = f.read(16)
                         if len(fmt) >= 12:
                             byte_rate = struct.unpack("<I", fmt[8:12])[0]
-                        if csz > 16:
-                            f.seek(csz - 16, os.SEEK_CUR)
+                        skip = max(0, csz - 16) + (csz & 1)
+                        if skip > 0:
+                            f.seek(skip, os.SEEK_CUR)
                     elif cid == b"data":
                         data_size = csz
                         break
@@ -3489,9 +3490,12 @@ def read_audio_duration_sec(path: Path) -> float:
 _WINDOWS_SMTC_PS_SCRIPT = r"""
 $ErrorActionPreference = 'SilentlyContinue'
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+Add-Type -AssemblyName System.Runtime.WindowsRuntime
 $null = [Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager,Windows.Media.Control,ContentType=WindowsRuntime]
+$null = [Windows.Media.Control.GlobalSystemMediaTransportControlsSessionMediaProperties,Windows.Media.Control,ContentType=WindowsRuntime]
 $asTaskGeneric = ([System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object { $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation`1' })[0]
 function Await-WinRT($op, $resultType) {
+    if ($null -eq $op -or $null -eq $asTaskGeneric) { return $null }
     $t = $asTaskGeneric.MakeGenericMethod($resultType).Invoke($null, @($op))
     $t.Wait(1500) | Out-Null
     if ($t.IsCompleted -and -not $t.IsFaulted) { return $t.Result }
@@ -3666,6 +3670,45 @@ class _OSMediaSessionPoller:
                 return out
             except (OSError, subprocess.SubprocessError):
                 return []
+        gdbus = shutil.which("gdbus")
+        if gdbus:
+            try:
+                ls = subprocess.run(
+                    [gdbus, "call", "--session", "--dest", "org.freedesktop.DBus",
+                     "--object-path", "/org/freedesktop/DBus", "--method", "org.freedesktop.DBus.ListNames"],
+                    capture_output=True, text=True, timeout=1.5, check=False,
+                )
+                players = re.findall(r"org\.mpris\.MediaPlayer2\.[A-Za-z0-9_.-]+", ls.stdout or "")
+                out = []
+                for bus in players[:6]:
+                    res = subprocess.run(
+                        [gdbus, "call", "--session", "--dest", bus,
+                         "--object-path", "/org/mpris/MediaPlayer2",
+                         "--method", "org.freedesktop.DBus.Properties.GetAll",
+                         "org.mpris.MediaPlayer2.Player"],
+                        capture_output=True, text=True, timeout=1.5, check=False,
+                    )
+                    txt = res.stdout or ""
+                    m_t = re.search(r"'xesam:title':\s*<'([^']+)'>", txt)
+                    if not m_t:
+                        continue
+                    m_a = re.search(r"'xesam:artist':\s*<\[(?:'([^']+)')", txt)
+                    m_l = re.search(r"'mpris:length':\s*<(?:int64|uint64)?\s*(\d+)>", txt)
+                    m_p = re.search(r"'Position':\s*<(?:int64)?\s*(\d+)>", txt)
+                    m_s = re.search(r"'PlaybackStatus':\s*<'([^']+)'>", txt)
+                    dur_s = float(m_l.group(1)) / 1_000_000.0 if m_l else 0.0
+                    pos_s = float(m_p.group(1)) / 1_000_000.0 if m_p else 0.0
+                    playing = (m_s.group(1).lower() == "playing") if m_s else True
+                    out.append({
+                        "title": m_t.group(1).strip(),
+                        "artist": m_a.group(1).strip() if m_a else "",
+                        "pos_s": max(0.0, pos_s),
+                        "dur_s": max(0.0, dur_s),
+                        "playing": playing,
+                    })
+                return out
+            except (OSError, subprocess.SubprocessError):
+                return []
         return []
 
     def _run(self) -> None:
@@ -3736,6 +3779,7 @@ class CustomRadioCompanion:
         self._dur_by_path: dict[str, float] = {}
         self._anchor_key: Optional[tuple[str, str, str]] = None
         self._anchor_started_at: float = 0.0
+        self._saw_live_luau_title: bool = False
 
     def stop(self) -> None:
         if self._os_poller is not None:
@@ -3888,12 +3932,12 @@ class CustomRadioCompanion:
         if not title_tokens:
             return 0.0
         best_path: Optional[Path] = None
-        best_score = 0
+        best_score = -9999
         for stem_norm, fpath in self._audio_files.items():
             stoks = {t for t in stem_norm.split() if len(t) >= 2}
             if not stoks or not title_tokens.issubset(stoks):
                 continue
-            sc = len(title_tokens) * 3 + len(want_tokens & stoks) * 2
+            sc = len(title_tokens) * 10 + len(want_tokens & stoks) * 6 - abs(len(stoks) - len(want_tokens))
             if sc > best_score:
                 best_score = sc
                 best_path = fpath
@@ -3911,6 +3955,7 @@ class CustomRadioCompanion:
         raw_artist: str,
         *,
         radio_hash: int = 0,
+        in_vehicle: bool = True,
         allow_fetch: bool = True,
         now_epoch: Optional[float] = None,
     ) -> tuple[str, str, str, float, float, bool]:
@@ -3920,10 +3965,14 @@ class CustomRadioCompanion:
         station, title, artist = _clean_custom_radio_fields(
             raw_station, raw_title, raw_artist, ini_station_name=ini_station, radio_hash=radio_hash
         )
+        if title:
+            self._saw_live_luau_title = True
 
-        # Fallback to radio.log 'card:' line when VISE::_GET_TEXT_LABEL didn't supply title
-        # (e.g. custom_text=0, older VISE, or on-foot portable speaker)
-        if not title:
+        # Fallback to radio.log 'card:' line only when live Luau text isn't available
+        # (custom_text=0, older VISE without VISE::_GET_TEXT_LABEL, or on-foot portable speaker
+        # where song_hook is intentionally not queried). Never resurrect a stale log song during
+        # an in-car ad break or empty station once live Luau titles are confirmed working.
+        if not title and (not self._saw_live_luau_title or not in_vehicle):
             l_st, l_t, l_a, l_mt = self._read_log_last_card()
             if l_t and (now_t - l_mt) < 600.0:
                 title, artist = l_t[:80], l_a[:80]
@@ -4620,7 +4669,12 @@ def build_activity(
         raw_cr_a = str(vise_live.get("radio_song_artist", "") or "").strip()
         if custom_radio is not None:
             radio_station, cr_song_title, cr_song_artist, cr_pos_s, cr_dur_s, cr_playing = custom_radio.resolve(
-                radio_station, raw_cr_t, raw_cr_a, radio_hash=radio_hash_val, allow_fetch=True
+                radio_station,
+                raw_cr_t,
+                raw_cr_a,
+                radio_hash=radio_hash_val,
+                in_vehicle=bool(vise_live.get("in_vehicle")),
+                allow_fetch=True,
             )
         else:
             radio_station, cr_song_title, cr_song_artist = _clean_custom_radio_fields(

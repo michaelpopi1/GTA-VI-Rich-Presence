@@ -1480,13 +1480,32 @@ class TestRunnerAndLuauChecks(unittest.TestCase):
             self.assertGreaterEqual(pos_s, 41.5)
             self.assertLessEqual(pos_s, 46.0)
 
-            # radio.log fallback when VISE::_GET_TEXT_LABEL title is empty (e.g. custom_text=0 or on-foot)
-            rs_fb, rt_fb, ra_fb, _, dur_fb, _ = comp.resolve(
+            # Fresh companion (custom_text=0 / older VISE) falls back to radio.log 'card:' line
+            comp_legacy = rpc.CustomRadioCompanion(enable_os_media=False)
+            comp_legacy.set_radio_dir(cr_root)
+            rs_fb, rt_fb, ra_fb, _, dur_fb, _ = comp_legacy.resolve(
                 "Custom", "", "",
-                radio_hash=rpc.CUSTOM_RADIO_STATION_HASH, allow_fetch=False, now_epoch=now_t,
+                radio_hash=rpc.CUSTOM_RADIO_STATION_HASH, in_vehicle=True, allow_fetch=False, now_epoch=now_t,
             )
             self.assertEqual((rs_fb, rt_fb, ra_fb), ("Vice FM", "Nightcall", "Kavinsky"))
             self.assertAlmostEqual(dur_fb, 100.0, delta=0.2)
+
+            # Once live Luau titles are seen, in-car empty title (e.g. ad break) does NOT resurrect stale log,
+            # while on-foot speaker (in_vehicle=False) still falls back cleanly to radio.log.
+            _, rt_ad, _, _, _, _ = comp.resolve(
+                "Custom", "", "",
+                radio_hash=rpc.CUSTOM_RADIO_STATION_HASH, in_vehicle=True, allow_fetch=False, now_epoch=now_t,
+            )
+            self.assertEqual(rt_ad, "")
+            _, rt_foot, ra_foot, _, _, _ = comp.resolve(
+                "Custom", "", "",
+                radio_hash=rpc.CUSTOM_RADIO_STATION_HASH, in_vehicle=False, allow_fetch=False, now_epoch=now_t,
+            )
+            self.assertEqual((rt_foot, ra_foot), ("Nightcall", "Kavinsky"))
+
+            # Windows PowerShell 5.1 SMTC helper loads required WinRT runtime assemblies
+            self.assertIn("Add-Type -AssemblyName System.Runtime.WindowsRuntime", rpc._WINDOWS_SMTC_PS_SCRIPT)
+            self.assertIn("GlobalSystemMediaTransportControlsSessionMediaProperties,Windows.Media.Control,ContentType=WindowsRuntime", rpc._WINDOWS_SMTC_PS_SCRIPT)
 
             # Tier 4: Cached iTunes/Deezer duration + song anchor produces Listening card with progress bar
             key = rpc._song_cover_cache_key("Blinding Lights", "The Weeknd")
