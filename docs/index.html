@@ -771,11 +771,17 @@
       color: var(--faint);
       white-space: nowrap;
     }
+    .pg-card-tools {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
     .dc-mode-switch {
       display: inline-flex;
       align-items: center;
-      padding: 2px;
-      border-radius: 9px;
+      height: 40px;
+      padding: 3px;
+      border-radius: 11px;
       background: var(--surface-subtle);
       border: 1px solid var(--border);
       gap: 2px;
@@ -785,17 +791,17 @@
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      width: 28px;
-      height: 26px;
+      width: 32px;
+      height: 32px;
       padding: 0;
       border: 0;
-      border-radius: 7px;
+      border-radius: 8px;
       background: transparent;
       color: var(--muted);
       cursor: pointer;
       transition: background-color 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
     }
-    .dc-mode-btn svg { width: 14px; height: 14px; display: block; }
+    .dc-mode-btn svg { width: 15px; height: 15px; display: block; }
     .dc-mode-btn:hover { color: var(--text); }
     .dc-mode-btn[aria-pressed="true"] {
       background: var(--surface);
@@ -831,33 +837,34 @@
     .pg-profile-hint.ok { color: var(--green); font-weight: 600; }
     .pg-profile-hint.warn { color: var(--amber); font-weight: 600; }
     .pg-profile-hint.err { color: #f87171; font-weight: 600; }
-    .pg-theme-details {
-      border-radius: 12px;
+    .pg-theme-toggle {
+      flex: 1;
+      min-width: 0;
+      height: 40px;
+      padding: 0 13px;
+      border-radius: 11px;
       border: 1px solid var(--border);
       background: var(--surface-subtle);
-      padding: 10px 13px;
-      font-size: 0.81rem;
-      color: var(--muted);
-      transition: border-color 0.16s ease, background-color 0.16s ease;
-    }
-    .pg-theme-details:hover { border-color: var(--border-strong); }
-    .pg-theme-details[open] { border-color: var(--border-accent); }
-    .pg-theme-details summary {
-      cursor: pointer;
-      font-weight: 650;
       color: var(--text);
-      list-style: none;
+      font-size: 0.81rem;
+      font-weight: 650;
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 8px;
-      user-select: none;
+      cursor: pointer;
+      transition: border-color 0.16s ease, background-color 0.16s ease;
     }
-    .pg-theme-details summary::-webkit-details-marker { display: none; }
+    .pg-theme-toggle:hover { border-color: var(--border-strong); background: var(--surface-hover); }
+    .pg-theme-toggle[aria-expanded="true"] { border-color: var(--border-accent); }
     .pg-theme-title {
       display: inline-flex;
       align-items: center;
       gap: 8px;
+      min-width: 0;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
     .pg-theme-ico {
       width: 15px;
@@ -872,16 +879,23 @@
       flex-shrink: 0;
       transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), color 0.16s ease;
     }
-    .pg-theme-details:hover .pg-chev { color: var(--text); }
-    .pg-theme-details[open] .pg-chev { transform: rotate(180deg); color: var(--accent-1); }
+    .pg-theme-toggle:hover .pg-chev { color: var(--text); }
+    .pg-theme-toggle[aria-expanded="true"] .pg-chev { transform: rotate(180deg); color: var(--accent-1); }
+    .pg-theme-drawer {
+      border-radius: 12px;
+      border: 1px solid var(--border-accent);
+      background: var(--surface-subtle);
+      padding: 12px 13px;
+      font-size: 0.81rem;
+      color: var(--muted);
+      margin-top: -4px;
+    }
+    .pg-theme-drawer[hidden] { display: none; }
     .pg-theme-row {
       display: flex;
       align-items: center;
       flex-wrap: wrap;
       gap: 8px;
-      margin-top: 9px;
-      padding-top: 9px;
-      border-top: 1px solid var(--border);
     }
     .pg-swatch-btn {
       display: inline-flex;
@@ -1108,7 +1122,7 @@
       background: #111214;
     }
     .discord-window.themed .dw-card-surface {
-      background: linear-gradient(180deg, var(--dw-top) 0%, var(--dw-top) 34%, var(--dw-bot) 100%);
+      background: linear-gradient(180deg, var(--dw-top) 0%, var(--dw-top) 42%, var(--dw-bot) 100%);
     }
     .discord-window.themed .dw-activity-box {
       background: var(--dw-act-bg);
@@ -1135,7 +1149,7 @@
       );
     }
     .discord-window.dc-light.themed .dw-card-surface {
-      background: linear-gradient(180deg, var(--dw-top) 0%, var(--dw-top) 34%, var(--dw-bot) 100%);
+      background: linear-gradient(180deg, var(--dw-top) 0%, var(--dw-top) 42%, var(--dw-bot) 100%);
     }
     .discord-window.dc-light.themed .dw-activity-box {
       background: var(--dw-act-bg);
@@ -1152,14 +1166,12 @@
     }
     .discord-window.dc-light.themed .dw-btn:hover { background: rgba(6, 6, 7, 0.14); }
     .dw-banner {
-      height: 68px;
+      height: 120px;
       background: linear-gradient(125deg, #d93b8b 0%, #6d28d9 55%, #1e1b4b 100%);
       background-size: cover;
       background-position: center;
       position: relative;
-      transition: height 0.24s ease;
     }
-    .dw-banner.has-img { height: 112px; }
     .dw-profile-row {
       display: flex;
       align-items: flex-end;
@@ -1258,29 +1270,29 @@
       align-items: center;
       justify-content: space-between;
       gap: 8px;
-      font-size: 0.74rem;
-      font-weight: 600;
-      color: #b5bac1;
+      font-size: 0.78rem;
+      font-weight: 500;
+      color: #dbdee1;
       margin-bottom: 10px;
     }
     .dw-act-dots {
       display: inline-flex;
       align-items: center;
-      color: #949ba4;
-      opacity: 0.8;
+      color: #b5bac1;
+      opacity: 0.85;
       flex-shrink: 0;
     }
     .dw-act-dots svg { width: 16px; height: 16px; display: block; }
     .dw-body { display: flex; align-items: center; gap: 12px; }
     .dw-art-wrap {
       position: relative;
-      width: 80px;
-      height: 80px;
+      width: 78px;
+      height: 78px;
       flex-shrink: 0;
     }
     .dw-large-tile {
-      width: 80px;
-      height: 80px;
+      width: 78px;
+      height: 78px;
       border-radius: 8px;
       background-color: transparent;
       background-repeat: no-repeat;
@@ -1289,75 +1301,76 @@
     }
     .dw-small-tile {
       position: absolute;
-      right: -6px;
-      bottom: -6px;
-      width: 32px;
-      height: 32px;
+      right: -4px;
+      bottom: -4px;
+      width: 28px;
+      height: 28px;
       border-radius: 50%;
       background-color: var(--dw-act-bg, #1a1b1e);
       background-repeat: no-repeat;
-      border: 3px solid var(--dw-act-bg, #1a1b1e);
+      border: 2px solid var(--dw-act-bg, #1a1b1e);
     }
     .dw-small-tile[hidden] { display: none; }
     .dw-info { min-width: 0; flex: 1; }
     .dw-title {
-      font-size: 0.9rem;
+      font-size: 0.93rem;
       font-weight: 700;
       color: #f2f3f5;
-      line-height: 1.25;
+      line-height: 1.24;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
     }
     .dw-line {
-      font-size: 0.81rem;
+      font-size: 0.83rem;
       color: #dbdee1;
-      line-height: 1.32;
+      line-height: 1.3;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
     }
     .dw-sub {
-      font-size: 0.78rem;
-      color: #b5bac1;
-      line-height: 1.32;
+      font-size: 0.82rem;
+      color: #dbdee1;
+      opacity: 0.9;
+      line-height: 1.3;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
     }
     .dw-time {
       margin-top: 3px;
-      font-size: 0.76rem;
+      font-size: 0.8rem;
       font-weight: 600;
       font-family: var(--font-mono);
       font-variant-numeric: tabular-nums;
       color: #23a55a;
       display: inline-flex;
       align-items: center;
-      gap: 5px;
+      gap: 6px;
     }
     .dw-time svg { width: 15px; height: 15px; display: block; flex-shrink: 0; }
-    /* Authentic Discord Inline Horizontal Progress Bar */
+    /* Authentic Discord Inline Progress Bar (inside right-hand .dw-info column, line 4) */
     .dw-progress {
       display: flex;
       align-items: center;
       gap: 8px;
-      margin-top: 10px;
+      margin-top: 5px;
     }
     .dw-progress[hidden] { display: none; }
     .dw-bar-t {
-      font-size: 0.7rem;
+      font-size: 0.76rem;
       font-weight: 500;
       font-family: var(--font-mono);
       font-variant-numeric: tabular-nums;
-      color: #b5bac1;
+      color: #dbdee1;
       flex-shrink: 0;
     }
     .dw-bar-track {
       flex: 1;
-      height: 4px;
+      height: 3.5px;
       border-radius: 999px;
-      background: rgba(255, 255, 255, 0.18);
+      background: rgba(255, 255, 255, 0.2);
       overflow: hidden;
     }
     .dw-bar-fill {
@@ -2422,14 +2435,6 @@
           <div class="pg-stage">
             <div class="pg-stage-head">
               <span class="pg-stage-lbl">Discord Preview</span>
-              <div class="dc-mode-switch" role="group" aria-label="Discord card appearance">
-                <button type="button" class="dc-mode-btn" data-dc-mode="dark" aria-pressed="true" title="Discord Dark Mode" aria-label="Discord Dark Mode">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
-                </button>
-                <button type="button" class="dc-mode-btn" data-dc-mode="light" aria-pressed="false" title="Discord Light Mode" aria-label="Discord Light Mode">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
-                </button>
-              </div>
             </div>
 
             <div class="pg-profile-bar">
@@ -2478,12 +2483,12 @@
                         <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M6.4 5h11.2a4.6 4.6 0 0 1 4.5 3.7l.8 4.4a4 4 0 0 1-3.9 4.7c-1.4 0-2.6-.7-3.3-1.8l-.6-.9a1.2 1.2 0 0 0-1-.5H9.9c-.4 0-.8.2-1 .5l-.6.9a3.9 3.9 0 0 1-3.3 1.8 4 4 0 0 1-3.9-4.7l.8-4.4A4.6 4.6 0 0 1 6.4 5ZM7 8.5a.8.8 0 0 1 .8.8v1.1h1.1a.8.8 0 1 1 0 1.6H7.8v1.1a.8.8 0 1 1-1.6 0V12H5.1a.8.8 0 1 1 0-1.6h1.1V9.3a.8.8 0 0 1 .8-.8Zm10.7 1a1.25 1.25 0 1 0 0 2.5 1.25 1.25 0 0 0 0-2.5Zm-2.6 2.7a1.25 1.25 0 1 0 0 2.5 1.25 1.25 0 0 0 0-2.5Z" clip-rule="evenodd"/></svg>
                         <span id="pgClock">14:28</span>
                       </div>
+                      <div id="pgProgressWrap" class="dw-progress" hidden>
+                        <span id="pgBarCur" class="dw-bar-t">01:12</span>
+                        <div class="dw-bar-track"><div id="pgBarFill" class="dw-bar-fill"></div></div>
+                        <span id="pgBarEnd" class="dw-bar-t">04:08</span>
+                      </div>
                     </div>
-                  </div>
-                  <div id="pgProgressWrap" class="dw-progress" hidden>
-                    <span id="pgBarCur" class="dw-bar-t">1:12</span>
-                    <div class="dw-bar-track"><div id="pgBarFill" class="dw-bar-fill"></div></div>
-                    <span id="pgBarEnd" class="dw-bar-t">3:36</span>
                   </div>
                   <div id="pgButtons" class="dw-buttons">
                     <div class="dw-btn">Get GTA VI RPC Mod</div>
@@ -2492,14 +2497,25 @@
               </div>
             </div>
 
-            <details class="pg-theme-details" id="pgThemeDetails">
-              <summary>
+            <div class="pg-card-tools">
+              <div class="dc-mode-switch" role="group" aria-label="Discord card appearance">
+                <button type="button" class="dc-mode-btn" data-dc-mode="dark" aria-pressed="true" title="Discord Dark Mode" aria-label="Discord Dark Mode">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+                </button>
+                <button type="button" class="dc-mode-btn" data-dc-mode="light" aria-pressed="false" title="Discord Light Mode" aria-label="Discord Light Mode">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+                </button>
+              </div>
+              <button type="button" class="pg-theme-toggle" id="pgThemeToggleBtn" aria-expanded="false" aria-controls="pgThemeDrawer">
                 <span class="pg-theme-title">
                   <svg class="pg-theme-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg>
                   <span>Profile Theme Colors (Nitro)</span>
                 </span>
                 <svg class="pg-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
-              </summary>
+              </button>
+            </div>
+
+            <div class="pg-theme-drawer" id="pgThemeDrawer" hidden>
               <div class="pg-theme-row">
                 <button type="button" class="pg-swatch-btn" id="pgPickPrimaryBtn" data-pick-slot="p">
                   <span class="pg-swatch-dot" id="pgSwatchPrimary" style="background:#6b21a8;"></span>
@@ -2535,7 +2551,7 @@
                 </div>
                 <span class="pg-theme-note">Discord hides 2-color Nitro themes &amp; profile effects from public bots — pick your exact card colors right here.</span>
               </div>
-            </details>
+            </div>
           </div>
 
           <div class="pg-controls">
@@ -3096,7 +3112,7 @@
   <script>
     (function () {
       var RAW_BASE = 'https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/';
-      var ATLAS_URL = RAW_BASE + 'discord_rpc_preview_aligned.png';
+      var ATLAS_URL = RAW_BASE + 'discord_rpc_preview_v3.png';
 
       // ======================================================
       // 1. Theme Switcher (Shared with custom.html)
@@ -3288,6 +3304,15 @@
       };
 
       var pgDiscordWindow = document.getElementById('pgDiscordWindow');
+      var pgThemeToggleBtn = document.getElementById('pgThemeToggleBtn');
+      var pgThemeDrawer = document.getElementById('pgThemeDrawer');
+      if (pgThemeToggleBtn && pgThemeDrawer) {
+        pgThemeToggleBtn.addEventListener('click', function () {
+          var willOpen = pgThemeDrawer.hidden;
+          pgThemeDrawer.hidden = !willOpen;
+          pgThemeToggleBtn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+        });
+      }
       var pgPickPrimaryBtn = document.getElementById('pgPickPrimaryBtn');
       var pgPickAccentBtn = document.getElementById('pgPickAccentBtn');
       var pgSwatchPrimary = document.getElementById('pgSwatchPrimary');
@@ -3772,20 +3797,25 @@
         var s = Math.floor(sec % 60);
         return m + ':' + (s < 10 ? '0' : '') + s;
       }
+      function fmtPadMMSS(sec) {
+        var m = Math.floor(sec / 60);
+        var s = Math.floor(sec % 60);
+        return (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s;
+      }
 
       function renderPlayground() {
         var charSlot = PORTRAIT_SETS[pg.portraitSet][pg.charIdx];
         var charLabels = ['Playing as Jason', 'Playing as Lucia', 'Jason & Lucia'];
+        var isListening = (pg.scenario === 'radio' || pg.scenario === 'custom_radio');
         if (!loadedDiscordProfile) {
           pgAvatar.classList.remove('has-custom');
           paintAtlasCircleTile(pgAvatar, charSlot, 80);
         }
-        paintAtlasCircleTile(pgSmall, charSlot, 26);
+        paintAtlasCircleTile(pgSmall, charSlot, 24);
         pgSmall.title = charLabels[pg.charIdx] || 'Grand Theft Auto VI';
-        pgSmall.hidden = false;
+        pgSmall.hidden = isListening;
         pgRegionRow.hidden = pg.icon !== 'postcard';
 
-        var isListening = (pg.scenario === 'radio' || pg.scenario === 'custom_radio');
         var carName = pg.realCars ? 'Dodge Viper SRT' : 'Banshee';
         var largeSlot = pg.icon === 'postcard' ? pg.regionSlot : parseInt(pg.icon, 10);
         var largeCustomUrl = '';
@@ -3815,8 +3845,8 @@
           }
           var pct = Math.min(100, (pg.trackSec / pg.trackDur) * 100);
           pgBarFill.style.width = pct.toFixed(1) + '%';
-          pgBarCur.textContent = fmtMMSS(pg.trackSec);
-          pgBarEnd.textContent = fmtMMSS(pg.trackDur);
+          pgBarCur.textContent = fmtPadMMSS(pg.trackSec);
+          pgBarEnd.textContent = fmtPadMMSS(pg.trackDur);
         } else {
           pgActHdr.textContent = 'Playing';
           pgElapsed.style.display = 'inline-flex';
@@ -3862,7 +3892,7 @@
           pgLarge.style.backgroundSize = 'cover';
           pgLarge.style.backgroundPosition = 'center';
         } else {
-          paintAtlasTile(pgLarge, largeSlot, 80);
+          paintAtlasTile(pgLarge, largeSlot, 78);
         }
 
         pgButtons.innerHTML = '';
@@ -4158,7 +4188,7 @@
         pg.trackSec = (pg.trackSec + 1) % pg.trackDur;
         if (pg.scenario === 'radio' || pg.scenario === 'custom_radio') {
           pgBarFill.style.width = Math.min(100, (pg.trackSec / pg.trackDur) * 100).toFixed(1) + '%';
-          pgBarCur.textContent = fmtMMSS(pg.trackSec);
+          pgBarCur.textContent = fmtPadMMSS(pg.trackSec);
         } else {
           pgClock.textContent = fmtMMSS(pg.elapsedSec);
         }
