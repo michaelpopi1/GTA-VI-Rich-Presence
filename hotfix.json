@@ -1,9 +1,16 @@
 {
   "schema": 1,
-  "revision": 12,
-  "updated_at": "2026-12-27",
+  "revision": 13,
+  "updated_at": "2026-12-28",
   "feedback_url": "https://gta6-rpc-feedback.creeperclaw22.workers.dev/report",
   "changelog": [
+    {
+      "revision": 13,
+      "date": "2026-12-28",
+      "changes": [
+        "Removed external runner repository links from default runner metadata while preserving all 60+ runner detections, logos, and VISE Button 2 fallback."
+      ]
+    },
     {
       "revision": 12,
       "date": "2026-12-27",
@@ -72,14 +79,14 @@
       "revision": 3,
       "date": "2026-12-22",
       "changes": [
-        "Updated VODKA Runner link to https://git.vodka.build/skuza/vodka."
+        "Updated VODKA Runner link.vodka.build/skuza/vodka."
       ]
     },
     {
       "revision": 2,
       "date": "2026-12-22",
       "changes": [
-        "Temporarily updated VODKA Runner link to https://git.gtahub.st/skuza/vodka."
+        "Temporarily updated VODKA Runner link.gtahub.st/skuza/vodka."
       ]
     },
     {
@@ -98,166 +105,182 @@
       "button_url": ""
     },
     "kelvaroq": {
-      "image": "https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/runners/runner_kelvaroq.png"
+      "image": "https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/runners/runner_kelvaroq.png",
+      "button_url": ""
     },
     "clancy": {
-      "image": "https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/runners/runner_clancy.png"
+      "image": "https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/runners/runner_clancy.png",
+      "button_url": ""
     },
     "coroq": {
       "name": "Coroq",
       "image": "https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/runners/runner_coroq.png",
       "button_label": "Coroq Runner",
-      "button_url": "https://git.gtahub.st/InternalEXE/coroq"
+      "button_url": ""
     },
     "darner": {
       "name": "Darner",
       "image": "https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/runners/runner_darner.png",
       "button_label": "Darner Runner",
-      "button_url": "https://git.gtahub.st/TrustNo1/Darner"
+      "button_url": ""
     },
     "vodka_continued": {
       "name": "Vodka Continued",
       "image": "https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/runners/runner_vodka_continued.png",
       "fallback_image": "runner_vodka",
       "button_label": "Vodka Continued",
-      "button_url": "https://git.gtahub.st/ClemEsBot1/vodka-continued"
+      "button_url": ""
     },
     "tequila": {
       "name": "Tequila",
       "image": "https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/runners/runner_tequila.png",
       "fallback_image": "runner_vodka",
       "button_label": "Tequila Runner",
-      "button_url": "https://github.com/recompdev/tequila"
+      "button_url": ""
     },
     "anachronic": {
       "name": "Anachronic",
       "image": "https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/runners/runner_anachronic.png",
       "button_label": "Anachronic Runner",
-      "button_url": "https://git.gtahub.st/LITH/anachronic"
+      "button_url": ""
     },
     "jaxe": {
       "name": "Jaxe",
       "image": "https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/runners/runner_jaxe.png",
       "button_label": "Jaxe Runner",
-      "button_url": "https://git.gtahub.st/MrEikka/jaxe"
+      "button_url": ""
     },
     "larpsandwich": {
       "name": "LarpSandwich",
       "image": "https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/runners/runner_larpsandwich.png",
       "button_label": "LarpSandwich Runner",
-      "button_url": "https://git.gtahub.st/MochaMishu/LarpSandwich_Native"
+      "button_url": ""
     },
     "cnf_larp": {
       "name": "CNF-Larp",
       "image": "runner_larp",
       "button_label": "CNF-Larp Runner",
-      "button_url": "https://git.gtahub.st/recklessfish/CNF-Larp"
+      "button_url": ""
     },
     "cointosser": {
       "name": "CoinTosser",
       "button_label": "CoinTosser Runner",
-      "button_url": "https://git.gtahub.st/skodar/CoinTosser"
+      "button_url": ""
     },
     "fidelity": {
       "name": "Fidelity",
       "button_label": "Fidelity Runner",
-      "button_url": "https://git.gtahub.st/808squigg/Fidelity"
+      "button_url": ""
     },
     "hustler_amd": {
       "name": "Hustler AMD",
       "image": "https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/runners/runner_hustler_amd.png",
       "button_label": "Hustler AMD",
-      "button_url": "https://git.gtahub.st/Macko/hustler-amd"
+      "button_url": ""
     },
     "polka": {
       "name": "Polka",
       "image": "https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/runners/runner_polka.png",
       "button_label": "Polka Runner",
-      "button_url": "https://github.com/polka-port/polka"
+      "button_url": ""
     },
     "warp": {
       "name": "Warp",
       "image": "https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/runners/runner_warp.png",
       "button_label": "Warp Runner",
-      "button_url": "https://git.gtahub.st/Lumice/warp"
+      "button_url": ""
     },
     "suspect": {
       "name": "Suspect",
       "image": "https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/runners/runner_suspect.png",
       "button_label": "Suspect Runner",
-      "button_url": "https://github.com/DKSus17/Suspect"
+      "button_url": ""
     },
     "beer": {
       "name": "Beer",
       "image": "https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/runners/runner_beer.png",
       "button_label": "Beer Runner",
-      "button_url": "https://git.gtahub.st/Beer-XOF/Beer"
+      "button_url": ""
     },
     "nerr": {
       "name": "Nerr",
       "button_label": "Nerr Runner",
-      "button_url": "https://git.gtahub.st/Nerr/larp-nerr"
+      "button_url": ""
     },
     "larc_linux": {
       "name": "larc (Linux)",
       "image": "https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/runners/runner_larc_linux.png",
       "button_label": "larc Runner",
-      "button_url": "https://git.gtahub.st/Ritchietos/larc-linux"
+      "button_url": ""
     },
     "victory_bogdy": {
       "name": "VIctory Bogdy",
       "image": "https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/runners/runner_victory_bogdy.png",
       "fallback_image": "runner_revive",
       "button_label": "VIctory Bogdy",
-      "button_url": "https://git.victorybogdy.com/victory-bogdy/victory-bogdy"
+      "button_url": ""
     },
     "vcrr": {
       "name": "VCRR",
       "image": "https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/runners/runner_vcrr.png",
       "button_label": "VCRR Runner",
-      "button_url": "https://github.com/sh4rron/vcrr"
+      "button_url": ""
     },
     "kestrel_next": {
       "name": "Kestrel-Next",
       "image": "https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/runners/runner_kestrel_next.png",
       "button_label": "Kestrel-Next",
-      "button_url": "https://github.com/niansi12580/kestrel-next"
+      "button_url": ""
     },
     "yotikz": {
       "name": "Yotikz",
       "image": "https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/runners/runner_yotikz.png",
       "button_label": "Yotikz Runner",
-      "button_url": "https://github.com/Kosko4578/yotikz"
+      "button_url": ""
     },
     "mandy": {
       "name": "Mandy",
       "image": "https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/runners/runner_mandy.png",
       "button_label": "Mandy Runner",
-      "button_url": "https://github.com/MandyFR/mandy"
+      "button_url": ""
     },
     "vilocity": {
       "name": "VILocity",
       "image": "https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/runners/runner_vilocity.png",
       "button_label": "VILocity Runner",
-      "button_url": "https://gitlab.com/voidopcode0x/vilocity"
+      "button_url": ""
     },
     "x2win": {
       "name": "X2Win",
       "image": "https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/runners/runner_x2win.png",
       "button_label": "X2Win Runner",
-      "button_url": "https://codefloe.com/X2Win-scarlett/X2Win"
+      "button_url": ""
     },
     "ps5_leonida": {
-      "image": "https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/runners/runner_ps5_leonida.png"
+      "image": "https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/runners/runner_ps5_leonida.png",
+      "button_url": ""
     },
     "ps5_etahen": {
-      "image": "https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/runners/runner_ps5_etahen.png"
+      "image": "https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/runners/runner_ps5_etahen.png",
+      "button_url": ""
     },
     "kyty_ps5": {
       "name": "KytyPS5",
       "image": "https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/runners/runner_kyty_ps5.png",
       "button_label": "KytyPS5 Runner",
-      "button_url": "https://github.com/KytyPS5/KytyPS5"
+      "button_url": ""
+    },
+    "larp": {
+      "button_url": ""
+    },
+    "larp_more_better": {
+      "button_url": ""
+    },
+    "revive": {
+      "button_url": ""
+    },
+    "pengvin": {
+      "button_url": ""
     }
   },
   "process_names_add": [

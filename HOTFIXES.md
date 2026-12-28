@@ -6,6 +6,9 @@ This log tracks **data-only hotfixes** pushed to [`hotfix.json`](hotfix.json). E
 
 ---
 
+## Revision 13 (2026-12-28)
+- Removed external runner repository links while keeping all 60+ runner auto-detections, official runner logos, and VISE Button 2 fallback.
+
 ## Revision 12 — 2026-12-27
 - Added **PS5 Title ID `PPSA01547`** (`v01.003.001`) alongside `PPSA38500` so existing installations immediately detect both PS5 regional builds over etaHEN.
 - Added **KytyPS5** official logo (`assets/runners/runner_kyty_ps5.png`) and runner branding.
@@ -37,10 +40,10 @@ This log tracks **data-only hotfixes** pushed to [`hotfix.json`](hotfix.json). E
 - Added **53 GTA VI runner executables** synced with **VISE v1.0.1** (`lmb.exe`, `larpmorebetter.exe`, `fidelity-hustler.exe`, Windows `pengvin.exe` / `xmem.exe` / `xmem-win.exe` / `vesper.exe`, `revive-runtime.exe`, `nvictory.exe`, `revictory.exe`, `victory-amd.exe`, plus newer community runners) so existing `v1.2.0`–`v1.3.0` installations auto-detect them immediately with no reinstall required.
 
 ## Revision 3 — 2026-12-22
-- Updated **VODKA Runner** link to `https://git.vodka.build/skuza/vodka`.
+- Updated **VODKA Runner** link.
 
 ## Revision 2 — 2026-12-22
-- Temporarily updated **VODKA Runner** link to `https://git.gtahub.st/skuza/vodka`.
+- Temporarily updated **VODKA Runner** link.
 
 ## Revision 1 — 2026-12-22
 - Initial data-only hotfix channel initialized for `v1.2.0`.

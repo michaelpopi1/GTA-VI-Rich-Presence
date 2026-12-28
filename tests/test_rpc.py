@@ -891,12 +891,9 @@ class TestRunnerAndLuauChecks(unittest.TestCase):
             self.assertFalse(discord_on2)
 
     def test_vodka_dead_links_removed_while_keeping_support_and_vodka_continued(self) -> None:
-        self.assertEqual(rpc.DEFAULT_CONFIG["runners"]["vodka"]["button_url"], "")
-        self.assertEqual(rpc.DEFAULT_CONFIG["runners"]["vodka_rdna"]["button_url"], "")
-        self.assertEqual(
-            rpc.DEFAULT_CONFIG["runners"]["vodka_continued"]["button_url"],
-            "https://git.gtahub.st/ClemEsBot1/vodka-continued",
-        )
+        # All built-in runner repo URLs are intentionally cleared while keeping detection & runner artwork intact
+        for r_id, r_meta in rpc.DEFAULT_CONFIG["runners"].items():
+            self.assertEqual(r_meta.get("button_url", ""), "", f"Runner {r_id} should not hardcode external repo URL")
         # Detection & runner logo stay intact; Button 2 falls back cleanly to VISE
         self.assertEqual(rpc.infer_runner_id({"vodka.exe"}), "vodka")
         self.assertEqual(rpc.infer_runner_id({"vodka-rdna.exe"}), "vodka_rdna")
@@ -917,7 +914,7 @@ class TestRunnerAndLuauChecks(unittest.TestCase):
         self.assertTrue(act["assets"]["large_image"].endswith("runner_vodka.gif"))
         self.assertEqual(act["buttons"][1]["url"], "https://github.com/letilav0/VISE")
 
-        # Existing configs migrate dead VODKA / vodka-rdna URLs to "" without clobbering custom URLs
+        # Existing configs migrate legacy runner URLs to "" without clobbering custom user URLs
         with tempfile.TemporaryDirectory() as td:
             cfg_path = pathlib.Path(td) / "config.json"
             cfg_path.write_text(
@@ -925,6 +922,7 @@ class TestRunnerAndLuauChecks(unittest.TestCase):
                     "runners": {
                         "vodka": {"button_url": "https://git.vodka.build/skuza/vodka"},
                         "vodka_rdna": {"button_url": "https://github.com/VGLALALA/vodka-rdna"},
+                        "larp": {"button_url": "https://example.com/custom-user-link"},
                     }
                 }),
                 encoding="utf-8",
@@ -932,6 +930,7 @@ class TestRunnerAndLuauChecks(unittest.TestCase):
             loaded = rpc.load_config(cfg_path)
             self.assertEqual(loaded["runners"]["vodka"]["button_url"], "")
             self.assertEqual(loaded["runners"]["vodka_rdna"]["button_url"], "")
+            self.assertEqual(loaded["runners"]["larp"]["button_url"], "https://example.com/custom-user-link")
 
         # Hotfix sanitizer preserves explicit empty button_url clears
         hf = rpc._sanitize_hotfix({"schema": 1, "revision": 8, "runners": {"vodka": {"button_url": ""}}})
@@ -1098,7 +1097,7 @@ class TestRunnerAndLuauChecks(unittest.TestCase):
         assert act is not None
         self.assertEqual(act["state"], "Playing on KytyPS5")
         self.assertTrue(act["assets"]["large_image"].endswith("runner_kyty_ps5.png"))
-        self.assertEqual(act["buttons"][1]["url"], "https://github.com/KytyPS5/KytyPS5")
+        self.assertEqual(act["buttons"][1]["url"], "https://github.com/letilav0/VISE")
 
         # Existing PS5 config migrates cleanly to include PPSA01547 alongside PPSA38500
         with tempfile.TemporaryDirectory() as td:
