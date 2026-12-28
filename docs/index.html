@@ -325,16 +325,17 @@
       height: 34px;
       display: block;
       object-fit: contain;
+      will-change: transform;
       backface-visibility: hidden;
-      transform: translate3d(0, 0, 0);
-      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
+      transform: translate3d(0, 0, 0) scale(1);
+      transition: transform 0.36s cubic-bezier(0.22, 1, 0.36, 1);
     }
     .brand:hover .brand-logo {
-      transform: translate3d(0, -1.5px, 0);
-      opacity: 0.92;
+      transform: translate3d(0, -1.5px, 0) scale(1.06);
     }
     .brand:active .brand-logo {
-      transform: translate3d(0, 0, 0);
+      transform: translate3d(0, 0, 0) scale(0.97);
+      transition-duration: 0.14s;
     }
     .brand-fallback {
       display: inline-flex;
@@ -683,9 +684,9 @@
       to { opacity: 1; transform: translateY(0); }
     }
     @keyframes beaconPulse {
-      0% { transform: scale(1); opacity: 0.75; }
-      70% { transform: scale(2.4); opacity: 0; }
-      100% { transform: scale(2.4); opacity: 0; }
+      0% { box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.68), 0 0 7px rgba(52, 211, 153, 0.55); }
+      72% { box-shadow: 0 0 0 6.5px rgba(52, 211, 153, 0), 0 0 7px rgba(52, 211, 153, 0.55); }
+      100% { box-shadow: 0 0 0 6.5px rgba(52, 211, 153, 0), 0 0 7px rgba(52, 211, 153, 0.55); }
     }
     .eyebrow {
       display: inline-flex;
@@ -710,21 +711,13 @@
     }
     .eyebrow .dot,
     .live-dot {
-      position: relative;
-      width: 7px;
-      height: 7px;
+      display: inline-block;
+      width: 8px;
+      height: 8px;
       border-radius: 50%;
       background: var(--green);
-      box-shadow: 0 0 8px var(--green);
+      box-shadow: 0 0 7px rgba(52, 211, 153, 0.55);
       flex-shrink: 0;
-    }
-    .eyebrow .dot::after,
-    .live-dot::after {
-      content: "";
-      position: absolute;
-      inset: 0;
-      border-radius: 50%;
-      background: var(--green);
       animation: beaconPulse 2.3s cubic-bezier(0.22, 1, 0.36, 1) infinite;
     }
     h1 {
@@ -921,7 +914,7 @@
     }
     @media (prefers-reduced-motion: reduce) {
       .reveal, .eyebrow, h1, .hero-slogan, .lead, .cta-row, .hero-telemetry, .hero-trust-line, .hero-frame, .stats { opacity: 1; transform: none; transition: none; animation: none !important; }
-      .hero::before, .eyebrow .dot::after, .live-dot::after, .theme-btn svg, .theme-ripple { animation: none !important; }
+      .hero::before, .eyebrow .dot, .live-dot, .theme-btn svg, .dc-mode-btn svg, .theme-ripple, .dc-wave { animation: none !important; }
       .reveal.in-view .card, .reveal.in-view .int-card { animation: none !important; }
     }
     .sec-head {
@@ -1007,6 +1000,7 @@
       gap: 8px;
     }
     .dc-mode-switch {
+      position: relative;
       display: inline-flex;
       align-items: center;
       height: 40px;
@@ -1016,8 +1010,26 @@
       border: 1px solid var(--border);
       gap: 2px;
       flex-shrink: 0;
+      isolation: isolate;
+    }
+    .dc-mode-thumb {
+      position: absolute;
+      top: 3px;
+      left: 3px;
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow-sm);
+      z-index: 0;
+      pointer-events: none;
+      transform: translate3d(calc(var(--dc-idx, 0) * 34px), 0, 0);
+      transition: transform 0.34s cubic-bezier(0.34, 1.45, 0.64, 1), background-color 0.22s ease, border-color 0.22s ease;
     }
     .dc-mode-btn {
+      position: relative;
+      z-index: 1;
       display: inline-flex;
       align-items: center;
       justify-content: center;
@@ -1029,14 +1041,58 @@
       background: transparent;
       color: var(--muted);
       cursor: pointer;
-      transition: background-color 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
+      transition: color 0.18s ease, transform 0.16s ease;
     }
-    .dc-mode-btn svg { width: 15px; height: 15px; display: block; }
+    .dc-mode-btn svg {
+      width: 15px;
+      height: 15px;
+      display: block;
+      transform-origin: center;
+      transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
     .dc-mode-btn:hover { color: var(--text); }
-    .dc-mode-btn[aria-pressed="true"] {
-      background: var(--surface);
-      color: var(--text);
-      box-shadow: var(--shadow-sm);
+    .dc-mode-btn:hover svg { transform: scale(1.1); }
+    .dc-mode-btn:active { transform: scale(0.9); }
+    .dc-mode-btn[aria-pressed="true"] { color: var(--text); }
+    .dc-mode-btn.anim-sun svg { animation: themeSunSpin 0.56s cubic-bezier(0.34, 1.45, 0.64, 1); }
+    .dc-mode-btn.anim-moon svg { animation: themeMoonTilt 0.52s cubic-bezier(0.34, 1.56, 0.64, 1); }
+    .discord-window.dc-morph,
+    .discord-window.dc-morph .dw-card-surface,
+    .discord-window.dc-morph .dw-activity-box,
+    .discord-window.dc-morph .dw-btn,
+    .discord-window.dc-morph .dw-display,
+    .discord-window.dc-morph .dw-handle,
+    .discord-window.dc-morph .dw-title,
+    .discord-window.dc-morph .dw-line,
+    .discord-window.dc-morph .dw-sub,
+    .discord-window.dc-morph .dw-act-hdr,
+    .discord-window.dc-morph .dw-avatar-clip,
+    .discord-window.dc-morph .dw-online,
+    .discord-window.dc-morph .dw-small-tile {
+      transition: background 0.42s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.42s cubic-bezier(0.22, 1, 0.36, 1), color 0.32s ease, border-color 0.36s ease, box-shadow 0.36s ease !important;
+    }
+    .discord-window.dc-morph {
+      animation: dcCardSettle 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    @keyframes dcCardSettle {
+      0% { transform: scale(0.986); }
+      55% { transform: scale(1.006); }
+      100% { transform: scale(1); }
+    }
+    .dw-card-surface { position: relative; }
+    .dc-wave {
+      position: absolute;
+      inset: 0;
+      z-index: 8;
+      pointer-events: none;
+      border-radius: inherit;
+      background: radial-gradient(circle at 18% 92%, var(--dc-wave-col, rgba(255, 255, 255, 0.22)) 0%, transparent 64%);
+      opacity: 0;
+      animation: dcWaveSweep 0.5s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    @keyframes dcWaveSweep {
+      0% { opacity: 0.95; transform: scale(0.3); }
+      100% { opacity: 0; transform: scale(2.1); }
     }
     .pg-profile-bar {
       display: flex;
@@ -2979,7 +3035,7 @@
     }
   </style>
 </head>
-<body>
+<body id="top">
   <header class="nav" id="siteNav">
     <div class="container nav-inner">
       <a class="brand" href="#top" aria-label="GTA VI Rich Presence Home">
@@ -3034,7 +3090,7 @@
     </div>
   </header>
 
-  <main id="top">
+  <main>
     <section class="hero">
       <div class="container">
         <a class="eyebrow" href="#changelog">
@@ -3182,7 +3238,8 @@
             </div>
 
             <div class="pg-card-tools">
-              <div class="dc-mode-switch" role="group" aria-label="Discord card appearance">
+              <div class="dc-mode-switch" id="pgDcModeSwitch" role="group" aria-label="Discord card appearance" style="--dc-idx:0;">
+                <span class="dc-mode-thumb" aria-hidden="true"></span>
                 <button type="button" class="dc-mode-btn" data-dc-mode="dark" aria-pressed="true" title="Discord Dark Mode" aria-label="Discord Dark Mode">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
                 </button>
@@ -4062,6 +4119,15 @@
       }
 
       var siteNav = document.getElementById('siteNav');
+      document.querySelectorAll('a[href="#top"]').forEach(function (a) {
+        a.addEventListener('click', function (e) {
+          e.preventDefault();
+          window.scrollTo({ top: 0, behavior: (reduceMotion && reduceMotion.matches) ? 'auto' : 'smooth' });
+          if (location.hash && window.history && window.history.replaceState) {
+            try { window.history.replaceState(null, '', location.pathname + location.search); } catch (err) {}
+          }
+        });
+      });
       var navLinksBox = document.getElementById('navLinks');
       var navIndicator = document.getElementById('navIndicator');
       var allNavLinks = navLinksBox ? navLinksBox.querySelectorAll('a') : [];
@@ -4220,19 +4286,49 @@
       var pgCpHueThumb = document.getElementById('pgCpHueThumb');
       var pgCpActiveLbl = document.getElementById('pgCpActiveLbl');
       var pgCpHexInput = document.getElementById('pgCpHexInput');
+      var pgDcModeSwitch = document.getElementById('pgDcModeSwitch');
       var dcModeBtns = document.querySelectorAll('[data-dc-mode]');
-      function applyDiscordCardMode(mode, persist) {
+      var dcMorphTimer = null;
+      function applyDiscordCardMode(mode, persist, sourceBtn) {
         var isLight = mode === 'light';
-        if (pgDiscordWindow) pgDiscordWindow.classList.toggle('dc-light', isLight);
+        var prevLight = pgDiscordWindow ? pgDiscordWindow.classList.contains('dc-light') : false;
+        if (pgDcModeSwitch) pgDcModeSwitch.style.setProperty('--dc-idx', isLight ? '1' : '0');
         dcModeBtns.forEach(function (b) {
           b.setAttribute('aria-pressed', (b.getAttribute('data-dc-mode') === (isLight ? 'light' : 'dark')) ? 'true' : 'false');
         });
+        if (sourceBtn && !(reduceMotion && reduceMotion.matches)) {
+          var cls = isLight ? 'anim-sun' : 'anim-moon';
+          sourceBtn.classList.remove('anim-sun', 'anim-moon');
+          void sourceBtn.offsetWidth;
+          sourceBtn.classList.add(cls);
+          setTimeout(function () { sourceBtn.classList.remove(cls); }, 620);
+        }
+        if (pgDiscordWindow) {
+          if (sourceBtn && prevLight !== isLight && !(reduceMotion && reduceMotion.matches)) {
+            pgDiscordWindow.classList.remove('dc-morph');
+            void pgDiscordWindow.offsetWidth;
+            pgDiscordWindow.classList.add('dc-morph');
+            var surf = pgDiscordWindow.querySelector('.dw-card-surface');
+            if (surf) {
+              var oldWave = surf.querySelector('.dc-wave');
+              if (oldWave) oldWave.remove();
+              var wave = document.createElement('span');
+              wave.className = 'dc-wave';
+              wave.style.setProperty('--dc-wave-col', isLight ? 'rgba(255, 255, 255, 0.55)' : 'rgba(155, 92, 255, 0.32)');
+              surf.appendChild(wave);
+              setTimeout(function () { if (wave.parentNode) wave.parentNode.removeChild(wave); }, 540);
+            }
+            clearTimeout(dcMorphTimer);
+            dcMorphTimer = setTimeout(function () { pgDiscordWindow.classList.remove('dc-morph'); }, 460);
+          }
+          pgDiscordWindow.classList.toggle('dc-light', isLight);
+        }
         if (persist) {
           try { localStorage.setItem('gta6_rpc_card_mode', isLight ? 'light' : 'dark'); } catch (e) {}
         }
       }
       dcModeBtns.forEach(function (b) {
-        b.addEventListener('click', function () { applyDiscordCardMode(b.getAttribute('data-dc-mode'), true); });
+        b.addEventListener('click', function () { applyDiscordCardMode(b.getAttribute('data-dc-mode'), true, b); });
       });
       var pgBanner = document.getElementById('pgBanner');
       var pgAvatar = document.getElementById('pgAvatar');

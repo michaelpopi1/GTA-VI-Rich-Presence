@@ -202,12 +202,13 @@
       height: 34px;
       display: block;
       object-fit: contain;
+      will-change: transform;
       backface-visibility: hidden;
-      transform: translate3d(0, 0, 0);
-      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
+      transform: translate3d(0, 0, 0) scale(1);
+      transition: transform 0.36s cubic-bezier(0.22, 1, 0.36, 1);
     }
-    .brand:hover .brand-logo { transform: translate3d(0, -1.5px, 0); opacity: 0.92; }
-    .brand:active .brand-logo { transform: translate3d(0, 0, 0); }
+    .brand:hover .brand-logo { transform: translate3d(0, -1.5px, 0) scale(1.06); }
+    .brand:active .brand-logo { transform: translate3d(0, 0, 0) scale(0.97); transition-duration: 0.14s; }
     .brand-fallback {
       display: inline-flex;
       align-items: center;
@@ -329,19 +330,14 @@
       border-color: rgba(52, 211, 153, 0.35);
       color: var(--green);
     }
-    .status-dot { position: relative; width: 8px; height: 8px; border-radius: 50%; background: currentColor; flex-shrink: 0; }
-    .status-pill.connected .status-dot::after {
-      content: "";
-      position: absolute;
-      inset: 0;
-      border-radius: 50%;
-      background: currentColor;
+    .status-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: currentColor; flex-shrink: 0; }
+    .status-pill.connected .status-dot {
       animation: studioBeacon 2.2s cubic-bezier(0.22, 1, 0.36, 1) infinite;
     }
     @keyframes studioBeacon {
-      0% { transform: scale(1); opacity: 0.72; }
-      70% { transform: scale(2.4); opacity: 0; }
-      100% { transform: scale(2.4); opacity: 0; }
+      0% { box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.68), 0 0 7px rgba(52, 211, 153, 0.5); }
+      72% { box-shadow: 0 0 0 6.5px rgba(52, 211, 153, 0), 0 0 7px rgba(52, 211, 153, 0.5); }
+      100% { box-shadow: 0 0 0 6.5px rgba(52, 211, 153, 0), 0 0 7px rgba(52, 211, 153, 0.5); }
     }
 
     /* Shared 3-Icon Theme Switcher (System / Light / Dark) with Sliding Thumb & Icon Animations */
@@ -611,6 +607,7 @@
       flex-wrap: wrap;
     }
     .dc-mode-switch {
+      position: relative;
       display: inline-flex;
       align-items: center;
       padding: 2px;
@@ -618,8 +615,26 @@
       background: var(--surface-subtle);
       border: 1px solid var(--border);
       gap: 2px;
+      isolation: isolate;
+    }
+    .dc-mode-thumb {
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 28px;
+      height: 26px;
+      border-radius: 7px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow-sm);
+      z-index: 0;
+      pointer-events: none;
+      transform: translate3d(calc(var(--dc-idx, 0) * 30px), 0, 0);
+      transition: transform 0.34s cubic-bezier(0.34, 1.45, 0.64, 1), background-color 0.22s ease, border-color 0.22s ease;
     }
     .dc-mode-btn {
+      position: relative;
+      z-index: 1;
       display: inline-flex;
       align-items: center;
       justify-content: center;
@@ -631,16 +646,24 @@
       background: transparent;
       color: var(--muted);
       cursor: pointer;
-      transition: background-color 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
+      transition: color 0.18s ease, transform 0.16s ease;
     }
-    .dc-mode-btn svg { width: 14px; height: 14px; display: block; }
+    .dc-mode-btn svg {
+      width: 14px;
+      height: 14px;
+      display: block;
+      transform-origin: center;
+      transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
     .dc-mode-btn:hover { color: var(--text); }
-    .dc-mode-btn[aria-pressed="true"] {
-      background: var(--surface);
-      color: var(--text);
-      box-shadow: var(--shadow-sm);
-    }
+    .dc-mode-btn:hover svg { transform: scale(1.1); }
+    .dc-mode-btn:active { transform: scale(0.9); }
+    .dc-mode-btn[aria-pressed="true"] { color: var(--text); }
+    .dc-mode-btn.anim-sun svg { animation: themeSunSpin 0.56s cubic-bezier(0.34, 1.45, 0.64, 1); }
+    .dc-mode-btn.anim-moon svg { animation: themeMoonTilt 0.52s cubic-bezier(0.34, 1.56, 0.64, 1); }
     .discord-card {
+      position: relative;
+      overflow: hidden;
       background: #111214;
       color: #dbdee1;
       border-radius: 14px;
@@ -648,6 +671,42 @@
       border: 1px solid rgba(255, 255, 255, 0.08);
       box-shadow: 0 14px 36px rgba(0, 0, 0, 0.36);
       font-family: "gg sans", "Inter", "Segoe UI", Roboto, sans-serif;
+    }
+    .discord-card.dc-morph,
+    .discord-card.dc-morph .dc-inner,
+    .discord-card.dc-morph .dc-btn,
+    .discord-card.dc-morph .dc-hdr,
+    .discord-card.dc-morph .dc-title,
+    .discord-card.dc-morph .dc-line,
+    .discord-card.dc-morph .dc-sub,
+    .discord-card.dc-morph .dc-user-name,
+    .discord-card.dc-morph .dc-user-handle,
+    .discord-card.dc-morph .dc-user-av,
+    .discord-card.dc-morph .dc-user-dot,
+    .discord-card.dc-morph .dc-small {
+      transition: background-color 0.42s cubic-bezier(0.22, 1, 0.36, 1), color 0.32s ease, border-color 0.36s ease, box-shadow 0.36s ease !important;
+    }
+    .discord-card.dc-morph {
+      animation: dcCardSettle 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    @keyframes dcCardSettle {
+      0% { transform: scale(0.986); }
+      55% { transform: scale(1.006); }
+      100% { transform: scale(1); }
+    }
+    .dc-wave {
+      position: absolute;
+      inset: 0;
+      z-index: 8;
+      pointer-events: none;
+      border-radius: inherit;
+      background: radial-gradient(circle at 74% 8%, var(--dc-wave-col, rgba(255, 255, 255, 0.24)) 0%, transparent 64%);
+      opacity: 0;
+      animation: dcWaveSweep 0.5s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    @keyframes dcWaveSweep {
+      0% { opacity: 0.95; transform: scale(0.3); }
+      100% { opacity: 0; transform: scale(2.1); }
     }
     .discord-card.dc-light {
       background: #f2f3f5;
@@ -1904,7 +1963,7 @@
       .status-pill { padding: 0 9px; font-size: 0.74rem; }
     }
     @media (prefers-reduced-motion: reduce) {
-      .tab-pane, .status-pill.connected .status-dot::after, .theme-btn svg, .theme-ripple { animation: none !important; }
+      .tab-pane, .status-pill.connected .status-dot, .theme-btn svg, .dc-mode-btn svg, .theme-ripple, .dc-wave, .discord-card.dc-morph { animation: none !important; }
     }
   </style>
 </head>
@@ -1981,7 +2040,8 @@
         <div class="preview-top">
           <span class="preview-label" id="prevLabel">Live Discord Preview</span>
           <div class="preview-controls">
-            <div class="dc-mode-switch" role="group" aria-label="Discord card appearance">
+            <div class="dc-mode-switch" id="studioDcModeSwitch" role="group" aria-label="Discord card appearance" style="--dc-idx:0;">
+              <span class="dc-mode-thumb" aria-hidden="true"></span>
               <button type="button" class="dc-mode-btn" data-dc-mode="dark" aria-pressed="true" title="Discord Dark Mode" aria-label="Discord Dark Mode">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
               </button>
@@ -2538,6 +2598,15 @@
 
       // Smooth sliding navbar indicator & scroll shadow (matches index.html)
       const siteNav = document.getElementById("siteNav");
+      document.querySelectorAll('a[href="#top"]').forEach(function (a) {
+        a.addEventListener("click", function (e) {
+          e.preventDefault();
+          window.scrollTo({ top: 0, behavior: (reduceMotion && reduceMotion.matches) ? "auto" : "smooth" });
+          if (location.hash && window.history && window.history.replaceState) {
+            try { window.history.replaceState(null, "", location.pathname + location.search); } catch (_) {}
+          }
+        });
+      });
       const navLinksBox = document.getElementById("navLinks");
       const navIndicator = document.getElementById("navIndicator");
       const navActiveStudio = document.getElementById("navActiveStudio");
@@ -2803,19 +2872,46 @@
       });
 
       const studioCardEl = document.getElementById("studioDiscordCard");
+      const studioDcModeSwitch = document.getElementById("studioDcModeSwitch");
       const dcModeBtns = document.querySelectorAll("[data-dc-mode]");
-      function applyDiscordCardMode(mode, persist) {
+      let studioDcMorphTimer = null;
+      function applyDiscordCardMode(mode, persist, sourceBtn) {
         const isLight = mode === "light";
-        if (studioCardEl) studioCardEl.classList.toggle("dc-light", isLight);
+        const prevLight = studioCardEl ? studioCardEl.classList.contains("dc-light") : false;
+        if (studioDcModeSwitch) studioDcModeSwitch.style.setProperty("--dc-idx", isLight ? "1" : "0");
         dcModeBtns.forEach(function (b) {
           b.setAttribute("aria-pressed", b.getAttribute("data-dc-mode") === (isLight ? "light" : "dark") ? "true" : "false");
         });
+        if (sourceBtn && !(reduceMotion && reduceMotion.matches)) {
+          const cls = isLight ? "anim-sun" : "anim-moon";
+          sourceBtn.classList.remove("anim-sun", "anim-moon");
+          void sourceBtn.offsetWidth;
+          sourceBtn.classList.add(cls);
+          setTimeout(function () { sourceBtn.classList.remove(cls); }, 620);
+        }
+        if (studioCardEl) {
+          if (sourceBtn && prevLight !== isLight && !(reduceMotion && reduceMotion.matches)) {
+            studioCardEl.classList.remove("dc-morph");
+            void studioCardEl.offsetWidth;
+            studioCardEl.classList.add("dc-morph");
+            const oldWave = studioCardEl.querySelector(".dc-wave");
+            if (oldWave) oldWave.remove();
+            const wave = document.createElement("span");
+            wave.className = "dc-wave";
+            wave.style.setProperty("--dc-wave-col", isLight ? "rgba(255, 255, 255, 0.55)" : "rgba(155, 92, 255, 0.32)");
+            studioCardEl.appendChild(wave);
+            setTimeout(function () { if (wave.parentNode) wave.parentNode.removeChild(wave); }, 540);
+            clearTimeout(studioDcMorphTimer);
+            studioDcMorphTimer = setTimeout(function () { studioCardEl.classList.remove("dc-morph"); }, 460);
+          }
+          studioCardEl.classList.toggle("dc-light", isLight);
+        }
         if (persist) {
           try { localStorage.setItem("gta6_rpc_card_mode", isLight ? "light" : "dark"); } catch (_) {}
         }
       }
       dcModeBtns.forEach(function (b) {
-        b.addEventListener("click", function () { applyDiscordCardMode(b.getAttribute("data-dc-mode"), true); });
+        b.addEventListener("click", function () { applyDiscordCardMode(b.getAttribute("data-dc-mode"), true, b); });
       });
       try {
         const savedCm = localStorage.getItem("gta6_rpc_card_mode");
