@@ -79,12 +79,22 @@ function corsHeaders(request) {
   };
 }
 
+function isAllowedReferer(request) {
+  const ref = request.headers.get("Referer") || "";
+  return (
+    ref.startsWith("https://michaelpopi1.github.io/") ||
+    /^http:\/\/(127\.0\.0\.1|localhost)(:\d{1,5})?\//.test(ref)
+  );
+}
+
 function jsonResponse(obj, status = 200, request = null, cacheControl = "no-store") {
   return new Response(JSON.stringify(obj), {
     status,
     headers: {
       "Content-Type": "application/json; charset=utf-8",
       "Cache-Control": cacheControl,
+      "X-Content-Type-Options": "nosniff",
+      "Referrer-Policy": "no-referrer",
       ...(request ? corsHeaders(request) : {}),
     },
   });
@@ -292,6 +302,10 @@ function buildPublicDiscordProfile(u) {
 }
 
 async function handleDiscordUserLookup(userId, request, env, ctx) {
+  // Restrict bot-token profile lookups strictly to our website & local Web Dashboard
+  if (!resolveAllowedOrigin(request) && !isAllowedReferer(request)) {
+    return jsonResponse({ ok: false, error: "forbidden_origin" }, 403, request);
+  }
   if (!SNOWFLAKE_RE.test(userId)) {
     return jsonResponse({ ok: false, error: "invalid_user_id" }, 400, request);
   }
@@ -458,6 +472,12 @@ export default {
 
     if (request.method !== "POST" || url.pathname !== "/report") {
       return jsonResponse({ ok: false, error: "not_found" }, 404, request);
+    }
+
+    // Reject browser requests coming from unauthorized origins while keeping Python bridge calls (no Origin) allowed
+    const reqOrigin = request.headers.get("Origin") || "";
+    if (reqOrigin && !resolveAllowedOrigin(request)) {
+      return jsonResponse({ ok: false, error: "forbidden_origin" }, 403, request);
     }
 
     if (!env.DISCORD_WEBHOOK_URL) {

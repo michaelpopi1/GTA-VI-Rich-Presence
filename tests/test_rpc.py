@@ -1733,8 +1733,9 @@ class TestRunnerAndLuauChecks(unittest.TestCase):
         import urllib.error
         import urllib.request
 
-        fake_png = b"\x89PNG\r\n\x1a\n" + b"\x00\x00\x00\rIHDR" + b"W" * 64
-        fake_blur = b"\x89PNG\r\n\x1a\n" + b"\x00\x00\x00\rIHDR" + b"B" * 64
+        import struct
+        fake_png = b"\x89PNG\r\n\x1a\n" + b"\x00\x00\x00\rIHDR" + struct.pack(">II", 618, 1080) + b"\x08\x06\x00\x00\x00" + b"W" * 48
+        fake_blur = b"\x89PNG\r\n\x1a\n" + b"\x00\x00\x00\rIHDR" + struct.pack(">II", 128, 224) + b"\x08\x06\x00\x00\x00" + b"B" * 48
 
         with tempfile.TemporaryDirectory() as td:
             root = pathlib.Path(td)
@@ -1928,6 +1929,84 @@ class TestRunnerAndLuauChecks(unittest.TestCase):
         self.assertEqual(comp.radio_dir, sample_dir)
         env = rpc._linux_desktop_env()
         self.assertIsInstance(env, dict)
+
+    def test_security_headers_dns_rebinding_and_validators(self) -> None:
+        import base64
+        import struct
+        import urllib.error
+        import urllib.request
+
+        # Custom image URL validator rejects non-https, spaces, and loopback targets
+        self.assertTrue(rpc._is_valid_custom_image_url("https://files.catbox.moe/abc123.png"))
+        self.assertFalse(rpc._is_valid_custom_image_url("http://files.catbox.moe/abc123.png"))
+        self.assertFalse(rpc._is_valid_custom_image_url("javascript:alert(1)"))
+        self.assertFalse(rpc._is_valid_custom_image_url("https://localhost/test.png"))
+        self.assertFalse(rpc._is_valid_custom_image_url("https://127.0.0.1/test.png"))
+
+        # Website security meta tags & custom_studio.html == docs/custom.html parity
+        idx_html = (REPO_ROOT / "docs" / "index.html").read_text(encoding="utf-8")
+        studio_html = (REPO_ROOT / "custom_studio.html").read_text(encoding="utf-8")
+        docs_custom_html = (REPO_ROOT / "docs" / "custom.html").read_text(encoding="utf-8")
+        self.assertEqual(studio_html, docs_custom_html)
+        self.assertIn('http-equiv="Content-Security-Policy"', idx_html)
+        self.assertIn('http-equiv="Content-Security-Policy"', studio_html)
+        self.assertIn('name="referrer" content="no-referrer"', studio_html)
+        self.assertIn("history.replaceState", studio_html)
+
+        with tempfile.TemporaryDirectory() as td:
+            cfg_path = pathlib.Path(td) / "config.json"
+            cfg = json.loads(json.dumps(rpc.DEFAULT_CONFIG))
+            rpc.save_config(cfg_path, cfg)
+            studio = rpc.CustomImageStudioServer(cfg_path, lambda: cfg)
+            try:
+                studio.ensure_started()
+                # Normal request emits hardened security headers
+                with urllib.request.urlopen(f"http://127.0.0.1:{studio.port}/", timeout=3) as resp:
+                    self.assertEqual(resp.headers.get("X-Content-Type-Options"), "nosniff")
+                    self.assertEqual(resp.headers.get("X-Frame-Options"), "DENY")
+                    self.assertEqual(resp.headers.get("Referrer-Policy"), "no-referrer")
+                    self.assertEqual(resp.headers.get("Cross-Origin-Resource-Policy"), "same-origin")
+
+                # DNS rebinding Host header is rejected with 403
+                rebind_req = urllib.request.Request(
+                    f"http://127.0.0.1:{studio.port}/",
+                    headers={"Host": "evil.example.com"},
+                )
+                with self.assertRaises(urllib.error.HTTPError) as ctx:
+                    urllib.request.urlopen(rebind_req, timeout=3)
+                self.assertEqual(ctx.exception.code, 403)
+                ctx.exception.close()
+
+                # Cross-origin POST is rejected with 403 even with a token header
+                xorig_req = urllib.request.Request(
+                    f"http://127.0.0.1:{studio.port}/api/save",
+                    data=b'{"slot":"large","url":""}',
+                    headers={
+                        "Content-Type": "application/json",
+                        "X-Studio-Token": studio.token,
+                        "Origin": "https://evil.example.com",
+                    },
+                    method="POST",
+                )
+                with self.assertRaises(urllib.error.HTTPError) as ctx:
+                    urllib.request.urlopen(xorig_req, timeout=3)
+                self.assertEqual(ctx.exception.code, 403)
+                ctx.exception.close()
+
+                # Oversized >2048x2048 PNG IHDR is rejected with 400
+                bomb_png = b"\x89PNG\r\n\x1a\n" + b"\x00\x00\x00\rIHDR" + struct.pack(">II", 4096, 4096) + b"\x08\x06\x00\x00\x00" + b"X" * 32
+                bomb_req = urllib.request.Request(
+                    f"http://127.0.0.1:{studio.port}/api/wallpaper",
+                    data=json.dumps({"image_b64": base64.b64encode(bomb_png).decode("ascii")}).encode("utf-8"),
+                    headers={"Content-Type": "application/json", "X-Studio-Token": studio.token},
+                    method="POST",
+                )
+                with self.assertRaises(urllib.error.HTTPError) as ctx:
+                    urllib.request.urlopen(bomb_req, timeout=3)
+                self.assertEqual(ctx.exception.code, 400)
+                ctx.exception.close()
+            finally:
+                studio.stop()
 
 
 if __name__ == "__main__":

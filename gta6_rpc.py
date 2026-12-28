@@ -6094,7 +6094,13 @@ def _is_valid_custom_image_url(url: str) -> bool:
     u = str(url or "").strip()
     if not u or len(u) > 512 or not u.startswith("https://"):
         return False
-    return not any(ch.isspace() or ord(ch) < 32 for ch in u)
+    if any(ch.isspace() or ord(ch) < 32 for ch in u):
+        return False
+    parsed = urllib.parse.urlsplit(u)
+    host = (parsed.hostname or "").strip().lower()
+    if not host or "." not in host or host in ("localhost", "127.0.0.1", "0.0.0.0", "::1"):
+        return False
+    return True
 
 
 def _is_expiring_discord_cdn_url(url: str) -> bool:
@@ -6295,6 +6301,16 @@ def _atomic_write_bytes_safe(dest: Path, raw: bytes) -> bool:
         return False
 
 
+def _png_dimensions(png_bytes: bytes) -> Optional[tuple[int, int]]:
+    """Read (width, height) from a PNG IHDR chunk without external dependencies."""
+    if len(png_bytes) < 24 or not png_bytes.startswith(_PNG_MAGIC) or png_bytes[12:16] != b"IHDR":
+        return None
+    w, h = struct.unpack(">II", png_bytes[16:24])
+    if w <= 0 or h <= 0:
+        return None
+    return int(w), int(h)
+
+
 def _save_custom_wallpaper(
     config_path: Path,
     cfg: dict[str, Any],
@@ -6305,8 +6321,13 @@ def _save_custom_wallpaper(
     """Validate and save a custom 3D Phone App wallpaper PNG (+ optional frosted blur PNG) locally."""
     if not png_bytes or len(png_bytes) > MAX_CUSTOM_IMAGE_BYTES or not png_bytes.startswith(_PNG_MAGIC):
         return False, "Wallpaper must be a valid PNG image under 8 MB.", int(cfg.get("custom_wallpaper_version", 0) or 0)
-    if blur_bytes is not None and (not blur_bytes or len(blur_bytes) > MAX_CUSTOM_IMAGE_BYTES or not blur_bytes.startswith(_PNG_MAGIC)):
-        blur_bytes = None
+    dims = _png_dimensions(png_bytes)
+    if dims is None or dims[0] > 2048 or dims[1] > 2048:
+        return False, "Wallpaper PNG dimensions must be at most 2048x2048 pixels.", int(cfg.get("custom_wallpaper_version", 0) or 0)
+    if blur_bytes is not None:
+        bdims = _png_dimensions(blur_bytes)
+        if not blur_bytes or len(blur_bytes) > MAX_CUSTOM_IMAGE_BYTES or bdims is None or bdims[0] > 2048 or bdims[1] > 2048:
+            blur_bytes = None
 
     canon_wp, canon_blur = _canonical_wallpaper_paths(config_path)
     if not _atomic_write_bytes_safe(canon_wp, png_bytes):
@@ -6918,11 +6939,35 @@ class CustomImageStudioServer:
                 def log_message(self, fmt: str, *args: Any) -> None:
                     return
 
+                def _send_security_headers(self) -> None:
+                    self.send_header("X-Content-Type-Options", "nosniff")
+                    self.send_header("X-Frame-Options", "DENY")
+                    self.send_header("Referrer-Policy", "no-referrer")
+                    self.send_header("Cross-Origin-Resource-Policy", "same-origin")
+
+                def _check_host(self) -> bool:
+                    host = str(self.headers.get("Host") or "").strip().lower()
+                    allowed_hosts = {f"127.0.0.1:{parent.port}", f"localhost:{parent.port}"}
+                    if host not in allowed_hosts:
+                        self._send_json(403, {"ok": False, "error": "Invalid Host header."})
+                        return False
+                    return True
+
+                def _check_origin(self) -> bool:
+                    origin = str(self.headers.get("Origin") or "").strip().lower()
+                    if origin:
+                        allowed_origins = {f"http://127.0.0.1:{parent.port}", f"http://localhost:{parent.port}"}
+                        if origin not in allowed_origins:
+                            self._send_json(403, {"ok": False, "error": "Cross-origin requests are not allowed."})
+                            return False
+                    return True
+
                 def _send_json(self, code: int, obj: dict[str, Any]) -> None:
                     raw = json.dumps(obj).encode("utf-8")
                     self.send_response(code)
                     self.send_header("Content-Type", "application/json; charset=utf-8")
                     self.send_header("Cache-Control", "no-store")
+                    self._send_security_headers()
                     self.send_header("Content-Length", str(len(raw)))
                     self.end_headers()
                     self.wfile.write(raw)
@@ -6936,6 +6981,8 @@ class CustomImageStudioServer:
                     return True
 
                 def do_GET(self) -> None:
+                    if not self._check_host():
+                        return
                     parsed = urllib.parse.urlsplit(self.path)
                     parent._last_activity = time.monotonic()
                     if parsed.path in ("/", "/index.html", "/custom.html"):
@@ -6943,6 +6990,7 @@ class CustomImageStudioServer:
                         self.send_response(200)
                         self.send_header("Content-Type", "text/html; charset=utf-8")
                         self.send_header("Cache-Control", "no-store")
+                        self._send_security_headers()
                         self.send_header("Content-Length", str(len(html)))
                         self.end_headers()
                         self.wfile.write(html)
@@ -6955,6 +7003,7 @@ class CustomImageStudioServer:
                         self.send_response(200)
                         self.send_header("Content-Type", "image/png")
                         self.send_header("Cache-Control", "max-age=300")
+                        self._send_security_headers()
                         self.send_header("Content-Length", str(len(atlas)))
                         self.end_headers()
                         self.wfile.write(atlas)
@@ -6972,6 +7021,7 @@ class CustomImageStudioServer:
                         self.send_response(200)
                         self.send_header("Content-Type", "image/png")
                         self.send_header("Cache-Control", "no-store")
+                        self._send_security_headers()
                         self.send_header("Content-Length", str(len(raw_wp)))
                         self.end_headers()
                         self.wfile.write(raw_wp)
@@ -6984,6 +7034,7 @@ class CustomImageStudioServer:
                         self.send_response(200)
                         self.send_header("Content-Type", "image/png")
                         self.send_header("Cache-Control", "max-age=300")
+                        self._send_security_headers()
                         self.send_header("Content-Length", str(len(rain_wp)))
                         self.end_headers()
                         self.wfile.write(rain_wp)
@@ -7028,6 +7079,8 @@ class CustomImageStudioServer:
                     self.send_error(404)
 
                 def do_POST(self) -> None:
+                    if not self._check_host() or not self._check_origin():
+                        return
                     parsed = urllib.parse.urlsplit(self.path)
                     if not self._check_token():
                         return
