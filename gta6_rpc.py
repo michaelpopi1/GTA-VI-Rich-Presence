@@ -47,7 +47,7 @@ import webbrowser
 from pathlib import Path
 from typing import Any, Optional
 
-APP_VERSION = "2.0.0"
+APP_VERSION = "2.0.1"
 OFFICIAL_GTA6_APP_ID = "1445160676522856458"
 GITHUB_REPO = "michaelpopi1/GTA-VI-Rich-Presence"
 WEBSITE_URL = "https://michaelpopi1.github.io/GTA-VI-Rich-Presence/"

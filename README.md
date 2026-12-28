@@ -10,7 +10,7 @@
 *Live, spoiler-free Discord Rich Presence for Grand Theft Auto VI (`1.0.2.1`) on PC &amp; VISE — works with Discord, Equibop, and Vesktop on Windows, Linux, and SteamOS.*
 
 <p>
-  <b>Latest Release — v2.0.0:</b> Official Website, Live Web Dashboard &amp; Custom Image Studio (crop icons, portraits, custom Button 2 &amp; custom 3D Phone Wallpapers with auto accent matching), GTA6 Custom Radio live progress bar, Real Car Logos support, 60+ auto-detected PC runners &amp; KytyPS5, 1-click runner switcher &amp; 15s test presence, in-game feedback reporting, and a polished 3D Phone App! <i>Testing the PS5 Beta is still greatly appreciated &lt;3</i>
+  <b>Latest Release — v2.0.1:</b> 3D Phone App opening reliability hotfix (faster reopen after closing, self-healing overlay/controls, clean icon swaps &amp; host-reset recovery, works even when RPC starts paused) — building on v2.0.0's Official Website, Live Web Dashboard &amp; Custom Image Studio, Live Wallpapers, GTA6 Custom Radio &amp; Real Car Logos! <i>Testing the PS5 Beta is still greatly appreciated &lt;3</i>
 </p>
 
 <p>

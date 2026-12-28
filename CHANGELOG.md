@@ -3,6 +3,19 @@
 All notable changes to **GTA VI Rich Presence** are documented here.
 GitHub Releases automatically publish the matching version section below as the release description.
 
+## v2.0.1
+
+### Fixed
+- **3D Phone App Opening Reliability:**
+  - Stopped `phone_rt_clean` closing cleanup from blocking `phone.app_poll` for up to 30 frames (~1.6s) — reopening the app right after closing now completes cleanup immediately and opens cleanly.
+  - Added unconditional self-healing for `overlay_set` and disabled phone controls when idle, included the close-grace/overlay window in `PhoneAppRT.is_busy()`, and released controls immediately when the handset closes.
+  - Handled transient invalid render-target IDs and handset entity swaps during warm-up without aborting app launch, and allowed pressing Back to escape cleanly during warm-up.
+  - Removed replaced tile IDs when switching **Match App Icons** (`replace_phone_tile_icon`) so orphaned tiles never swallow clicks, and added VISE `gameui.generation()` reset detection for automatic tile re-registration.
+  - Kept `live.online` updating in `sample_state()` even when Discord RPC is paused (`cfg.enabled = false`) so the 3D Phone App still registers and opens on game load.
+  - Guarded on-open custom wallpaper reloads in `pcall` and added one-shot `vise.log` diagnostics if `phone.app_poll` ever reports an error (plus immediate re-registration on `not_found`).
+
+---
+
 ## v2.0.0
 
 ### Added
