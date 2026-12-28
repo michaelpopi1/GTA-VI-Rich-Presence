@@ -1101,11 +1101,11 @@ Data.PHONE_THEMES = {
         danger = { 242, 63, 67, 1 }, sw_on = { 35, 165, 90, 1 }, sw_off = { 108, 112, 122, 1 },
         sw_lock = { 72, 75, 84, 1 }, sw_knob = { 255, 255, 255, 1 }, white = { 255, 255, 255, 1 },
     },
-    -- 6: Custom (user-uploaded 618x1080 wallpaper + screen-aligned frosted glass cards)
+    -- 6: Custom (user-uploaded 618x1080 wallpaper + crisp translucent rounded glass cards)
     {
         kind = "photo", bg = { 12, 12, 20, 1 }, gap = { 10, 10, 18, 1 }, top_fade = { 14, 14, 26, 0.68 },
-        card = { 18, 18, 30, 0.66 }, card_sel = { 36, 36, 56, 0.78 }, border = { 252, 248, 255, 1 },
-        card_danger = { 48, 18, 28, 0.70 }, card_danger_sel = { 70, 24, 36, 0.82 }, panel = { 14, 14, 24, 0.72 },
+        card = { 16, 16, 26, 0.76 }, card_sel = { 32, 32, 50, 0.86 }, border = { 252, 248, 255, 1 },
+        card_danger = { 48, 18, 28, 0.78 }, card_danger_sel = { 70, 24, 36, 0.88 }, panel = { 14, 14, 24, 0.82 },
         ink = { 248, 250, 255, 1 }, muted = { 196, 202, 224, 1 }, accent = { 130, 216, 255, 1 },
         hdr_accent = { 252, 142, 190, 1 }, coral = { 255, 168, 118, 1 }, green = { 74, 226, 134, 1 },
         danger = { 255, 96, 112, 1 }, sw_on = { 64, 214, 128, 1 }, sw_off = { 44, 46, 62, 1 },
@@ -1115,19 +1115,19 @@ Data.PHONE_THEMES = {
 
 -- Dynamic Material-You-style accent palettes matched automatically to the user's custom wallpaper (1..12 hues + 13 monochrome)
 Data.WP_ACCENTS = {
-    { accent = { 255, 112, 148, 1 }, hdr_accent = { 255, 126, 160, 1 }, border = { 255, 164, 190, 1 }, sw_on = { 244, 82, 124, 1 }, card_sel = { 60, 24, 40, 0.78 }, top_fade = { 74, 22, 38, 0.52 } },
-    { accent = { 255, 154, 96, 1 }, hdr_accent = { 255, 166, 112, 1 }, border = { 255, 190, 146, 1 }, sw_on = { 248, 128, 64, 1 }, card_sel = { 62, 32, 22, 0.78 }, top_fade = { 76, 36, 20, 0.52 } },
-    { accent = { 252, 208, 92, 1 }, hdr_accent = { 255, 216, 112, 1 }, border = { 255, 226, 140, 1 }, sw_on = { 238, 184, 56, 1 }, card_sel = { 56, 44, 20, 0.78 }, top_fade = { 70, 54, 20, 0.52 } },
-    { accent = { 168, 236, 96, 1 }, hdr_accent = { 180, 242, 116, 1 }, border = { 198, 246, 146, 1 }, sw_on = { 136, 214, 68, 1 }, card_sel = { 34, 52, 24, 0.78 }, top_fade = { 38, 64, 24, 0.52 } },
-    { accent = { 88, 232, 146, 1 }, hdr_accent = { 104, 238, 160, 1 }, border = { 140, 244, 184, 1 }, sw_on = { 58, 210, 122, 1 }, card_sel = { 22, 50, 34, 0.78 }, top_fade = { 20, 62, 38, 0.52 } },
-    { accent = { 72, 232, 192, 1 }, hdr_accent = { 92, 238, 202, 1 }, border = { 132, 244, 216, 1 }, sw_on = { 48, 208, 168, 1 }, card_sel = { 20, 48, 44, 0.78 }, top_fade = { 18, 60, 54, 0.52 } },
-    { accent = { 82, 222, 250, 1 }, hdr_accent = { 102, 228, 255, 1 }, border = { 142, 238, 255, 1 }, sw_on = { 48, 198, 236, 1 }, card_sel = { 20, 44, 58, 0.78 }, top_fade = { 18, 56, 74, 0.52 } },
-    { accent = { 106, 186, 255, 1 }, hdr_accent = { 126, 198, 255, 1 }, border = { 158, 212, 255, 1 }, sw_on = { 74, 158, 248, 1 }, card_sel = { 24, 40, 64, 0.78 }, top_fade = { 22, 48, 80, 0.52 } },
-    { accent = { 142, 158, 255, 1 }, hdr_accent = { 158, 172, 255, 1 }, border = { 184, 194, 255, 1 }, sw_on = { 114, 130, 248, 1 }, card_sel = { 32, 34, 66, 0.78 }, top_fade = { 34, 38, 82, 0.52 } },
-    { accent = { 192, 144, 255, 1 }, hdr_accent = { 204, 160, 255, 1 }, border = { 218, 184, 255, 1 }, sw_on = { 168, 112, 248, 1 }, card_sel = { 44, 28, 66, 0.78 }, top_fade = { 52, 28, 82, 0.52 } },
-    { accent = { 238, 136, 248, 1 }, hdr_accent = { 244, 154, 252, 1 }, border = { 248, 180, 255, 1 }, sw_on = { 216, 104, 234, 1 }, card_sel = { 54, 26, 62, 0.78 }, top_fade = { 66, 26, 76, 0.52 } },
-    { accent = { 255, 126, 192, 1 }, hdr_accent = { 255, 144, 202, 1 }, border = { 255, 174, 218, 1 }, sw_on = { 242, 96, 170, 1 }, card_sel = { 60, 24, 48, 0.78 }, top_fade = { 74, 24, 56, 0.52 } },
-    { accent = { 222, 228, 242, 1 }, hdr_accent = { 234, 238, 248, 1 }, border = { 246, 248, 255, 1 }, sw_on = { 196, 206, 226, 1 }, card_sel = { 38, 40, 52, 0.78 }, top_fade = { 28, 30, 40, 0.56 } },
+    { accent = { 255, 112, 148, 1 }, hdr_accent = { 255, 126, 160, 1 }, border = { 255, 164, 190, 1 }, sw_on = { 244, 82, 124, 1 }, card_sel = { 56, 22, 36, 0.86 }, top_fade = { 74, 22, 38, 0.52 } },
+    { accent = { 255, 154, 96, 1 }, hdr_accent = { 255, 166, 112, 1 }, border = { 255, 190, 146, 1 }, sw_on = { 248, 128, 64, 1 }, card_sel = { 58, 30, 20, 0.86 }, top_fade = { 76, 36, 20, 0.52 } },
+    { accent = { 252, 208, 92, 1 }, hdr_accent = { 255, 216, 112, 1 }, border = { 255, 226, 140, 1 }, sw_on = { 238, 184, 56, 1 }, card_sel = { 52, 42, 18, 0.86 }, top_fade = { 70, 54, 20, 0.52 } },
+    { accent = { 168, 236, 96, 1 }, hdr_accent = { 180, 242, 116, 1 }, border = { 198, 246, 146, 1 }, sw_on = { 136, 214, 68, 1 }, card_sel = { 32, 48, 22, 0.86 }, top_fade = { 38, 64, 24, 0.52 } },
+    { accent = { 88, 232, 146, 1 }, hdr_accent = { 104, 238, 160, 1 }, border = { 140, 244, 184, 1 }, sw_on = { 58, 210, 122, 1 }, card_sel = { 20, 48, 32, 0.86 }, top_fade = { 20, 62, 38, 0.52 } },
+    { accent = { 72, 232, 192, 1 }, hdr_accent = { 92, 238, 202, 1 }, border = { 132, 244, 216, 1 }, sw_on = { 48, 208, 168, 1 }, card_sel = { 18, 46, 42, 0.86 }, top_fade = { 18, 60, 54, 0.52 } },
+    { accent = { 82, 222, 250, 1 }, hdr_accent = { 102, 228, 255, 1 }, border = { 142, 238, 255, 1 }, sw_on = { 48, 198, 236, 1 }, card_sel = { 18, 42, 54, 0.86 }, top_fade = { 18, 56, 74, 0.52 } },
+    { accent = { 106, 186, 255, 1 }, hdr_accent = { 126, 198, 255, 1 }, border = { 158, 212, 255, 1 }, sw_on = { 74, 158, 248, 1 }, card_sel = { 22, 38, 60, 0.86 }, top_fade = { 22, 48, 80, 0.52 } },
+    { accent = { 142, 158, 255, 1 }, hdr_accent = { 158, 172, 255, 1 }, border = { 184, 194, 255, 1 }, sw_on = { 114, 130, 248, 1 }, card_sel = { 30, 32, 62, 0.86 }, top_fade = { 34, 38, 82, 0.52 } },
+    { accent = { 192, 144, 255, 1 }, hdr_accent = { 204, 160, 255, 1 }, border = { 218, 184, 255, 1 }, sw_on = { 168, 112, 248, 1 }, card_sel = { 42, 26, 62, 0.86 }, top_fade = { 52, 28, 82, 0.52 } },
+    { accent = { 238, 136, 248, 1 }, hdr_accent = { 244, 154, 252, 1 }, border = { 248, 180, 255, 1 }, sw_on = { 216, 104, 234, 1 }, card_sel = { 52, 24, 58, 0.86 }, top_fade = { 66, 26, 76, 0.52 } },
+    { accent = { 255, 126, 192, 1 }, hdr_accent = { 255, 144, 202, 1 }, border = { 255, 174, 218, 1 }, sw_on = { 242, 96, 170, 1 }, card_sel = { 56, 22, 44, 0.86 }, top_fade = { 74, 24, 56, 0.52 } },
+    { accent = { 222, 228, 242, 1 }, hdr_accent = { 234, 238, 248, 1 }, border = { 246, 248, 255, 1 }, sw_on = { 196, 206, 226, 1 }, card_sel = { 36, 38, 50, 0.86 }, top_fade = { 28, 30, 40, 0.56 } },
 }
 
 Data.PHONE_THEME_NAMES = { "Raindrops", "Dark", "Light", "Vice Sunset", "Discord", "Custom" }

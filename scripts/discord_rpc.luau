@@ -4739,15 +4739,17 @@ end
 
 local PRT_UI: { [string]: any } = if PreviewData ~= nil and type(PreviewData.PRT_UI) == "table" then PreviewData.PRT_UI else {}
 
--- Rounded frosted-glass card backdrop (3 opaque screen-aligned blur rects: 0px corner overshoot, 0px edge rim)
+-- Draws a rounded card with screen-aligned frosted backdrop (Raindrops) or crisp translucent glass (Custom photo)
 local function prt_draw_card_box(D: any, T: { [string]: any }, blur_key: string?, p_key: string?, sw: number, cx: number, y: number, cw: number, h: number, rad: number, fill: { number }, use_mask: boolean)
     if blur_key ~= nil and sw > 0 then
-        local btex = prt_tex("bg_blur", blur_key, active_blur_tname)
-        local r = math.min(10, math.floor(h / 2))
-        local ins = 4
-        D.image(btex, cx, y + r, cw, h - r * 2, T.white, { cx / sw, (y + r) / 1080, (cx + cw) / sw, (y + h - r) / 1080 })
-        D.image(btex, cx + r, y, cw - r * 2, h, T.white, { (cx + r) / sw, y / 1080, (cx + cw - r) / sw, (y + h) / 1080 })
-        D.image(btex, cx + ins, y + ins, cw - ins * 2, h - ins * 2, T.white, { (cx + ins) / sw, (y + ins) / 1080, (cx + cw - ins) / sw, (y + h - ins) / 1080 })
+        local ins = 3.5
+        local bx, by, bw, bh = cx + ins, y + ins, cw - ins * 2, h - ins * 2
+        D.image(
+            prt_tex("bg_blur", blur_key, active_blur_tname),
+            bx, by, bw, bh,
+            T.white,
+            { bx / sw, by / 1080, (bx + bw) / sw, (by + bh) / 1080 }
+        )
     end
     if use_mask and p_key ~= nil then
         D.image(prt_tex("preview", p_key, "gta6_discord_rpc_preview"), cx, y, cw, h, fill, PREVIEW_CARD_UV)
@@ -5124,10 +5126,10 @@ local function draw_phone_rt_page(D: any, dt: number)
             D.shape("fade_down", 0, 0, w, 160, T.top_fade)
         end
     elseif T.kind == "photo" then
-        local wp_key, wp_tname, wp_bkey, wp_btname = ensure_custom_wp_keys(false)
+        local wp_key, wp_tname = ensure_custom_wp_keys(false)
         if wp_key ~= nil then
-            blur_key = wp_bkey
-            active_blur_tname = wp_btname
+            -- Use crisp single-pass translucent rounded cards over photo wallpapers (no rectangular blur corner artifacts)
+            blur_key = nil
             D.image(prt_tex("wp", wp_key, wp_tname), 0, 0, w, 1080, T.white)
             D.rect(0, 0, w, 1080, PRT_UI.photo_scrim)
             D.shape("fade_down", 0, 0, w, 180, T.top_fade)
