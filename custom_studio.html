@@ -565,9 +565,39 @@
       border-color: rgba(6, 6, 7, 0.1);
       box-shadow: 0 12px 30px rgba(15, 11, 28, 0.12);
     }
-    .discord-card.dc-light .dc-user-av { background: #e3e5e8; }
+    .discord-card.dc-light .dc-user-av { background: #f2f3f5; }
     .discord-card.dc-light .dc-user-dot { border-color: #f2f3f5; }
     .discord-card.dc-light .dc-user-name { color: #060607; }
+    .dc-user-name[data-dn-effect="1"] { color: var(--dn-c1, #f2f3f5); }
+    .discord-card.dc-light .dc-user-name[data-dn-effect="1"][data-dn-bright="1"] { color: #060607; }
+    .dc-user-name[data-dn-effect="2"] {
+      background: var(--dn-grad);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+    .dc-user-name[data-dn-effect="3"] {
+      color: #ffffff;
+      text-shadow: 0 0 6px var(--dn-c1), 0 0 14px var(--dn-c1);
+    }
+    .discord-card.dc-light .dc-user-name[data-dn-effect="3"] {
+      color: color-mix(in srgb, var(--dn-c1) 24%, #060607);
+      text-shadow: 0 0 6px color-mix(in srgb, var(--dn-c1) 60%, transparent), 0 0 12px color-mix(in srgb, var(--dn-c1) 36%, transparent);
+    }
+    .dc-user-name[data-dn-effect="4"] {
+      color: var(--dn-c1, #f2f3f5);
+      -webkit-text-stroke: 0.6px rgba(0, 0, 0, 0.72);
+      text-shadow: 0 2px 0 rgba(0, 0, 0, 0.75);
+    }
+    .discord-card.dc-light .dc-user-name[data-dn-effect="4"][data-dn-bright="1"] { color: #060607; -webkit-text-stroke: 0; text-shadow: 0 1.5px 0 rgba(0, 0, 0, 0.25); }
+    .dc-user-name[data-dn-effect="5"] {
+      color: #ffffff;
+      text-shadow: 2px 2px 0 var(--dn-c1);
+    }
+    .discord-card.dc-light .dc-user-name[data-dn-effect="5"] {
+      color: #060607;
+      text-shadow: 2px 2px 0 color-mix(in srgb, var(--dn-c1) 75%, transparent);
+    }
     .discord-card.dc-light .dc-user-handle { color: #4e5058; }
     .discord-card.dc-light .dc-inner {
       background: #ffffff;
@@ -598,12 +628,19 @@
       height: 46px;
       flex-shrink: 0;
     }
+    .dc-user-av-clip {
+      width: 46px;
+      height: 46px;
+      border-radius: 50%;
+      overflow: hidden;
+    }
     .dc-user-av {
       width: 46px;
       height: 46px;
       border-radius: 50%;
       object-fit: cover;
-      background: #1e1f22;
+      transform: scale(1.08);
+      background: transparent;
       display: block;
     }
     .dc-user-deco {
@@ -649,10 +686,10 @@
     .dc-dots { display: inline-flex; color: #949ba4; opacity: 0.8; flex-shrink: 0; }
     .dc-dots svg { width: 16px; height: 16px; display: block; }
     .dc-body { display: flex; align-items: center; gap: 12px; }
-    .dc-art { position: relative; width: 76px; height: 76px; flex-shrink: 0; }
+    .dc-art { position: relative; width: 80px; height: 80px; flex-shrink: 0; }
     .dc-large {
-      width: 76px;
-      height: 76px;
+      width: 80px;
+      height: 80px;
       border-radius: 8px;
       object-fit: cover;
       background: transparent;
@@ -660,10 +697,10 @@
     }
     .dc-small {
       position: absolute;
-      right: -5px;
-      bottom: -5px;
-      width: 26px;
-      height: 26px;
+      right: -6px;
+      bottom: -6px;
+      width: 32px;
+      height: 32px;
       border-radius: 50%;
       object-fit: cover;
       background: #1a1b1e;
@@ -1280,7 +1317,9 @@
         <div class="discord-card" id="studioDiscordCard">
           <div id="dcUserStrip" class="dc-user-strip" hidden>
             <div class="dc-user-av-wrap">
-              <img id="dcUserAv" class="dc-user-av" alt="" />
+              <div class="dc-user-av-clip">
+                <img id="dcUserAv" class="dc-user-av" alt="" />
+              </div>
               <img id="dcUserDeco" class="dc-user-deco" alt="" hidden />
               <span class="dc-user-dot" aria-hidden="true"></span>
             </div>
@@ -1786,12 +1825,10 @@
             nameEl.textContent = activeUser.display_name || activeUser.username || "Discord User";
             nameEl.style.fontFamily = "";
             nameEl.style.fontWeight = "";
-            nameEl.style.color = "";
-            nameEl.style.background = "";
-            nameEl.style.webkitBackgroundClip = "";
-            nameEl.style.backgroundClip = "";
-            nameEl.style.textShadow = "";
-            nameEl.style.webkitTextStroke = "";
+            nameEl.style.removeProperty("--dn-c1");
+            nameEl.style.removeProperty("--dn-grad");
+            nameEl.removeAttribute("data-dn-effect");
+            nameEl.removeAttribute("data-dn-bright");
             const dns = activeUser.display_name_style;
             if (dns && typeof dns === "object") {
               const fMap = {
@@ -1821,23 +1858,21 @@
               }
               const cols = Array.isArray(dns.colors) ? dns.colors.filter(function (c) { return /^#[0-9a-fA-F]{6}$/.test(c); }) : [];
               const c1 = cols[0] || "";
+              const isBright = function (h) {
+                const r = parseInt(h.slice(1, 3), 16) / 255, g = parseInt(h.slice(3, 5), 16) / 255, b = parseInt(h.slice(5, 7), 16) / 255;
+                return (0.299 * r + 0.587 * g + 0.114 * b) > 0.8;
+              };
               if (dns.effect_id === 2 && cols.length >= 2) {
-                nameEl.style.background = "linear-gradient(90deg, " + cols.join(", ") + ")";
-                nameEl.style.webkitBackgroundClip = "text";
-                nameEl.style.backgroundClip = "text";
-                nameEl.style.color = "transparent";
-              } else if (dns.effect_id === 3 && c1) {
-                nameEl.style.color = "#ffffff";
-                nameEl.style.textShadow = "0 0 6px " + c1 + ", 0 0 14px " + c1;
-              } else if (dns.effect_id === 4 && c1) {
-                nameEl.style.color = c1;
-                nameEl.style.webkitTextStroke = "0.6px rgba(0,0,0,0.72)";
-                nameEl.style.textShadow = "0 2px 0 rgba(0,0,0,0.75)";
-              } else if (dns.effect_id === 5 && c1) {
-                nameEl.style.color = "#ffffff";
-                nameEl.style.textShadow = "2px 2px 0 " + c1;
+                nameEl.setAttribute("data-dn-effect", "2");
+                nameEl.style.setProperty("--dn-grad", "linear-gradient(90deg, " + cols.join(", ") + ")");
+              } else if ((dns.effect_id === 3 || dns.effect_id === 4 || dns.effect_id === 5) && c1) {
+                nameEl.setAttribute("data-dn-effect", String(dns.effect_id));
+                nameEl.style.setProperty("--dn-c1", c1);
+                if (isBright(c1)) nameEl.setAttribute("data-dn-bright", "1");
               } else if (c1) {
-                nameEl.style.color = c1;
+                nameEl.setAttribute("data-dn-effect", "1");
+                nameEl.style.setProperty("--dn-c1", c1);
+                if (isBright(c1)) nameEl.setAttribute("data-dn-bright", "1");
               }
             }
             document.getElementById("dcUserHandle").textContent = activeUser.username ? ("@" + activeUser.username) : "";
