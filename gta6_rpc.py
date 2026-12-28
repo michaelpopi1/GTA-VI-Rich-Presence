@@ -441,6 +441,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
         "show_runner_logo": False,
         "show_activity": True,
         "show_vehicle": True,
+        "real_car_names": 1,
         "show_menu_state": True,
         "show_button_1": True,
         "show_button_2": False,
@@ -1961,6 +1962,9 @@ def read_vise_state(path: Optional[Path], min_mtime: Optional[float] = None) -> 
         song_svc = store.get("cfg_song_button_service")
         if song_svc is not None:
             overrides["song_button_service"] = normalize_song_service(song_svc)
+        rc_names = store.get("cfg_real_car_names")
+        if isinstance(rc_names, (int, float)) and 1 <= int(rc_names) <= 3:
+            overrides["real_car_names"] = int(rc_names)
 
         cfg_tbl = store.get("cfg")
         if isinstance(cfg_tbl, dict):
@@ -1977,6 +1981,9 @@ def read_vise_state(path: Optional[Path], min_mtime: Optional[float] = None) -> 
             tbl_svc = cfg_tbl.get("song_button_service")
             if tbl_svc is not None:
                 overrides["song_button_service"] = normalize_song_service(tbl_svc)
+            tbl_rc = cfg_tbl.get("real_car_names")
+            if isinstance(tbl_rc, (int, float)) and 1 <= int(tbl_rc) <= 3:
+                overrides["real_car_names"] = int(tbl_rc)
 
         if len(_VISE_STATE_CACHE) >= 16:
             _VISE_STATE_CACHE.clear()
@@ -2981,25 +2988,992 @@ def lookup_precise_place(
 # ---------------------------------------------------------------------------
 
 
-def load_vehicles(path: Path) -> dict[str, tuple[str, str]]:
-    """Loads compact vehicles.json mapping 64-bit mm3_64 model hash -> (display_name, verb)."""
+def load_vehicles(path: Path) -> dict[str, tuple[str, str, str]]:
+    """Loads compact vehicles.json mapping 64-bit mm3_64 model hash -> (display_name, verb, real_name)."""
     if not path.is_file():
         return {}
     try:
         raw = json.loads(path.read_text(encoding="utf-8-sig"))
         if not isinstance(raw, dict):
             return {}
-        out: dict[str, tuple[str, str]] = {}
+        out: dict[str, tuple[str, str, str]] = {}
         for k, v in raw.items():
             if isinstance(v, list) and len(v) >= 2:
                 name = str(v[0]).strip()
                 verb = str(v[1]).strip() or "Driving"
+                real_name = str(v[2]).strip() if len(v) >= 3 and v[2] else ""
                 key = str(k).strip().upper()
                 if name and key:
-                    out[key] = (name, verb)
+                    out[key] = (name, verb, real_name)
         return out
     except Exception:
         return {}
+
+
+# ---------------------------------------------------------------------------
+# Community mod support: Real Car Logos (carswap.dll) & GTA6 Custom Radio
+# ---------------------------------------------------------------------------
+
+FICTIONAL_GTA_MAKES: frozenset[str] = frozenset({
+    "albany", "annis", "benefactor", "bf", "bollokan", "bravado", "brute",
+    "buckingham", "canis", "chariot", "cheval", "classique", "coil",
+    "declasse", "dewbauchee", "dinka", "dundreary", "emperor", "enus",
+    "fathom", "gallivanter", "grotti", "hijak", "hvy", "imponte", "invetero",
+    "jobuilt", "karin", "kraken", "lampadati", "lcc", "maibatsu", "mammoth",
+    "maxwell", "mtl", "nagasaki", "obey", "ocelot", "overflod", "pegassi",
+    "penaud", "pfister", "principe", "progen", "rune", "schyster", "shitzu",
+    "speedophile", "stanley", "truffade", "ubermacht", "vapid", "vulcar",
+    "vysser", "weeny", "western", "willard", "zirconium", "cheburek",
+    "pegasus", "mammoth", "valkyrie", "vom feuer", "hawk & little",
+})
+
+CUSTOM_RADIO_STATION_HASH = 0xF60CF1EA
+REAL_CAR_NAMES_LABELS: dict[int, str] = {1: "Auto", 2: "Always On", 3: "Off"}
+
+_MOD_DETECT_CACHE_LOCK = threading.Lock()
+_MOD_DETECT_CACHE: dict[str, tuple[float, Optional[Path]]] = {}
+_MOD_DETECT_TTL_SEC = 30.0
+
+
+def _candidate_runner_roots(runner_dirs: Optional[list[Path]], vise_path: Optional[Path]) -> list[Path]:
+    roots: list[Path] = []
+    seen: set[str] = set()
+
+    def _add(p: Optional[Path]) -> None:
+        if p is None:
+            return
+        try:
+            key = str(p)
+        except Exception:
+            return
+        if key and key not in seen:
+            seen.add(key)
+            roots.append(p)
+
+    for d in runner_dirs or []:
+        _add(d)
+        if d.parent != d:
+            _add(d.parent)
+    if vise_path is not None:
+        # <root>/bin/scripts/.data/discord_rpc.json -> check bin/ and <root>/
+        try:
+            sd = vise_path.parent.parent  # scripts/
+            _add(sd.parent)
+            if sd.parent.parent != sd.parent:
+                _add(sd.parent.parent)
+        except Exception:
+            pass
+    return roots
+
+
+def detect_real_car_logos_mod(
+    runner_dirs: Optional[list[Path]] = None,
+    vise_path: Optional[Path] = None,
+    *,
+    use_cache: bool = True,
+) -> Optional[Path]:
+    """Detect active Real Car Logos mod (mods/carswap.dll + at least one .carpatch or carswap.log)."""
+    roots = _candidate_runner_roots(runner_dirs, vise_path)
+    cache_key = "rcl|" + "|".join(str(r) for r in roots)
+    now_m = time.monotonic()
+    if use_cache:
+        with _MOD_DETECT_CACHE_LOCK:
+            hit = _MOD_DETECT_CACHE.get(cache_key)
+            if hit is not None and (now_m - hit[0]) < _MOD_DETECT_TTL_SEC:
+                return hit[1]
+    found: Optional[Path] = None
+    for root in roots:
+        for sub in ("mods", "bin/mods"):
+            dll = root / sub / "carswap.dll"
+            if not dll.is_file():
+                continue
+            patch_dir = dll.parent / "carswap"
+            has_patch = False
+            try:
+                if patch_dir.is_dir():
+                    for child in patch_dir.iterdir():
+                        low = child.name.lower()
+                        if low.endswith(".carpatch") or low == "carswap.log":
+                            has_patch = True
+                            break
+            except OSError:
+                pass
+            if has_patch:
+                found = dll
+                break
+        if found is not None:
+            break
+    if use_cache:
+        with _MOD_DETECT_CACHE_LOCK:
+            if len(_MOD_DETECT_CACHE) > 32:
+                _MOD_DETECT_CACHE.clear()
+            _MOD_DETECT_CACHE[cache_key] = (now_m, found)
+    return found
+
+
+def detect_custom_radio_dir(
+    runner_dirs: Optional[list[Path]] = None,
+    vise_path: Optional[Path] = None,
+    *,
+    use_cache: bool = True,
+) -> Optional[Path]:
+    """Detect GTA6 Custom Radio data folder (plugins/gta6-custom-radio or Frontier script-host)."""
+    roots = _candidate_runner_roots(runner_dirs, vise_path)
+    cache_key = "cr|" + "|".join(str(r) for r in roots)
+    now_m = time.monotonic()
+    if use_cache:
+        with _MOD_DETECT_CACHE_LOCK:
+            hit = _MOD_DETECT_CACHE.get(cache_key)
+            if hit is not None and (now_m - hit[0]) < _MOD_DETECT_TTL_SEC:
+                return hit[1]
+    found: Optional[Path] = None
+    for root in roots:
+        for sub in (
+            Path("plugins") / "gta6-custom-radio",
+            Path("bin") / "plugins" / "gta6-custom-radio",
+            Path("bin") / "script-host" / "gta6-custom-radio",
+            Path("script-host") / "gta6-custom-radio",
+        ):
+            cand = root / sub
+            if not cand.is_dir():
+                continue
+            if (
+                (cand / "radio.ini").is_file()
+                or (cand / "radio.log").is_file()
+                or (cand.parent / "gta6-custom-radio.asi").is_file()
+            ):
+                found = cand
+                break
+        if found is not None:
+            break
+    if use_cache:
+        with _MOD_DETECT_CACHE_LOCK:
+            if len(_MOD_DETECT_CACHE) > 32:
+                _MOD_DETECT_CACHE.clear()
+            _MOD_DETECT_CACHE[cache_key] = (now_m, found)
+    return found
+
+
+def _combine_game_vehicle_name(make: str, model: str) -> str:
+    """Combine GTA VI vehicle make & model text labels cleanly without duplication."""
+    clean_model = " ".join(re.sub(r"~[^~]+~", " ", str(model or "")).split()).strip()
+    clean_make = " ".join(re.sub(r"~[^~]+~", " ", str(make or "")).split()).strip()
+    if not clean_model:
+        return ""
+    if clean_model.upper() in ("NULL", "CARNOTFOUND", "NONE"):
+        return ""
+    if clean_make.upper() in ("NULL", "NONE", "-"):
+        clean_make = ""
+    if not clean_make or clean_make.lower() in clean_model.lower():
+        return clean_model[:56]
+    m_yr = re.match(r"^('\d{2})\s+(.+)$", clean_model)
+    if m_yr:
+        return f"{m_yr.group(1)} {clean_make} {m_yr.group(2)}"[:56]
+    return f"{clean_make} {clean_model}"[:56]
+
+
+def _resolve_vehicle_display(
+    vm_key: str,
+    vehicles: Optional[dict[str, Any]],
+    addon_name: str,
+    addon_cat: str,
+    raw_activity: str,
+    game_name: str,
+    game_make: str,
+    real_car_names_mode: int,
+    real_car_logos_installed: bool,
+) -> tuple[str, str]:
+    """Resolve vehicle display name & verb with Real Car Logos + live GXT2 support."""
+    fictional = ""
+    veh_verb = ""
+    table_real = ""
+    if vehicles and vm_key and vm_key in vehicles:
+        entry = vehicles[vm_key]
+        if isinstance(entry, (tuple, list)) and len(entry) >= 2:
+            fictional = str(entry[0] or "").strip()
+            veh_verb = str(entry[1] or "").strip()
+            if len(entry) >= 3 and entry[2]:
+                table_real = str(entry[2]).strip()
+
+    live_combined = _combine_game_vehicle_name(game_make, game_name)
+    make_low = " ".join(str(game_make or "").split()).strip().lower()
+    live_is_real_make = bool(make_low and make_low not in ("null", "none", "-") and make_low not in FICTIONAL_GTA_MAKES)
+
+    chosen = ""
+    if real_car_names_mode == 3:
+        # Fictional Only
+        chosen = fictional
+    elif real_car_names_mode == 2:
+        # Always On (prefer real-world names even without carswap.dll)
+        if live_combined and live_is_real_make:
+            chosen = live_combined
+        elif table_real:
+            chosen = table_real
+        elif live_combined and real_car_logos_installed and (not fictional or game_name.strip().lower() != fictional.lower()):
+            chosen = live_combined
+        else:
+            chosen = fictional
+    else:
+        # Mode 1: Auto — activate real car names whenever Real Car Logos or a live non-fictional make is detected
+        if live_combined and live_is_real_make:
+            chosen = live_combined
+        elif real_car_logos_installed:
+            if live_combined and (table_real or (fictional and game_name.strip().lower() != fictional.lower())):
+                chosen = live_combined
+            elif table_real:
+                chosen = table_real
+            else:
+                chosen = fictional
+        else:
+            chosen = fictional
+
+    if not chosen and addon_name:
+        chosen = addon_name
+        cat_low = addon_cat.lower()
+        if any(k in cat_low for k in ("boat", "water", "marine", "yacht", "sub")):
+            veh_verb = "Boating"
+        elif any(k in cat_low for k in ("heli", "plane", "air", "jet", "aircraft")):
+            veh_verb = "Flying"
+        elif any(k in cat_low for k in ("moto", "atv", "quad")) or cat_low in ("bike", "bikes"):
+            veh_verb = "Riding"
+        elif any(k in cat_low for k in ("bicycle", "bmx")) or cat_low in ("cycle", "cycles"):
+            veh_verb = "Cycling"
+        elif "bike" in cat_low:
+            veh_verb = "Riding"
+        else:
+            veh_verb = raw_activity if raw_activity in ("Driving", "Boating", "Flying", "Riding", "Cycling") else "Driving"
+    elif not chosen and live_combined:
+        chosen = live_combined
+        if not veh_verb:
+            veh_verb = raw_activity if raw_activity in ("Driving", "Boating", "Flying", "Riding", "Cycling") else "Driving"
+
+    return chosen, veh_verb
+
+
+def _clean_custom_radio_fields(
+    raw_station: str,
+    raw_title: str,
+    raw_artist: str,
+    ini_station_name: str = "",
+    radio_hash: int = 0,
+) -> tuple[str, str, str]:
+    """Normalize Custom Radio station name, song title, artist, and station-group lines."""
+    station = " ".join(re.sub(r"~n~", " | ", str(raw_station or "")).split()).strip()
+    title = " ".join(str(raw_title or "").split()).strip()
+    artist = " ".join(str(raw_artist or "").split()).strip()
+
+    # If wheel_text was customized (e.g. "{station} | {song}"), keep only the station prefix
+    if " | " in station:
+        station = station.split(" | ", 1)[0].strip()
+    if radio_hash == CUSTOM_RADIO_STATION_HASH and ini_station_name:
+        if not station or station.lower() == "custom" or (title and title.lower() in station.lower()):
+            station = ini_station_name
+
+    # Handle Custom Radio station groups: title = "Station (1 of 3)", artist = "Artist - Track"
+    m_grp = re.match(r"^(.+?)\s*\(\d+\s+of\s+\d+\)$", title)
+    if m_grp:
+        grp_station = m_grp.group(1).strip()
+        if grp_station:
+            station = grp_station
+        if artist and " - " in artist:
+            g_art, g_title = artist.split(" - ", 1)
+            artist, title = g_art.strip(), g_title.strip()
+        elif artist:
+            title, artist = artist, ""
+        else:
+            title = ""
+
+    # Fallback: if title is "Artist - Song" and artist is blank, split cleanly
+    if title and not artist and " - " in title:
+        p_art, p_title = title.split(" - ", 1)
+        if p_art.strip() and p_title.strip():
+            artist, title = p_art.strip(), p_title.strip()
+
+    return station[:48], title[:80], artist[:80]
+
+
+def read_audio_duration_sec(path: Path) -> float:
+    """Zero-dependency audio duration reader for WAV, FLAC, OGG (Vorbis/Opus), M4A/MP4, and MP3."""
+    try:
+        size = path.stat().st_size
+    except OSError:
+        return 0.0
+    if size < 32:
+        return 0.0
+    ext = path.suffix.lower()
+    try:
+        with path.open("rb") as f:
+            head = f.read(64)
+            # 1. WAV (RIFF/WAVE)
+            if head[:4] == b"RIFF" and head[8:12] == b"WAVE":
+                f.seek(12)
+                byte_rate = 0
+                data_size = 0
+                while True:
+                    ch = f.read(8)
+                    if len(ch) < 8:
+                        break
+                    cid, csz = ch[:4], struct.unpack("<I", ch[4:8])[0]
+                    if cid == b"fmt " and csz >= 16:
+                        fmt = f.read(16)
+                        if len(fmt) >= 12:
+                            byte_rate = struct.unpack("<I", fmt[8:12])[0]
+                        if csz > 16:
+                            f.seek(csz - 16, os.SEEK_CUR)
+                    elif cid == b"data":
+                        data_size = csz
+                        break
+                    else:
+                        f.seek(csz + (csz & 1), os.SEEK_CUR)
+                if byte_rate > 0 and data_size > 0:
+                    return float(data_size) / float(byte_rate)
+                return 0.0
+
+            # 2. FLAC (fLaC + STREAMINFO)
+            if head[:4] == b"fLaC" and len(head) >= 42:
+                if (head[4] & 0x7F) == 0:
+                    blk_len = int.from_bytes(head[5:8], "big")
+                    if blk_len >= 18:
+                        # STREAMINFO bytes 10..17 hold sample_rate (20b), ch (3b), bps (5b), total_samples (36b)
+                        raw8 = int.from_bytes(head[18:26], "big")
+                        sample_rate = (raw8 >> 44) & 0xFFFFF
+                        total_samples = raw8 & 0xFFFFFFFFF
+                        if sample_rate > 0 and total_samples > 0:
+                            return float(total_samples) / float(sample_rate)
+                return 0.0
+
+            # 3. OGG (Vorbis / Opus)
+            if head[:4] == b"OggS":
+                f.seek(0)
+                first_chunk = f.read(min(size, 4096))
+                sample_rate = 0
+                v_idx = first_chunk.find(b"\x01vorbis")
+                if v_idx != -1 and v_idx + 16 <= len(first_chunk):
+                    sample_rate = struct.unpack("<I", first_chunk[v_idx + 12 : v_idx + 16])[0]
+                elif b"OpusHead" in first_chunk:
+                    sample_rate = 48000
+                if sample_rate > 0:
+                    tail_len = min(size, 65536)
+                    f.seek(size - tail_len)
+                    tail = f.read(tail_len)
+                    pos = tail.rfind(b"OggS")
+                    while pos != -1:
+                        if pos + 14 <= len(tail):
+                            granule = struct.unpack("<q", tail[pos + 6 : pos + 14])[0]
+                            if granule > 0:
+                                return float(granule) / float(sample_rate)
+                        pos = tail.rfind(b"OggS", 0, pos)
+                return 0.0
+
+            # 4. M4A / MP4 (ftyp + moov -> mvhd)
+            if len(head) >= 12 and head[4:8] == b"ftyp":
+                f.seek(0)
+                offset = 0
+                while offset + 8 <= size:
+                    f.seek(offset)
+                    ah = f.read(8)
+                    if len(ah) < 8:
+                        break
+                    asz, atype = struct.unpack(">I4s", ah)
+                    hdr_len = 8
+                    if asz == 1:
+                        ext_sz = f.read(8)
+                        if len(ext_sz) < 8:
+                            break
+                        asz = struct.unpack(">Q", ext_sz)[0]
+                        hdr_len = 16
+                    elif asz == 0:
+                        asz = size - offset
+                    if asz < hdr_len:
+                        break
+                    if atype == b"moov":
+                        # Scan direct children of moov for mvhd
+                        child_off = offset + hdr_len
+                        moov_end = min(size, offset + asz)
+                        while child_off + 8 <= moov_end:
+                            f.seek(child_off)
+                            ch = f.read(8)
+                            if len(ch) < 8:
+                                break
+                            csz, ctype = struct.unpack(">I4s", ch)
+                            chdr = 8
+                            if csz == 1:
+                                esz = f.read(8)
+                                if len(esz) < 8:
+                                    break
+                                csz = struct.unpack(">Q", esz)[0]
+                                chdr = 16
+                            elif csz == 0:
+                                csz = moov_end - child_off
+                            if csz < chdr:
+                                break
+                            if ctype == b"mvhd":
+                                body = f.read(min(32, csz - chdr))
+                                if len(body) >= 20 and body[0] == 0:
+                                    ts, dur = struct.unpack(">II", body[12:20])
+                                    if ts > 0 and dur > 0:
+                                        return float(dur) / float(ts)
+                                elif len(body) >= 32 and body[0] == 1:
+                                    ts, dur = struct.unpack(">IQ", body[20:32])
+                                    if ts > 0 and dur > 0:
+                                        return float(dur) / float(ts)
+                                return 0.0
+                            child_off += csz
+                        break
+                    offset += asz
+                return 0.0
+
+            # 5. MP3 (ID3v2 skip + Xing/Info/VBRI VBR or CBR frame header)
+            if ext == ".mp3" or head[:3] == b"ID3" or (head[0] == 0xFF and (head[1] & 0xE0) == 0xE0):
+                audio_start = 0
+                if head[:3] == b"ID3" and len(head) >= 10:
+                    tag_sz = (
+                        ((head[6] & 0x7F) << 21)
+                        | ((head[7] & 0x7F) << 14)
+                        | ((head[8] & 0x7F) << 7)
+                        | (head[9] & 0x7F)
+                    )
+                    audio_start = 10 + tag_sz + (10 if (head[5] & 0x10) else 0)
+                f.seek(min(audio_start, size))
+                scan = f.read(min(16384, max(0, size - audio_start)))
+                sr_tbl = {
+                    3: (44100, 48000, 32000),  # MPEG1
+                    2: (22050, 24000, 16000),  # MPEG2
+                    0: (11025, 12000, 8000),   # MPEG2.5
+                }
+                br_v1_l3 = (0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320, 0)
+                br_v2_l3 = (0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160, 0)
+                for i in range(max(0, len(scan) - 4)):
+                    b0, b1, b2, b3 = scan[i], scan[i + 1], scan[i + 2], scan[i + 3]
+                    if b0 != 0xFF or (b1 & 0xE0) != 0xE0:
+                        continue
+                    ver = (b1 >> 3) & 0x03
+                    layer = (b1 >> 1) & 0x03
+                    br_idx = (b2 >> 4) & 0x0F
+                    sr_idx = (b2 >> 2) & 0x03
+                    if ver == 1 or layer != 1 or br_idx in (0, 15) or sr_idx == 3:
+                        continue
+                    sr = sr_tbl[ver][sr_idx]
+                    br = (br_v1_l3[br_idx] if ver == 3 else br_v2_l3[br_idx]) * 1000
+                    if sr <= 0 or br <= 0:
+                        continue
+                    spf = 1152 if ver == 3 else 576
+                    # Check Xing / Info VBR header
+                    ch_mode = (b3 >> 6) & 0x03
+                    side = (17 if ch_mode == 3 else 32) if ver == 3 else (9 if ch_mode == 3 else 17)
+                    x_off = i + 4 + side
+                    if x_off + 12 <= len(scan) and scan[x_off : x_off + 4] in (b"Xing", b"Info"):
+                        flags = struct.unpack(">I", scan[x_off + 4 : x_off + 8])[0]
+                        if flags & 0x01:
+                            frames = struct.unpack(">I", scan[x_off + 8 : x_off + 12])[0]
+                            if frames > 0:
+                                return (float(frames) * float(spf)) / float(sr)
+                    # Check VBRI header (always 32 bytes after 4-byte frame header)
+                    v_off = i + 36
+                    if v_off + 18 <= len(scan) and scan[v_off : v_off + 4] == b"VBRI":
+                        frames = struct.unpack(">I", scan[v_off + 14 : v_off + 18])[0]
+                        if frames > 0:
+                            return (float(frames) * float(spf)) / float(sr)
+                    # CBR estimate
+                    audio_bytes = max(0, size - (audio_start + i))
+                    if size >= 128:
+                        f.seek(size - 128)
+                        if f.read(3) == b"TAG":
+                            audio_bytes = max(0, audio_bytes - 128)
+                    return (float(audio_bytes) * 8.0) / float(br)
+    except (OSError, struct.error, ValueError):
+        return 0.0
+    return 0.0
+
+
+_WINDOWS_SMTC_PS_SCRIPT = r"""
+$ErrorActionPreference = 'SilentlyContinue'
+[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+$null = [Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager,Windows.Media.Control,ContentType=WindowsRuntime]
+$asTaskGeneric = ([System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object { $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation`1' })[0]
+function Await-WinRT($op, $resultType) {
+    $t = $asTaskGeneric.MakeGenericMethod($resultType).Invoke($null, @($op))
+    $t.Wait(1500) | Out-Null
+    if ($t.IsCompleted -and -not $t.IsFaulted) { return $t.Result }
+    return $null
+}
+$mgr = Await-WinRT ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager]::RequestAsync()) ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager])
+if ($null -eq $mgr) { exit 1 }
+while ($true) {
+    $line = [Console]::In.ReadLine()
+    if ($null -eq $line -or $line -eq 'QUIT') { break }
+    $items = @()
+    $nowUtc = [DateTimeOffset]::UtcNow
+    try {
+        foreach ($s in $mgr.GetSessions()) {
+            try {
+                $props = Await-WinRT ($s.TryGetMediaPropertiesAsync()) ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionMediaProperties])
+                if ($null -eq $props -or [string]::IsNullOrWhiteSpace($props.Title)) { continue }
+                $tl = $s.GetTimelineProperties()
+                $pb = $s.GetPlaybackInfo()
+                $playing = ($null -ne $pb -and [int]$pb.PlaybackStatus -eq 4)
+                $dur = 0.0
+                $pos = 0.0
+                if ($null -ne $tl) {
+                    $dur = [double]$tl.EndTime.TotalSeconds - [double]$tl.StartTime.TotalSeconds
+                    if ($dur -lt 0) { $dur = [double]$tl.EndTime.TotalSeconds }
+                    $pos = [double]$tl.Position.TotalSeconds - [double]$tl.StartTime.TotalSeconds
+                    if ($pos -lt 0) { $pos = [double]$tl.Position.TotalSeconds }
+                    if ($playing -and $tl.LastUpdatedTime.Year -gt 2000) {
+                        $delta = ($nowUtc - $tl.LastUpdatedTime).TotalSeconds
+                        if ($delta -gt 0 -and $delta -lt 7200) { $pos += $delta }
+                    }
+                    if ($dur -gt 0 -and $pos -gt $dur) { $pos = $dur }
+                }
+                $items += [pscustomobject]@{
+                    title = [string]$props.Title
+                    artist = [string]$props.Artist
+                    pos_s = [math]::Round($pos, 2)
+                    dur_s = [math]::Round($dur, 2)
+                    playing = $playing
+                }
+            } catch {}
+        }
+    } catch {}
+    $out = @{ sessions = $items } | ConvertTo-Json -Compress -Depth 4
+    [Console]::Out.WriteLine($out)
+    [Console]::Out.Flush()
+}
+""".strip()
+
+
+class _OSMediaSessionPoller:
+    """Lazy, low-overhead background poller for Windows SMTC / Linux MPRIS media timeline."""
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._sessions: list[dict[str, Any]] = []
+        self._updated_at: float = 0.0
+        self._last_needed_at: float = 0.0
+        self._stop_evt = threading.Event()
+        self._thread: Optional[threading.Thread] = None
+        self._ps_proc: Optional[subprocess.Popen[str]] = None
+
+    def touch(self) -> None:
+        """Mark media session polling as actively needed (auto-starts worker lazily)."""
+        now_m = time.monotonic()
+        with self._lock:
+            self._last_needed_at = now_m
+            if self._thread is None or not self._thread.is_alive():
+                self._stop_evt.clear()
+                self._thread = threading.Thread(target=self._run, daemon=True)
+                self._thread.start()
+
+    def stop(self) -> None:
+        self._stop_evt.set()
+        self._close_ps()
+
+    def _close_ps(self) -> None:
+        proc = self._ps_proc
+        self._ps_proc = None
+        if proc is None:
+            return
+        try:
+            if proc.stdin:
+                proc.stdin.write("QUIT\n")
+                proc.stdin.flush()
+                proc.stdin.close()
+        except Exception:
+            pass
+        try:
+            proc.terminate()
+            proc.wait(timeout=1.5)
+        except Exception:
+            try:
+                proc.kill()
+            except Exception:
+                pass
+
+    def _poll_windows(self) -> list[dict[str, Any]]:
+        if self._ps_proc is None or self._ps_proc.poll() is not None:
+            self._close_ps()
+            flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+            ps_exe = shutil.which("powershell.exe") or shutil.which("powershell")
+            if not ps_exe:
+                return []
+            try:
+                self._ps_proc = subprocess.Popen(
+                    [ps_exe, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", _WINDOWS_SMTC_PS_SCRIPT],
+                    stdin=subprocess.PIPE,
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.DEVNULL,
+                    text=True,
+                    encoding="utf-8",
+                    errors="replace",
+                    creationflags=flags,
+                )
+            except OSError:
+                self._ps_proc = None
+                return []
+        proc = self._ps_proc
+        if proc is None or proc.stdin is None or proc.stdout is None:
+            return []
+        try:
+            proc.stdin.write("POLL\n")
+            proc.stdin.flush()
+            line = proc.stdout.readline()
+            if not line:
+                self._close_ps()
+                return []
+            raw = json.loads(line.strip())
+            sess = raw.get("sessions") if isinstance(raw, dict) else []
+            if isinstance(sess, dict):
+                sess = [sess]
+            return [s for s in (sess or []) if isinstance(s, dict)]
+        except Exception:
+            self._close_ps()
+            return []
+
+    def _poll_linux(self) -> list[dict[str, Any]]:
+        pctl = shutil.which("playerctl")
+        if pctl:
+            try:
+                res = subprocess.run(
+                    [pctl, "--all-players", "metadata", "--format", "{{status}}\t{{title}}\t{{artist}}\t{{position}}\t{{mpris:length}}"],
+                    capture_output=True,
+                    text=True,
+                    timeout=1.5,
+                    check=False,
+                )
+                out: list[dict[str, Any]] = []
+                for line in (res.stdout or "").splitlines():
+                    parts = line.split("\t")
+                    if len(parts) < 5:
+                        continue
+                    status, title, artist, pos_raw, dur_raw = parts[:5]
+                    if not title.strip():
+                        continue
+                    try:
+                        pos_s = float(pos_raw) / 1_000_000.0 if pos_raw.strip() else 0.0
+                    except ValueError:
+                        pos_s = 0.0
+                    try:
+                        dur_s = float(dur_raw) / 1_000_000.0 if dur_raw.strip() else 0.0
+                    except ValueError:
+                        dur_s = 0.0
+                    out.append({
+                        "title": title.strip(),
+                        "artist": artist.strip(),
+                        "pos_s": max(0.0, pos_s),
+                        "dur_s": max(0.0, dur_s),
+                        "playing": status.strip().lower() == "playing",
+                    })
+                return out
+            except (OSError, subprocess.SubprocessError):
+                return []
+        return []
+
+    def _run(self) -> None:
+        try:
+            while not self._stop_evt.is_set():
+                with self._lock:
+                    idle_s = time.monotonic() - self._last_needed_at
+                if idle_s > 30.0:
+                    break
+                sessions = self._poll_windows() if sys.platform == "win32" else self._poll_linux()
+                now_t = time.time()
+                with self._lock:
+                    self._sessions = sessions
+                    self._updated_at = now_t
+                self._stop_evt.wait(2.0)
+        finally:
+            self._close_ps()
+
+    def match_session(self, title: str, artist: str) -> Optional[tuple[float, float, bool]]:
+        """Return (live_pos_s, dur_s, is_playing) if an OS media session matches (title, artist)."""
+        if not title:
+            return None
+        now_t = time.time()
+        with self._lock:
+            if not self._sessions or (now_t - self._updated_at) > 15.0:
+                return None
+            snap = list(self._sessions)
+            age_s = max(0.0, now_t - self._updated_at)
+        best: Optional[tuple[int, float, float, bool]] = None
+        for s in snap:
+            st = str(s.get("title") or "").strip()
+            sa = str(s.get("artist") or "").strip()
+            sc = _score_cover_candidate(title, artist, st, sa)
+            if sc < 3:
+                continue
+            try:
+                dur_s = float(s.get("dur_s") or 0.0)
+                pos_s = float(s.get("pos_s") or 0.0)
+            except (TypeError, ValueError):
+                continue
+            playing = bool(s.get("playing", True))
+            if playing and age_s > 0.0:
+                pos_s += age_s
+            if dur_s > 0.0:
+                pos_s = min(pos_s, dur_s)
+            if best is None or sc > best[0]:
+                best = (sc, max(0.0, pos_s), max(0.0, dur_s), playing)
+        if best is None:
+            return None
+        return best[1], best[2], best[3]
+
+
+class CustomRadioCompanion:
+    """Companion reader & 4-tier progress bar resolver for GTA6 Custom Radio."""
+
+    _AUDIO_EXTS = frozenset({".mp3", ".flac", ".wav", ".ogg", ".opus", ".m4a", ".mp4", ".aac"})
+
+    def __init__(self, *, enable_os_media: bool = True) -> None:
+        self._enable_os_media = enable_os_media
+        self._os_poller = _OSMediaSessionPoller() if enable_os_media else None
+        self._radio_dir: Optional[Path] = None
+        self._ini_cache: tuple[Optional[Path], float, str] = (None, -1.0, "")
+        self._state_cache: tuple[Optional[Path], float, str, float] = (None, -1.0, "", 0.0)
+        self._log_cache: tuple[Optional[Path], int, str, str, str, float] = (None, -1, "", "", "", 0.0)
+        self._audio_index_dir: Optional[Path] = None
+        self._audio_index_at: float = 0.0
+        self._audio_files: dict[str, Path] = {}
+        self._dur_by_path: dict[str, float] = {}
+        self._anchor_key: Optional[tuple[str, str, str]] = None
+        self._anchor_started_at: float = 0.0
+
+    def stop(self) -> None:
+        if self._os_poller is not None:
+            self._os_poller.stop()
+
+    def set_radio_dir(self, radio_dir: Optional[Path]) -> None:
+        self._radio_dir = radio_dir
+
+    def _read_ini_station_name(self) -> str:
+        if self._radio_dir is None:
+            return ""
+        ini = self._radio_dir / "radio.ini"
+        try:
+            mt = ini.stat().st_mtime
+        except OSError:
+            return ""
+        if self._ini_cache[0] == ini and self._ini_cache[1] == mt:
+            return self._ini_cache[2]
+        name = ""
+        try:
+            for line in ini.read_text(encoding="utf-8-sig", errors="ignore").splitlines():
+                s = line.strip()
+                if not s or s.startswith(";") or s.startswith("#") or "=" not in s:
+                    continue
+                k, v = s.split("=", 1)
+                if k.strip().lower() == "station_name":
+                    name = v.split(";", 1)[0].strip().strip('"')
+                    break
+        except OSError:
+            pass
+        self._ini_cache = (ini, mt, name)
+        return name
+
+    def _read_state_resume(self) -> tuple[str, float, float]:
+        """Read (resume_song, resume_pos_s, file_mtime) from state.ini when remember_position=1."""
+        if self._radio_dir is None:
+            return "", 0.0, 0.0
+        st = self._radio_dir / "state.ini"
+        try:
+            mt = st.stat().st_mtime
+        except OSError:
+            return "", 0.0, 0.0
+        if self._state_cache[0] == st and self._state_cache[1] == mt:
+            return self._state_cache[2], self._state_cache[3], mt
+        rsong = ""
+        rpos = 0.0
+        try:
+            for line in st.read_text(encoding="utf-8-sig", errors="ignore").splitlines():
+                s = line.strip()
+                if not s or s.startswith(";") or "=" not in s:
+                    continue
+                k, v = s.split("=", 1)
+                kl = k.strip().lower()
+                if kl == "resume_song":
+                    rsong = v.strip()
+                elif kl == "resume_pos":
+                    try:
+                        rpos = max(0.0, float(v.strip()))
+                    except ValueError:
+                        rpos = 0.0
+        except OSError:
+            pass
+        self._state_cache = (st, mt, rsong, rpos)
+        return rsong, rpos, mt
+
+    def _read_log_last_card(self) -> tuple[str, str, str, float]:
+        """Tail radio.log for the newest 'card: [Station] Title - Artist (...)' entry."""
+        if self._radio_dir is None:
+            return "", "", "", 0.0
+        lg = self._radio_dir / "radio.log"
+        try:
+            st = lg.stat()
+            fsize, mt = st.st_size, st.st_mtime
+        except OSError:
+            return "", "", "", 0.0
+        if self._log_cache[0] == lg and self._log_cache[1] == fsize:
+            return self._log_cache[2], self._log_cache[3], self._log_cache[4], self._log_cache[5]
+        c_station, c_title, c_artist = "", "", ""
+        try:
+            with lg.open("rb") as f:
+                if fsize > 16384:
+                    f.seek(fsize - 16384)
+                chunk = f.read().decode("utf-8", errors="ignore")
+            for line in reversed(chunk.splitlines()):
+                m = re.search(r"card:\s*\[([^\]]+)\]\s*(.+?)\s*\([^)]*\)\s*$", line)
+                if not m:
+                    continue
+                c_station = m.group(1).strip()
+                body = m.group(2).strip()
+                if " - " in body:
+                    t_part, a_part = body.split(" - ", 1)
+                    c_title, c_artist = t_part.strip(), a_part.strip()
+                else:
+                    c_title, c_artist = body, ""
+                break
+        except OSError:
+            pass
+        self._log_cache = (lg, fsize, c_station, c_title, c_artist, mt)
+        return c_station, c_title, c_artist, mt
+
+    def _refresh_audio_index(self) -> None:
+        if self._radio_dir is None:
+            return
+        now_m = time.monotonic()
+        if self._audio_index_dir == self._radio_dir and (now_m - self._audio_index_at) < 60.0:
+            return
+        self._audio_index_dir = self._radio_dir
+        self._audio_index_at = now_m
+        idx: dict[str, Path] = {}
+        for sub in ("music", "stations", "cache"):
+            base = self._radio_dir / sub
+            if not base.is_dir():
+                continue
+            try:
+                count = 0
+                for root, _dirs, files in os.walk(base):
+                    for fn in files:
+                        p = Path(root) / fn
+                        if p.suffix.lower() not in self._AUDIO_EXTS:
+                            continue
+                        norm_stem = re.sub(r"[^a-z0-9]+", " ", p.stem.lower()).strip()
+                        if norm_stem and norm_stem not in idx:
+                            idx[norm_stem] = p
+                        count += 1
+                        if count >= 4000:
+                            break
+                    if count >= 4000:
+                        break
+            except OSError:
+                continue
+        self._audio_files = idx
+
+    def _lookup_local_duration(self, title: str, artist: str, resume_song: str = "") -> float:
+        if self._radio_dir is None:
+            return 0.0
+        # Direct resume_song file path match first (exact!)
+        if resume_song:
+            rp = Path(resume_song)
+            if rp.is_file():
+                key = str(rp)
+                if key not in self._dur_by_path:
+                    self._dur_by_path[key] = read_audio_duration_sec(rp)
+                if self._dur_by_path[key] > 5.0:
+                    return self._dur_by_path[key]
+        self._refresh_audio_index()
+        if not self._audio_files:
+            return 0.0
+        want_tokens = _normalize_track_tokens(f"{artist} {title}")
+        title_tokens = _normalize_track_tokens(title)
+        if not title_tokens:
+            return 0.0
+        best_path: Optional[Path] = None
+        best_score = 0
+        for stem_norm, fpath in self._audio_files.items():
+            stoks = {t for t in stem_norm.split() if len(t) >= 2}
+            if not stoks or not title_tokens.issubset(stoks):
+                continue
+            sc = len(title_tokens) * 3 + len(want_tokens & stoks) * 2
+            if sc > best_score:
+                best_score = sc
+                best_path = fpath
+        if best_path is None:
+            return 0.0
+        key = str(best_path)
+        if key not in self._dur_by_path:
+            self._dur_by_path[key] = read_audio_duration_sec(best_path)
+        return self._dur_by_path[key]
+
+    def resolve(
+        self,
+        raw_station: str,
+        raw_title: str,
+        raw_artist: str,
+        *,
+        radio_hash: int = 0,
+        allow_fetch: bool = True,
+        now_epoch: Optional[float] = None,
+    ) -> tuple[str, str, str, float, float, bool]:
+        """Resolve (station, title, artist, pos_s, dur_s, is_playing) for Custom Radio."""
+        now_t = time.time() if now_epoch is None else now_epoch
+        ini_station = self._read_ini_station_name()
+        station, title, artist = _clean_custom_radio_fields(
+            raw_station, raw_title, raw_artist, ini_station_name=ini_station, radio_hash=radio_hash
+        )
+
+        # Fallback to radio.log 'card:' line when VISE::_GET_TEXT_LABEL didn't supply title
+        # (e.g. custom_text=0, older VISE, or on-foot portable speaker)
+        if not title:
+            l_st, l_t, l_a, l_mt = self._read_log_last_card()
+            if l_t and (now_t - l_mt) < 600.0:
+                title, artist = l_t[:80], l_a[:80]
+                if l_st and (not station or station.lower() == "custom"):
+                    station = l_st[:48]
+
+        if not title:
+            self._anchor_key = None
+            return station, "", "", 0.0, 0.0, True
+
+        # Update song-change anchor clock
+        akey = (title.lower(), artist.lower(), station.lower())
+        if self._anchor_key != akey:
+            self._anchor_key = akey
+            self._anchor_started_at = now_t
+
+        # Tier 1: Live OS media session (Windows SMTC / Linux MPRIS — Spotify, Apple Music, TIDAL, browser)
+        if self._os_poller is not None:
+            self._os_poller.touch()
+            smtc = self._os_poller.match_session(title, artist)
+            if smtc is not None:
+                s_pos, s_dur, s_playing = smtc
+                if s_dur > 5.0:
+                    return station, title, artist, s_pos, s_dur, s_playing
+
+        # Tier 2: state.ini (remember_position=1) live position sync
+        r_song, r_pos, r_mt = self._read_state_resume()
+        state_pos: Optional[float] = None
+        if r_song and r_mt > 0.0 and (now_t - r_mt) < 180.0:
+            rtoks = _normalize_track_tokens(Path(r_song).stem if ("\\" in r_song or "/" in r_song) else r_song)
+            ttoks = _normalize_track_tokens(title)
+            if ttoks and ttoks.issubset(rtoks):
+                state_pos = max(0.0, r_pos + max(0.0, now_t - r_mt))
+
+        # Tier 3: Local audio file duration (music/, stations/, cache/)
+        dur_s = self._lookup_local_duration(title, artist, resume_song=r_song if state_pos is not None else "")
+
+        # Tier 4: iTunes / Deezer duration (shared cache with album cover art — zero extra requests!)
+        if dur_s <= 5.0:
+            _, meta_dur = get_song_meta(title, artist, allow_fetch=allow_fetch)
+            if meta_dur > 5.0:
+                dur_s = meta_dur
+
+        if dur_s > 5.0:
+            pos_s = state_pos if state_pos is not None else max(0.0, now_t - self._anchor_started_at)
+            if pos_s <= dur_s + 5.0:
+                return station, title, artist, min(pos_s, dur_s), dur_s, True
+            return station, title, artist, 0.0, 0.0, True
+
+        return station, title, artist, 0.0, 0.0, True
 
 
 def load_map_regions(path: Path) -> list[tuple[str, int, str, tuple[float, float, float, float], list[tuple[float, float]]]]:
@@ -3226,6 +4200,7 @@ def build_song_button(song_title: str, song_artist: str, service: Any) -> Option
 
 _SONG_COVER_LOCK = threading.Lock()
 _SONG_COVER_CACHE: dict[str, str] = {}
+_SONG_DURATION_CACHE: dict[str, float] = {}
 _SONG_COVER_LOADED = False
 _SONG_COVER_INFLIGHT: set[str] = set()
 _SONG_COVER_MISSES: set[str] = set()
@@ -3281,8 +4256,20 @@ def _load_song_cover_cache_locked() -> None:
         raw = json.loads(SONG_COVER_CACHE_PATH.read_text(encoding="utf-8"))
         if isinstance(raw, dict):
             for k, v in raw.items():
-                if isinstance(k, str) and isinstance(v, str) and v.startswith("https://") and len(v) <= 256:
+                if not isinstance(k, str):
+                    continue
+                if isinstance(v, str) and v.startswith("https://") and len(v) <= 256:
                     _SONG_COVER_CACHE[k] = v
+                elif isinstance(v, dict):
+                    u = str(v.get("url") or "").strip()
+                    if u.startswith("https://") and len(u) <= 256:
+                        _SONG_COVER_CACHE[k] = u
+                    try:
+                        d = float(v.get("dur") or 0.0)
+                        if 5.0 < d < 86400.0:
+                            _SONG_DURATION_CACHE[k] = d
+                    except (TypeError, ValueError):
+                        pass
     except (OSError, json.JSONDecodeError, ValueError):
         pass
 
@@ -3291,24 +4278,37 @@ def _save_song_cover_cache_locked() -> None:
     try:
         # Trim oldest entries if cache grows past max size
         while len(_SONG_COVER_CACHE) > _SONG_COVER_MAX_CACHE:
-            _SONG_COVER_CACHE.pop(next(iter(_SONG_COVER_CACHE)))
+            old_k = next(iter(_SONG_COVER_CACHE))
+            _SONG_COVER_CACHE.pop(old_k, None)
+            _SONG_DURATION_CACHE.pop(old_k, None)
+        while len(_SONG_DURATION_CACHE) > _SONG_COVER_MAX_CACHE:
+            _SONG_DURATION_CACHE.pop(next(iter(_SONG_DURATION_CACHE)), None)
+        out: dict[str, Any] = {}
+        all_keys = list(dict.fromkeys(list(_SONG_COVER_CACHE.keys()) + list(_SONG_DURATION_CACHE.keys())))
+        for k in all_keys:
+            u = _SONG_COVER_CACHE.get(k, "")
+            d = _SONG_DURATION_CACHE.get(k, 0.0)
+            if d > 5.0:
+                out[k] = {"url": u, "dur": round(d, 1)}
+            elif u:
+                out[k] = u
         tmp = SONG_COVER_CACHE_PATH.with_suffix(".json.tmp")
-        tmp.write_text(json.dumps(_SONG_COVER_CACHE, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        tmp.write_text(json.dumps(out, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
         os.replace(tmp, SONG_COVER_CACHE_PATH)
     except OSError:
         pass
 
 
-def _fetch_song_cover_sync(song_title: str, song_artist: str, timeout: float = 4.0) -> Optional[str]:
-    """Query free, keyless iTunes Search API (with Deezer fallback) for a song's HTTPS album cover URL."""
+def _fetch_song_meta_sync(song_title: str, song_artist: str, timeout: float = 4.0) -> tuple[Optional[str], float]:
+    """Query free, keyless iTunes Search API (with Deezer fallback) for album cover URL + track duration."""
     title = song_title.strip()
     artist = song_artist.strip()
     if not title:
-        return None
+        return None, 0.0
     query = f"{artist} {title}".strip() if artist else title
     headers = {"User-Agent": f"GTA-VI-Rich-Presence/{APP_VERSION}"}
 
-    # 1. iTunes Search API (fast, keyless, crisp 600x600 artwork)
+    # 1. iTunes Search API (fast, keyless, crisp 600x600 artwork + exact trackTimeMillis)
     try:
         url = "https://itunes.apple.com/search?" + urllib.parse.urlencode(
             {"term": query, "entity": "song", "limit": "6"}
@@ -3317,27 +4317,36 @@ def _fetch_song_cover_sync(song_title: str, song_artist: str, timeout: float = 4
         with urllib.request.urlopen(req, timeout=timeout) as resp:
             payload = json.loads(resp.read().decode("utf-8", errors="ignore"))
         best_url: Optional[str] = None
+        best_dur: float = 0.0
         best_score = 0
         for item in payload.get("results") or []:
             if not isinstance(item, dict):
                 continue
             art = str(item.get("artworkUrl100") or item.get("artworkUrl60") or "").strip()
-            if not art.startswith("https://"):
-                continue
             sc = _score_cover_candidate(
                 title, artist, str(item.get("trackName") or ""), str(item.get("artistName") or "")
             )
             if sc > best_score:
-                hi_res = re.sub(r"/\d+x\d+bb\.", "/600x600bb.", art)
-                if len(hi_res) <= 256:
+                hi_res: Optional[str] = None
+                if art.startswith("https://"):
+                    cand_art = re.sub(r"/\d+x\d+bb\.", "/600x600bb.", art)
+                    if len(cand_art) <= 256:
+                        hi_res = cand_art
+                try:
+                    ms = float(item.get("trackTimeMillis") or 0.0)
+                    dur_s = ms / 1000.0 if 5000.0 < ms < 86400000.0 else 0.0
+                except (TypeError, ValueError):
+                    dur_s = 0.0
+                if hi_res or dur_s > 5.0:
                     best_score = sc
                     best_url = hi_res
-        if best_url and best_score >= 3:
-            return best_url
+                    best_dur = dur_s
+        if best_score >= 3 and (best_url or best_dur > 5.0):
+            return best_url, best_dur
     except Exception:
         pass
 
-    # 2. Deezer Public Search API fallback (500x500 album cover)
+    # 2. Deezer Public Search API fallback (500x500 album cover + exact duration in seconds)
     try:
         dz_q = f'artist:"{artist}" track:"{title}"' if artist else title
         url = "https://api.deezer.com/search?" + urllib.parse.urlencode({"q": dz_q, "limit": "6"})
@@ -3345,6 +4354,7 @@ def _fetch_song_cover_sync(song_title: str, song_artist: str, timeout: float = 4
         with urllib.request.urlopen(req, timeout=timeout) as resp:
             payload = json.loads(resp.read().decode("utf-8", errors="ignore"))
         best_url = None
+        best_dur = 0.0
         best_score = 0
         for item in payload.get("data") or []:
             if not isinstance(item, dict):
@@ -3352,50 +4362,75 @@ def _fetch_song_cover_sync(song_title: str, song_artist: str, timeout: float = 4
             alb = item.get("album") or {}
             art_obj = item.get("artist") or {}
             art = str(alb.get("cover_big") or alb.get("cover_medium") or "").strip()
-            if not art.startswith("https://") or len(art) > 256:
-                continue
             sc = _score_cover_candidate(
                 title, artist, str(item.get("title") or ""), str(art_obj.get("name") or "")
             )
             if sc > best_score:
-                best_score = sc
-                best_url = art
-        if best_url and best_score >= 3:
-            return best_url
+                cand_art = art if (art.startswith("https://") and len(art) <= 256) else None
+                try:
+                    d_val = float(item.get("duration") or 0.0)
+                    dur_s = d_val if 5.0 < d_val < 86400.0 else 0.0
+                except (TypeError, ValueError):
+                    dur_s = 0.0
+                if cand_art or dur_s > 5.0:
+                    best_score = sc
+                    best_url = cand_art
+                    best_dur = dur_s
+        if best_score >= 3 and (best_url or best_dur > 5.0):
+            return best_url, best_dur
     except Exception:
         pass
 
-    return None
+    return None, 0.0
 
 
-def get_song_cover_url(song_title: str, song_artist: str, *, allow_fetch: bool = True) -> Optional[str]:
-    """Non-blocking cached cover-art lookup. Returns cached HTTPS URL immediately or starts a background fetch."""
+def _fetch_song_cover_sync(song_title: str, song_artist: str, timeout: float = 4.0) -> Optional[str]:
+    """Query free, keyless iTunes Search API (with Deezer fallback) for a song's HTTPS album cover URL."""
+    url, _ = _fetch_song_meta_sync(song_title, song_artist, timeout=timeout)
+    return url
+
+
+def get_song_meta(song_title: str, song_artist: str, *, allow_fetch: bool = True) -> tuple[Optional[str], float]:
+    """Non-blocking cached lookup returning (cover_url, duration_sec)."""
     title = song_title.strip()
     artist = song_artist.strip()
     if not title:
-        return None
+        return None, 0.0
     key = _song_cover_cache_key(title, artist)
     with _SONG_COVER_LOCK:
         _load_song_cover_cache_locked()
-        cached = _SONG_COVER_CACHE.get(key)
-        if cached:
-            return cached
+        cached_url = _SONG_COVER_CACHE.get(key)
+        cached_dur = _SONG_DURATION_CACHE.get(key, 0.0)
+        if cached_url or cached_dur > 5.0:
+            # If we already have URL from an old cache entry without duration and caller wants duration,
+            # allow one background refresh to populate duration too.
+            if cached_dur > 5.0 or not allow_fetch or key in _SONG_COVER_INFLIGHT or key in _SONG_COVER_MISSES:
+                return cached_url, cached_dur
         if not allow_fetch or key in _SONG_COVER_INFLIGHT or key in _SONG_COVER_MISSES:
-            return None
+            return cached_url, cached_dur
         _SONG_COVER_INFLIGHT.add(key)
 
     def _worker() -> None:
-        found = _fetch_song_cover_sync(title, artist)
+        found_url, found_dur = _fetch_song_meta_sync(title, artist)
         with _SONG_COVER_LOCK:
             _SONG_COVER_INFLIGHT.discard(key)
-            if found:
-                _SONG_COVER_CACHE[key] = found
+            if found_url or found_dur > 5.0:
+                if found_url:
+                    _SONG_COVER_CACHE[key] = found_url
+                if found_dur > 5.0:
+                    _SONG_DURATION_CACHE[key] = found_dur
                 _save_song_cover_cache_locked()
             else:
                 _SONG_COVER_MISSES.add(key)
 
     threading.Thread(target=_worker, daemon=True).start()
-    return None
+    return cached_url, cached_dur
+
+
+def get_song_cover_url(song_title: str, song_artist: str, *, allow_fetch: bool = True) -> Optional[str]:
+    """Non-blocking cached cover-art lookup. Returns cached HTTPS URL immediately or starts a background fetch."""
+    url, _ = get_song_meta(song_title, song_artist, allow_fetch=allow_fetch)
+    return url
 
 
 WEATHER_GROUPS: dict[str, tuple[int, ...]] = {
@@ -3501,11 +4536,13 @@ def build_activity(
     session_age_s: Optional[float] = None,
     radio_tracks: Optional[tuple[list[tuple[str, str, float]], dict[int, int]]] = None,
     track_clock: Optional[dict[str, Any]] = None,
-    vehicles: Optional[dict[str, tuple[str, str]]] = None,
+    vehicles: Optional[dict[str, Any]] = None,
     map_regions: Optional[list[tuple[str, int, str, tuple[float, float, float, float], list[tuple[float, float]]]]] = None,
     detected_runner: Optional[str] = None,
     runners_cfg: Optional[dict[str, Any]] = None,
     custom_images: Optional[dict[str, Any]] = None,
+    real_car_logos_installed: bool = False,
+    custom_radio: Optional[CustomRadioCompanion] = None,
 ) -> Optional[dict[str, Any]]:
     if not display_cfg.get("enabled", True):
         return None
@@ -3519,6 +4556,8 @@ def build_activity(
     show_character = bool(display_cfg.get("show_character", True)) or (is_demo and bool(vise_live and vise_live.get("demo_show_character")))
     show_activity = bool(display_cfg.get("show_activity", True))
     show_vehicle = bool(display_cfg.get("show_vehicle", True))
+    raw_rc = display_cfg.get("real_car_names", 1)
+    real_car_names_mode = int(raw_rc) if isinstance(raw_rc, (int, float)) and 1 <= int(raw_rc) <= 3 else 1
     show_menu_state = bool(display_cfg.get("show_menu_state", True))
     show_wanted = bool(display_cfg.get("show_wanted", True))
     show_radio = bool(display_cfg.get("show_radio", False)) or (is_demo and bool(vise_live and vise_live.get("demo_show_radio")))
@@ -3564,6 +4603,29 @@ def build_activity(
         minigame = "On the JoySystem"
     weather_label = lookup_weather(vise_live.get("weather_hash", 0)) if (online and vise_live and show_weather) else ""
     radio_station = str(vise_live.get("radio_station", "")).strip() if online and vise_live else ""
+    radio_is_custom = bool(vise_live and vise_live.get("radio_is_custom")) if (online and vise_live and not is_demo) else False
+    try:
+        radio_hash_val = int(vise_live.get("radio_hash", 0) or 0) & 0xFFFFFFFF if (online and vise_live) else 0
+    except (TypeError, ValueError):
+        radio_hash_val = 0
+    if radio_hash_val == CUSTOM_RADIO_STATION_HASH:
+        radio_is_custom = True
+    cr_song_title = ""
+    cr_song_artist = ""
+    cr_pos_s = 0.0
+    cr_dur_s = 0.0
+    cr_playing = True
+    if online and vise_live and not is_demo and radio_is_custom:
+        raw_cr_t = str(vise_live.get("radio_song_title", "") or "").strip()
+        raw_cr_a = str(vise_live.get("radio_song_artist", "") or "").strip()
+        if custom_radio is not None:
+            radio_station, cr_song_title, cr_song_artist, cr_pos_s, cr_dur_s, cr_playing = custom_radio.resolve(
+                radio_station, raw_cr_t, raw_cr_a, radio_hash=radio_hash_val, allow_fetch=True
+            )
+        else:
+            radio_station, cr_song_title, cr_song_artist = _clean_custom_radio_fields(
+                radio_station, raw_cr_t, raw_cr_a, radio_hash=radio_hash_val
+            )
     region = str(vise_live.get("region", "")).strip() if online and vise_live else ""
     region_postcard = ""
     if online and vise_live and map_regions and ("x" in vise_live and "y" in vise_live):
@@ -3580,30 +4642,24 @@ def build_activity(
     veh_name = ""
     veh_verb = ""
     if online and vise_live and vise_live.get("in_vehicle"):
-        if vehicles:
-            raw_vm = vise_live.get("vehicle_model")
-            if isinstance(raw_vm, str):
-                vm_key = raw_vm.strip().upper()
-                if vm_key and vm_key in vehicles:
-                    veh_name, veh_verb = vehicles[vm_key]
-        if not veh_name:
-            addon_name = " ".join(str(vise_live.get("vehicle_addon_name") or "").split())[:48]
-            if addon_name:
-                veh_name = addon_name
-                addon_cat = str(vise_live.get("vehicle_addon_category") or "").strip().lower()
-                if any(k in addon_cat for k in ("boat", "water", "marine", "yacht", "sub")):
-                    veh_verb = "Boating"
-                elif any(k in addon_cat for k in ("heli", "plane", "air", "jet", "aircraft")):
-                    veh_verb = "Flying"
-                elif any(k in addon_cat for k in ("moto", "atv", "quad")) or addon_cat in ("bike", "bikes"):
-                    veh_verb = "Riding"
-                elif any(k in addon_cat for k in ("bicycle", "bmx")) or addon_cat in ("cycle", "cycles"):
-                    veh_verb = "Cycling"
-                elif "bike" in addon_cat:
-                    veh_verb = "Riding"
-                else:
-                    raw_act = str(vise_live.get("activity") or "").strip()
-                    veh_verb = raw_act if raw_act in ("Driving", "Boating", "Flying", "Riding", "Cycling") else "Driving"
+        raw_vm = vise_live.get("vehicle_model")
+        vm_key = raw_vm.strip().upper() if isinstance(raw_vm, str) else ""
+        addon_name = " ".join(str(vise_live.get("vehicle_addon_name") or "").split())[:48]
+        addon_cat = str(vise_live.get("vehicle_addon_category") or "").strip()
+        raw_act = str(vise_live.get("activity") or "").strip()
+        game_vname = str(vise_live.get("vehicle_game_name") or "").strip() if not is_demo else ""
+        game_vmake = str(vise_live.get("vehicle_game_make") or "").strip() if not is_demo else ""
+        veh_name, veh_verb = _resolve_vehicle_display(
+            vm_key,
+            vehicles,
+            addon_name,
+            addon_cat,
+            raw_act,
+            game_vname,
+            game_vmake,
+            real_car_names_mode,
+            real_car_logos_installed,
+        )
 
     protagonist = str(vise_live.get("protagonist", "")).strip() if online and vise_live else ""
     together = bool(vise_live and vise_live.get("together")) if online and vise_live else False
@@ -3975,6 +5031,7 @@ def build_activity(
     listening_active = False
     song_info: Optional[tuple[str, str, float]] = None
     using_mod_song = False
+    using_custom_radio_song = False
     can_show_music = bool(
         (radio_listening_mode or show_song_cover_art or show_song_button)
         and online and vise_live
@@ -3990,7 +5047,12 @@ def build_activity(
         using_mod_song = True
         if radio_listening_mode:
             listening_active = True
-    elif can_show_music and radio_station:
+    elif can_show_music and radio_is_custom and cr_song_title:
+        song_info = (cr_song_title, cr_song_artist, cr_dur_s)
+        using_custom_radio_song = True
+        if radio_listening_mode:
+            listening_active = True
+    elif can_show_music and radio_station and not radio_is_custom:
         song_info = lookup_radio_track(
             radio_tracks,
             vise_live.get("radio_track_hash", 0),
@@ -4001,7 +5063,7 @@ def build_activity(
 
     if listening_active and song_info is not None:
         song_title, song_artist, catalog_dur = song_info
-        active_station_label = (mod_station or "Custom Radio") if using_mod_song else radio_station
+        active_station_label = (mod_station or "Custom Radio") if using_mod_song else (radio_station or "Custom Radio")
         activity: dict[str, Any] = {
             "type": 2,
             "status_display_type": 2,
@@ -4019,12 +5081,15 @@ def build_activity(
                 if using_mod_song:
                     t_pos = float(vise_live.get("mod_song_elapsed", 0.0) or 0.0) if vise_live else 0.0
                     t_dur = float(vise_live.get("mod_song_duration", 0.0) or 0.0) if vise_live else 0.0
+                elif using_custom_radio_song:
+                    t_pos = cr_pos_s if cr_playing else -1.0
+                    t_dur = cr_dur_s if cr_playing else 0.0
                 else:
                     t_pos = float(vise_live.get("radio_track_time", 0.0) or 0.0) if vise_live else 0.0
                     t_dur = float(vise_live.get("radio_track_duration", 0.0) or 0.0) if vise_live else 0.0
             except (TypeError, ValueError):
                 t_pos, t_dur = 0.0, 0.0
-            if t_dur <= 5.0 and catalog_dur > 5.0:
+            if t_dur <= 5.0 and catalog_dur > 5.0 and (not using_custom_radio_song or cr_playing):
                 t_dur = catalog_dur
             if t_dur > 5.0 and 0.0 <= t_pos <= (t_dur + 5.0):
                 now_f = time.time()
@@ -4367,6 +5432,10 @@ def run_config_menu(config_path: Path) -> None:
         print(f"  [V] Button 2                 : {b2.get('label') or '(none)'} -> {b2.get('url') or '(off)'}")
         cur_svc = normalize_song_service(cfg["display"].get("song_button_service", 1))
         print(f"  [G] Song Button Platform     : {SONG_BUTTON_SERVICES[cur_svc][0]}  (cycle 1 -> 5)")
+        cur_rc = int(cfg["display"].get("real_car_names", 1) or 1)
+        if cur_rc not in (1, 2, 3):
+            cur_rc = 1
+        print(f"  [N] Real Car Names           : {REAL_CAR_NAMES_LABELS[cur_rc]}  (cycle: Auto / Always On / Off)")
         print(f"  [M] Prefer in-game VISE menu toggles: {'ON' if cfg.get('prefer_ingame_menu_toggles', True) else 'OFF'}")
         print(f"  [W] Auto-check for updates   : {'ON' if cfg.get('check_updates', True) else 'OFF'}  (current: v{APP_VERSION})")
         print(f"  [H] Auto data hotfixes       : {'ON' if cfg.get('auto_hotfixes', True) else 'OFF'}  (links, runners, locations & radio metadata only)")
@@ -4449,6 +5518,10 @@ def run_config_menu(config_path: Path) -> None:
                 cfg["user_default_display"] = dict(cfg["display"])
             else:
                 print("Switch preset to 'default' ([X]) to change Song Button platform.")
+        elif choice == "n":
+            cfg["display"]["real_car_names"] = (cur_rc % 3) + 1
+            if cur_preset == "default":
+                cfg["user_default_display"] = dict(cfg["display"])
         elif choice == "m":
             cfg["prefer_ingame_menu_toggles"] = not cfg.get("prefer_ingame_menu_toggles", True)
         elif choice == "w":
@@ -5340,9 +6413,14 @@ def build_feedback_payload(
     except (TypeError, ValueError):
         pass
     radio_song = ""
-    tr_info = lookup_radio_track(radio_tracks, raw_th, raw_sh)
-    if tr_info:
-        radio_song = f"{tr_info[0]} — {tr_info[1]}" if tr_info[1] else tr_info[0]
+    if vl.get("radio_is_custom") and vl.get("radio_song_title"):
+        ct = str(vl.get("radio_song_title") or "").strip()
+        ca = str(vl.get("radio_song_artist") or "").strip()
+        radio_song = f"{ct} — {ca}" if ca else ct
+    else:
+        tr_info = lookup_radio_track(radio_tracks, raw_th, raw_sh)
+        if tr_info:
+            radio_song = f"{tr_info[0]} — {tr_info[1]}" if tr_info[1] else tr_info[0]
 
     vise_ver = read_vise_bundle_version(vise_path) or str(vl.get("vise_luau_version") or "").strip()
     rpc_l1 = str((activity or {}).get("details") or "").strip()[:128]
@@ -5689,8 +6767,9 @@ def _sanitize_hotfix(raw: Any) -> Optional[dict[str, Any]]:
             if ks and isinstance(v, list) and len(v) >= 2:
                 nm = str(v[0] or "").strip()[:64]
                 vb = str(v[1] or "Driving").strip()[:24] or "Driving"
+                rn = str(v[2] or "").strip()[:64] if len(v) >= 3 and v[2] else ""
                 if nm:
-                    clean_vehicles[ks] = [nm, vb]
+                    clean_vehicles[ks] = [nm, vb, rn] if rn else [nm, vb]
 
     clean_radio: dict[str, list[Any]] = {}
     if isinstance(raw.get("radio_tracks_patch"), dict):
@@ -5901,7 +6980,13 @@ def apply_data_hotfix(
 
     # 5. Vehicle names
     for vh, val in (hotfix.get("vehicles_patch") or {}).items():
-        vehicles[str(vh).upper()] = (str(val[0]), str(val[1]))
+        vk = str(vh).upper()
+        prev_real = ""
+        prev = vehicles.get(vk)
+        if isinstance(prev, (tuple, list)) and len(prev) >= 3 and prev[2]:
+            prev_real = str(prev[2])
+        new_real = str(val[2]).strip() if len(val) >= 3 and val[2] else prev_real
+        vehicles[vk] = (str(val[0]), str(val[1]), new_real)
 
     # 6. Radio track metadata
     tracks_list, hash_map = radio_tracks
@@ -6193,6 +7278,10 @@ def run_status_diagnostics(config_path: Path, ps5_override: Optional[dict[str, A
     print(f"Save dirs   : {[str(d) for d in save_dirs]} (mission={save_info.get('mission')}, pct={save_info.get('completion_pct')})")
     play_log = detect_play_log(cfg["paths"].get("play_log", "auto"), vise_path, runner_dirs)
     print(f"play.log    : {play_log} (exists={bool(play_log and play_log.is_file())})")
+    rcl_dll = detect_real_car_logos_mod(runner_dirs, vise_path, use_cache=False)
+    cr_dir = detect_custom_radio_dir(runner_dirs, vise_path, use_cache=False)
+    print(f"Car Logos   : {f'DETECTED ({rcl_dll})' if rcl_dll else 'Not detected'}")
+    print(f"Custom Radio: {f'DETECTED ({cr_dir})' if cr_dir else 'Not detected'}")
     display_cfg = dict(cfg["display"])
     if cfg.get("prefer_ingame_menu_toggles", True) and vise_overrides:
         display_cfg.update(vise_overrides)
@@ -6208,6 +7297,8 @@ def run_status_diagnostics(config_path: Path, ps5_override: Optional[dict[str, A
     radio_tracks = load_radio_tracks(SCRIPT_DIR / "radio_tracks.json")
     vehicles = load_vehicles(SCRIPT_DIR / "vehicles.json")
     map_regions = load_map_regions(SCRIPT_DIR / "map_regions.json")
+    status_cr = CustomRadioCompanion(enable_os_media=False)
+    status_cr.set_radio_dir(cr_dir)
     act = build_activity(
         display_cfg,
         cfg["assets"],
@@ -6225,6 +7316,8 @@ def run_status_diagnostics(config_path: Path, ps5_override: Optional[dict[str, A
         detected_runner=detected_runner,
         runners_cfg=cfg.get("runners"),
         custom_images=cfg.get("custom_images"),
+        real_car_logos_installed=bool(rcl_dll),
+        custom_radio=status_cr,
     )
     print(f"Preview RPC : {json.dumps(act)}")
     return 0
@@ -6621,6 +7714,7 @@ def main() -> int:
                 print(f"[hotfix] Loaded cached data hotfix rev {hf_rev}")
         start_background_hotfix_sync(cfg, on_updated=_on_hotfix_updated, verbose=args.verbose)
     track_clock: dict[str, Any] = {}
+    custom_radio_companion = CustomRadioCompanion(enable_os_media=True)
     init_vise = detect_vise_json(cfg["paths"].get("vise_json", "auto"))
     _, init_vise_overrides = read_vise_state(init_vise)
     play_log_tailer = PlayLogTailer(detect_play_log(cfg["paths"].get("play_log", "auto"), init_vise))
@@ -6822,6 +7916,7 @@ def main() -> int:
                     last_update_check_req = None
                     last_feedback_req = None
                     last_custom_img_req = None
+                    custom_radio_companion.stop()
                 studio_server.check_idle_shutdown()
                 if cfg.get("check_updates", True):
                     cached_upd = read_cached_update()
@@ -6945,6 +8040,8 @@ def main() -> int:
                     if found_log and found_log.is_file():
                         play_log_tailer = PlayLogTailer(found_log)
                 log_activity = play_log_tailer.poll(session_start=session_start)
+            rcl_installed = False if using_ps5 else bool(detect_real_car_logos_mod(runner_dirs, vise_path))
+            custom_radio_companion.set_radio_dir(None if using_ps5 else detect_custom_radio_dir(runner_dirs, vise_path))
             activity = build_activity(
                 display_cfg,
                 cfg["assets"],
@@ -6963,6 +8060,8 @@ def main() -> int:
                 detected_runner=detected_runner,
                 runners_cfg=cfg.get("runners"),
                 custom_images=cfg.get("custom_images"),
+                real_car_logos_installed=rcl_installed,
+                custom_radio=custom_radio_companion,
             )
             if isinstance(activity, dict):
                 with studio_override_lock:
@@ -7073,6 +8172,7 @@ def main() -> int:
 
             time.sleep(poll_sec)
     finally:
+        custom_radio_companion.stop()
         studio_server.stop()
         if ps5_bridge is not None:
             ps5_bridge.stop()

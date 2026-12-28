@@ -216,6 +216,17 @@ local function load_song_service(): number
     return 1
 end
 
+local function load_real_car_names(): number
+    local v = read_cfg_val("real_car_names", "cfg_real_car_names")
+    if type(v) == "number" then
+        local n = math.floor(v)
+        if n >= 1 and n <= 3 then
+            return n
+        end
+    end
+    return 1
+end
+
 local cfg = {
     enabled = load_bool("cfg_enabled", true),
     show_mission = load_bool("cfg_show_mission", true),
@@ -232,6 +243,7 @@ local cfg = {
     show_runner_logo = load_bool("cfg_show_runner_logo", false),
     show_activity = load_bool("cfg_show_activity", true),
     show_vehicle = load_bool("cfg_show_vehicle", true),
+    real_car_names = load_real_car_names(),
     show_menu_state = load_bool("cfg_show_menu_state", true),
     show_button_1 = load_bool("cfg_show_button_1", true),
     show_button_2 = load_bool("cfg_show_button_2", false),
@@ -274,37 +286,9 @@ local cfg = {
     end)(),
 }
 
-local PRESET_FIELDS: { string } = {
-    "show_mission",
-    "show_chapter",
-    "show_progress",
-    "show_location",
-    "show_precise_location",
-    "show_character",
-    "show_character_icon",
-    "icon_option",
-    "show_runner_logo",
-    "show_activity",
-    "show_vehicle",
-    "show_menu_state",
-    "show_button_1",
-    "show_button_2",
-    "button_2_use_runner",
-    "show_wanted",
-    "show_radio",
-    "radio_listening_mode",
-    "radio_station_icon",
-    "show_song_cover_art",
-    "show_song_button",
-    "song_button_service",
-    "show_clock",
-    "use_12h_clock",
-    "show_weather",
-    "show_money",
-    "show_speed",
-    "show_elapsed",
-    "use_mph",
-}
+local PRESET_FIELDS: { string } = if PreviewData ~= nil and type(PreviewData.PRESET_FIELDS) == "table"
+    then PreviewData.PRESET_FIELDS
+    else { "show_mission", "show_location", "show_activity", "show_vehicle" }
 
 local SETTINGS_PRESETS: { [string]: { [string]: any } } = if PreviewData ~= nil and type(PreviewData.SETTINGS_PRESETS) == "table"
     then PreviewData.SETTINGS_PRESETS
@@ -389,6 +373,7 @@ local function restore_factory_defaults()
     cfg.use_official_app_id = false
     cfg.character_icon_style = 1
     cfg.solo_character_icon = false
+    cfg.real_car_names = 1
     user_default_cfg = snapshot_cfg()
     active_preset = "default"
     reset_confirm_s = 0.0
@@ -432,6 +417,7 @@ local function persist_config()
         show_runner_logo = cfg.show_runner_logo,
         show_activity = cfg.show_activity,
         show_vehicle = cfg.show_vehicle,
+        real_car_names = cfg.real_car_names,
         show_menu_state = cfg.show_menu_state,
         show_button_1 = cfg.show_button_1,
         show_button_2 = cfg.show_button_2,
@@ -482,6 +468,8 @@ local live = {
     vehicle_addon_name = "",
     vehicle_addon_maker = "",
     vehicle_addon_category = "",
+    vehicle_game_name = "",
+    vehicle_game_make = "",
     paused = false,
     loading = false,
     initial_loading = false,
@@ -509,9 +497,12 @@ local live = {
     mod_song_url = "",
     weather_hash = 0,
     radio_station = "",
+    radio_is_custom = false,
     radio_hash = 0,
     radio_track_hash = 0,
     radio_song_text_hash = 0,
+    radio_song_title = "",
+    radio_song_artist = "",
     radio_track_time = 0.0,
     radio_track_duration = 0.0,
     activity = "Exploring",
@@ -1230,6 +1221,8 @@ local function current_view()
             vehicle_addon_name = "",
             vehicle_addon_maker = "",
             vehicle_addon_category = "",
+            vehicle_game_name = "",
+            vehicle_game_make = "",
             paused = d.paused,
             loading = d.loading,
             initial_loading = false,
@@ -1257,9 +1250,12 @@ local function current_view()
             mod_song_url = "",
             weather_hash = d.weather_hash or 0,
             radio_station = d.radio_station or "",
+            radio_is_custom = false,
             radio_hash = 0,
             radio_track_hash = d.radio_track_hash or 0,
             radio_song_text_hash = 0,
+            radio_song_title = "",
+            radio_song_artist = "",
             radio_track_time = d.radio_track_time or 0.0,
             radio_track_duration = d.radio_track_duration or 0.0,
             demo_show_runner_logo = d.show_runner_logo == true,
@@ -1344,243 +1340,14 @@ local function resolve_region(x: number, y: number, z: number): (string, string)
     return "Leonida", "Leonida"
 end
 
-local function format_clock(h: number, m: number, use_12h: boolean): string
-    local hh = math.floor(h) % 24
-    local mm = math.floor(m) % 60
-    if use_12h then
-        local ampm = if hh < 12 then "AM" else "PM"
-        local h12 = hh % 12
-        if h12 == 0 then
-            h12 = 12
-        end
-        return string.format("%d:%02d %s", h12, mm, ampm)
-    end
-    return string.format("%02d:%02d", hh, mm)
-end
-
 local function format_preview(): (string, string)
+    if PreviewData ~= nil and type(PreviewData.format_preview) == "function" then
+        return PreviewData.format_preview(cfg, current_view())
+    end
     if not cfg.enabled then
         return "(RPC Paused)", "Turn on Discord RPC above"
     end
-
-    local v = current_view()
-    local eff_character = cfg.show_character or ((v :: any).demo_show_character == true)
-    local eff_clock = cfg.show_clock or ((v :: any).demo_show_clock == true)
-    local eff_weather = cfg.show_weather or ((v :: any).demo_show_weather == true)
-    local eff_speed = cfg.show_speed or ((v :: any).demo_show_speed == true)
-    local eff_radio = cfg.show_radio or ((v :: any).demo_show_radio == true)
-    local eff_listening = cfg.radio_listening_mode or ((v :: any).demo_listening_mode == true)
-
-    -- Exact precise place & vehicle parity with gta6_rpc.py via companion discord_rpc_data module
-    local loc_prep = "in "
-    local loc_name = v.region
-    if cfg.show_location and cfg.show_precise_location and PreviewData ~= nil and type(PreviewData.lookup_place) == "function"
-        and type(v.x) == "number" and type(v.y) == "number" and type(v.z) == "number" then
-        local place = PreviewData.lookup_place(v.x, v.y, v.z)
-        if type(place) == "string" and place ~= "" then
-            loc_name = place
-            loc_prep = "at "
-        end
-    end
-    local function with_loc(prefix: string): string
-        if cfg.show_location and loc_name ~= "" then
-            return prefix .. " " .. loc_prep .. loc_name
-        end
-        return prefix
-    end
-    local veh_name: string? = nil
-    local veh_verb: string? = nil
-    if cfg.show_vehicle and v.in_vehicle then
-        if type((v :: any).vehicle_addon_name) == "string" and (v :: any).vehicle_addon_name ~= "" then
-            veh_name = (v :: any).vehicle_addon_name
-        elseif PreviewData ~= nil and type(PreviewData.lookup_vehicle) == "function" and type(v.vehicle_model) == "string" and v.vehicle_model ~= "" then
-            veh_name, veh_verb = PreviewData.lookup_vehicle(v.vehicle_model)
-        end
-    end
-    local function veh_article(name: string): string
-        local c = string.lower(string.sub(name, 1, 1))
-        return if c == "a" or c == "e" or c == "i" or c == "o" or c == "u" then ("an " .. name) else ("a " .. name)
-    end
-
-    local line1 = "Exploring Leonida"
-    local is_menu_override = false
-    if cfg.show_menu_state and (not v.online or v.initial_loading) then
-        line1 = "Main Menu / Loading"
-        is_menu_override = true
-    elseif cfg.show_menu_state and v.loading then
-        line1 = "Loading Screen"
-        is_menu_override = true
-    elseif cfg.show_menu_state and v.paused then
-        line1 = "In Menu"
-        is_menu_override = true
-    elseif cfg.show_activity and v.switching_char then
-        line1 = "Switching Characters"
-        is_menu_override = true
-    elseif cfg.show_activity and v.in_cutscene then
-        line1 = "In a Cutscene"
-    elseif eff_listening and v.online and not v.paused and not v.loading and not v.initial_loading and not v.wasted and not v.busted and v.mod_song ~= "" then
-        return v.mod_song, (if v.mod_artist ~= "" then v.mod_artist elseif v.mod_station ~= "" then v.mod_station else "Custom Radio")
-    elseif eff_listening and v.online and not v.paused and not v.loading and not v.initial_loading and not v.wasted and not v.busted and v.radio_station ~= "" and (v.radio_track_hash ~= 0 or v.radio_song_text_hash ~= 0) then
-        return "Listening to Radio Song", v.radio_station .. " (live track on Discord)"
-    elseif cfg.show_activity and v.mod_details ~= "" then
-        line1 = v.mod_details
-    elseif cfg.show_activity and v.wasted then
-        line1 = with_loc("Wasted")
-        if eff_character and v.protagonist ~= "Unknown" then
-            line1 = line1 .. " as " .. (if v.together then "Jason & Lucia" else v.protagonist)
-        end
-    elseif cfg.show_activity and v.busted then
-        line1 = with_loc("Busted")
-        if eff_character and v.protagonist ~= "Unknown" then
-            line1 = line1 .. " as " .. (if v.together then "Jason & Lucia" else v.protagonist)
-        end
-    elseif cfg.show_activity and v.minigame ~= "" then
-        line1 = v.minigame
-    elseif cfg.show_activity and v.in_shootout then
-        line1 = with_loc("In a Shootout")
-        if eff_character and v.protagonist ~= "Unknown" then
-            line1 = line1 .. " as " .. (if v.together then "Jason & Lucia" else v.protagonist)
-        end
-    elseif cfg.show_activity and v.in_melee then
-        line1 = with_loc("In a Fight")
-        if eff_character and v.protagonist ~= "Unknown" then
-            line1 = line1 .. " as " .. (if v.together then "Jason & Lucia" else v.protagonist)
-        end
-    elseif cfg.show_activity and v.on_call then
-        line1 = with_loc("On a Phone Call")
-        if eff_character and v.protagonist ~= "Unknown" then
-            line1 = line1 .. " as " .. (if v.together then "Jason & Lucia" else v.protagonist)
-        end
-    elseif cfg.show_activity and v.phone_ringing then
-        line1 = with_loc("Incoming Call")
-        if eff_character and v.protagonist ~= "Unknown" then
-            line1 = line1 .. " as " .. (if v.together then "Jason & Lucia" else v.protagonist)
-        end
-    elseif cfg.show_activity and v.phone_open then
-        local p_lbl = if v.phone_app ~= "" then ("Using " .. v.phone_app) else "On the Phone"
-        line1 = with_loc(p_lbl)
-        if eff_character and v.protagonist ~= "Unknown" then
-            line1 = line1 .. " as " .. (if v.together then "Jason & Lucia" else v.protagonist)
-        end
-    elseif cfg.show_activity and v.mod_activity ~= "" then
-        line1 = with_loc(v.mod_activity)
-        if eff_character and v.protagonist ~= "Unknown" then
-            line1 = line1 .. " as " .. (if v.together then "Jason & Lucia" else v.protagonist)
-        end
-    elseif cfg.show_activity and v.in_race then
-        local r_base = if veh_name ~= nil then ("Racing " .. veh_article(veh_name)) else "Racing"
-        line1 = with_loc(r_base)
-        if eff_character and v.protagonist ~= "Unknown" then
-            line1 = line1 .. " as " .. (if v.together then "Jason & Lucia" else v.protagonist)
-        end
-    elseif cfg.show_activity and (v :: any).in_mod_shop == true then
-        local m_base = if veh_name ~= nil then ("Customizing " .. veh_article(veh_name)) else "Customizing a Vehicle"
-        line1 = with_loc(m_base)
-        if eff_character and v.protagonist ~= "Unknown" then
-            line1 = line1 .. " as " .. (if v.together then "Jason & Lucia" else v.protagonist)
-        end
-    else
-        if cfg.show_mission and v.in_mission then
-            line1 = with_loc("On a Mission")
-        elseif cfg.show_activity then
-            if v.in_vehicle and veh_name ~= nil then
-                local vbase: string
-                if (v :: any).is_passenger == true then
-                    vbase = "Riding in " .. veh_article(veh_name)
-                elseif v.activity == "Flying" or veh_verb == "Flying" then
-                    vbase = "Flying " .. veh_article(veh_name)
-                elseif v.activity == "Boating" or veh_verb == "Boating" then
-                    vbase = "Boating in " .. veh_article(veh_name)
-                elseif veh_verb == "Riding" then
-                    vbase = "Riding " .. veh_article(veh_name)
-                else
-                    vbase = "Driving " .. veh_article(veh_name)
-                end
-                if cfg.show_location and v.region ~= "" then
-                    local vp = if v.activity == "Flying" or veh_verb == "Flying" then " over " else " in "
-                    line1 = vbase .. vp .. v.region
-                else
-                    line1 = vbase
-                end
-            elseif cfg.show_location and loc_name ~= "" then
-                if v.activity == "Flying" then
-                    line1 = "Flying over " .. v.region
-                elseif v.activity == "Skydiving" then
-                    line1 = "Skydiving over " .. v.region
-                elseif v.activity == "Parachuting" then
-                    line1 = "Parachuting over " .. v.region
-                elseif v.activity == "Boating" then
-                    line1 = "Boating in " .. v.region
-                elseif v.activity == "Diving" then
-                    line1 = if v.region == "Leonida" then "Diving in the Ocean" else ("Diving in " .. v.region)
-                elseif v.activity == "Swimming" then
-                    line1 = if v.region == "Leonida" then "Swimming in the Ocean" else ("Swimming in " .. v.region)
-                elseif v.activity == "Driving" then
-                    line1 = "Driving in " .. v.region
-                elseif loc_prep == "at " then
-                    line1 = "Hanging Out at " .. loc_name
-                else
-                    line1 = "Exploring " .. loc_name
-                end
-            else
-                line1 = if v.activity == "On Foot" then "Exploring Leonida" else v.activity
-            end
-        elseif cfg.show_location and loc_name ~= "" then
-            line1 = (if loc_prep == "at " then "At " else "In ") .. loc_name
-        end
-        if eff_character and v.protagonist ~= "Unknown" then
-            line1 = line1 .. " as " .. (if v.together then "Jason & Lucia" else v.protagonist)
-        end
-    end
-    if not is_menu_override and not v.wasted and not v.busted and eff_speed and cfg.show_activity and v.in_vehicle then
-        local spd = if cfg.use_mph then (tostring(v.speed_mph) .. " MPH") else (tostring(v.speed_kph) .. " KM/H")
-        line1 = line1 .. " (" .. spd .. ")"
-    end
-
-    local bot_parts: { string } = {}
-    if not is_menu_override and cfg.show_activity and v.mod_state ~= "" then
-        table.insert(bot_parts, v.mod_state)
-    end
-    local money_str = ""
-    if v.online and not v.initial_loading and not v.loading and cfg.show_money and type(v.money) == "number" and v.money >= 0 then
-        local digits = tostring(math.floor(v.money))
-        local with_commas = string.reverse((string.gsub(string.reverse(digits), "(%d%d%d)", "%1,")))
-        if string.sub(with_commas, 1, 1) == "," then
-            with_commas = string.sub(with_commas, 2)
-        end
-        money_str = "$" .. with_commas
-    end
-    local m_txt = if cfg.show_mission then (if v.in_mission and v.active_mission ~= "" then v.active_mission elseif v.last_mission ~= "" then v.last_mission else "") else ""
-    if cfg.show_chapter and v.story_chapter >= 1 and v.story_chapter <= 5 then
-        local ch_prefix = if (#bot_parts > 0 or m_txt ~= "" or money_str ~= "") then "Ch. " else "Chapter "
-        table.insert(bot_parts, ch_prefix .. tostring(v.story_chapter))
-    end
-    if m_txt ~= "" then
-        table.insert(bot_parts, m_txt)
-    end
-    if not is_menu_override and cfg.show_wanted and v.wanted_level > 0 then
-        table.insert(bot_parts, string.rep("*", math.min(5, v.wanted_level)) .. " Wanted")
-    end
-    if not is_menu_override and not v.wasted and not v.busted and eff_radio and v.radio_station ~= "" then
-        table.insert(bot_parts, "Radio: " .. v.radio_station)
-    end
-    if eff_clock then
-        table.insert(bot_parts, format_clock(v.clock_h, v.clock_m, cfg.use_12h_clock))
-    end
-    if not is_menu_override and eff_weather and v.weather_hash ~= 0 then
-        table.insert(bot_parts, "Weather")
-    end
-    if money_str ~= "" then
-        local cand_l2 = if #bot_parts > 0 then (table.concat(bot_parts, " | ") .. " | " .. money_str) else money_str
-        local cand_l1 = line1 .. " | " .. money_str
-        if #cand_l2 > 34 and #cand_l1 <= 33 then
-            line1 = cand_l1
-        else
-            table.insert(bot_parts, money_str)
-        end
-    end
-    local line2 = if #bot_parts > 0 then table.concat(bot_parts, " | ") else "Story Progress"
-    return line1, line2
+    return "Exploring Leonida", "Story Progress"
 end
 
 local function write_live_snapshot()
@@ -1619,6 +1386,8 @@ local function write_live_snapshot()
         vehicle_addon_name = v.vehicle_addon_name,
         vehicle_addon_maker = v.vehicle_addon_maker,
         vehicle_addon_category = v.vehicle_addon_category,
+        vehicle_game_name = (v :: any).vehicle_game_name or "",
+        vehicle_game_make = (v :: any).vehicle_game_make or "",
         paused = v.paused,
         loading = v.loading,
         initial_loading = v.initial_loading,
@@ -1655,9 +1424,12 @@ local function write_live_snapshot()
         script_sprites_cap = sprite_cap,
         weather_hash = v.weather_hash,
         radio_station = v.radio_station,
+        radio_is_custom = (v :: any).radio_is_custom == true,
         radio_hash = v.radio_hash,
         radio_track_hash = v.radio_track_hash,
         radio_song_text_hash = v.radio_song_text_hash,
+        radio_song_title = (v :: any).radio_song_title or "",
+        radio_song_artist = (v :: any).radio_song_artist or "",
         radio_track_time = math.floor(v.radio_track_time * 10.0 + 0.5) / 10.0,
         radio_track_duration = math.floor(v.radio_track_duration * 10.0 + 0.5) / 10.0,
         activity = v.activity,
@@ -1698,6 +1470,7 @@ local menu_page = bridge:add_menu(
 local ICON_LABELS: { string } = { "Full Logo", "VI Logo", "Cover Art", "Mono VI", "Postcard", "Custom" }
 local CHARACTER_ICON_LABELS: { string } = { "Default", "Alternate", "Cutesie", "Mog", "Aesthetic", "Custom" }
 local SONG_SERVICE_LABELS: { string } = { "Spotify", "YouTube Music", "Apple Music", "YouTube", "SoundCloud" }
+local REAL_CAR_NAME_LABELS: { string } = { "Auto", "Always On", "Off" }
 
 local function demo_label(): string
     if demo_preset_index >= 1 and demo_preset_index <= #DEMO_PRESETS then
@@ -1735,6 +1508,7 @@ local function sync_menu_bridge()
     menu_page:set_label("cycle_demo", "Demo / Test Mode: " .. demo_label())
     menu_page:set_toggle("show_activity", cfg.show_activity)
     menu_page:set_toggle("show_vehicle", cfg.show_vehicle)
+    menu_page:set_label("cycle_real_cars", "Real Car Names: " .. (REAL_CAR_NAME_LABELS[cfg.real_car_names] or "Auto") .. " (Cycle)")
     menu_page:set_toggle("show_menu_state", cfg.show_menu_state)
     menu_page:set_toggle("show_button_1", cfg.show_button_1)
     menu_page:set_toggle("show_button_2", cfg.show_button_2)
@@ -1817,6 +1591,16 @@ make_toggle("show_character", "Show Character Text", "Show whether you are playi
 make_toggle("show_character_icon", "Character Small Icon (Jason/Lucia)", "Show Jason or Lucia in the Discord RPC small image badge.", "show_character_icon")
 make_toggle("show_activity", "Show Activity", "Show On Foot / Driving / Flying / Minigames state.", "show_activity")
 make_toggle("show_vehicle", "Show Vehicle Name", "Show the exact vehicle you are driving, riding, flying, or boating (e.g. Driving a Banshee).", "show_vehicle")
+menu_page:add_action(
+    "cycle_real_cars",
+    "Real Car Names: " .. (REAL_CAR_NAME_LABELS[cfg.real_car_names] or "Auto") .. " (Cycle)",
+    "Auto-detect Real Car Logos (carswap.dll) & live in-game car names, always use real brand names, or keep fictional GTA VI names.",
+    function()
+        cfg.real_car_names = (cfg.real_car_names % #REAL_CAR_NAME_LABELS) + 1
+        pending_save_cfg = true
+        sync_menu_bridge()
+    end
+)
 make_toggle("show_menu_state", "Show Paused / Loading State", "Show when you are paused, in the main menu, or on a loading screen.", "show_menu_state")
 
 make_section("sec_buttons", "ICONS & BUTTONS", "Large icon style, runner branding, and clickable profile buttons.")
@@ -1950,7 +1734,7 @@ do
             table.insert(all_menu_items, item)
         end
     end
-    local locked_ids = { "enabled", "use_official_app_id", "check_updates", "show_phone_app", "cycle_preset", "cycle_char_icon", "solo_character_icon", "preset_locked_notice", "sec_demo", "cycle_demo", "check_updates_now", "test_update_popup" }
+    local locked_ids = { "enabled", "use_official_app_id", "check_updates", "show_phone_app", "cycle_preset", "cycle_char_icon", "solo_character_icon", "cycle_real_cars", "preset_locked_notice", "sec_demo", "cycle_demo", "check_updates_now", "test_update_popup" }
     for _, id in ipairs(locked_ids) do
         if by_id[id] ~= nil then
             table.insert(locked_menu_items, by_id[id])
@@ -1970,6 +1754,54 @@ bridge:sync(true)
 -- ---------------------------------------------------------------------------
 -- 5. Safe native sampling (ONLY inside vise.on_tick)
 -- ---------------------------------------------------------------------------
+
+local TEXT_LABEL_BUF = buffer.create(256)
+local CUSTOM_RADIO_HASH = 0xF60CF1EA
+local RADIO_OFF_HASH = 0x077E9145
+local veh_label_cache: { [string]: { name: string, make: string } } = {}
+
+local function read_text_label(hash: number): string
+    if type(hash) ~= "number" or hash == 0 then
+        return ""
+    end
+    local ok_tl, n = pcall(vise.native.call, "VISE::_GET_TEXT_LABEL", "u32,buf,i32->i32", hash, TEXT_LABEL_BUF, 256)
+    if not ok_tl or type(n) ~= "number" or n <= 0 then
+        return ""
+    end
+    local raw = buffer.readstring(TEXT_LABEL_BUF, 0, math.min(n, 255))
+    local nul = string.find(raw, "\0", 1, true)
+    if nul ~= nil then
+        raw = string.sub(raw, 1, nul - 1)
+    end
+    raw = string.gsub(raw, "~n~", " | ")
+    raw = string.gsub(raw, "~[^~]+~", "")
+    raw = string.gsub(raw, "%s+", " ")
+    raw = string.gsub(raw, "^%s+", "")
+    raw = string.gsub(raw, "%s+$", "")
+    return raw
+end
+
+local function lookup_game_vehicle_labels(vmodel: string): (string, string)
+    if vmodel == "" then
+        return "", ""
+    end
+    local cached = veh_label_cache[vmodel]
+    if cached ~= nil then
+        return cached.name, cached.make
+    end
+    local gname = ""
+    local gmake = ""
+    local ok_dn, dn_hash = pcall(vise.native.call, "VEHICLE::GET_DISPLAY_NAME_FROM_VEHICLE_MODEL", "u64->u32", vmodel)
+    if ok_dn and type(dn_hash) == "number" and dn_hash ~= 0 then
+        gname = read_text_label(dn_hash)
+    end
+    local ok_mk, mk_hash = pcall(vise.native.call, "VEHICLE::_GET_VEHICLE_MAKE_NAME_HASH_FROM_MODEL", "u64->u32", vmodel)
+    if ok_mk and type(mk_hash) == "number" and mk_hash ~= 0 then
+        gmake = read_text_label(mk_hash)
+    end
+    veh_label_cache[vmodel] = { name = gname, make = gmake }
+    return gname, gmake
+end
 
 local function sample_state()
     if not cfg.enabled then
@@ -2008,6 +1840,8 @@ local function sample_state()
         live.vehicle_addon_name = ""
         live.vehicle_addon_maker = ""
         live.vehicle_addon_category = ""
+        live.vehicle_game_name = ""
+        live.vehicle_game_make = ""
         live.phone_ringing = false
         live.phone_app = ""
         live.in_shootout = false
@@ -2016,8 +1850,11 @@ local function sample_state()
         live.in_mod_shop = false
         live.minigame = ""
         live.radio_station = ""
+        live.radio_is_custom = false
         live.radio_track_hash = 0
         live.radio_song_text_hash = 0
+        live.radio_song_title = ""
+        live.radio_song_artist = ""
         return
     end
     local ok_p, is_paused = pcall(vise.native.call, "MISC::_GET_PAUSE_STATE_FLAGS", "->b")
@@ -2042,6 +1879,8 @@ local function sample_state()
         live.vehicle_addon_name = ""
         live.vehicle_addon_maker = ""
         live.vehicle_addon_category = ""
+        live.vehicle_game_name = ""
+        live.vehicle_game_make = ""
         live.phone_ringing = false
         live.phone_app = ""
         live.in_shootout = false
@@ -2086,11 +1925,16 @@ local function sample_state()
             live.vehicle_addon_name = aname
             live.vehicle_addon_maker = amaker
             live.vehicle_addon_category = acat
+            local gname, gmake = lookup_game_vehicle_labels(live.vehicle_model)
+            live.vehicle_game_name = gname
+            live.vehicle_game_make = gmake
         else
             live.vehicle_model = ""
             live.vehicle_addon_name = ""
             live.vehicle_addon_maker = ""
             live.vehicle_addon_category = ""
+            live.vehicle_game_name = ""
+            live.vehicle_game_make = ""
         end
         local ok_sp, spd = pcall(vise.native.call, "ENTITY::GET_ENTITY_SPEED", "h->f32", veh)
         local mps = if ok_sp and type(spd) == "number" then math.max(0.0, spd) else 0.0
@@ -2127,6 +1971,8 @@ local function sample_state()
         live.vehicle_addon_name = ""
         live.vehicle_addon_maker = ""
         live.vehicle_addon_category = ""
+        live.vehicle_game_name = ""
+        live.vehicle_game_make = ""
         live.speed_mph = 0
         live.speed_kph = 0
         local ok_uw, is_uw = pcall(vise.native.call, "PED::IS_PED_SWIMMING_UNDER_WATER", "h->b", ped)
@@ -2779,15 +2625,31 @@ local function sample_state()
         end
     end
 
-    -- Radio station & currently playing track detection (query when radio display, listening mode, cover art, or song button is enabled)
+    -- Radio station & currently playing track detection (supports stock GTA VI + GTA6 Custom Radio stations)
     live.radio_station = ""
+    live.radio_is_custom = false
     live.radio_hash = 0
     live.radio_track_hash = 0
     live.radio_song_text_hash = 0
+    live.radio_song_title = ""
+    live.radio_song_artist = ""
     live.radio_track_time = 0.0
     live.radio_track_duration = 0.0
     if not cfg.show_radio and not cfg.radio_listening_mode and not cfg.show_song_cover_art and not cfg.show_song_button then
         return
+    end
+    local function resolve_custom_station(r_hash: number): string?
+        if r_hash == 0 or r_hash == RADIO_OFF_HASH or RADIO_STATION_BY_HASH[r_hash] ~= nil then
+            return nil
+        end
+        local lbl = read_text_label(r_hash)
+        if lbl ~= "" then
+            return lbl
+        end
+        if r_hash == CUSTOM_RADIO_HASH then
+            return "Custom"
+        end
+        return nil
     end
     local active_station_hash = 0
     local radio_ent: any = veh
@@ -2816,11 +2678,18 @@ local function sample_state()
             if st_name ~= nil then
                 live.radio_station = st_name
                 active_station_hash = r_hash
-            elseif ok_ri and type(r_idx) == "number" then
-                local by_idx = RADIO_STATION_BY_INDEX[r_idx]
-                if by_idx ~= nil then
-                    live.radio_station = by_idx
+            else
+                local custom_st = resolve_custom_station(r_hash)
+                if custom_st ~= nil then
+                    live.radio_station = custom_st
+                    live.radio_is_custom = true
                     active_station_hash = r_hash
+                elseif ok_ri and type(r_idx) == "number" then
+                    local by_idx = RADIO_STATION_BY_INDEX[r_idx]
+                    if by_idx ~= nil then
+                        live.radio_station = by_idx
+                        active_station_hash = r_hash
+                    end
                 end
             end
         end
@@ -2829,19 +2698,25 @@ local function sample_state()
         -- never ambient/world radios sitting nearby.
         local ok_ron, radio_on = pcall(vise.native.call, "AUDIO::_GET_LOCAL_PLAYER_RADIO_IS_ON", "->b")
         local ok_ri, r_idx = pcall(vise.native.call, "AUDIO::GET_PLAYER_RADIO_STATION_INDEX", "->i32")
-        local valid_personal_idx = ok_ri and type(r_idx) == "number" and r_idx >= 0 and r_idx <= 24
+        local valid_personal_idx = ok_ri and type(r_idx) == "number" and r_idx >= 0 and r_idx < 128
         if ok_ron and radio_on == true and valid_personal_idx then
             local ok_rh, r_hash = pcall(vise.native.call, "AUDIO::_GET_PLAYER_RADIO_STATION_HASH", "->u32")
-            local st_name = if ok_rh and type(r_hash) == "number" then RADIO_STATION_BY_HASH[r_hash] else nil
-            if st_name ~= nil and type(r_hash) == "number" then
+            local h_val = if ok_rh and type(r_hash) == "number" then r_hash else 0
+            local st_name = if h_val ~= 0 then RADIO_STATION_BY_HASH[h_val] else nil
+            if st_name ~= nil then
                 live.radio_station = st_name
-                active_station_hash = r_hash
-            elseif type(r_idx) == "number" then
-                local by_idx = RADIO_STATION_BY_INDEX[r_idx]
-                if by_idx ~= nil then
-                    live.radio_station = by_idx
-                    if ok_rh and type(r_hash) == "number" then
-                        active_station_hash = r_hash
+                active_station_hash = h_val
+            else
+                local custom_st = resolve_custom_station(h_val)
+                if custom_st ~= nil then
+                    live.radio_station = custom_st
+                    live.radio_is_custom = true
+                    active_station_hash = h_val
+                elseif type(r_idx) == "number" and r_idx <= 24 then
+                    local by_idx = RADIO_STATION_BY_INDEX[r_idx]
+                    if by_idx ~= nil then
+                        live.radio_station = by_idx
+                        active_station_hash = h_val
                     end
                 end
             end
@@ -2857,7 +2732,7 @@ local function sample_state()
                 end
                 local ok_st, st_hash = pcall(vise.native.call, "AUDIO::_GET_ENTITY_RADIO_STATION", "h->u32", ent)
                 local r_hash = if ok_st and type(st_hash) == "number" then st_hash else 0
-                if r_hash == 0 or RADIO_STATION_BY_HASH[r_hash] == nil then
+                if r_hash == 0 or (RADIO_STATION_BY_HASH[r_hash] == nil and r_hash ~= CUSTOM_RADIO_HASH) then
                     local ok_tu, tu_hash = pcall(vise.native.call, "AUDIO::_GET_ENTITY_TUNED_RADIO_STATION", "h->u32", ent)
                     if ok_tu and type(tu_hash) == "number" and tu_hash ~= 0 then
                         r_hash = tu_hash
@@ -2868,6 +2743,14 @@ local function sample_state()
                     live.radio_station = st_name
                     active_station_hash = r_hash
                     radio_ent = ent
+                else
+                    local custom_st = resolve_custom_station(r_hash)
+                    if custom_st ~= nil then
+                        live.radio_station = custom_st
+                        live.radio_is_custom = true
+                        active_station_hash = r_hash
+                        radio_ent = ent
+                    end
                 end
             end
             local ok_ce, carried = pcall(vise.native.call, "PED::_GET_FIRST_ENTITY_PED_IS_CARRYING", "h->h", ped)
@@ -2897,25 +2780,41 @@ local function sample_state()
 
     if live.radio_station ~= "" then
         live.radio_hash = active_station_hash
-        if active_station_hash ~= 0 then
-            local sh_i32 = if active_station_hash >= 0x80000000 then (active_station_hash - 0x100000000) else active_station_hash
-            local ok_tr, tr_hash = pcall(vise.native.call, "AUDIO::GET_CURRENT_TRACK_SOUND_NAME", "i32->u32", sh_i32)
-            if ok_tr and type(tr_hash) == "number" and tr_hash ~= 0 then
-                live.radio_track_hash = tr_hash
+        if live.radio_is_custom then
+            -- Only query entity song/artist text hooks on a vehicle (never on-foot speakers, so Custom Radio's
+            -- speaker wheel HUD detector in song_hook.cpp is never falsely triggered).
+            if veh ~= nil and radio_ent == veh then
+                local ok_st, st_hash = pcall(vise.native.call, "AUDIO::_FIND_ENTITY_RADIO_SONG_TEXT", "h->u32", veh)
+                if ok_st and type(st_hash) == "number" and st_hash ~= 0 then
+                    live.radio_song_text_hash = st_hash
+                    live.radio_song_title = read_text_label(st_hash)
+                end
+                local ok_ar, ar_hash = pcall(vise.native.call, "AUDIO::_FIND_ENTITY_RADIO_ARTIST_TEXT", "h->u32", veh)
+                if ok_ar and type(ar_hash) == "number" and ar_hash ~= 0 then
+                    live.radio_song_artist = read_text_label(ar_hash)
+                end
             end
-            local ok_tt, tr_time = pcall(vise.native.call, "AUDIO::_GET_CURRENT_TRACK_TIME", "u32->f32", active_station_hash)
-            if ok_tt and type(tr_time) == "number" and tr_time >= 0.0 and tr_time < 86400.0 then
-                live.radio_track_time = tr_time
+        else
+            if active_station_hash ~= 0 then
+                local sh_i32 = if active_station_hash >= 0x80000000 then (active_station_hash - 0x100000000) else active_station_hash
+                local ok_tr, tr_hash = pcall(vise.native.call, "AUDIO::GET_CURRENT_TRACK_SOUND_NAME", "i32->u32", sh_i32)
+                if ok_tr and type(tr_hash) == "number" and tr_hash ~= 0 then
+                    live.radio_track_hash = tr_hash
+                end
+                local ok_tt, tr_time = pcall(vise.native.call, "AUDIO::_GET_CURRENT_TRACK_TIME", "u32->f32", active_station_hash)
+                if ok_tt and type(tr_time) == "number" and tr_time >= 0.0 and tr_time < 86400.0 then
+                    live.radio_track_time = tr_time
+                end
+                local ok_td, tr_dur = pcall(vise.native.call, "AUDIO::_GET_CURRENT_TRACK_DURATION", "u32->f32", active_station_hash)
+                if ok_td and type(tr_dur) == "number" and tr_dur > 0.0 and tr_dur < 86400.0 then
+                    live.radio_track_duration = tr_dur
+                end
             end
-            local ok_td, tr_dur = pcall(vise.native.call, "AUDIO::_GET_CURRENT_TRACK_DURATION", "u32->f32", active_station_hash)
-            if ok_td and type(tr_dur) == "number" and tr_dur > 0.0 and tr_dur < 86400.0 then
-                live.radio_track_duration = tr_dur
-            end
-        end
-        if radio_ent ~= nil then
-            local ok_st, st_hash = pcall(vise.native.call, "AUDIO::_FIND_ENTITY_RADIO_SONG_TEXT", "h->u32", radio_ent)
-            if ok_st and type(st_hash) == "number" and st_hash ~= 0 then
-                live.radio_song_text_hash = st_hash
+            if radio_ent ~= nil then
+                local ok_st, st_hash = pcall(vise.native.call, "AUDIO::_FIND_ENTITY_RADIO_SONG_TEXT", "h->u32", radio_ent)
+                if ok_st and type(st_hash) == "number" and st_hash ~= 0 then
+                    live.radio_song_text_hash = st_hash
+                end
             end
         end
     end
@@ -3087,7 +2986,7 @@ vise.on_tick(function(dt: number)
             pos_y = math.floor(live.y / pos_step)
         end
         local sig = string.format(
-            "%s|%s|%s|%s|%s|%s|%d|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%u|%s|%s|%s|%u|%u|%s|%s|%d|%d|%d|%d|%d|%d|%d|%d",
+            "%s|%s|%s|%s|%s|%s|%d|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%u|%s|%s|%s|%s|%s|%u|%u|%s|%s|%s|%s|%d|%d|%d|%d|%d|%d|%d|%d",
             tostring(live.online),
             live.protagonist,
             tostring(live.together),
@@ -3123,9 +3022,13 @@ vise.on_tick(function(dt: number)
             if cfg.show_weather then live.weather_hash else 0,
             if cfg.show_vehicle then live.vehicle_model else "",
             if cfg.show_vehicle then live.vehicle_addon_name else "",
+            if cfg.show_vehicle then live.vehicle_game_name else "",
+            if cfg.show_vehicle then live.vehicle_game_make else "",
             if cfg.show_radio or cfg.radio_listening_mode or cfg.show_song_cover_art or cfg.show_song_button then live.radio_station else "",
             if cfg.radio_listening_mode or cfg.show_song_cover_art or cfg.show_song_button then live.radio_track_hash else 0,
             if cfg.radio_listening_mode or cfg.show_song_cover_art or cfg.show_song_button then live.radio_song_text_hash else 0,
+            if cfg.radio_listening_mode or cfg.show_song_cover_art or cfg.show_song_button then live.radio_song_title else "",
+            if cfg.radio_listening_mode or cfg.show_song_cover_art or cfg.show_song_button then live.radio_song_artist else "",
             live.activity,
             live.region,
             live.interior_id,
@@ -3209,6 +3112,18 @@ if vise.ui and vise.ui.on_menu then
                 ui_toggle("Character Small Icon (Jason / Lucia)", "show_character_icon")
                 ui_toggle("Activity & Minigames", "show_activity")
                 ui_toggle("Vehicle Name (e.g. Driving a Banshee)", "show_vehicle")
+                vise.ui.text("Real Car Names: " .. (REAL_CAR_NAME_LABELS[cfg.real_car_names] or "Auto"))
+                for r_idx = 1, #REAL_CAR_NAME_LABELS do
+                    if r_idx > 1 then
+                        vise.ui.same_line()
+                    end
+                    local rlbl = if cfg.real_car_names == r_idx then ("[" .. REAL_CAR_NAME_LABELS[r_idx] .. "]") else REAL_CAR_NAME_LABELS[r_idx]
+                    if vise.ui.button(rlbl) and cfg.real_car_names ~= r_idx then
+                        cfg.real_car_names = r_idx
+                        pending_save_cfg = true
+                        sync_menu_bridge()
+                    end
+                end
                 ui_toggle("Paused / Main Menu / Loading State", "show_menu_state")
 
                 vise.ui.separator()
@@ -3426,30 +3341,9 @@ local PHONE_APP_BLOCK_CONTROLS: { number } = if PreviewData ~= nil and type(Prev
     then PreviewData.PHONE_APP_BLOCK_CONTROLS
     else { 0x4CF871D0, 0x911CB09E, 0x4403F97F, 0xAD7FCC5B, 0x65F9EC5B, 0x43DBF61F, 0x308588E6 }
 
-local PHONE_NAV_PAD_HASHES: { [string]: { number } } = {
-    up = { 0x911CB09E, 0x0DC15ADD, 0x6319DB71 },
-    down = { 0x4403F97F, 0xB1DA5574, 0x05CA7C52 },
-    left = { 0xAD7FCC5B, 0x1AF81D9E, 0xA65EBAB4 },
-    right = { 0x65F9EC5B, 0x82A9B758, 0xDEB34313 },
-    accept = { 0x43DBF61F, 0x37933367, 0xC7B5340A },
-    back = { 0x308588E6, 0x22A3B800, 0x156F7119 },
-}
-local PHONE_NAV_KEYS: { [string]: { string } } = {
-    up = { "UP" },
-    down = { "DOWN" },
-    left = { "LEFT" },
-    right = { "RIGHT" },
-    accept = { "ENTER", "RETURN" },
-    back = { "BACKSPACE", "BACK", "ESCAPE" },
-}
-local PHONE_NAV_PADS: { [string]: { string } } = {
-    up = { "DPAD_UP" },
-    down = { "DPAD_DOWN" },
-    left = { "DPAD_LEFT" },
-    right = { "DPAD_RIGHT" },
-    accept = { "A", "CROSS" },
-    back = { "B", "CIRCLE" },
-}
+local PHONE_NAV_PAD_HASHES: { [string]: { number } } = if PreviewData ~= nil and type(PreviewData.PHONE_NAV_PAD_HASHES) == "table" then PreviewData.PHONE_NAV_PAD_HASHES else {}
+local PHONE_NAV_KEYS: { [string]: { string } } = if PreviewData ~= nil and type(PreviewData.PHONE_NAV_KEYS) == "table" then PreviewData.PHONE_NAV_KEYS else {}
+local PHONE_NAV_PADS: { [string]: { string } } = if PreviewData ~= nil and type(PreviewData.PHONE_NAV_PADS) == "table" then PreviewData.PHONE_NAV_PADS else {}
 local PHONE_NAV_ORDER = { "up", "down", "left", "right", "accept", "back" }
 local PHONE_NAV_REPEATS: { [string]: boolean } = { up = true, down = true, left = true, right = true }
 local phone_nav_held: { [string]: number } = {}
@@ -3463,24 +3357,8 @@ local report_confirm_cat = ""
 local report_confirm_s = 0.0
 local phone_rt_app_row = 1
 
--- Light, brief micro-pulses tuned to match GTA VI's built-in phone menu haptics
-local PHONE_HAPTICS: { [string]: { number } } = {
-    nav = { 20, 32 },
-    select = { 28, 48 },
-    toggle_on = { 28, 48 },
-    toggle_off = { 24, 38 },
-    back = { 24, 42 },
-    locked = { 45, 72 },
-}
-
-local PHONE_SFX_CUE: { [string]: string } = {
-    nav = "nav",
-    select = "select",
-    toggle_on = "select",
-    toggle_off = "toggle_off",
-    back = "back",
-    locked = "back",
-}
+local PHONE_HAPTICS: { [string]: { number } } = if PreviewData ~= nil and type(PreviewData.PHONE_HAPTICS) == "table" then PreviewData.PHONE_HAPTICS else {}
+local PHONE_SFX_CUE: { [string]: string } = if PreviewData ~= nil and type(PreviewData.PHONE_SFX_CUE) == "table" then PreviewData.PHONE_SFX_CUE else {}
 
 local PHONE_SFX_OPTS = { volume = 0.65, near = 100.0, far = 200.0 }
 
@@ -4071,17 +3949,7 @@ type PhoneRtRow = {
     on_select: (() -> ())?,
 }
 
-local PHONE_RT_PAGE_TITLES: { [string]: string } = {
-    story = "Story & Character",
-    world = "World & Action",
-    radio = "Radio & Music",
-    icons = "Icons & Links",
-    custom_img = "Custom Images",
-    extra = "HUD & Extras",
-    app = "System",
-    phone = "Phone Settings",
-    report = "Report Issue",
-}
+local PHONE_RT_PAGE_TITLES: { [string]: string } = if PreviewData ~= nil and type(PreviewData.PHONE_RT_PAGE_TITLES) == "table" then PreviewData.PHONE_RT_PAGE_TITLES else {}
 
 local PHONE_RT_ICON_SHORT: { string } = { "Full", "VI", "Cover", "Mono", "Cards", "Custom" }
 
@@ -4211,11 +4079,28 @@ local function build_phone_rt_rows(mode: string): { PhoneRtRow }
             mk_toggle("Menu / Loading", "show_menu_state", false, "Show In Menu & Loading Screen states"),
         }
     elseif mode == "world" then
+        local rc_idx = math.clamp(cfg.real_car_names, 1, #REAL_CAR_NAME_LABELS)
+        local function cycle_real_cars(delta: number)
+            cfg.real_car_names = ((rc_idx - 1 + delta) % #REAL_CAR_NAME_LABELS) + 1
+            pending_save_cfg = true
+            sync_menu_bridge()
+        end
         return {
             mk_toggle("Leonida Region", "show_location", false, "Show current neighborhood or waterway"),
             mk_toggle("Precise Places", "show_precise_location", false, "Nearby safehouses, shops, gyms & spots"),
             mk_toggle("Activities", "show_activity", false, "Combat, sports, workouts & minigames"),
             mk_toggle("Vehicle Name", "show_vehicle", false, "Exact car, bike, boat or aircraft model"),
+            {
+                kind = "choice",
+                label = "Real Car Names",
+                desc = "Auto-detects Real Car Logos mod or forces real names",
+                unlocked = true,
+                value_text = REAL_CAR_NAME_LABELS[rc_idx] or "Auto",
+                on_delta = cycle_real_cars,
+                on_select = function()
+                    cycle_real_cars(1)
+                end,
+            },
             mk_toggle("Wanted Stars", "show_wanted", false, "Live police wanted level on your card"),
             mk_toggle("Live Weather", "show_weather", false, "Current Leonida sky & storm conditions"),
         }
@@ -4870,25 +4755,7 @@ for slot = 0, 63 do
     PREVIEW_TILE_UVS[slot] = { (col * 80 + 2) / 640, (row * 80 + 2) / 800, (col * 80 + 78) / 640, (row * 80 + 78) / 800 }
 end
 
-local PRT_UI = {
-    char_labels = { "Jason", "Lucia", "Together" },
-    dim_28 = { 255, 255, 255, 0.28 },
-    dim_32 = { 255, 255, 255, 0.32 },
-    dim_34 = { 255, 255, 255, 0.34 },
-    dim_48 = { 255, 255, 255, 0.48 },
-    light_dim_48 = { 28, 32, 42, 0.48 },
-    photo_scrim = { 10, 10, 18, 0.24 },
-    region_slots = { 8, 9, 10, 11, 12, 13 },
-    region_labels = { "Vice", "Keys", "Grass", "Port", "Ambr.", "Kalaga" },
-    icon_slots = { 0, 1, 2, 3, 8 },
-    icon_labels = { "Full", "VI", "Cover", "Mono", "Cards" },
-    runner_slots = { 14, 15, 16, 17 },
-    runner_labels = { "Larp", "VODKA", "ReVIve", "PengVIn" },
-    radio_slots = { 38, 34, 29, 28, 41, 32 },
-    theme_labels = { "Rain", "Dark", "Light", "Sunset", "Discord", "Photo" },
-    rain_thumb_uv = { 0.15, 0.12, 0.85, 0.52 },
-    wp_thumb_uv = { 0.12, 0.10, 0.88, 0.55 },
-}
+local PRT_UI: { [string]: any } = if PreviewData ~= nil and type(PreviewData.PRT_UI) == "table" then PreviewData.PRT_UI else {}
 
 -- Draws a rounded card with real screen-aligned Gaussian-blurred backdrop
 local function prt_draw_card_box(D: any, T: { [string]: any }, blur_key: string?, p_key: string?, sw: number, cx: number, y: number, cw: number, h: number, rad: number, fill: { number }, use_mask: boolean)
@@ -4909,26 +4776,8 @@ local function prt_draw_card_box(D: any, T: { [string]: any }, blur_key: string?
     end
 end
 
--- Preview atlas (8x6 grid of 80x80 cells with 2px gutter in top 640x480 of 640x640 sheet)
-local PREVIEW_RADIO_SLOT: { [string]: number } = {
-    ["afrobank fm"] = 21, ["back country radio"] = 22, ["the chamber 106.6"] = 23,
-    ["circoloco records radio"] = 24, ["cocoteo fm"] = 25, ["dirty south classics"] = 26,
-    ["emotion 98.3"] = 27, ["flash fm"] = 28, ["gloriana blues radio"] = 29,
-    ["honey fm"] = 30, ["kaleidoscope fm"] = 31, ["radio la ola"] = 32,
-    ["leonida jazz radio"] = 33, ["thrillbilly mud club radio"] = 34, ["radio on-u"] = 35,
-    ["stockyard fm"] = 36, ["symphony fm"] = 37, ["the vault"] = 38,
-    ["the wipe"] = 39, ["vcrr"] = 40, ["vice city fm"] = 41,
-    ["v-rock"] = 42, ["wktt"] = 43, ["worldwide fm"] = 44,
-    ["media player"] = 45, ["the sniper of la perle"] = 45,
-}
-
-local PREVIEW_CHAR_SLOTS: { { number } } = {
-    { 4, 5, 6 }, -- 1: Default (Jason, Lucia, Together)
-    { 48, 49, 50 }, -- 2: Alternate
-    { 51, 52, 53 }, -- 3: Cutesie
-    { 54, 55, 56 }, -- 4: Mog
-    { 57, 58, 59 }, -- 5: Aesthetic
-}
+local PREVIEW_RADIO_SLOT: { [string]: number } = if PreviewData ~= nil and type(PreviewData.PREVIEW_RADIO_SLOT) == "table" then PreviewData.PREVIEW_RADIO_SLOT else {}
+local PREVIEW_CHAR_SLOTS: { { number } } = if PreviewData ~= nil and type(PreviewData.PREVIEW_CHAR_SLOTS) == "table" then PreviewData.PREVIEW_CHAR_SLOTS else { { 4, 5, 6 } }
 
 local function prt_preview_slots(): (number, number?)
     local v = current_view()

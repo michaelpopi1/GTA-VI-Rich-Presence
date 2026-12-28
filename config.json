@@ -378,6 +378,7 @@
     "show_runner_logo": false,
     "show_activity": true,
     "show_vehicle": true,
+    "real_car_names": 1,
     "show_menu_state": true,
     "show_button_1": true,
     "show_button_2": false,

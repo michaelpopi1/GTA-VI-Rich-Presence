@@ -1312,6 +1312,243 @@ class TestRunnerAndLuauChecks(unittest.TestCase):
             finally:
                 studio.stop()
 
+    def test_real_car_logos_detection_live_gxt_and_modes(self):
+        vehicles = rpc.load_vehicles(REPO_ROOT / "vehicles.json")
+        self.assertGreaterEqual(len(vehicles), 320)
+        real_count = sum(1 for v in vehicles.values() if len(v) >= 3 and v[2])
+        self.assertEqual(real_count, 179)
+
+        # Spot-check real names (Banshee -> Dodge Viper SRT, Baller ST-D -> Range Rover, Comet Retro -> '88 Porsche 911)
+        banshee_hash = "0X4892BE1F9E76DE37"
+        self.assertEqual(vehicles[banshee_hash], ("Banshee", "Driving", "Dodge Viper SRT"))
+
+        cfg = rpc.load_config(REPO_ROOT / "config.json")
+        disp = dict(cfg["display"])
+        disp["show_location"] = True
+        disp["show_vehicle"] = True
+
+        # 1. Auto mode + unmodded fictional make ("Bravado") -> stays fictional ("Driving a Banshee")
+        live_stock = {
+            "online": True, "in_vehicle": True, "vehicle_model": banshee_hash,
+            "vehicle_game_name": "Banshee", "vehicle_game_make": "Bravado",
+            "activity": "Driving", "region": "Vice City", "protagonist": "Jason",
+        }
+        act_stock = rpc.build_activity(
+            disp, cfg["assets"], live_stock, {}, None, 1000,
+            vehicles=vehicles, real_car_logos_installed=False,
+        )
+        assert act_stock is not None
+        self.assertEqual(act_stock["details"], "Driving a Banshee in Vice City")
+
+        # 2. Auto mode + live patched GXT2 make ("Dodge" + "Viper SRT") -> automatic real car name
+        live_patched = dict(live_stock, vehicle_game_name="Viper SRT", vehicle_game_make="Dodge")
+        act_live = rpc.build_activity(
+            disp, cfg["assets"], live_patched, {}, None, 1000,
+            vehicles=vehicles, real_car_logos_installed=False,
+        )
+        assert act_live is not None
+        self.assertEqual(act_live["details"], "Driving a Dodge Viper SRT")
+        self.assertIn("Vice City", act_live["state"])
+
+        # Year-prefixed live GXT2 ("Porsche" + "'88 911") -> natural "'88 Porsche 911" with "an"
+        live_year = dict(live_stock, vehicle_game_name="'88 911", vehicle_game_make="Porsche")
+        act_year = rpc.build_activity(
+            disp, cfg["assets"], live_year, {}, None, 1000,
+            vehicles=vehicles, real_car_logos_installed=False,
+        )
+        assert act_year is not None
+        self.assertEqual(act_year["details"], "Driving an '88 Porsche 911")
+        self.assertIn("Vice City", act_year["state"])
+
+        # 3. Auto mode + carswap.dll detected on older VISE (no live GXT2 text) -> uses vehicles.json real name
+        live_old_vise = dict(live_stock, vehicle_game_name="", vehicle_game_make="")
+        act_fallback = rpc.build_activity(
+            disp, cfg["assets"], live_old_vise, {}, None, 1000,
+            vehicles=vehicles, real_car_logos_installed=True,
+        )
+        assert act_fallback is not None
+        self.assertEqual(act_fallback["details"], "Driving a Dodge Viper SRT")
+
+        # 4. Mode 2 (Always On) without carswap.dll -> forces real car name
+        disp_on = dict(disp, real_car_names=2)
+        act_always = rpc.build_activity(
+            disp_on, cfg["assets"], live_old_vise, {}, None, 1000,
+            vehicles=vehicles, real_car_logos_installed=False,
+        )
+        assert act_always is not None
+        self.assertEqual(act_always["details"], "Driving a Dodge Viper SRT")
+
+        # 5. Mode 3 (Off) even with carswap.dll & live patched make -> forces fictional name
+        disp_off = dict(disp, real_car_names=3)
+        act_off = rpc.build_activity(
+            disp_off, cfg["assets"], live_patched, {}, None, 1000,
+            vehicles=vehicles, real_car_logos_installed=True,
+        )
+        assert act_off is not None
+        self.assertEqual(act_off["details"], "Driving a Banshee in Vice City")
+
+        # 6. Disk detection of mods/carswap.dll + mods/carswap/*.carpatch
+        with tempfile.TemporaryDirectory() as td:
+            root = pathlib.Path(td)
+            (root / "mods").mkdir()
+            (root / "mods" / "carswap.dll").write_bytes(b"MZ")
+            # Without .carpatch or carswap.log, inactive
+            self.assertIsNone(rpc.detect_real_car_logos_mod([root], use_cache=False))
+            (root / "mods" / "carswap").mkdir()
+            (root / "mods" / "carswap" / "banshee.carpatch").write_bytes(b"CARPATCH")
+            hit = rpc.detect_real_car_logos_mod([root], use_cache=False)
+            self.assertEqual(hit, root / "mods" / "carswap.dll")
+
+    def test_custom_radio_detection_groups_audio_headers_and_4tier_progress_bar(self):
+        import struct
+
+        # 1. Clean station/song parsing + station group splitting + wheel_text trimming
+        st, tt, ar = rpc._clean_custom_radio_fields(
+            "My FM | Kavinsky - Nightcall", "Nightcall", "Kavinsky",
+            ini_station_name="Vice Synth", radio_hash=rpc.CUSTOM_RADIO_STATION_HASH,
+        )
+        self.assertEqual((st, tt, ar), ("My FM", "Nightcall", "Kavinsky"))
+
+        st2, tt2, ar2 = rpc._clean_custom_radio_fields(
+            "Custom", "Synthwave (2 of 4)", "The Midnight - Sunset",
+        )
+        self.assertEqual((st2, tt2, ar2), ("Synthwave", "Sunset", "The Midnight"))
+
+        # 2. Pure-stdlib audio duration parser (WAV, FLAC, M4A, CBR MP3)
+        with tempfile.TemporaryDirectory() as td:
+            d = pathlib.Path(td)
+            # WAV: 44100 Hz, 16-bit stereo (byte_rate=176400), 100s data
+            wav_p = d / "Nightcall - Kavinsky.wav"
+            byte_rate = 176400
+            data_sz = byte_rate * 100
+            wav_hdr = (
+                b"RIFF" + struct.pack("<I", 36 + data_sz) + b"WAVE"
+                + b"fmt " + struct.pack("<IHHIIHH", 16, 1, 2, 44100, byte_rate, 4, 16)
+                + b"data" + struct.pack("<I", data_sz)
+            )
+            wav_p.write_bytes(wav_hdr)
+            self.assertAlmostEqual(rpc.read_audio_duration_sec(wav_p), 100.0, delta=0.1)
+
+            # FLAC: 44100 Hz, 44100 * 185 samples -> 185.0s
+            flac_p = d / "Sunset.flac"
+            raw8 = ((44100 & 0xFFFFF) << 44) | (1 << 41) | (15 << 36) | (44100 * 185)
+            flac_hdr = b"fLaC" + bytes([0x80, 0x00, 0x00, 0x22]) + (b"\x00" * 10) + raw8.to_bytes(8, "big") + (b"\x00" * 16)
+            flac_p.write_bytes(flac_hdr)
+            self.assertAlmostEqual(rpc.read_audio_duration_sec(flac_p), 185.0, delta=0.1)
+
+            # M4A (ftyp + moov -> mvhd v0: timescale=1000, duration=215000 -> 215.0s)
+            m4a_p = d / "Blinding Lights.m4a"
+            ftyp = struct.pack(">I4s", 16, b"ftyp") + b"M4A \x00\x00\x00\x00"
+            mvhd_body = b"\x00\x00\x00\x00" + struct.pack(">IIII", 0, 0, 1000, 215000) + (b"\x00" * 12)
+            mvhd = struct.pack(">I4s", 8 + len(mvhd_body), b"mvhd") + mvhd_body
+            moov = struct.pack(">I4s", 8 + len(mvhd), b"moov") + mvhd
+            m4a_p.write_bytes(ftyp + moov)
+            self.assertAlmostEqual(rpc.read_audio_duration_sec(m4a_p), 215.0, delta=0.1)
+
+            # CBR MP3: MPEG1 Layer3 128 kbps (br_idx=9 -> 128000 bps), 44100 Hz (sr_idx=0), 160000 bytes -> 10.0s
+            mp3_p = d / "Drive.mp3"
+            mp3_hdr = bytes([0xFF, 0xFB, 0x90, 0x00]) + (b"\x00" * (160000 - 4))
+            mp3_p.write_bytes(mp3_hdr)
+            self.assertAlmostEqual(rpc.read_audio_duration_sec(mp3_p), 10.0, delta=0.2)
+
+            # 3. Folder detection + CustomRadioCompanion Tier 2 (state.ini) + Tier 3 (local file) + radio.log fallback
+            cr_root = d / "plugins" / "gta6-custom-radio"
+            (cr_root / "music").mkdir(parents=True)
+            (cr_root / "radio.ini").write_text("station_name=Vice FM\n", encoding="utf-8")
+            (cr_root / "music" / "Kavinsky - Nightcall.wav").write_bytes(wav_hdr)
+            (cr_root / "state.ini").write_text(
+                f"resume_song={cr_root / 'music' / 'Kavinsky - Nightcall.wav'}\nresume_pos=42.0\n",
+                encoding="utf-8",
+            )
+            (cr_root / "radio.log").write_text(
+                "[12:00:00] card: [Vice FM] Nightcall - Kavinsky (skip)\n",
+                encoding="utf-8",
+            )
+            self.assertEqual(rpc.detect_custom_radio_dir([d], use_cache=False), cr_root)
+
+            comp = rpc.CustomRadioCompanion(enable_os_media=False)
+            comp.set_radio_dir(cr_root)
+            now_t = time.time()
+            # Tier 2 + Tier 3: state.ini resume_pos (~42s) + local WAV duration (100s)
+            rs, rt, ra, pos_s, dur_s, playing = comp.resolve(
+                "Custom", "Nightcall", "Kavinsky",
+                radio_hash=rpc.CUSTOM_RADIO_STATION_HASH, allow_fetch=False, now_epoch=now_t,
+            )
+            self.assertEqual((rs, rt, ra), ("Vice FM", "Nightcall", "Kavinsky"))
+            self.assertTrue(playing)
+            self.assertAlmostEqual(dur_s, 100.0, delta=0.2)
+            self.assertGreaterEqual(pos_s, 41.5)
+            self.assertLessEqual(pos_s, 46.0)
+
+            # radio.log fallback when VISE::_GET_TEXT_LABEL title is empty (e.g. custom_text=0 or on-foot)
+            rs_fb, rt_fb, ra_fb, _, dur_fb, _ = comp.resolve(
+                "Custom", "", "",
+                radio_hash=rpc.CUSTOM_RADIO_STATION_HASH, allow_fetch=False, now_epoch=now_t,
+            )
+            self.assertEqual((rs_fb, rt_fb, ra_fb), ("Vice FM", "Nightcall", "Kavinsky"))
+            self.assertAlmostEqual(dur_fb, 100.0, delta=0.2)
+
+            # Tier 4: Cached iTunes/Deezer duration + song anchor produces Listening card with progress bar
+            key = rpc._song_cover_cache_key("Blinding Lights", "The Weeknd")
+            with rpc._SONG_COVER_LOCK:
+                rpc._SONG_COVER_LOADED = True
+                prev_d = rpc._SONG_DURATION_CACHE.get(key)
+                rpc._SONG_DURATION_CACHE[key] = 200.0
+            try:
+                cfg = rpc.load_config(REPO_ROOT / "config.json")
+                disp = dict(cfg["display"], radio_listening_mode=True, show_elapsed=True)
+                live_cr = {
+                    "online": True, "in_vehicle": True, "protagonist": "Lucia", "region": "Vice City",
+                    "radio_station": "Synthwave FM", "radio_is_custom": True, "radio_hash": 0x12345678,
+                    "radio_song_title": "Blinding Lights", "radio_song_artist": "The Weeknd",
+                }
+                clock: dict[str, object] = {}
+                act_cr = rpc.build_activity(
+                    disp, cfg["assets"], live_cr, {}, None, 1000,
+                    track_clock=clock, custom_radio=comp,
+                )
+                assert act_cr is not None
+                self.assertEqual(act_cr["type"], 2)
+                self.assertEqual(act_cr["details"], "Blinding Lights")
+                self.assertEqual(act_cr["state"], "The Weeknd")
+                self.assertEqual(act_cr["assets"]["large_text"], "Synthwave FM")
+                self.assertIn("end", act_cr["timestamps"])
+                self.assertAlmostEqual(act_cr["timestamps"]["end"] - act_cr["timestamps"]["start"], 200, delta=2)
+
+                # Tier 1: Simulated live OS SMTC session overrides position & pauses cleanly when paused
+                poller = rpc._OSMediaSessionPoller()
+                poller._sessions = [{
+                    "title": "Blinding Lights", "artist": "The Weeknd",
+                    "pos_s": 75.0, "dur_s": 202.0, "playing": True,
+                }]
+                poller._updated_at = time.time()
+                comp._os_poller = poller
+                # Prevent real background thread spawn during unit test
+                poller.touch = lambda: None  # type: ignore[method-assign]
+                rs1, rt1, ra1, p1, d1, pl1 = comp.resolve(
+                    "Synthwave FM", "Blinding Lights", "The Weeknd", allow_fetch=False,
+                )
+                self.assertTrue(pl1)
+                self.assertAlmostEqual(d1, 202.0, delta=0.5)
+                self.assertGreaterEqual(p1, 74.5)
+                self.assertLessEqual(p1, 79.0)
+
+                # When Spotify/SMTC is paused, build_activity does not send a moving end timestamp
+                poller._sessions[0]["playing"] = False
+                act_paused_music = rpc.build_activity(
+                    disp, cfg["assets"], live_cr, {}, None, 1000,
+                    track_clock={}, custom_radio=comp,
+                )
+                assert act_paused_music is not None
+                self.assertEqual(act_paused_music["type"], 2)
+                self.assertNotIn("end", act_paused_music["timestamps"])
+            finally:
+                with rpc._SONG_COVER_LOCK:
+                    if prev_d is None:
+                        rpc._SONG_DURATION_CACHE.pop(key, None)
+                    else:
+                        rpc._SONG_DURATION_CACHE[key] = prev_d
+
 
 if __name__ == "__main__":
     unittest.main()

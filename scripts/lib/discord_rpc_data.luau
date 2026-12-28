@@ -1222,4 +1222,334 @@ Data.SPORTS_WEAPON_BY_HASH = {
     [0x056AB8BD] = "Playing Football", [0x19B78236] = "Playing Frisbee",
 }
 
+Data.PRESET_FIELDS = {
+    "show_mission", "show_chapter", "show_progress", "show_location", "show_precise_location",
+    "show_character", "show_character_icon", "icon_option", "show_runner_logo",
+    "show_activity", "show_vehicle", "show_menu_state", "show_button_1", "show_button_2",
+    "button_2_use_runner", "show_wanted", "show_radio", "radio_listening_mode",
+    "radio_station_icon", "show_song_cover_art", "show_song_button", "song_button_service",
+    "show_clock", "use_12h_clock", "show_weather", "show_money", "show_speed",
+    "show_elapsed", "use_mph",
+}
+
+Data.PHONE_NAV_PAD_HASHES = {
+    up = { 0x911CB09E, 0x0DC15ADD, 0x6319DB71 },
+    down = { 0x4403F97F, 0xB1DA5574, 0x05CA7C52 },
+    left = { 0xAD7FCC5B, 0x1AF81D9E, 0xA65EBAB4 },
+    right = { 0x65F9EC5B, 0x82A9B758, 0xDEB34313 },
+    accept = { 0x43DBF61F, 0x37933367, 0xC7B5340A },
+    back = { 0x308588E6, 0x22A3B800, 0x156F7119 },
+}
+
+Data.PHONE_NAV_KEYS = {
+    up = { "UP" }, down = { "DOWN" }, left = { "LEFT" }, right = { "RIGHT" },
+    accept = { "ENTER", "RETURN" }, back = { "BACKSPACE", "BACK", "ESCAPE" },
+}
+
+Data.PHONE_NAV_PADS = {
+    up = { "DPAD_UP" }, down = { "DPAD_DOWN" }, left = { "DPAD_LEFT" }, right = { "DPAD_RIGHT" },
+    accept = { "A", "CROSS" }, back = { "B", "CIRCLE" },
+}
+
+Data.PHONE_HAPTICS = {
+    nav = { 20, 32 }, select = { 28, 48 }, toggle_on = { 28, 48 },
+    toggle_off = { 24, 38 }, back = { 24, 42 }, locked = { 45, 72 },
+}
+
+Data.PHONE_SFX_CUE = {
+    nav = "nav", select = "select", toggle_on = "select",
+    toggle_off = "toggle_off", back = "back", locked = "back",
+}
+
+Data.PHONE_RT_PAGE_TITLES = {
+    story = "Story & Character", world = "World & Action", radio = "Radio & Music",
+    icons = "Icons & Links", custom_img = "Custom Images", extra = "HUD & Extras",
+    app = "System", phone = "Phone Settings", report = "Report Issue",
+}
+
+Data.PRT_UI = {
+    char_labels = { "Jason", "Lucia", "Together" },
+    dim_28 = { 255, 255, 255, 0.28 }, dim_32 = { 255, 255, 255, 0.32 },
+    dim_34 = { 255, 255, 255, 0.34 }, dim_48 = { 255, 255, 255, 0.48 },
+    light_dim_48 = { 28, 32, 42, 0.48 }, photo_scrim = { 10, 10, 18, 0.24 },
+    region_slots = { 8, 9, 10, 11, 12, 13 },
+    region_labels = { "Vice", "Keys", "Grass", "Port", "Ambr.", "Kalaga" },
+    icon_slots = { 0, 1, 2, 3, 8 },
+    icon_labels = { "Full", "VI", "Cover", "Mono", "Cards" },
+    runner_slots = { 14, 15, 16, 17 },
+    runner_labels = { "Larp", "VODKA", "ReVIve", "PengVIn" },
+    radio_slots = { 38, 34, 29, 28, 41, 32 },
+    theme_labels = { "Rain", "Dark", "Light", "Sunset", "Discord", "Photo" },
+    rain_thumb_uv = { 0.15, 0.12, 0.85, 0.52 },
+    wp_thumb_uv = { 0.12, 0.10, 0.88, 0.55 },
+}
+
+Data.PREVIEW_RADIO_SLOT = {
+    ["afrobank fm"] = 21, ["back country radio"] = 22, ["the chamber 106.6"] = 23,
+    ["circoloco records radio"] = 24, ["cocoteo fm"] = 25, ["dirty south classics"] = 26,
+    ["emotion 98.3"] = 27, ["flash fm"] = 28, ["gloriana blues radio"] = 29,
+    ["honey fm"] = 30, ["kaleidoscope fm"] = 31, ["radio la ola"] = 32,
+    ["leonida jazz radio"] = 33, ["thrillbilly mud club radio"] = 34, ["radio on-u"] = 35,
+    ["stockyard fm"] = 36, ["symphony fm"] = 37, ["the vault"] = 38,
+    ["the wipe"] = 39, ["vcrr"] = 40, ["vice city fm"] = 41,
+    ["v-rock"] = 42, ["wktt"] = 43, ["worldwide fm"] = 44,
+    ["media player"] = 45, ["the sniper of la perle"] = 45,
+}
+
+Data.PREVIEW_CHAR_SLOTS = {
+    { 4, 5, 6 }, { 48, 49, 50 }, { 51, 52, 53 }, { 54, 55, 56 }, { 57, 58, 59 },
+}
+
+local function format_clock(h: number, m: number, use_12h: boolean): string
+    local hh = math.floor(h) % 24
+    local mm = math.floor(m) % 60
+    if use_12h then
+        local ampm = if hh < 12 then "AM" else "PM"
+        local h12 = hh % 12
+        if h12 == 0 then
+            h12 = 12
+        end
+        return string.format("%d:%02d %s", h12, mm, ampm)
+    end
+    return string.format("%02d:%02d", hh, mm)
+end
+
+Data.format_clock = format_clock
+
+function Data.format_preview(cfg: { [string]: any }, v: { [string]: any }): (string, string)
+    if not cfg.enabled then
+        return "(RPC Paused)", "Turn on Discord RPC above"
+    end
+
+    local eff_character = cfg.show_character or (v.demo_show_character == true)
+    local eff_clock = cfg.show_clock or (v.demo_show_clock == true)
+    local eff_weather = cfg.show_weather or (v.demo_show_weather == true)
+    local eff_speed = cfg.show_speed or (v.demo_show_speed == true)
+    local eff_radio = cfg.show_radio or (v.demo_show_radio == true)
+    local eff_listening = cfg.radio_listening_mode or (v.demo_listening_mode == true)
+
+    local loc_prep = "in "
+    local loc_name = v.region
+    if cfg.show_location and cfg.show_precise_location and type(Data.lookup_place) == "function"
+        and type(v.x) == "number" and type(v.y) == "number" and type(v.z) == "number" then
+        local place = Data.lookup_place(v.x, v.y, v.z)
+        if type(place) == "string" and place ~= "" then
+            loc_name = place
+            loc_prep = "at "
+        end
+    end
+    local function with_loc(prefix: string): string
+        if cfg.show_location and loc_name ~= "" then
+            return prefix .. " " .. loc_prep .. loc_name
+        end
+        return prefix
+    end
+    local veh_name: string? = nil
+    local veh_verb: string? = nil
+    if cfg.show_vehicle and v.in_vehicle then
+        if type(v.vehicle_addon_name) == "string" and v.vehicle_addon_name ~= "" then
+            veh_name = v.vehicle_addon_name
+        elseif type(Data.lookup_vehicle) == "function" and type(v.vehicle_model) == "string" and v.vehicle_model ~= "" then
+            veh_name, veh_verb = Data.lookup_vehicle(v.vehicle_model)
+        end
+        if cfg.real_car_names ~= 3 and type(v.vehicle_game_name) == "string" and v.vehicle_game_name ~= "" then
+            local gm = if type(v.vehicle_game_make) == "string" then v.vehicle_game_make else ""
+            if veh_name == nil or (gm ~= "" and string.lower(v.vehicle_game_name) ~= string.lower(veh_name)) then
+                if gm ~= "" and string.find(string.lower(v.vehicle_game_name), string.lower(gm), 1, true) == nil then
+                    veh_name = gm .. " " .. v.vehicle_game_name
+                else
+                    veh_name = v.vehicle_game_name
+                end
+            end
+        end
+    end
+    local function veh_article(name: string): string
+        local c = string.lower(string.sub(name, 1, 1))
+        return if c == "a" or c == "e" or c == "i" or c == "o" or c == "u" then ("an " .. name) else ("a " .. name)
+    end
+
+    local line1 = "Exploring Leonida"
+    local is_menu_override = false
+    if cfg.show_menu_state and (not v.online or v.initial_loading) then
+        line1 = "Main Menu / Loading"
+        is_menu_override = true
+    elseif cfg.show_menu_state and v.loading then
+        line1 = "Loading Screen"
+        is_menu_override = true
+    elseif cfg.show_menu_state and v.paused then
+        line1 = "In Menu"
+        is_menu_override = true
+    elseif cfg.show_activity and v.switching_char then
+        line1 = "Switching Characters"
+        is_menu_override = true
+    elseif cfg.show_activity and v.in_cutscene then
+        line1 = "In a Cutscene"
+    elseif eff_listening and v.online and not v.paused and not v.loading and not v.initial_loading and not v.wasted and not v.busted and v.mod_song ~= "" then
+        return v.mod_song, (if v.mod_artist ~= "" then v.mod_artist elseif v.mod_station ~= "" then v.mod_station else "Custom Radio")
+    elseif eff_listening and v.online and not v.paused and not v.loading and not v.initial_loading and not v.wasted and not v.busted and v.radio_is_custom == true and type(v.radio_song_title) == "string" and v.radio_song_title ~= "" then
+        local c_art = if type(v.radio_song_artist) == "string" then v.radio_song_artist else ""
+        return v.radio_song_title, (if c_art ~= "" then c_art elseif v.radio_station ~= "" then v.radio_station else "Custom Radio")
+    elseif eff_listening and v.online and not v.paused and not v.loading and not v.initial_loading and not v.wasted and not v.busted and v.radio_station ~= "" and (v.radio_track_hash ~= 0 or v.radio_song_text_hash ~= 0) then
+        return "Listening to Radio Song", v.radio_station .. " (live track on Discord)"
+    elseif cfg.show_activity and v.mod_details ~= "" then
+        line1 = v.mod_details
+    elseif cfg.show_activity and v.wasted then
+        line1 = with_loc("Wasted")
+        if eff_character and v.protagonist ~= "Unknown" then
+            line1 = line1 .. " as " .. (if v.together then "Jason & Lucia" else v.protagonist)
+        end
+    elseif cfg.show_activity and v.busted then
+        line1 = with_loc("Busted")
+        if eff_character and v.protagonist ~= "Unknown" then
+            line1 = line1 .. " as " .. (if v.together then "Jason & Lucia" else v.protagonist)
+        end
+    elseif cfg.show_activity and v.minigame ~= "" then
+        line1 = v.minigame
+    elseif cfg.show_activity and v.in_shootout then
+        line1 = with_loc("In a Shootout")
+        if eff_character and v.protagonist ~= "Unknown" then
+            line1 = line1 .. " as " .. (if v.together then "Jason & Lucia" else v.protagonist)
+        end
+    elseif cfg.show_activity and v.in_melee then
+        line1 = with_loc("In a Fight")
+        if eff_character and v.protagonist ~= "Unknown" then
+            line1 = line1 .. " as " .. (if v.together then "Jason & Lucia" else v.protagonist)
+        end
+    elseif cfg.show_activity and v.on_call then
+        line1 = with_loc("On a Phone Call")
+        if eff_character and v.protagonist ~= "Unknown" then
+            line1 = line1 .. " as " .. (if v.together then "Jason & Lucia" else v.protagonist)
+        end
+    elseif cfg.show_activity and v.phone_ringing then
+        line1 = with_loc("Incoming Call")
+        if eff_character and v.protagonist ~= "Unknown" then
+            line1 = line1 .. " as " .. (if v.together then "Jason & Lucia" else v.protagonist)
+        end
+    elseif cfg.show_activity and v.phone_open then
+        local p_lbl = if v.phone_app ~= "" then ("Using " .. v.phone_app) else "On the Phone"
+        line1 = with_loc(p_lbl)
+        if eff_character and v.protagonist ~= "Unknown" then
+            line1 = line1 .. " as " .. (if v.together then "Jason & Lucia" else v.protagonist)
+        end
+    elseif cfg.show_activity and v.mod_activity ~= "" then
+        line1 = with_loc(v.mod_activity)
+        if eff_character and v.protagonist ~= "Unknown" then
+            line1 = line1 .. " as " .. (if v.together then "Jason & Lucia" else v.protagonist)
+        end
+    elseif cfg.show_activity and v.in_race then
+        local r_base = if veh_name ~= nil then ("Racing " .. veh_article(veh_name)) else "Racing"
+        line1 = with_loc(r_base)
+        if eff_character and v.protagonist ~= "Unknown" then
+            line1 = line1 .. " as " .. (if v.together then "Jason & Lucia" else v.protagonist)
+        end
+    elseif cfg.show_activity and v.in_mod_shop == true then
+        local m_base = if veh_name ~= nil then ("Customizing " .. veh_article(veh_name)) else "Customizing a Vehicle"
+        line1 = with_loc(m_base)
+        if eff_character and v.protagonist ~= "Unknown" then
+            line1 = line1 .. " as " .. (if v.together then "Jason & Lucia" else v.protagonist)
+        end
+    else
+        if cfg.show_mission and v.in_mission then
+            line1 = with_loc("On a Mission")
+        elseif cfg.show_activity then
+            if v.in_vehicle and veh_name ~= nil then
+                local vbase: string
+                if v.is_passenger == true then
+                    vbase = "Riding in " .. veh_article(veh_name)
+                elseif v.activity == "Flying" or veh_verb == "Flying" then
+                    vbase = "Flying " .. veh_article(veh_name)
+                elseif v.activity == "Boating" or veh_verb == "Boating" then
+                    vbase = "Boating in " .. veh_article(veh_name)
+                elseif veh_verb == "Riding" then
+                    vbase = "Riding " .. veh_article(veh_name)
+                else
+                    vbase = "Driving " .. veh_article(veh_name)
+                end
+                if cfg.show_location and v.region ~= "" then
+                    local vp = if v.activity == "Flying" or veh_verb == "Flying" then " over " else " in "
+                    line1 = vbase .. vp .. v.region
+                else
+                    line1 = vbase
+                end
+            elseif cfg.show_location and loc_name ~= "" then
+                if v.activity == "Flying" then
+                    line1 = "Flying over " .. v.region
+                elseif v.activity == "Skydiving" then
+                    line1 = "Skydiving over " .. v.region
+                elseif v.activity == "Parachuting" then
+                    line1 = "Parachuting over " .. v.region
+                elseif v.activity == "Boating" then
+                    line1 = "Boating in " .. v.region
+                elseif v.activity == "Diving" then
+                    line1 = if v.region == "Leonida" then "Diving in the Ocean" else ("Diving in " .. v.region)
+                elseif v.activity == "Swimming" then
+                    line1 = if v.region == "Leonida" then "Swimming in the Ocean" else ("Swimming in " .. v.region)
+                elseif v.activity == "Driving" then
+                    line1 = "Driving in " .. v.region
+                elseif loc_prep == "at " then
+                    line1 = "Hanging Out at " .. loc_name
+                else
+                    line1 = "Exploring " .. loc_name
+                end
+            else
+                line1 = if v.activity == "On Foot" then "Exploring Leonida" else v.activity
+            end
+        elseif cfg.show_location and loc_name ~= "" then
+            line1 = (if loc_prep == "at " then "At " else "In ") .. loc_name
+        end
+        if eff_character and v.protagonist ~= "Unknown" then
+            line1 = line1 .. " as " .. (if v.together then "Jason & Lucia" else v.protagonist)
+        end
+    end
+    if not is_menu_override and not v.wasted and not v.busted and eff_speed and cfg.show_activity and v.in_vehicle then
+        local spd = if cfg.use_mph then (tostring(v.speed_mph) .. " MPH") else (tostring(v.speed_kph) .. " KM/H")
+        line1 = line1 .. " (" .. spd .. ")"
+    end
+
+    local bot_parts: { string } = {}
+    if not is_menu_override and cfg.show_activity and v.mod_state ~= "" then
+        table.insert(bot_parts, v.mod_state)
+    end
+    local money_str = ""
+    if v.online and not v.initial_loading and not v.loading and cfg.show_money and type(v.money) == "number" and v.money >= 0 then
+        local digits = tostring(math.floor(v.money))
+        local with_commas = string.reverse((string.gsub(string.reverse(digits), "(%d%d%d)", "%1,")))
+        if string.sub(with_commas, 1, 1) == "," then
+            with_commas = string.sub(with_commas, 2)
+        end
+        money_str = "$" .. with_commas
+    end
+    local m_txt = if cfg.show_mission then (if v.in_mission and v.active_mission ~= "" then v.active_mission elseif v.last_mission ~= "" then v.last_mission else "") else ""
+    if cfg.show_chapter and v.story_chapter >= 1 and v.story_chapter <= 5 then
+        local ch_prefix = if (#bot_parts > 0 or m_txt ~= "" or money_str ~= "") then "Ch. " else "Chapter "
+        table.insert(bot_parts, ch_prefix .. tostring(v.story_chapter))
+    end
+    if m_txt ~= "" then
+        table.insert(bot_parts, m_txt)
+    end
+    if not is_menu_override and cfg.show_wanted and v.wanted_level > 0 then
+        table.insert(bot_parts, string.rep("*", math.min(5, v.wanted_level)) .. " Wanted")
+    end
+    if not is_menu_override and not v.wasted and not v.busted and eff_radio and v.radio_station ~= "" then
+        table.insert(bot_parts, "Radio: " .. v.radio_station)
+    end
+    if eff_clock then
+        table.insert(bot_parts, format_clock(v.clock_h, v.clock_m, cfg.use_12h_clock))
+    end
+    if not is_menu_override and eff_weather and v.weather_hash ~= 0 then
+        table.insert(bot_parts, "Weather")
+    end
+    if money_str ~= "" then
+        local cand_l2 = if #bot_parts > 0 then (table.concat(bot_parts, " | ") .. " | " .. money_str) else money_str
+        local cand_l1 = line1 .. " | " .. money_str
+        if #cand_l2 > 34 and #cand_l1 <= 33 then
+            line1 = cand_l1
+        else
+            table.insert(bot_parts, money_str)
+        end
+    end
+    local line2 = if #bot_parts > 0 then table.concat(bot_parts, " | ") else "Story Progress"
+    return line1, line2
+end
+
 return Data
