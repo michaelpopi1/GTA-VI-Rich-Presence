@@ -617,7 +617,6 @@ class TestRunnerAndLuauChecks(unittest.TestCase):
             '"Danger Zone"',
             '"Are you sure?"',
             '"Report Issue & Debug"',
-            '"wrong_location"',
             '"copy_debug"',
             '"Solo Portrait Only"',
             "solo_character_icon",
@@ -628,8 +627,9 @@ class TestRunnerAndLuauChecks(unittest.TestCase):
             '"phone_theme"',
             '"vise:vehicle_shop"',
             '"Upload Wallpaper"',
-            '"Reload Wallpaper"',
             "reload_custom_phone_wallpaper",
+            "phone_wp_accent",
+            "ensure_custom_slot_key",
             '"open_wallpaper"',
             '"discord_rpc_bg_custom.png"',
             '"discord_rpc_bg_custom_blur.png"',
@@ -637,6 +637,7 @@ class TestRunnerAndLuauChecks(unittest.TestCase):
         ):
             self.assertIn(token, src, f"Missing expected feature marker: {token}")
         self.assertNotIn('"Snap Photo Wallpaper"', src)
+        self.assertNotIn('"Reload Wallpaper"', src)
         self.assertNotIn("capture_custom_phone_wallpaper", src)
         # Verify VISE 1.0.0 package assets stay in sync with flat scripts assets
         for img_name in ("discord_rpc_logo.png", "discord_rpc_logo_clean.png", "discord_rpc_bg_rain.png", "discord_rpc_bg_rain_blur.png", "discord_rpc_preview.png"):
@@ -647,6 +648,8 @@ class TestRunnerAndLuauChecks(unittest.TestCase):
         data_luau = (REPO_ROOT / "scripts/lib/discord_rpc_data.luau").read_bytes()
         self.assertLess(len(data_luau), 250_000, "discord_rpc_data.luau must fit comfortably under VISE 256 KiB cap")
         self.assertTrue(data_luau.startswith(b"--!strict"))
+        self.assertIn(b'"wrong_location"', data_luau)
+        self.assertIn(b"Data.WP_ACCENTS", data_luau)
         import wave
         for cue in ("nav", "select", "toggle_off", "back"):
             flat_wav = REPO_ROOT / "scripts/discord_rpc_sfx" / f"{cue}.wav"
@@ -1272,14 +1275,17 @@ class TestRunnerAndLuauChecks(unittest.TestCase):
         live_jason = {"online": True, "protagonist": "Jason", "together": False, "activity": "On Foot", "region": "Vice City"}
         act_j = rpc.build_activity(display, cfg["assets"], live_jason, {}, None, 1798400000, custom_images=custom_imgs)
         assert act_j is not None
-        self.assertEqual(act_j["assets"]["large_image"], "https://files.catbox.moe/custom_large.gif")
-        self.assertEqual(act_j["assets"]["small_image"], "https://files.catbox.moe/custom_jason.png")
+        self.assertEqual(act_j["assets"]["large_image"], "https://i0.wp.com/files.catbox.moe/custom_large.gif")
+        self.assertEqual(act_j["assets"]["small_image"], "https://i0.wp.com/files.catbox.moe/custom_jason.png")
+        # Direct non-catbox URLs remain unchanged
+        self.assertEqual(rpc._normalize_discord_image_url("https://example.com/pic.png"), "https://example.com/pic.png")
+        self.assertEqual(rpc._normalize_discord_image_url("https://files.catbox.moe/x1.png"), "https://i0.wp.com/files.catbox.moe/x1.png")
 
         # Together custom portrait + Lucia blank gracefully falls back to built-in default portrait
         live_duo = {"online": True, "protagonist": "Jason", "together": True, "activity": "On Foot", "region": "Vice City"}
         act_duo = rpc.build_activity(display, cfg["assets"], live_duo, {}, None, 1798400000, custom_images=custom_imgs)
         assert act_duo is not None
-        self.assertEqual(act_duo["assets"]["small_image"], "https://files.catbox.moe/custom_duo.png")
+        self.assertEqual(act_duo["assets"]["small_image"], "https://i0.wp.com/files.catbox.moe/custom_duo.png")
 
         live_lucia = {"online": True, "protagonist": "Lucia", "together": False, "activity": "On Foot", "region": "Vice City"}
         act_l = rpc.build_activity(display, cfg["assets"], live_lucia, {}, None, 1798400000, custom_images=custom_imgs)
@@ -1291,8 +1297,8 @@ class TestRunnerAndLuauChecks(unittest.TestCase):
         display_off["use_official_app_id"] = True
         act_off = rpc.build_activity(display_off, cfg["assets"], live_jason, {}, None, 1798400000, custom_images=custom_imgs)
         assert act_off is not None
-        self.assertEqual(act_off["assets"]["large_image"], "https://files.catbox.moe/custom_large.gif")
-        self.assertEqual(act_off["assets"]["small_image"], "https://files.catbox.moe/custom_jason.png")
+        self.assertEqual(act_off["assets"]["large_image"], "https://i0.wp.com/files.catbox.moe/custom_large.gif")
+        self.assertEqual(act_off["assets"]["small_image"], "https://i0.wp.com/files.catbox.moe/custom_jason.png")
 
         # Studio HTML parity between repo root and docs/custom.html
         self.assertEqual(
@@ -1650,7 +1656,7 @@ class TestRunnerAndLuauChecks(unittest.TestCase):
         # 3. 3D Phone App includes Open Web Dashboard action
         luau_src = (REPO_ROOT / "scripts/discord_rpc.luau").read_text(encoding="utf-8")
         self.assertIn('label = "Open Web Dashboard"', luau_src)
-        self.assertIn('pending_custom_img_action = "open_dashboard"', luau_src)
+        self.assertIn('arm_web_sync_nonce("open_dashboard")', luau_src)
 
         # 4. Live Web Dashboard API endpoints (/api/state, /api/display, /api/action) + auth guard
         import urllib.error
@@ -1811,13 +1817,14 @@ class TestRunnerAndLuauChecks(unittest.TestCase):
                 self.assertEqual(ctx.exception.code, 400)
                 ctx.exception.close()
 
-                # Upload sharp + blurred PNGs (with live ack nonce armed from in-game Upload Wallpaper)
+                # Upload sharp + blurred PNGs + dynamic accent color (with live ack nonce armed)
                 studio.set_wallpaper_ack_nonce("424242")
                 ok_req = urllib.request.Request(
                     f"http://127.0.0.1:{studio.port}/api/wallpaper",
                     data=json.dumps({
                         "image_b64": "data:image/png;base64," + base64.b64encode(fake_png).decode("ascii"),
                         "blur_b64": "data:image/png;base64," + base64.b64encode(fake_blur).decode("ascii"),
+                        "accent_idx": 7,
                     }).encode("utf-8"),
                     headers=headers,
                     method="POST",
@@ -1827,15 +1834,25 @@ class TestRunnerAndLuauChecks(unittest.TestCase):
                 self.assertTrue(res["ok"])
                 self.assertTrue(res["has_custom_wallpaper"])
                 self.assertGreaterEqual(res["wallpaper_version"], 1)
+                self.assertEqual(cfg["custom_wallpaper_accent"], 7)
 
-                # Saved both canonically and into active runner scripts/ + emitted live 1x1 ack PNG
+                # Saved both canonically and into active runner scripts/ + emitted live 1x1 ack + accent PNGs
                 self.assertEqual((root / "custom_wallpaper.png").read_bytes(), fake_png)
                 self.assertEqual((root / "custom_wallpaper_blur.png").read_bytes(), fake_blur)
                 self.assertEqual((scripts1 / "discord_rpc_bg_custom.png").read_bytes(), fake_png)
                 self.assertEqual((scripts1 / "discord_rpc_bg_custom_blur.png").read_bytes(), fake_blur)
                 ack1 = scripts1 / "discord_rpc_wp_ack_424242_1.png"
+                ack1_acc = scripts1 / "discord_rpc_wp_ack_424242_1_a7.png"
                 self.assertTrue(ack1.is_file())
+                self.assertTrue(ack1_acc.is_file())
                 self.assertTrue(ack1.read_bytes().startswith(b"\x89PNG\r\n\x1a\n"))
+
+                # Local custom slot PNG mirroring + live slot ack
+                self.assertTrue(rpc._save_custom_slot_local_png(cfg_path, cfg, "lucia", fake_png, vise_path=vise1))
+                self.assertEqual((scripts1 / "discord_rpc_custom_lucia.png").read_bytes(), fake_png)
+                studio._emit_wallpaper_ack([scripts1], slot="lucia")
+                self.assertTrue((scripts1 / "discord_rpc_wp_ack_424242_2_slucia.png").is_file())
+                self.assertTrue((scripts1 / "discord_rpc_wp_ack_424242_2.png").is_file())
 
                 # Served via GET /custom-wallpaper.png and reported in /api/state
                 with urllib.request.urlopen(f"http://127.0.0.1:{studio.port}/custom-wallpaper.png", timeout=3) as resp:

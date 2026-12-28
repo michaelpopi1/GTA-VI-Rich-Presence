@@ -75,16 +75,13 @@ local SPORTS_WEAPON_BY_HASH: { [number]: string } = if PreviewData ~= nil and ty
     then PreviewData.SPORTS_WEAPON_BY_HASH
     else {}
 
-local CARRIED_SPORT_MODEL_BY_HASH: { [string]: string } = {
-    [string.upper(vise.mm3_64("prop_am_basketball_01a"))] = "Playing Basketball", -- prop_am_basketball_01a
-    [string.upper(vise.mm3_64("w_sports_basketball_01"))] = "Playing Basketball", -- w_sports_basketball_01
-    [string.upper(vise.mm3_64("w_sports_fishingrod_01"))] = "Fishing",            -- w_sports_fishingrod_01
-    [string.upper(vise.mm3_64("w_me_golf_driver_01"))] = "Playing Golf",          -- w_me_golf_driver_01
-    [string.upper(vise.mm3_64("prop_am_tennis_racket_01a"))] = "Playing Tennis",  -- prop_am_tennis_racket_01a
-    [string.upper(vise.mm3_64("prop_am_volleyball_01a"))] = "Playing Volleyball", -- prop_am_volleyball_01a
-    [string.upper(vise.mm3_64("w_sports_football_02"))] = "Playing Football",     -- w_sports_football_02
-    [string.upper(vise.mm3_64("prop_am_flying_disc_01a"))] = "Playing Frisbee",   -- prop_am_flying_disc_01a
-}
+local CARRIED_SPORT_MODEL_BY_HASH: { [string]: string } = {}
+do
+    local cs_models = if PreviewData ~= nil and type(PreviewData.CARRIED_SPORT_MODELS) == "table" then PreviewData.CARRIED_SPORT_MODELS else {}
+    for _, entry in ipairs(cs_models) do
+        CARRIED_SPORT_MODEL_BY_HASH[string.upper(vise.mm3_64(entry[1]))] = entry[2]
+    end
+end
 
 -- Verified GTA VI 1.0.2.1 gym & home workout prop models (loaded from discord_rpc_data and hashed via vise.mm3_64)
 -- Only matched when held in the player's hands, carried, or attached to the player ped (never from walking past).
@@ -285,6 +282,10 @@ local cfg = {
         local v = read_cfg_val("phone_wp_seq", "cfg_phone_wp_seq")
         return if type(v) == "number" and v >= 0 then math.floor(v) else 0
     end)(),
+    phone_wp_accent = (function(): number
+        local v = read_cfg_val("phone_wp_accent", "cfg_phone_wp_accent")
+        return if type(v) == "number" and v >= 0 and v <= 13 then math.floor(v) else 0
+    end)(),
     web_prefs_rev = (function(): number
         local v = read_cfg_val("web_prefs_rev", "cfg_web_prefs_rev")
         return if type(v) == "number" and v >= 0 then math.floor(v) else 0
@@ -449,6 +450,7 @@ local function persist_config()
         phone_theme = cfg.phone_theme,
         phone_wp_file = cfg.phone_wp_file,
         phone_wp_seq = cfg.phone_wp_seq,
+        phone_wp_accent = cfg.phone_wp_accent,
         web_prefs_rev = cfg.web_prefs_rev,
     })
 end
@@ -1202,52 +1204,7 @@ do
 end
 
 -- Demo presets for taking screenshots / testing RPC states (loaded from discord_rpc_data; 0 = live game)
-type DemoPreset = {
-    label: string,
-    short: string,
-    protagonist: string,
-    together: boolean,
-    in_mission: boolean,
-    paused: boolean,
-    loading: boolean,
-    in_vehicle: boolean,
-    in_mod_shop: boolean?,
-    vehicle_model: string?,
-    vehicle_name: string?,
-    phone_open: boolean?,
-    on_call: boolean?,
-    wasted: boolean?,
-    busted: boolean?,
-    in_shootout: boolean?,
-    minigame: string?,
-    weather_hash: number?,
-    radio_station: string?,
-    radio_track_hash: number?,
-    radio_track_time: number?,
-    radio_track_duration: number?,
-    activity: string,
-    region: string,
-    x: number,
-    y: number,
-    z: number,
-    wanted_level: number,
-    clock_h: number?,
-    clock_m: number?,
-    speed_mph: number,
-    speed_kph: number,
-    icon_option: number?,
-    hide_buttons: boolean?,
-    show_runner_logo: boolean?,
-    show_button_2: boolean?,
-    show_character: boolean?,
-    show_progress: boolean?,
-    show_clock: boolean?,
-    show_weather: boolean?,
-    show_speed: boolean?,
-    show_radio: boolean?,
-    listening_mode: boolean?,
-    radio_station_icon: boolean?,
-}
+type DemoPreset = { [string]: any }
 
 local DEMO_PRESETS: { DemoPreset } = (function(): { DemoPreset }
     local raw = if PreviewData ~= nil and type(PreviewData.DEMO_PRESETS) == "table"
@@ -2930,9 +2887,9 @@ vise.on_tick(function(dt: number)
             live.custom_img_action = cact
             write_live_snapshot()
             heartbeat_accum_s = 0.0
-            if cact == "open_studio" then
+            if string.sub(cact, 1, 11) == "open_studio" then
                 show_card_notice("Custom Image Studio opened on desktop.", 5.0)
-            elseif cact == "open_dashboard" then
+            elseif string.sub(cact, 1, 14) == "open_dashboard" then
                 show_card_notice("Web Dashboard opened on desktop.", 5.0)
             elseif string.sub(cact, 1, 14) == "open_wallpaper" then
                 show_card_notice("Phone Wallpaper uploader opened on desktop.", 5.0)
@@ -3128,6 +3085,27 @@ local function ui_toggle(label: string, field: string)
     end
 end
 
+local function ui_toggle_group(group: string)
+    local tbl = if PreviewData ~= nil and type(PreviewData.MENU_TOGGLES) == "table" then PreviewData.MENU_TOGGLES[group] else nil
+    if type(tbl) == "table" then
+        for _, t in ipairs(tbl) do
+            ui_toggle(t[2], t[1])
+        end
+    end
+end
+
+local function ui_choice_buttons(labels: { string }, current: number, wrap_at: number, on_pick: (number) -> ())
+    for idx = 1, #labels do
+        if idx > 1 and (wrap_at == 0 or idx ~= wrap_at) then
+            vise.ui.same_line()
+        end
+        local nm = labels[idx]
+        if vise.ui.button(if current == idx then ("[" .. nm .. "]") else nm) and current ~= idx then
+            on_pick(idx)
+        end
+    end
+end
+
 if vise.ui and vise.ui.on_menu then
     vise.ui.on_menu(function()
         vise.ui.push_color("title_bg", 0.24, 0.12, 0.32, 0.96)
@@ -3155,8 +3133,7 @@ if vise.ui and vise.ui.on_menu then
                     vise.ui.same_line()
                 end
                 local entry = PRESET_ORDER[i]
-                local lbl = if active_preset == entry.id then ("[" .. entry.label .. "]") else entry.label
-                if vise.ui.button(lbl) then
+                if vise.ui.button(if active_preset == entry.id then ("[" .. entry.label .. "]") else entry.label) then
                     apply_settings_preset(entry.id)
                     sync_menu_bridge()
                 end
@@ -3165,27 +3142,13 @@ if vise.ui and vise.ui.on_menu then
 
             if active_preset == "default" then
                 vise.ui.text("Core Display:")
-                ui_toggle("Mission / Free Roam", "show_mission")
-                ui_toggle("Story Chapter (Chapter 1-5)", "show_chapter")
-                ui_toggle("Story Progress % (from save)", "show_progress")
-                ui_toggle("World Location (Leonida Region)", "show_location")
-                ui_toggle("Precise Location (Houses & Shops)", "show_precise_location")
-                ui_toggle("Character Text (Jason / Lucia)", "show_character")
-                ui_toggle("Character Small Icon (Jason / Lucia)", "show_character_icon")
-                ui_toggle("Activity & Minigames", "show_activity")
-                ui_toggle("Vehicle Name (e.g. Driving a Banshee)", "show_vehicle")
+                ui_toggle_group("core")
                 vise.ui.text("Real Car Names: " .. (REAL_CAR_NAME_LABELS[cfg.real_car_names] or "Auto"))
-                for r_idx = 1, #REAL_CAR_NAME_LABELS do
-                    if r_idx > 1 then
-                        vise.ui.same_line()
-                    end
-                    local rlbl = if cfg.real_car_names == r_idx then ("[" .. REAL_CAR_NAME_LABELS[r_idx] .. "]") else REAL_CAR_NAME_LABELS[r_idx]
-                    if vise.ui.button(rlbl) and cfg.real_car_names ~= r_idx then
-                        cfg.real_car_names = r_idx
-                        pending_save_cfg = true
-                        sync_menu_bridge()
-                    end
-                end
+                ui_choice_buttons(REAL_CAR_NAME_LABELS, cfg.real_car_names, 0, function(r_idx: number)
+                    cfg.real_car_names = r_idx
+                    pending_save_cfg = true
+                    sync_menu_bridge()
+                end)
                 ui_toggle("Paused / Main Menu / Loading State", "show_menu_state")
 
                 vise.ui.separator()
@@ -3196,9 +3159,8 @@ if vise.ui and vise.ui.on_menu then
                     if opt > 1 and opt ~= 4 then
                         vise.ui.same_line()
                     end
-                    local name = ICON_LABELS[opt] or ("Icon " .. tostring(opt))
-                    local label = if shown_icon == opt then ("[" .. name .. "]") else name
-                    if vise.ui.button(label) then
+                    local nm = ICON_LABELS[opt] or ("Icon " .. tostring(opt))
+                    if vise.ui.button(if shown_icon == opt then ("[" .. nm .. "]") else nm) then
                         if demo_preset_index > 0 then
                             demo_icon_override = opt
                             demo_radio_icon_override = false
@@ -3211,66 +3173,25 @@ if vise.ui and vise.ui.on_menu then
                     end
                 end
                 vise.ui.text("Character Portrait: " .. (CHARACTER_ICON_LABELS[cfg.character_icon_style] or "Default"))
-                for c_idx = 1, #CHARACTER_ICON_LABELS do
-                    if c_idx > 1 then
-                        vise.ui.same_line()
-                    end
-                    local cname = CHARACTER_ICON_LABELS[c_idx]
-                    local clbl = if cfg.character_icon_style == c_idx then ("[" .. cname .. "]") else cname
-                    if vise.ui.button(clbl) then
-                        if cfg.character_icon_style ~= c_idx then
-                            cfg.character_icon_style = c_idx
-                            pending_save_cfg = true
-                            sync_menu_bridge()
-                        end
-                    end
-                end
-                ui_toggle("Solo Portrait Only (Hide Together Badge)", "solo_character_icon")
-                ui_toggle("Use Runner Logo as Big Icon (If Available)", "show_runner_logo")
-                ui_toggle("Profile Button 1 (Mod Link)", "show_button_1")
-                ui_toggle("Profile Button 2 (Custom / VISE)", "show_button_2")
-                if cfg.show_button_2 then
-                    ui_toggle("Button 2: Link to Detected Runner", "button_2_use_runner")
-                end
+                ui_choice_buttons(CHARACTER_ICON_LABELS, cfg.character_icon_style, 0, function(c_idx: number)
+                    cfg.character_icon_style = c_idx
+                    pending_save_cfg = true
+                    sync_menu_bridge()
+                end)
+                ui_toggle_group("buttons")
 
                 vise.ui.separator()
                 vise.ui.text("Radio & Extras:")
-                ui_toggle("Wanted Stars", "show_wanted")
-                ui_toggle("Radio Station (When Playing)", "show_radio")
-                ui_toggle("Listening To Radio Song (Discord)", "radio_listening_mode")
-                if cfg.radio_listening_mode then
-                    ui_toggle("Use Radio Station Logo as Big Icon", "radio_station_icon")
-                end
-                ui_toggle("Song Cover Art as Big Icon (Radio)", "show_song_cover_art")
-                ui_toggle("Song Link Button (When Playing)", "show_song_button")
+                ui_toggle_group("radio")
                 if cfg.show_song_button then
                     vise.ui.text("Song Link Platform: " .. (SONG_SERVICE_LABELS[cfg.song_button_service] or "Spotify"))
-                    for s_idx = 1, #SONG_SERVICE_LABELS do
-                        if s_idx > 1 and s_idx ~= 4 then
-                            vise.ui.same_line()
-                        end
-                        local sname = SONG_SERVICE_LABELS[s_idx]
-                        local slabel = if cfg.song_button_service == s_idx then ("[" .. sname .. "]") else sname
-                        if vise.ui.button(slabel) then
-                            if cfg.song_button_service ~= s_idx then
-                                cfg.song_button_service = s_idx
-                                on_manual_cfg_change()
-                                sync_menu_bridge()
-                            end
-                        end
-                    end
+                    ui_choice_buttons(SONG_SERVICE_LABELS, cfg.song_button_service, 4, function(s_idx: number)
+                        cfg.song_button_service = s_idx
+                        on_manual_cfg_change()
+                        sync_menu_bridge()
+                    end)
                 end
-                ui_toggle("Elapsed Session Timer", "show_elapsed")
-                ui_toggle("In-Game Clock", "show_clock")
-                if cfg.show_clock then
-                    ui_toggle("Use 12-Hour Clock (unchecked = 24h)", "use_12h_clock")
-                end
-                ui_toggle("Live Leonida Weather", "show_weather")
-                ui_toggle("Cash / Money Balance", "show_money")
-                ui_toggle("Vehicle Speed", "show_speed")
-                if cfg.show_speed then
-                    ui_toggle("Use MPH (unchecked = KM/H)", "use_mph")
-                end
+                ui_toggle_group("extras")
             else
                 vise.ui.text("Preset locked (" .. active_preset_label() .. ").")
                 vise.ui.text("Switch to [Default] to edit individual settings.")
@@ -3743,7 +3664,9 @@ local function close_phone_app(force_now: boolean?)
     end
 end
 
-local PHONE_THEME_NAMES: { string } = { "Raindrops", "Dark", "Light", "Vice Sunset", "Discord", "Custom" }
+local PHONE_THEME_NAMES: { string } = if PreviewData ~= nil and type(PreviewData.PHONE_THEME_NAMES) == "table"
+    then PreviewData.PHONE_THEME_NAMES
+    else { "Raindrops", "Dark", "Light", "Vice Sunset", "Discord", "Custom" }
 local rain_bg_attempts = 0
 local rain_bg_next_try_s = 0.0
 local rain_bg_pic_key: string? = nil
@@ -3774,8 +3697,24 @@ local wp_state: {
     watch_until_s = 0.0,
     next_watch_s = 0.0,
 }
+local custom_slot_tex: { [string]: { key: string?, tname: string, tried: boolean } } = {
+    large = { key = nil, tname = "gta6_discord_rpc_c_large", tried = false },
+    jason = { key = nil, tname = "gta6_discord_rpc_c_jason", tried = false },
+    lucia = { key = nil, tname = "gta6_discord_rpc_c_lucia", tried = false },
+    together = { key = nil, tname = "gta6_discord_rpc_c_together", tried = false },
+}
 local phone_rt_rows_dirty = true
 local prt_preview_dirty = true
+
+local function arm_web_sync_nonce(action_name: string)
+    local nonce = (math.floor(uptime_s * 100) % 899999) + 100000
+    wp_state.reload_on_open = true
+    wp_state.wait_nonce = nonce
+    wp_state.wait_step = 1
+    wp_state.watch_until_s = uptime_s + 900.0
+    wp_state.next_watch_s = uptime_s + 0.6
+    pending_custom_img_action = action_name .. ":" .. tostring(nonce)
+end
 local pending_rpc_snap_slot = ""
 local prt_custom_slot_idx = 1
 local preview_atlas_attempts = 0
@@ -3894,6 +3833,41 @@ local function ensure_custom_wp_keys(force: boolean?): (string?, string, string?
     return wp_state.key, wp_state.tname, wp_state.blur_key, wp_state.blur_tname
 end
 
+local function ensure_custom_slot_key(slot: string, force: boolean?): (string?, string)
+    local st = custom_slot_tex[slot]
+    if st == nil then
+        return nil, ""
+    end
+    if not force then
+        if st.key ~= nil or st.tried then
+            return st.key, st.tname
+        end
+    end
+    if not live.online or live.initial_loading or live.loading then
+        return st.key, st.tname
+    end
+    local gui = (vise :: any).gameui
+    if type(gui) ~= "table" or type(gui.picture_load) ~= "function" then
+        return st.key, st.tname
+    end
+    if force then
+        if st.key ~= nil and type(gui.picture_release) == "function" then
+            pcall(gui.picture_release, st.key)
+        end
+        st.key = nil
+        st.tried = false
+        cfg.phone_wp_seq += 1
+    end
+    st.tried = true
+    local tn = "gta6_discord_rpc_c_" .. slot .. "_" .. tostring(cfg.phone_wp_seq)
+    local k = load_pkg_or_flat_pic(gui, "discord_rpc_custom_" .. slot .. ".png", tn)
+    if k ~= nil then
+        st.key = k
+        st.tname = tn
+    end
+    return st.key, st.tname
+end
+
 local function reload_custom_phone_wallpaper(switch_theme: boolean, quiet: boolean?)
     local wp_key = ensure_custom_wp_keys(true)
     if wp_key ~= nil then
@@ -3998,6 +3972,13 @@ local function release_phone_rt_assets()
         end
         preview_atlas_key = nil
     end
+    for _, cst in pairs(custom_slot_tex) do
+        if cst.key ~= nil and can_rel then
+            pcall(gui.picture_release, cst.key)
+        end
+        cst.key = nil
+        cst.tried = false
+    end
     rain_bg_attempts = 0
     rain_bg_next_try_s = 0.0
     wp_state.attempts = 0
@@ -4038,13 +4019,9 @@ local PHONE_RT_PAGE_TITLES: { [string]: string } = if PreviewData ~= nil and typ
 
 local PHONE_RT_ICON_SHORT: { string } = { "Full", "VI", "Cover", "Mono", "Cards", "Custom" }
 
-local PRT_GROUP_FIELDS: { [string]: { string } } = {
-    story = { "show_mission", "show_chapter", "show_progress", "show_character", "show_character_icon", "show_menu_state" },
-    world = { "show_location", "show_precise_location", "show_activity", "show_vehicle", "show_wanted", "show_weather" },
-    radio = { "show_radio", "radio_listening_mode", "radio_station_icon", "show_song_cover_art", "show_song_button" },
-    icons = { "show_runner_logo", "show_button_1", "show_button_2" },
-    extra = { "show_clock", "use_12h_clock", "show_money", "show_speed", "use_mph", "show_elapsed" },
-}
+local PRT_GROUP_FIELDS: { [string]: { string } } = if PreviewData ~= nil and type(PreviewData.PRT_GROUP_FIELDS) == "table"
+    then PreviewData.PRT_GROUP_FIELDS
+    else {}
 
 local function prt_count_on(fields: { string }): (number, number)
     local on_n = 0
@@ -4153,7 +4130,7 @@ local function build_phone_rt_rows(mode: string): { PhoneRtRow }
                 unlocked = true,
                 value_text = "Open",
                 on_select = function()
-                    pending_custom_img_action = "open_dashboard"
+                    arm_web_sync_nonce("open_dashboard")
                 end,
             },
             { kind = "sub", label = "Story & Character", unlocked = true, target = "story", value_text = tostring(st_on) .. "/" .. tostring(st_tot) },
@@ -4164,15 +4141,15 @@ local function build_phone_rt_rows(mode: string): { PhoneRtRow }
             { kind = "sub", label = "Phone Settings", unlocked = true, target = "phone", value_text = PHONE_THEME_NAMES[theme_idx] or "Raindrops" },
             { kind = "sub", label = "System", unlocked = true, target = "app", value_text = if demo_preset_index > 0 then (DEMO_PRESETS[demo_preset_index].short or "Test") else "" },
         }
-    elseif mode == "story" then
-        return {
-            mk_toggle("Mission Name", "show_mission", false, "Live active mission via VISE Story Flow"),
-            mk_toggle("Story Chapter", "show_chapter", false, "Shows Chapter 1-5 on your Discord card"),
-            mk_toggle("Progress %", "show_progress", false, "Story completion percentage from save"),
-            mk_toggle("Character Text", "show_character", false, "Show Jason or Lucia name in status line"),
-            mk_toggle("Portrait Badge", "show_character_icon", false, "Small corner portrait of active character", "portrait_badge"),
-            mk_toggle("Menu / Loading", "show_menu_state", false, "Show In Menu & Loading Screen states"),
-        }
+    elseif mode == "story" or mode == "extra" then
+        local out: { PhoneRtRow } = {}
+        local defs = if PreviewData ~= nil and type(PreviewData.PRT_TOGGLE_ROWS) == "table" then PreviewData.PRT_TOGGLE_ROWS[mode] else nil
+        if type(defs) == "table" then
+            for _, d in ipairs(defs) do
+                table.insert(out, mk_toggle(d[1], d[2], d[3], d[4], d[5]))
+            end
+        end
+        return out
     elseif mode == "world" then
         local rc_idx = math.clamp(cfg.real_car_names, 1, #REAL_CAR_NAME_LABELS)
         local function cycle_real_cars(delta: number)
@@ -4180,25 +4157,24 @@ local function build_phone_rt_rows(mode: string): { PhoneRtRow }
             pending_save_cfg = true
             sync_menu_bridge()
         end
-        return {
-            mk_toggle("Leonida Region", "show_location", false, "Show current neighborhood or waterway"),
-            mk_toggle("Precise Places", "show_precise_location", false, "Nearby safehouses, shops, gyms & spots"),
-            mk_toggle("Activities", "show_activity", false, "Combat, sports, workouts & minigames"),
-            mk_toggle("Vehicle Name", "show_vehicle", false, "Exact car, bike, boat or aircraft model"),
-            {
-                kind = "choice",
-                label = "Real Car Names",
-                desc = "Auto-detects Real Car Logos mod or forces real names",
-                unlocked = true,
-                value_text = REAL_CAR_NAME_LABELS[rc_idx] or "Auto",
-                on_delta = cycle_real_cars,
-                on_select = function()
-                    cycle_real_cars(1)
-                end,
-            },
-            mk_toggle("Wanted Stars", "show_wanted", false, "Live police wanted level on your card"),
-            mk_toggle("Live Weather", "show_weather", false, "Current Leonida sky & storm conditions"),
-        }
+        local out: { PhoneRtRow } = {}
+        local trows = if PreviewData ~= nil and type(PreviewData.PRT_TOGGLE_ROWS) == "table" then PreviewData.PRT_TOGGLE_ROWS else nil
+        if trows ~= nil and type(trows.world_top) == "table" then
+            for _, d in ipairs(trows.world_top) do
+                table.insert(out, mk_toggle(d[1], d[2], d[3], d[4], d[5]))
+            end
+        end
+        table.insert(out, {
+            kind = "choice", label = "Real Car Names", desc = "Auto-detects Real Car Logos mod or forces real names",
+            unlocked = true, value_text = REAL_CAR_NAME_LABELS[rc_idx] or "Auto",
+            on_delta = cycle_real_cars, on_select = function() cycle_real_cars(1) end,
+        })
+        if trows ~= nil and type(trows.world_bot) == "table" then
+            for _, d in ipairs(trows.world_bot) do
+                table.insert(out, mk_toggle(d[1], d[2], d[3], d[4], d[5]))
+            end
+        end
+        return out
     elseif mode == "radio" then
         local svc_idx = math.clamp(cfg.song_button_service, 1, #SONG_SERVICE_LABELS)
         local function cycle_svc(delta: number)
@@ -4331,7 +4307,7 @@ local function build_phone_rt_rows(mode: string): { PhoneRtRow }
                 unlocked = true,
                 value_text = "Open",
                 on_select = function()
-                    pending_custom_img_action = "open_studio"
+                    arm_web_sync_nonce("open_studio")
                 end,
             },
             {
@@ -4376,15 +4352,6 @@ local function build_phone_rt_rows(mode: string): { PhoneRtRow }
                 end,
             },
         }
-    elseif mode == "extra" then
-        return {
-            mk_toggle("In-Game Clock", "show_clock", false, "Show current Leonida time of day"),
-            mk_toggle("12-Hour Clock", "use_12h_clock", false, "Use AM/PM format instead of 24-hour"),
-            mk_toggle("Cash Balance", "show_money", false, "Show active character wallet cash"),
-            mk_toggle("Vehicle Speed", "show_speed", false, "Show live driving speed on Discord"),
-            mk_toggle("Use MPH", "use_mph", false, "Display speed in MPH instead of KM/H"),
-            mk_toggle("Elapsed Timer", "show_elapsed", false, "Show total session play timer"),
-        }
     elseif mode == "phone" then
         local theme_idx = math.clamp(math.floor(tonumber(cfg.phone_theme) or 1), 1, #PHONE_THEME_NAMES)
         local function cycle_theme(delta: number)
@@ -4412,27 +4379,11 @@ local function build_phone_rt_rows(mode: string): { PhoneRtRow }
             {
                 kind = "action",
                 label = "Upload Wallpaper",
-                desc = "Opens Web Studio in your browser to upload & crop your own custom 3D phone wallpaper",
+                desc = "Opens Web Studio in your browser — your cropped photo & matching accent color apply live",
                 unlocked = true,
                 value_text = "Open",
                 on_select = function()
-                    local nonce = (math.floor(uptime_s * 100) % 899999) + 100000
-                    wp_state.reload_on_open = true
-                    wp_state.wait_nonce = nonce
-                    wp_state.wait_step = 1
-                    wp_state.watch_until_s = uptime_s + 600.0
-                    wp_state.next_watch_s = uptime_s + 0.8
-                    pending_custom_img_action = "open_wallpaper:" .. tostring(nonce)
-                end,
-            },
-            {
-                kind = "action",
-                label = "Reload Wallpaper",
-                desc = "Apply your newly uploaded custom wallpaper live & switch to the Custom theme",
-                unlocked = true,
-                value_text = "Apply",
-                on_select = function()
-                    reload_custom_phone_wallpaper(true, false)
+                    arm_web_sync_nonce("open_wallpaper")
                 end,
             },
             {
@@ -4486,24 +4437,24 @@ local function build_phone_rt_rows(mode: string): { PhoneRtRow }
                 end,
             }
         end
-        return {
-            mk_report("wrong_location", "Wrong / Missing Location", "Send Location Report?", "Report an incorrect or missing Leonida place at your current coords"),
-            mk_report("missing_vehicle", "Missing / Wrong Vehicle", "Send Vehicle Report?", "Report an unnamed or mislabeled vehicle hash you are currently in"),
-            mk_report("missing_song", "Missing / Wrong Song", "Send Radio Report?", "Report a missing or mismatched radio station or track hash"),
-            mk_report("wrong_activity", "Wrong / Stuck Activity", "Send Activity Report?", "Report an incorrect or stuck Discord activity status"),
-            {
-                kind = "action",
-                label = "Copy & Save Debug Info",
-                desc = "Copy coords, hashes & versions to clipboard and save locally (offline)",
-                unlocked = true,
-                value_text = "Copy",
-                on_select = function()
-                    report_confirm_cat = ""
-                    report_confirm_s = 0.0
-                    pending_feedback_cat = "copy_debug"
-                end,
-            },
-        }
+        local out: { PhoneRtRow } = {}
+        local rdefs = if PreviewData ~= nil and type(PreviewData.PRT_REPORT_ROWS) == "table" then PreviewData.PRT_REPORT_ROWS else {}
+        for _, rd in ipairs(rdefs) do
+            table.insert(out, mk_report(rd[1], rd[2], rd[3], rd[4]))
+        end
+        table.insert(out, {
+            kind = "action",
+            label = "Copy & Save Debug Info",
+            desc = "Copy coords, hashes & versions to clipboard and save locally (offline)",
+            unlocked = true,
+            value_text = "Copy",
+            on_select = function()
+                report_confirm_cat = ""
+                report_confirm_s = 0.0
+                pending_feedback_cat = "copy_debug"
+            end,
+        })
+        return out
     else -- "app" (System)
         local function cycle_demo(delta: number)
             local total = #DEMO_PRESETS + 1
@@ -4565,7 +4516,7 @@ local function build_phone_rt_rows(mode: string): { PhoneRtRow }
                 unlocked = true,
                 value_text = "Open",
                 on_select = function()
-                    pending_custom_img_action = "open_dashboard"
+                    arm_web_sync_nonce("open_dashboard")
                 end,
             },
             {
@@ -4628,6 +4579,7 @@ local prt_prev_l1 = "Exploring Leonida"
 local prt_prev_l2 = ""
 local prt_prev_large = 0
 local prt_prev_small: number? = nil
+local prt_prev_small_slot = ""
 local prt_prev_listening = false
 local prt_prev_elapsed_sec = -1
 local prt_prev_elapsed_str = "00:00"
@@ -4796,21 +4748,33 @@ end
 -- 6 native GTA VI phone app themes (loaded from discord_rpc_data; Raindrops fallback if unavailable)
 local PHONE_THEMES: { { [string]: any } } = if PreviewData ~= nil and type(PreviewData.PHONE_THEMES) == "table" and #PreviewData.PHONE_THEMES >= 5
     then PreviewData.PHONE_THEMES
-    else {
-        {
-            kind = "rain", bg = { 12, 8, 18, 1 }, gap = { 10, 7, 16, 1 }, top_fade = { 68, 44, 92, 0.55 },
-            card = { 26, 18, 38, 0.58 }, card_sel = { 46, 30, 66, 0.72 }, border = { 252, 236, 248, 1 },
-            card_danger = { 46, 18, 30, 0.64 }, card_danger_sel = { 68, 24, 38, 0.78 }, panel = { 18, 12, 28, 0.56 },
-            ink = { 248, 246, 254, 1 }, muted = { 186, 174, 212, 1 }, accent = { 252, 142, 190, 1 },
-            hdr_accent = { 252, 142, 190, 1 }, coral = { 255, 168, 118, 1 }, green = { 74, 226, 134, 1 },
-            danger = { 255, 96, 112, 1 }, sw_on = { 64, 214, 128, 1 }, sw_off = { 46, 36, 62, 1 },
-            sw_lock = { 36, 28, 48, 1 }, sw_knob = { 255, 255, 255, 1 }, white = { 255, 255, 255, 1 },
-        },
-    }
+    else { { kind = "solid", bg = { 12, 8, 18, 1 }, gap = { 10, 7, 16, 1 }, top_fade = { 68, 44, 92, 0.55 }, card = { 26, 18, 38, 0.8 }, card_sel = { 46, 30, 66, 0.9 }, border = { 252, 236, 248, 1 }, card_danger = { 46, 18, 30, 0.8 }, card_danger_sel = { 68, 24, 38, 0.9 }, panel = { 18, 12, 28, 0.8 }, ink = { 248, 246, 254, 1 }, muted = { 186, 174, 212, 1 }, accent = { 252, 142, 190, 1 }, hdr_accent = { 252, 142, 190, 1 }, coral = { 255, 168, 118, 1 }, green = { 74, 226, 134, 1 }, danger = { 255, 96, 112, 1 }, sw_on = { 64, 214, 128, 1 }, sw_off = { 46, 36, 62, 1 }, sw_lock = { 36, 28, 48, 1 }, sw_knob = { 255, 255, 255, 1 }, white = { 255, 255, 255, 1 } } }
+
+local WP_ACCENTS: { { [string]: any } } = if PreviewData ~= nil and type(PreviewData.WP_ACCENTS) == "table"
+    then PreviewData.WP_ACCENTS
+    else {}
+local custom_theme_cache: { [string]: any }? = nil
+local custom_theme_cache_idx = -1
 
 local function active_phone_theme(): { [string]: any }
     local idx = math.clamp(math.floor(tonumber(cfg.phone_theme) or 1), 1, #PHONE_THEMES)
-    return PHONE_THEMES[idx]
+    local base = PHONE_THEMES[idx]
+    if idx == 6 then
+        local a_idx = math.floor(tonumber(cfg.phone_wp_accent) or 0)
+        local pal = if a_idx >= 1 and a_idx <= #WP_ACCENTS then WP_ACCENTS[a_idx] else nil
+        if pal ~= nil then
+            if custom_theme_cache == nil or custom_theme_cache_idx ~= a_idx then
+                local merged = table.clone(base)
+                for k, v in pairs(pal) do
+                    merged[k] = v
+                end
+                custom_theme_cache = merged
+                custom_theme_cache_idx = a_idx
+            end
+            return custom_theme_cache :: { [string]: any }
+        end
+    end
+    return base
 end
 
 local function prt_text(D: any, s: string, x: number, y: number, size: number, color: { number }, max_w: number, right: boolean?, _bold: boolean?)
@@ -4924,14 +4888,14 @@ end
 local PREVIEW_RADIO_SLOT: { [string]: number } = if PreviewData ~= nil and type(PreviewData.PREVIEW_RADIO_SLOT) == "table" then PreviewData.PREVIEW_RADIO_SLOT else {}
 local PREVIEW_CHAR_SLOTS: { { number } } = if PreviewData ~= nil and type(PreviewData.PREVIEW_CHAR_SLOTS) == "table" then PreviewData.PREVIEW_CHAR_SLOTS else { { 4, 5, 6 } }
 
-local function prt_preview_slots(): (number, number?)
+local function prt_preview_slots(): (number, number?, string)
     local v = current_view()
     local eff_icon = if (v :: any).demo == true and demo_icon_override ~= nil then demo_icon_override else cfg.icon_option
     local eff_radio_icon = (cfg.show_radio and cfg.radio_listening_mode and cfg.radio_station_icon) or ((v :: any).demo_radio_station_icon == true)
     local eff_runner = cfg.show_runner_logo or ((v :: any).demo_show_runner_logo == true)
     local large = 0
     if cfg.use_official_app_id then
-        return 7, nil
+        return 7, nil, ""
     end
     local mg = string.lower(tostring(v.minigame or ""))
     if cfg.show_activity and string.find(mg, "tenebrae lux", 1, true) ~= nil then
@@ -4969,17 +4933,21 @@ local function prt_preview_slots(): (number, number?)
         end
     end
     local small: number? = nil
+    local small_slot = ""
     if cfg.show_character_icon and v.online and not v.initial_loading and not v.loading then
         local cset = PREVIEW_CHAR_SLOTS[math.clamp(cfg.character_icon_style, 1, #PREVIEW_CHAR_SLOTS)] or PREVIEW_CHAR_SLOTS[1]
         if v.together and not cfg.solo_character_icon then
             small = cset[3]
+            small_slot = "together"
         elseif v.protagonist == "Jason" then
             small = cset[1]
+            small_slot = "jason"
         elseif v.protagonist == "Lucia" then
             small = cset[2]
+            small_slot = "lucia"
         end
     end
-    return large, small
+    return large, small, small_slot
 end
 
 local function prt_ensure_preview_cache()
@@ -4990,7 +4958,7 @@ local function prt_ensure_preview_cache()
     local l1, l2 = format_preview()
     prt_prev_l1 = l1
     prt_prev_l2 = string.gsub(l2, " | ", " \226\128\162 ")
-    prt_prev_large, prt_prev_small = prt_preview_slots()
+    prt_prev_large, prt_prev_small, prt_prev_small_slot = prt_preview_slots()
     local pv = current_view()
     local demo_listen = (pv :: any).demo_listening_mode == true
     prt_prev_listening = cfg.enabled
@@ -5139,6 +5107,7 @@ local function prt_draw_footer_card(D: any, T: { [string]: any }, blur_key: stri
         local sz, gap = 84, 56
         local sx = 54 + (510 - (3 * sz + 2 * gap)) / 2
         local p_labels = PRT_UI.char_labels
+        local c_slot_names = { "jason", "lucia", "together" }
         local solo_on = cfg.solo_character_icon
         local badge_on = cfg.show_character_icon
         for i = 1, 3 do
@@ -5148,7 +5117,15 @@ local function prt_draw_footer_card(D: any, T: { [string]: any }, blur_key: stri
             if is_hi then
                 D.image(prt_tex("preview", p_key :: string, "gta6_discord_rpc_preview"), tx - 6, sy - 6, sz + 12, sz + 12, T.border, PREVIEW_CIRC_RING_UV)
             end
-            prt_draw_preview_tile(D, p_key :: string, cset[i], tx, sy, sz, if is_dim then PRT_UI.dim_28 else T.white)
+            local ck: string?, ctn = nil, ""
+            if cfg.character_icon_style == 6 then
+                ck, ctn = ensure_custom_slot_key(c_slot_names[i], false)
+            end
+            if ck ~= nil then
+                D.image(prt_tex("c_" .. c_slot_names[i], ck, ctn), tx, sy, sz, sz, if is_dim then PRT_UI.dim_28 else T.white)
+            else
+                prt_draw_preview_tile(D, p_key :: string, cset[i], tx, sy, sz, if is_dim then PRT_UI.dim_28 else T.white)
+            end
             local lbl = if i == 3 and solo_on and pv == "solo_portrait" then "Hidden"
                 elseif i == 3 and solo_on then "Solo On"
                 else p_labels[i]
@@ -5341,9 +5318,26 @@ local function draw_phone_rt_page(D: any, dt: number)
             local tx = 54
             local tw = 510
             if p_key ~= nil then
-                prt_draw_preview_tile(D, p_key, prt_prev_large, 48, 134 - sy, 82, T.white)
+                local cl_k: string?, cl_tn = nil, ""
+                if cfg.icon_option == 6 and not cfg.use_official_app_id and not cfg.show_runner_logo and not prt_prev_listening then
+                    cl_k, cl_tn = ensure_custom_slot_key("large", false)
+                end
+                if cl_k ~= nil then
+                    D.image(prt_tex("c_large", cl_k, cl_tn), 48, 134 - sy, 82, 82, T.white)
+                else
+                    prt_draw_preview_tile(D, p_key, prt_prev_large, 48, 134 - sy, 82, T.white)
+                end
                 if prt_prev_small ~= nil then
-                    prt_draw_preview_tile(D, p_key, prt_prev_small, 102, 188 - sy, 32, T.white)
+                    local cs_k: string?, cs_tn = nil, ""
+                    if cfg.character_icon_style == 6 and prt_prev_small_slot ~= "" then
+                        cs_k, cs_tn = ensure_custom_slot_key(prt_prev_small_slot, false)
+                    end
+                    if cs_k ~= nil then
+                        D.rect(100, 186 - sy, 36, 36, T.panel)
+                        D.image(prt_tex("c_" .. prt_prev_small_slot, cs_k, cs_tn), 102, 188 - sy, 32, 32, T.white)
+                    else
+                        prt_draw_preview_tile(D, p_key, prt_prev_small, 102, 188 - sy, 32, T.white)
+                    end
                 end
                 tx = 148
                 tw = 420
@@ -5710,15 +5704,59 @@ local function tick_phone_app_rt(safe_dt: number)
             elseif uptime_s >= wp_state.next_watch_s then
                 wp_state.next_watch_s = uptime_s + 0.5
                 if type(gui) == "table" and type(gui.picture_load) == "function" then
-                    local ack_f = "discord_rpc_wp_ack_" .. tostring(wp_state.wait_nonce) .. "_" .. tostring(wp_state.wait_step) .. ".png"
-                    local ok_ack, ack_k = pcall(gui.picture_load, ack_f, "gta6_discord_rpc_wp_ack")
+                    local ack_base = "discord_rpc_wp_ack_" .. tostring(wp_state.wait_nonce) .. "_" .. tostring(wp_state.wait_step)
+                    local ok_ack, ack_k = pcall(gui.picture_load, ack_base .. ".png", "gta6_discord_rpc_wp_ack")
                     if ok_ack and type(ack_k) == "string" and ack_k ~= "" then
                         if type(gui.picture_release) == "function" then
                             pcall(gui.picture_release, ack_k)
                         end
                         wp_state.wait_step += 1
-                        wp_state.reload_on_open = false
-                        reload_custom_phone_wallpaper(true, false)
+                        local slot_hit = ""
+                        for _, sn in ipairs({ "large", "jason", "lucia", "together" }) do
+                            local ok_s, sk = pcall(gui.picture_load, ack_base .. "_s" .. sn .. ".png", "gta6_discord_rpc_wp_ack_s")
+                            if ok_s and type(sk) == "string" and sk ~= "" then
+                                if type(gui.picture_release) == "function" then
+                                    pcall(gui.picture_release, sk)
+                                end
+                                slot_hit = sn
+                                break
+                            end
+                        end
+                        if slot_hit ~= "" then
+                            local loaded_k = ensure_custom_slot_key(slot_hit, true)
+                            if slot_hit == "large" then
+                                if loaded_k ~= nil then
+                                    cfg.icon_option = 6
+                                elseif cfg.icon_option == 6 then
+                                    cfg.icon_option = 1
+                                end
+                            elseif loaded_k ~= nil then
+                                cfg.character_icon_style = 6
+                                cfg.show_character_icon = true
+                            end
+                            pending_save_cfg = true
+                            phone_rt_rows_dirty = true
+                            prt_preview_dirty = true
+                            sync_menu_bridge()
+                            local s_lbl = if slot_hit == "large" then "Large Icon"
+                                elseif slot_hit == "jason" then "Jason Portrait"
+                                elseif slot_hit == "lucia" then "Lucia Portrait"
+                                else "Together Portrait"
+                            show_card_notice(if loaded_k ~= nil then ("Custom " .. s_lbl .. " applied!") else (s_lbl .. " reset to default."), 4.5)
+                        else
+                            for a_i = 1, 13 do
+                                local ok_a, ak = pcall(gui.picture_load, ack_base .. "_a" .. tostring(a_i) .. ".png", "gta6_discord_rpc_wp_ack_a")
+                                if ok_a and type(ak) == "string" and ak ~= "" then
+                                    if type(gui.picture_release) == "function" then
+                                        pcall(gui.picture_release, ak)
+                                    end
+                                    cfg.phone_wp_accent = a_i
+                                    break
+                                end
+                            end
+                            wp_state.reload_on_open = false
+                            reload_custom_phone_wallpaper(true, false)
+                        end
                     end
                 end
             end

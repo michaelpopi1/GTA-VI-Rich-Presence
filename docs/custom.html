@@ -2924,8 +2924,54 @@
         }
       }
 
+      function extractWallpaperAccentIndex(srcCanvas) {
+        try {
+          const sc = document.createElement("canvas");
+          sc.width = 48;
+          sc.height = 84;
+          const sctx = sc.getContext("2d", { willReadFrequently: true });
+          sctx.drawImage(srcCanvas, 0, 0, 48, 84);
+          const data = sctx.getImageData(0, 0, 48, 84).data;
+          const buckets = new Float64Array(12);
+          let colorWeightSum = 0;
+          let totalPixels = 0;
+          for (let i = 0; i < data.length; i += 4) {
+            if (data[i + 3] < 128) continue;
+            totalPixels++;
+            const r = data[i] / 255;
+            const g = data[i + 1] / 255;
+            const b = data[i + 2] / 255;
+            const mx = Math.max(r, g, b);
+            const mn = Math.min(r, g, b);
+            const d = mx - mn;
+            const l = (mx + mn) / 2;
+            if (d < 0.06 || l < 0.12 || l > 0.92) continue;
+            const s = d / (1 - Math.abs(2 * l - 1));
+            if (s < 0.18) continue;
+            let h = 0;
+            if (mx === r) h = ((g - b) / d + (g < b ? 6 : 0)) * 60;
+            else if (mx === g) h = ((b - r) / d + 2) * 60;
+            else h = ((r - g) / d + 4) * 60;
+            const lumWeight = 1 - Math.abs(l - 0.54) * 1.35;
+            const w = s * s * Math.max(0.15, lumWeight);
+            const bIdx = Math.floor(((h + 15) % 360) / 30) % 12;
+            buckets[bIdx] += w;
+            colorWeightSum += w;
+          }
+          if (!totalPixels || colorWeightSum < totalPixels * 0.015) return 13;
+          let best = 0;
+          for (let k = 1; k < 12; k++) {
+            if (buckets[k] > buckets[best]) best = k;
+          }
+          return best + 1;
+        } catch (_) {
+          return 13;
+        }
+      }
+
       async function saveWallpaperFromCanvas(srcCanvas) {
         const sharpDataUrl = srcCanvas.toDataURL("image/png");
+        const accentIdx = extractWallpaperAccentIndex(srcCanvas);
         if (!isLocalConnected) {
           if (previewBlobUrls.wallpaper) URL.revokeObjectURL(previewBlobUrls.wallpaper);
           srcCanvas.toBlob(function (blob) {
@@ -2941,7 +2987,7 @@
           const resp = await fetch("/api/wallpaper", {
             method: "POST",
             headers: { "Content-Type": "application/json", "X-Studio-Token": token },
-            body: JSON.stringify({ image_b64: sharpDataUrl, blur_b64: blurDataUrl }),
+            body: JSON.stringify({ image_b64: sharpDataUrl, blur_b64: blurDataUrl, accent_idx: accentIdx }),
           });
           const data = await resp.json();
           if (!resp.ok || !data.ok) {
@@ -2958,7 +3004,7 @@
           setWpMsg(
             data.note
               ? ("Wallpaper saved! " + data.note)
-              : "Wallpaper saved! Applies automatically to your open 3D Phone App (or tap Reload Wallpaper anytime).",
+              : "Wallpaper & matching accent color applied live to your 3D Phone App!",
             "ok"
           );
         } catch (_) {

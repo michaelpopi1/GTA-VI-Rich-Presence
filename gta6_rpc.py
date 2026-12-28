@@ -5322,7 +5322,7 @@ def build_activity(
         idx_img = icon_option - 1 if 1 <= icon_option <= len(imgs) else 0
         chosen_large = imgs[idx_img] or next((x for x in imgs if x), "")
     if chosen_large:
-        assets["large_image"] = chosen_large
+        assets["large_image"] = _normalize_discord_image_url(chosen_large)
         if listening_active:
             song_has_artist = bool(song_info and song_info[1])
             st_lbl = (mod_station or "Custom Radio") if using_mod_song else radio_station
@@ -5381,7 +5381,7 @@ def build_activity(
         small_img = str(assets_cfg.get("fallback_small_image") or assets_cfg.get("small_image") or "").strip()
         small_txt = str(assets_cfg.get("fallback_small_text") or assets_cfg.get("small_text") or "").strip()
     if small_img:
-        assets["small_image"] = small_img
+        assets["small_image"] = _normalize_discord_image_url(small_img)
         if small_txt:
             if money_str and money_str not in small_txt:
                 small_txt = f"{small_txt} • {money_str}"
@@ -6227,6 +6227,14 @@ def upload_image_to_catbox(
         return None, f"Upload failed ({exc}). You can still paste any https:// image URL."
 
 
+def _normalize_discord_image_url(url: str) -> str:
+    """Wrap files.catbox.moe URLs via Automattic Photon CDN so Discord's media proxy resolves them with HTTP 200."""
+    u = str(url or "").strip()
+    if u.startswith("https://files.catbox.moe/"):
+        return "https://i0.wp.com/" + u[len("https://"):]
+    return u
+
+
 def _save_custom_image_slot(config_path: Path, cfg: dict[str, Any], slot: str, url: str) -> dict[str, str]:
     """Persist one custom image slot into cfg and config.json, activating Custom mode when set."""
     c_imgs = cfg.setdefault("custom_images", dict(DEFAULT_CONFIG["custom_images"]))
@@ -6323,12 +6331,45 @@ def _png_dimensions(png_bytes: bytes) -> Optional[tuple[int, int]]:
     return int(w), int(h)
 
 
+def _save_custom_slot_local_png(
+    config_path: Path,
+    cfg: dict[str, Any],
+    slot: str,
+    png_bytes: Optional[bytes],
+    vise_path: Optional[Path] = None,
+) -> bool:
+    """Mirror a custom Large/Jason/Lucia/Together PNG locally & into runner scripts/ for live 3D Phone App display."""
+    if slot not in CUSTOM_IMAGE_SLOTS:
+        return False
+    canon = config_path.parent / f"custom_slot_{slot}.png"
+    fname = f"discord_rpc_custom_{slot}.png"
+    targets = _collect_wallpaper_target_dirs(config_path, cfg, vise_path=vise_path)
+    if not png_bytes:
+        for fp in [canon] + [t / fname for t in targets]:
+            try:
+                if fp.is_file() and not fp.is_symlink():
+                    fp.unlink()
+            except OSError:
+                pass
+        return True
+    if len(png_bytes) > MAX_CUSTOM_IMAGE_BYTES or not png_bytes.startswith(_PNG_MAGIC):
+        return False
+    dims = _png_dimensions(png_bytes)
+    if dims is None or dims[0] > 2048 or dims[1] > 2048:
+        return False
+    _atomic_write_bytes_safe(canon, png_bytes)
+    for tdir in targets:
+        _atomic_write_bytes_safe(tdir / fname, png_bytes)
+    return True
+
+
 def _save_custom_wallpaper(
     config_path: Path,
     cfg: dict[str, Any],
     png_bytes: bytes,
     blur_bytes: Optional[bytes] = None,
     vise_path: Optional[Path] = None,
+    accent_idx: Optional[int] = None,
 ) -> tuple[bool, str, int]:
     """Validate and save a custom 3D Phone App wallpaper PNG (+ optional frosted blur PNG) locally."""
     if not png_bytes or len(png_bytes) > MAX_CUSTOM_IMAGE_BYTES or not png_bytes.startswith(_PNG_MAGIC):
@@ -6369,6 +6410,8 @@ def _save_custom_wallpaper(
 
     ver = int(cfg.get("custom_wallpaper_version", 0) or 0) + 1
     cfg["custom_wallpaper_version"] = ver
+    if isinstance(accent_idx, int) and 1 <= accent_idx <= 13:
+        cfg["custom_wallpaper_accent"] = accent_idx
     save_config(config_path, cfg)
     return True, ("" if synced > 0 else "Saved locally — will sync automatically next time GTA VI runs."), ver
 
@@ -6439,6 +6482,17 @@ def _sync_custom_wallpaper_to_vise(
                     stale.unlink()
         except OSError:
             pass
+        # Also mirror any saved custom portrait / large icon PNGs for the 3D Phone App preview card
+        for slot in CUSTOM_IMAGE_SLOTS:
+            c_slot = config_path.parent / f"custom_slot_{slot}.png"
+            if c_slot.is_file() and not c_slot.is_symlink():
+                d_slot = tdir / f"discord_rpc_custom_{slot}.png"
+                try:
+                    cs = c_slot.stat()
+                    if not d_slot.is_file() or d_slot.stat().st_size != cs.st_size or d_slot.stat().st_mtime < cs.st_mtime:
+                        _atomic_write_bytes_safe(d_slot, c_slot.read_bytes())
+                except OSError:
+                    pass
         dst = tdir / CUSTOM_WALLPAPER_FILENAME
         need_copy = True
         try:
@@ -7393,19 +7447,32 @@ class CustomImageStudioServer:
                 self._wp_ack_nonce = cleaned
                 self._wp_ack_step = 0
 
-    def _emit_wallpaper_ack(self, target_dirs: list[Path]) -> None:
+    def _emit_wallpaper_ack(
+        self,
+        target_dirs: list[Path],
+        accent_idx: Optional[int] = None,
+        slot: Optional[str] = None,
+    ) -> None:
         with self._lock:
             nonce = self._wp_ack_nonce
             if not nonce:
                 return
             self._wp_ack_step += 1
             step = self._wp_ack_step
-        fname = f"discord_rpc_wp_ack_{nonce}_{step}.png"
+        base = f"discord_rpc_wp_ack_{nonce}_{step}"
+        fnames: list[str] = []
+        # Write metadata tag file BEFORE the trigger file so Luau always sees both atomically
+        if slot and slot in CUSTOM_IMAGE_SLOTS:
+            fnames.append(f"{base}_s{slot}.png")
+        elif isinstance(accent_idx, int) and 1 <= accent_idx <= 13:
+            fnames.append(f"{base}_a{accent_idx}.png")
+        fnames.append(f"{base}.png")
         written: list[Path] = []
         for tdir in target_dirs:
-            dst = tdir / fname
-            if _atomic_write_bytes_safe(dst, _TINY_ACK_PNG_BYTES):
-                written.append(dst)
+            for fn in fnames:
+                dst = tdir / fn
+                if _atomic_write_bytes_safe(dst, _TINY_ACK_PNG_BYTES):
+                    written.append(dst)
         if written:
             def _cleanup() -> None:
                 time.sleep(8.0)
@@ -7661,8 +7728,32 @@ class CustomImageStudioServer:
                         if url and not _is_valid_custom_image_url(url):
                             self._send_json(400, {"ok": False, "error": "URL must start with https:// and contain no spaces."})
                             return
+                        active_vp = parent.vise_path_getter() if parent.vise_path_getter is not None else None
                         with parent._lock:
-                            updated = _save_custom_image_slot(parent.config_path, parent.cfg_getter(), slot, url)
+                            cur_cfg = parent.cfg_getter()
+                            updated = _save_custom_image_slot(parent.config_path, cur_cfg, slot, url)
+                            ack_dirs = _collect_wallpaper_target_dirs(parent.config_path, cur_cfg, vise_path=active_vp)
+                            if not url:
+                                _save_custom_slot_local_png(parent.config_path, cur_cfg, slot, None, vise_path=active_vp)
+                        if not url:
+                            parent._emit_wallpaper_ack(ack_dirs, slot=slot)
+                        else:
+                            # Best-effort mirror of pasted PNG URL for 3D Phone App live preview
+                            def _mirror_pasted(u_fetch: str = url, sl: str = slot, adirs: list[Path] = ack_dirs) -> None:
+                                try:
+                                    req_p = urllib.request.Request(
+                                        _normalize_discord_image_url(u_fetch),
+                                        headers={"User-Agent": f"GTA-VI-Rich-Presence/{APP_VERSION}"},
+                                    )
+                                    with urllib.request.urlopen(req_p, timeout=6.0) as r_p:
+                                        data_p = r_p.read(MAX_CUSTOM_IMAGE_BYTES + 1)
+                                    if len(data_p) <= MAX_CUSTOM_IMAGE_BYTES and data_p.startswith(_PNG_MAGIC):
+                                        with parent._lock:
+                                            _save_custom_slot_local_png(parent.config_path, parent.cfg_getter(), sl, data_p, vise_path=active_vp)
+                                        parent._emit_wallpaper_ack(adirs, slot=sl)
+                                except Exception:
+                                    pass
+                            threading.Thread(target=_mirror_pasted, name="gta6-rpc-slot-mirror", daemon=True).start()
                         if parent.on_applied is not None:
                             parent.on_applied(slot, url)
                         self._send_json(200, {"ok": True, "url": url, "custom_images": updated})
@@ -7837,8 +7928,13 @@ class CustomImageStudioServer:
                         if not url:
                             self._send_json(502, {"ok": False, "error": err})
                             return
+                        active_vp = parent.vise_path_getter() if parent.vise_path_getter is not None else None
                         with parent._lock:
-                            updated = _save_custom_image_slot(parent.config_path, parent.cfg_getter(), slot, url)
+                            cur_cfg = parent.cfg_getter()
+                            updated = _save_custom_image_slot(parent.config_path, cur_cfg, slot, url)
+                            _save_custom_slot_local_png(parent.config_path, cur_cfg, slot, raw, vise_path=active_vp)
+                            ack_dirs = _collect_wallpaper_target_dirs(parent.config_path, cur_cfg, vise_path=active_vp)
+                        parent._emit_wallpaper_ack(ack_dirs, slot=slot)
                         if parent.on_applied is not None:
                             parent.on_applied(slot, url)
                         self._send_json(200, {"ok": True, "url": url, "custom_images": updated})
@@ -7877,6 +7973,8 @@ class CustomImageStudioServer:
                         except Exception:
                             self._send_json(400, {"ok": False, "error": "Invalid base64 PNG data."})
                             return
+                        raw_accent = body.get("accent_idx")
+                        accent_idx = int(raw_accent) if isinstance(raw_accent, (int, float)) and 1 <= int(raw_accent) <= 13 else None
                         with parent._lock:
                             cur_cfg = parent.cfg_getter()
                             ok_wp, note_wp, ver = _save_custom_wallpaper(
@@ -7885,12 +7983,13 @@ class CustomImageStudioServer:
                                 png_bytes,
                                 blur_bytes=blur_bytes,
                                 vise_path=active_vp,
+                                accent_idx=accent_idx,
                             )
                             ack_dirs = _collect_wallpaper_target_dirs(parent.config_path, cur_cfg, vise_path=active_vp) if ok_wp else []
                         if not ok_wp:
                             self._send_json(400, {"ok": False, "error": note_wp})
                             return
-                        parent._emit_wallpaper_ack(ack_dirs)
+                        parent._emit_wallpaper_ack(ack_dirs, accent_idx=accent_idx)
                         self._send_json(200, {
                             "ok": True,
                             "has_custom_wallpaper": True,
@@ -7984,12 +8083,18 @@ def start_custom_image_action(
     act = str(action or "").strip()
     if not act:
         return
-    if act == "open_studio":
+    if act == "open_studio" or act.startswith("open_studio:"):
+        s_nonce = act.split(":", 1)[1].strip() if ":" in act else ""
+        if s_nonce:
+            studio.set_wallpaper_ack_nonce(s_nonce)
         url = studio.open_in_browser(tab="images")
         print(f"[custom-images] Opened Studio at {url}")
         _send_desktop_notice("GTA VI Rich Presence", "Custom Image Studio opened in your browser.")
         return
-    if act == "open_dashboard":
+    if act == "open_dashboard" or act.startswith("open_dashboard:"):
+        d_nonce = act.split(":", 1)[1].strip() if ":" in act else ""
+        if d_nonce:
+            studio.set_wallpaper_ack_nonce(d_nonce)
         url = studio.open_in_browser(tab="settings")
         print(f"[dashboard] Opened Web Dashboard at {url}")
         _send_desktop_notice("GTA VI Rich Presence", "Web Dashboard opened in your browser.")

@@ -1113,6 +1113,33 @@ Data.PHONE_THEMES = {
     },
 }
 
+-- Dynamic Material-You-style accent palettes matched automatically to the user's custom wallpaper (1..12 hues + 13 monochrome)
+Data.WP_ACCENTS = {
+    { accent = { 255, 112, 148, 1 }, hdr_accent = { 255, 126, 160, 1 }, border = { 255, 164, 190, 1 }, sw_on = { 244, 82, 124, 1 }, card_sel = { 60, 24, 40, 0.78 }, top_fade = { 74, 22, 38, 0.52 } },
+    { accent = { 255, 154, 96, 1 }, hdr_accent = { 255, 166, 112, 1 }, border = { 255, 190, 146, 1 }, sw_on = { 248, 128, 64, 1 }, card_sel = { 62, 32, 22, 0.78 }, top_fade = { 76, 36, 20, 0.52 } },
+    { accent = { 252, 208, 92, 1 }, hdr_accent = { 255, 216, 112, 1 }, border = { 255, 226, 140, 1 }, sw_on = { 238, 184, 56, 1 }, card_sel = { 56, 44, 20, 0.78 }, top_fade = { 70, 54, 20, 0.52 } },
+    { accent = { 168, 236, 96, 1 }, hdr_accent = { 180, 242, 116, 1 }, border = { 198, 246, 146, 1 }, sw_on = { 136, 214, 68, 1 }, card_sel = { 34, 52, 24, 0.78 }, top_fade = { 38, 64, 24, 0.52 } },
+    { accent = { 88, 232, 146, 1 }, hdr_accent = { 104, 238, 160, 1 }, border = { 140, 244, 184, 1 }, sw_on = { 58, 210, 122, 1 }, card_sel = { 22, 50, 34, 0.78 }, top_fade = { 20, 62, 38, 0.52 } },
+    { accent = { 72, 232, 192, 1 }, hdr_accent = { 92, 238, 202, 1 }, border = { 132, 244, 216, 1 }, sw_on = { 48, 208, 168, 1 }, card_sel = { 20, 48, 44, 0.78 }, top_fade = { 18, 60, 54, 0.52 } },
+    { accent = { 82, 222, 250, 1 }, hdr_accent = { 102, 228, 255, 1 }, border = { 142, 238, 255, 1 }, sw_on = { 48, 198, 236, 1 }, card_sel = { 20, 44, 58, 0.78 }, top_fade = { 18, 56, 74, 0.52 } },
+    { accent = { 106, 186, 255, 1 }, hdr_accent = { 126, 198, 255, 1 }, border = { 158, 212, 255, 1 }, sw_on = { 74, 158, 248, 1 }, card_sel = { 24, 40, 64, 0.78 }, top_fade = { 22, 48, 80, 0.52 } },
+    { accent = { 142, 158, 255, 1 }, hdr_accent = { 158, 172, 255, 1 }, border = { 184, 194, 255, 1 }, sw_on = { 114, 130, 248, 1 }, card_sel = { 32, 34, 66, 0.78 }, top_fade = { 34, 38, 82, 0.52 } },
+    { accent = { 192, 144, 255, 1 }, hdr_accent = { 204, 160, 255, 1 }, border = { 218, 184, 255, 1 }, sw_on = { 168, 112, 248, 1 }, card_sel = { 44, 28, 66, 0.78 }, top_fade = { 52, 28, 82, 0.52 } },
+    { accent = { 238, 136, 248, 1 }, hdr_accent = { 244, 154, 252, 1 }, border = { 248, 180, 255, 1 }, sw_on = { 216, 104, 234, 1 }, card_sel = { 54, 26, 62, 0.78 }, top_fade = { 66, 26, 76, 0.52 } },
+    { accent = { 255, 126, 192, 1 }, hdr_accent = { 255, 144, 202, 1 }, border = { 255, 174, 218, 1 }, sw_on = { 242, 96, 170, 1 }, card_sel = { 60, 24, 48, 0.78 }, top_fade = { 74, 24, 56, 0.52 } },
+    { accent = { 222, 228, 242, 1 }, hdr_accent = { 234, 238, 248, 1 }, border = { 246, 248, 255, 1 }, sw_on = { 196, 206, 226, 1 }, card_sel = { 38, 40, 52, 0.78 }, top_fade = { 28, 30, 40, 0.56 } },
+}
+
+Data.PHONE_THEME_NAMES = { "Raindrops", "Dark", "Light", "Vice Sunset", "Discord", "Custom" }
+
+Data.PRT_GROUP_FIELDS = {
+    story = { "show_mission", "show_chapter", "show_progress", "show_character", "show_character_icon", "show_menu_state" },
+    world = { "show_location", "show_precise_location", "show_activity", "show_vehicle", "show_wanted", "show_weather" },
+    radio = { "show_radio", "radio_listening_mode", "radio_station_icon", "show_song_cover_art", "show_song_button" },
+    icons = { "show_runner_logo", "show_button_1", "show_button_2" },
+    extra = { "show_clock", "use_12h_clock", "show_money", "show_speed", "use_mph", "show_elapsed" },
+}
+
 Data.SETTINGS_PRESETS = {
     default = {
         show_mission = true, show_chapter = true, show_progress = false, show_location = true,
@@ -1608,6 +1635,53 @@ Data.MENU_TOGGLES = {
         { "show_speed", "Show Vehicle Speed", "Show live speed while in a vehicle." },
         { "use_mph", "Speed Units: MPH (off = KM/H)", "Switch displayed vehicle speed between MPH and KM/H." },
     },
+}
+
+Data.CARRIED_SPORT_MODELS = {
+    { "prop_am_basketball_01a", "Playing Basketball" },
+    { "w_sports_basketball_01", "Playing Basketball" },
+    { "w_sports_fishingrod_01", "Fishing" },
+    { "w_me_golf_driver_01", "Playing Golf" },
+    { "prop_am_tennis_racket_01a", "Playing Tennis" },
+    { "prop_am_volleyball_01a", "Playing Volleyball" },
+    { "w_sports_football_02", "Playing Football" },
+    { "prop_am_flying_disc_01a", "Playing Frisbee" },
+}
+
+Data.PRT_TOGGLE_ROWS = {
+    story = {
+        { "Mission Name", "show_mission", false, "Live active mission via VISE Story Flow" },
+        { "Story Chapter", "show_chapter", false, "Shows Chapter 1-5 on your Discord card" },
+        { "Progress %", "show_progress", false, "Story completion percentage from save" },
+        { "Character Text", "show_character", false, "Show Jason or Lucia name in status line" },
+        { "Portrait Badge", "show_character_icon", false, "Small corner portrait of active character", "portrait_badge" },
+        { "Menu / Loading", "show_menu_state", false, "Show In Menu & Loading Screen states" },
+    },
+    extra = {
+        { "In-Game Clock", "show_clock", false, "Show current Leonida time of day" },
+        { "12-Hour Clock", "use_12h_clock", false, "Use AM/PM format instead of 24-hour" },
+        { "Cash Balance", "show_money", false, "Show active character wallet cash" },
+        { "Vehicle Speed", "show_speed", false, "Show live driving speed on Discord" },
+        { "Use MPH", "use_mph", false, "Display speed in MPH instead of KM/H" },
+        { "Elapsed Timer", "show_elapsed", false, "Show total session play timer" },
+    },
+    world_top = {
+        { "Leonida Region", "show_location", false, "Show current neighborhood or waterway" },
+        { "Precise Places", "show_precise_location", false, "Nearby safehouses, shops, gyms & spots" },
+        { "Activities", "show_activity", false, "Combat, sports, workouts & minigames" },
+        { "Vehicle Name", "show_vehicle", false, "Exact car, bike, boat or aircraft model" },
+    },
+    world_bot = {
+        { "Wanted Stars", "show_wanted", false, "Live police wanted level on your card" },
+        { "Live Weather", "show_weather", false, "Current Leonida sky & storm conditions" },
+    },
+}
+
+Data.PRT_REPORT_ROWS = {
+    { "wrong_location", "Wrong / Missing Location", "Send Location Report?", "Report an incorrect or missing Leonida place at your current coords" },
+    { "missing_vehicle", "Missing / Wrong Vehicle", "Send Vehicle Report?", "Report an unnamed or mislabeled vehicle hash you are currently in" },
+    { "missing_song", "Missing / Wrong Song", "Send Radio Report?", "Report a missing or mismatched radio station or track hash" },
+    { "wrong_activity", "Wrong / Stuck Activity", "Send Activity Report?", "Report an incorrect or stuck Discord activity status" },
 }
 
 return Data
