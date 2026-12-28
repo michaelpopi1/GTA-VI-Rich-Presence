@@ -517,6 +517,39 @@
       background: linear-gradient(135deg, var(--accent-1) 0%, var(--accent-2) 100%);
     }
 
+    .preview-controls {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .dc-mode-switch {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px;
+      border-radius: 999px;
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      gap: 2px;
+    }
+    .dc-mode-btn {
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      font-size: 0.74rem;
+      font-weight: 600;
+      padding: 4px 9px;
+      border-radius: 999px;
+      line-height: 1;
+      cursor: pointer;
+      transition: background-color 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
+    }
+    .dc-mode-btn:hover { color: var(--text); }
+    .dc-mode-btn[aria-pressed="true"] {
+      background: var(--surface);
+      color: var(--text);
+      box-shadow: var(--shadow-sm);
+    }
     .discord-card {
       background: #111214;
       color: #dbdee1;
@@ -525,6 +558,32 @@
       border: 1px solid rgba(255, 255, 255, 0.08);
       box-shadow: 0 14px 36px rgba(0, 0, 0, 0.36);
       font-family: "gg sans", "Inter", "Segoe UI", Roboto, sans-serif;
+    }
+    .discord-card.dc-light {
+      background: #f2f3f5;
+      color: #313338;
+      border-color: rgba(6, 6, 7, 0.1);
+      box-shadow: 0 12px 30px rgba(15, 11, 28, 0.12);
+    }
+    .discord-card.dc-light .dc-user-av { background: #e3e5e8; }
+    .discord-card.dc-light .dc-user-dot { border-color: #f2f3f5; }
+    .discord-card.dc-light .dc-user-name { color: #060607; }
+    .discord-card.dc-light .dc-user-handle { color: #4e5058; }
+    .discord-card.dc-light .dc-inner {
+      background: #ffffff;
+      border-color: rgba(6, 6, 7, 0.07);
+    }
+    .discord-card.dc-light .dc-hdr,
+    .discord-card.dc-light .dc-dots { color: #4e5058; }
+    .discord-card.dc-light .dc-small { background: #ffffff; border-color: #ffffff; }
+    .discord-card.dc-light .dc-title { color: #060607; }
+    .discord-card.dc-light .dc-line { color: #313338; }
+    .discord-card.dc-light .dc-sub { color: #4e5058; }
+    .discord-card.dc-light .dc-time { color: #1a7f37; }
+    .discord-card.dc-light .dc-btn {
+      background: #e3e5e8;
+      color: #060607;
+      border-color: rgba(6, 6, 7, 0.05);
     }
     .dc-user-strip {
       display: flex;
@@ -1206,13 +1265,19 @@
       <div class="preview-wrap">
         <div class="preview-top">
           <span class="preview-label" id="prevLabel">Live Discord Preview</span>
-          <div class="char-pills" role="group" aria-label="Preview character">
-            <button type="button" class="char-pill active" data-char="jason">Jason</button>
-            <button type="button" class="char-pill" data-char="lucia">Lucia</button>
-            <button type="button" class="char-pill" data-char="together">Together</button>
+          <div class="preview-controls">
+            <div class="dc-mode-switch" role="group" aria-label="Discord card appearance">
+              <button type="button" class="dc-mode-btn" data-dc-mode="dark" aria-pressed="true">Dark</button>
+              <button type="button" class="dc-mode-btn" data-dc-mode="light" aria-pressed="false">Light</button>
+            </div>
+            <div class="char-pills" role="group" aria-label="Preview character">
+              <button type="button" class="char-pill active" data-char="jason">Jason</button>
+              <button type="button" class="char-pill" data-char="lucia">Lucia</button>
+              <button type="button" class="char-pill" data-char="together">Together</button>
+            </div>
           </div>
         </div>
-        <div class="discord-card">
+        <div class="discord-card" id="studioDiscordCard">
           <div id="dcUserStrip" class="dc-user-strip" hidden>
             <div class="dc-user-av-wrap">
               <img id="dcUserAv" class="dc-user-av" alt="" />
@@ -1789,6 +1854,26 @@
           updatePreview();
         });
       });
+
+      const studioCardEl = document.getElementById("studioDiscordCard");
+      const dcModeBtns = document.querySelectorAll("[data-dc-mode]");
+      function applyDiscordCardMode(mode, persist) {
+        const isLight = mode === "light";
+        if (studioCardEl) studioCardEl.classList.toggle("dc-light", isLight);
+        dcModeBtns.forEach(function (b) {
+          b.setAttribute("aria-pressed", b.getAttribute("data-dc-mode") === (isLight ? "light" : "dark") ? "true" : "false");
+        });
+        if (persist) {
+          try { localStorage.setItem("gta6_rpc_card_mode", isLight ? "light" : "dark"); } catch (_) {}
+        }
+      }
+      dcModeBtns.forEach(function (b) {
+        b.addEventListener("click", function () { applyDiscordCardMode(b.getAttribute("data-dc-mode"), true); });
+      });
+      try {
+        const savedCm = localStorage.getItem("gta6_rpc_card_mode");
+        if (savedCm === "light" || savedCm === "dark") applyDiscordCardMode(savedCm, false);
+      } catch (_) {}
 
       // ======================================================
       // TAB 1: Custom Images

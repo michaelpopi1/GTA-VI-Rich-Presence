@@ -763,7 +763,14 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 10px;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .pg-stage-left {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
     }
     .pg-stage-lbl {
       font-size: 0.74rem;
@@ -771,6 +778,35 @@
       text-transform: uppercase;
       letter-spacing: 0.08em;
       color: var(--faint);
+      white-space: nowrap;
+    }
+    .dc-mode-switch {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px;
+      border-radius: 999px;
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      gap: 2px;
+      flex-shrink: 0;
+    }
+    .dc-mode-btn {
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      font-size: 0.72rem;
+      font-weight: 650;
+      padding: 4px 9px;
+      border-radius: 999px;
+      line-height: 1;
+      cursor: pointer;
+      transition: background-color 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
+    }
+    .dc-mode-btn:hover { color: var(--text); }
+    .dc-mode-btn[aria-pressed="true"] {
+      background: var(--surface);
+      color: var(--text);
+      box-shadow: var(--shadow-sm);
     }
     .pg-mode-pill {
       display: inline-flex;
@@ -853,14 +889,25 @@
       cursor: pointer;
     }
     .pg-color-pick input[type="color"] {
+      -webkit-appearance: none;
+      appearance: none;
       width: 26px;
       height: 26px;
       padding: 0;
       border: 1px solid var(--border-strong);
       border-radius: 7px;
       background: transparent;
+      overflow: hidden;
       cursor: pointer;
+      transition: transform 0.15s ease, border-color 0.15s ease;
     }
+    .pg-color-pick input[type="color"]:hover {
+      transform: scale(1.06);
+      border-color: var(--accent-1);
+    }
+    .pg-color-pick input[type="color"]::-webkit-color-swatch-wrapper { padding: 0; }
+    .pg-color-pick input[type="color"]::-webkit-color-swatch { border: none; border-radius: 6px; }
+    .pg-color-pick input[type="color"]::-moz-color-swatch { border: none; border-radius: 6px; }
     .pg-theme-note { font-size: 0.72rem; color: var(--faint); width: 100%; line-height: 1.35; }
     .discord-window {
       --dw-ring: #111214;
@@ -872,6 +919,45 @@
       overflow: hidden;
       font-family: "gg sans", "Inter", "Segoe UI", Roboto, sans-serif;
     }
+    .discord-window.dc-light {
+      --dw-ring: #f2f3f5;
+      background: #f2f3f5;
+      color: #313338;
+      border-color: rgba(6, 6, 7, 0.1);
+      box-shadow: 0 18px 44px rgba(15, 11, 28, 0.14);
+    }
+    .discord-window.dc-light .dw-card-surface { background: #f2f3f5; }
+    .discord-window.dc-light .dw-avatar-wrap { background: #e3e5e8; }
+    .discord-window.dc-light .dw-display { color: #060607; }
+    .discord-window.dc-light .dw-handle { color: #4e5058; opacity: 1; }
+    .discord-window.dc-light .dw-clan-badge {
+      background: rgba(6, 6, 7, 0.06);
+      border-color: rgba(6, 6, 7, 0.09);
+      color: #313338;
+    }
+    .discord-window.dc-light .dw-activity-box {
+      background: #ffffff;
+      border-color: rgba(6, 6, 7, 0.07);
+    }
+    .discord-window.dc-light .dw-act-hdr,
+    .discord-window.dc-light .dw-act-dots { color: #4e5058; }
+    .discord-window.dc-light .dw-small-tile {
+      background-color: #ffffff;
+      border-color: #ffffff;
+    }
+    .discord-window.dc-light .dw-title { color: #060607; }
+    .discord-window.dc-light .dw-line { color: #313338; }
+    .discord-window.dc-light .dw-sub { color: #4e5058; }
+    .discord-window.dc-light .dw-time { color: #1a7f37; }
+    .discord-window.dc-light .dw-bar-t { color: #4e5058; }
+    .discord-window.dc-light .dw-bar-track { background: rgba(6, 6, 7, 0.14); }
+    .discord-window.dc-light .dw-bar-fill { background: #313338; }
+    .discord-window.dc-light .dw-btn {
+      background: #e3e5e8;
+      color: #060607;
+      border-color: rgba(6, 6, 7, 0.05);
+    }
+    .discord-window.dc-light .dw-btn:hover { background: #d4d7dc; }
     .discord-window.themed {
       border: 0;
       padding: 3px;
@@ -905,6 +991,30 @@
       border-color: rgba(255, 255, 255, 0.07);
     }
     .discord-window.themed .dw-btn:hover { background: rgba(255, 255, 255, 0.2); }
+    .discord-window.dc-light.themed {
+      --dw-ring: color-mix(in srgb, var(--dw-p, #5865f2) 22%, #f2f3f5);
+    }
+    .discord-window.dc-light.themed .dw-card-surface {
+      background: linear-gradient(
+        180deg,
+        color-mix(in srgb, var(--dw-p, #5865f2) 22%, #f2f3f5) 0%,
+        color-mix(in srgb, var(--dw-a, #db3c8c) 24%, #f2f3f5) 100%
+      );
+    }
+    .discord-window.dc-light.themed .dw-activity-box {
+      background: rgba(255, 255, 255, 0.74);
+      border-color: rgba(6, 6, 7, 0.08);
+    }
+    .discord-window.dc-light.themed .dw-small-tile {
+      background-color: #f6f7f9;
+      border-color: #f6f7f9;
+    }
+    .discord-window.dc-light.themed .dw-btn {
+      background: rgba(6, 6, 7, 0.08);
+      color: #060607;
+      border-color: rgba(6, 6, 7, 0.05);
+    }
+    .discord-window.dc-light.themed .dw-btn:hover { background: rgba(6, 6, 7, 0.14); }
     .dw-banner {
       height: 68px;
       background: linear-gradient(125deg, #d93b8b 0%, #6d28d9 55%, #1e1b4b 100%);
@@ -2141,8 +2251,14 @@
         <div class="playground-shell">
           <div class="pg-stage">
             <div class="pg-stage-head">
-              <span class="pg-stage-lbl">Live Discord Profile</span>
-              <span class="pg-mode-pill" id="pgModeTag">VISE Live Telemetry</span>
+              <div class="pg-stage-left">
+                <span class="pg-stage-lbl">Discord Preview</span>
+                <span class="pg-mode-pill" id="pgModeTag">VISE Live Telemetry</span>
+              </div>
+              <div class="dc-mode-switch" role="group" aria-label="Discord card appearance">
+                <button type="button" class="dc-mode-btn" data-dc-mode="dark" aria-pressed="true">Dark</button>
+                <button type="button" class="dc-mode-btn" data-dc-mode="light" aria-pressed="false">Light</button>
+              </div>
             </div>
 
             <div class="pg-profile-bar">
@@ -2208,7 +2324,7 @@
               <div class="pg-theme-row">
                 <label class="pg-color-pick"><span>Primary</span><input type="color" id="pgThemePrimary" value="#6b21a8" /></label>
                 <label class="pg-color-pick"><span>Accent</span><input type="color" id="pgThemeAccent" value="#be185d" /></label>
-                <button type="button" class="btn btn-sm" id="pgResetThemeBtn">Default Dark</button>
+                <button type="button" class="btn btn-sm" id="pgResetThemeBtn">Reset Colors</button>
                 <span class="pg-theme-note">Discord hides 2-color Nitro themes &amp; profile effects from public bots, so you can pick your exact card colors here.</span>
               </div>
             </details>
@@ -2957,6 +3073,20 @@
       var pgThemePrimary = document.getElementById('pgThemePrimary');
       var pgThemeAccent = document.getElementById('pgThemeAccent');
       var pgResetThemeBtn = document.getElementById('pgResetThemeBtn');
+      var dcModeBtns = document.querySelectorAll('[data-dc-mode]');
+      function applyDiscordCardMode(mode, persist) {
+        var isLight = mode === 'light';
+        if (pgDiscordWindow) pgDiscordWindow.classList.toggle('dc-light', isLight);
+        dcModeBtns.forEach(function (b) {
+          b.setAttribute('aria-pressed', (b.getAttribute('data-dc-mode') === (isLight ? 'light' : 'dark')) ? 'true' : 'false');
+        });
+        if (persist) {
+          try { localStorage.setItem('gta6_rpc_card_mode', isLight ? 'light' : 'dark'); } catch (e) {}
+        }
+      }
+      dcModeBtns.forEach(function (b) {
+        b.addEventListener('click', function () { applyDiscordCardMode(b.getAttribute('data-dc-mode'), true); });
+      });
       var pgBanner = document.getElementById('pgBanner');
       var pgAvatar = document.getElementById('pgAvatar');
       var pgAvatarDeco = document.getElementById('pgAvatarDeco');
@@ -3562,6 +3692,10 @@
             var th = JSON.parse(rawTheme);
             if (th && th.p && th.a) applyCardThemeColors(th.p, th.a, false);
           }
+          var savedCardMode = localStorage.getItem('gta6_rpc_card_mode');
+          if (savedCardMode === 'light' || savedCardMode === 'dark') {
+            applyDiscordCardMode(savedCardMode, false);
+          }
         } catch (e) {}
       })();
           });
@@ -3597,6 +3731,10 @@
           if (rawTheme) {
             var th = JSON.parse(rawTheme);
             if (th && th.p && th.a) applyCardThemeColors(th.p, th.a, false);
+          }
+          var savedCardMode = localStorage.getItem('gta6_rpc_card_mode');
+          if (savedCardMode === 'light' || savedCardMode === 'dark') {
+            applyDiscordCardMode(savedCardMode, false);
           }
         } catch (e) {}
       })();
@@ -3647,6 +3785,10 @@
           if (rawTheme) {
             var th = JSON.parse(rawTheme);
             if (th && th.p && th.a) applyCardThemeColors(th.p, th.a, false);
+          }
+          var savedCardMode = localStorage.getItem('gta6_rpc_card_mode');
+          if (savedCardMode === 'light' || savedCardMode === 'dark') {
+            applyDiscordCardMode(savedCardMode, false);
           }
         } catch (e) {}
       })();
