@@ -251,7 +251,7 @@ if [[ "$NO_VISE" -eq 0 && -n "$SCRIPTS_DIR" ]]; then
   elif [[ -f "$SCRIPTS_ABS/../.vodka-quit-game" && ! -f "$SCRIPTS_ABS/../plugins/vise-luau.asi" ]]; then
     printf '[warn] Detected Vodka Continued'\''s stripped VISE 0.9.10 (installed by "Quit Game in pause menu").\n'
     printf '       That stripped bundle does NOT include vise-luau.asi or the 3D Phone App!\n'
-    printf '       Install full VISE v1.1.0+ into %s/.. so the mod and Phone App load.\n' "$SCRIPTS_ABS"
+    printf '       Install full VISE v1.2.0+ into %s/.. so the mod and Phone App load.\n' "$SCRIPTS_ABS"
   fi
   VISE_JSON_PATH="$SCRIPTS_ABS/.data/discord_rpc.json"
 fi

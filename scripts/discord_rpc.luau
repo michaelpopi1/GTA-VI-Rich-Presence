@@ -376,136 +376,9 @@ local PRESET_FIELDS: { string } = {
     "use_mph",
 }
 
-local SETTINGS_PRESETS: { [string]: { [string]: any } } = {
-    default = {
-        show_mission = true,
-        show_chapter = true,
-        show_progress = false,
-        show_location = true,
-        show_precise_location = true,
-        show_character = false,
-        show_character_icon = true,
-        icon_option = 1,
-        use_official_app_id = false,
-        show_runner_logo = false,
-        show_activity = true,
-        show_vehicle = true,
-        show_menu_state = true,
-        show_button_1 = true,
-        show_button_2 = false,
-        button_2_use_runner = true,
-        show_wanted = true,
-        show_radio = true,
-        radio_listening_mode = true,
-        radio_station_icon = true,
-        show_song_cover_art = false,
-        show_song_button = false,
-        song_button_service = 1,
-        show_clock = false,
-        use_12h_clock = true,
-        show_weather = false,
-        show_money = false,
-        show_speed = false,
-        show_elapsed = true,
-        use_mph = true,
-    },
-    minimal = {
-        show_mission = false,
-        show_chapter = false,
-        show_progress = false,
-        show_location = true,
-        show_precise_location = false,
-        show_character = false,
-        show_character_icon = false,
-        icon_option = 1,
-        use_official_app_id = false,
-        show_runner_logo = false,
-        show_activity = true,
-        show_vehicle = false,
-        show_menu_state = true,
-        show_button_1 = false,
-        show_button_2 = false,
-        button_2_use_runner = true,
-        show_wanted = false,
-        show_radio = false,
-        radio_listening_mode = false,
-        radio_station_icon = false,
-        show_song_cover_art = false,
-        show_song_button = false,
-        song_button_service = 1,
-        show_clock = false,
-        use_12h_clock = true,
-        show_weather = false,
-        show_money = false,
-        show_speed = false,
-        show_elapsed = true,
-        use_mph = true,
-    },
-    max = {
-        show_mission = true,
-        show_chapter = true,
-        show_progress = true,
-        show_location = true,
-        show_precise_location = true,
-        show_character = true,
-        show_character_icon = true,
-        icon_option = 5,
-        use_official_app_id = false,
-        show_runner_logo = false,
-        show_activity = true,
-        show_vehicle = true,
-        show_menu_state = true,
-        show_button_1 = true,
-        show_button_2 = true,
-        button_2_use_runner = true,
-        show_wanted = true,
-        show_radio = true,
-        radio_listening_mode = true,
-        radio_station_icon = true,
-        show_song_cover_art = true,
-        show_song_button = true,
-        song_button_service = 1,
-        show_clock = true,
-        use_12h_clock = true,
-        show_weather = true,
-        show_money = true,
-        show_speed = true,
-        show_elapsed = true,
-        use_mph = true,
-    },
-    streamer = {
-        show_mission = false,
-        show_chapter = false,
-        show_progress = false,
-        show_location = true,
-        show_precise_location = false,
-        show_character = false,
-        show_character_icon = true,
-        icon_option = 1,
-        use_official_app_id = false,
-        show_runner_logo = false,
-        show_activity = true,
-        show_vehicle = true,
-        show_menu_state = true,
-        show_button_1 = true,
-        show_button_2 = false,
-        button_2_use_runner = true,
-        show_wanted = true,
-        show_radio = false,
-        radio_listening_mode = false,
-        radio_station_icon = false,
-        show_song_cover_art = false,
-        show_song_button = false,
-        song_button_service = 1,
-        show_clock = false,
-        use_12h_clock = true,
-        show_weather = false,
-        show_money = false,
-        show_speed = false,
-        show_elapsed = true,
-        use_mph = true,
-    },
-}
+local SETTINGS_PRESETS: { [string]: { [string]: any } } = if PreviewData ~= nil and type(PreviewData.SETTINGS_PRESETS) == "table"
+    then PreviewData.SETTINGS_PRESETS
+    else { default = table.clone(cfg) }
 
 local PRESET_ORDER: { { id: string, label: string } } = {
     { id = "default", label = "Default" },
@@ -840,6 +713,9 @@ local vise_platform_str = ""
 local script_avg_ms = -1.0
 local script_max_ms = -1.0
 local script_mem_kb = -1
+local sprite_cur = -1
+local sprite_peak = -1
+local sprite_cap = 0
 local perf_sample_accum_s = 10.0
 
 do
@@ -865,26 +741,39 @@ end
 
 local function sample_script_perf()
     local perf_api = (vise :: any).perf
-    if type(perf_api) ~= "table" or type(perf_api.stats) ~= "function" then
-        return
+    if type(perf_api) == "table" and type(perf_api.stats) == "function" then
+        local ok_st, stats = pcall(perf_api.stats)
+        if ok_st and type(stats) == "table" and type(stats.scripts) == "table" then
+            for i = 1, #stats.scripts do
+                local s = stats.scripts[i]
+                if type(s) == "table" and type(s.name) == "string" and string.find(string.lower(s.name), "discord_rpc", 1, true) ~= nil then
+                    if type(s.avg_ms) == "number" then
+                        script_avg_ms = math.floor(s.avg_ms * 100.0 + 0.5) / 100.0
+                    end
+                    if type(s.max_ms) == "number" then
+                        script_max_ms = math.floor(s.max_ms * 100.0 + 0.5) / 100.0
+                    end
+                    if type(s.memory_kb) == "number" then
+                        script_mem_kb = math.floor(s.memory_kb + 0.5)
+                    end
+                    break
+                end
+            end
+        end
     end
-    local ok_st, stats = pcall(perf_api.stats)
-    if not ok_st or type(stats) ~= "table" or type(stats.scripts) ~= "table" then
-        return
-    end
-    for i = 1, #stats.scripts do
-        local s = stats.scripts[i]
-        if type(s) == "table" and type(s.name) == "string" and string.find(string.lower(s.name), "discord_rpc", 1, true) ~= nil then
-            if type(s.avg_ms) == "number" then
-                script_avg_ms = math.floor(s.avg_ms * 100.0 + 0.5) / 100.0
+    local gui_api = (vise :: any).gameui
+    if type(gui_api) == "table" and type(gui_api.sprite_budget) == "function" then
+        local ok_sb, sb = pcall(gui_api.sprite_budget)
+        if ok_sb and type(sb) == "table" then
+            if type(sb.current) == "number" then
+                sprite_cur = math.floor(sb.current + 0.5)
             end
-            if type(s.max_ms) == "number" then
-                script_max_ms = math.floor(s.max_ms * 100.0 + 0.5) / 100.0
+            if type(sb.peak) == "number" then
+                sprite_peak = math.floor(sb.peak + 0.5)
             end
-            if type(s.memory_kb) == "number" then
-                script_mem_kb = math.floor(s.memory_kb + 0.5)
+            if type(sb.cap) == "number" then
+                sprite_cap = math.floor(sb.cap + 0.5)
             end
-            break
         end
     end
 end
@@ -1828,6 +1717,9 @@ local function write_live_snapshot()
         script_avg_ms = script_avg_ms,
         script_max_ms = script_max_ms,
         script_mem_kb = script_mem_kb,
+        script_sprites = sprite_cur,
+        script_sprites_peak = sprite_peak,
+        script_sprites_cap = sprite_cap,
         weather_hash = v.weather_hash,
         radio_station = v.radio_station,
         radio_hash = v.radio_hash,

@@ -4620,11 +4620,11 @@ def _inspect_vise_install_health(vise_path: Optional[Path]) -> list[str]:
         has_luau = (plugins_dir / "vise-luau.asi").is_file()
         if not has_luau:
             if (vise_root / ".vodka-quit-game").is_file():
-                tips.append("Vodka Continued's 'Quit Game' installs a stripped VISE 0.9.10 without vise-luau.asi or the 3D Phone App. Install full VISE v1.1.0+ into this folder.")
+                tips.append("Vodka Continued's 'Quit Game' installs a stripped VISE 0.9.10 without vise-luau.asi or the 3D Phone App. Install full VISE v1.2.0+ into this folder.")
             elif (plugins_dir / "vise-luau.asi.off").is_file() or (plugins_dir / "vise-luau.asi.disabled").is_file():
                 tips.append("plugins/vise-luau.asi is disabled (.off / .disabled); enable it in Mods -> VISE so discord_rpc.luau & the Phone App load.")
             elif (vise_root / "vise_core.dll").is_file():
-                tips.append("plugins/vise-luau.asi is missing; install full VISE v1.1.0+ so Luau scripts and the 3D Phone App can load.")
+                tips.append("plugins/vise-luau.asi is missing; install full VISE v1.2.0+ so Luau scripts and the 3D Phone App can load.")
         if (vise_root / "vise_core.dll").is_file() and not (scripts_dir / "lib" / "ui_kit_draw.luau").is_file():
             tips.append("scripts/lib/ui_kit_draw.luau is missing (full VISE v1.0.0+ is required for the in-game 3D Phone App).")
         bundle_ver = read_vise_bundle_version(vise_path)
@@ -4837,6 +4837,14 @@ def build_feedback_payload(
     vise_ver = read_vise_bundle_version(vise_path) or str(vl.get("vise_luau_version") or "").strip()
     rpc_l1 = str((activity or {}).get("details") or "").strip()[:128]
     rpc_l2 = str((activity or {}).get("state") or "").strip()[:128]
+    sprite_budget_str = ""
+    sp_cur = vl.get("script_sprites")
+    sp_peak = vl.get("script_sprites_peak")
+    sp_cap = vl.get("script_sprites_cap")
+    if isinstance(sp_peak, (int, float)) and sp_peak >= 0:
+        cap_i = int(sp_cap) if isinstance(sp_cap, (int, float)) and sp_cap > 0 else 400
+        cur_i = int(sp_cur) if isinstance(sp_cur, (int, float)) and sp_cur >= 0 else 0
+        sprite_budget_str = f"{cur_i}/{cap_i} (peak {int(sp_peak)})"
 
     return {
         "category": category,
@@ -4854,6 +4862,7 @@ def build_feedback_payload(
         "activity": str(vl.get("activity") or "").strip()[:64],
         "rpc_line1": rpc_l1,
         "rpc_line2": rpc_l2,
+        "sprite_budget": sprite_budget_str[:32],
     }
 
 
@@ -4865,6 +4874,8 @@ def format_debug_snapshot_text(payload: dict[str, Any]) -> str:
     ]
     if payload.get("vise_version"):
         lines.append(f"- VISE     : {payload['vise_version']}")
+    if payload.get("sprite_budget"):
+        lines.append(f"- Sprites  : {payload['sprite_budget']}")
     if payload.get("runner"):
         lines.append(f"- Runner   : {payload['runner']}")
     if payload.get("region") or payload.get("place"):
@@ -5603,7 +5614,10 @@ def run_status_diagnostics(config_path: Path, ps5_override: Optional[dict[str, A
             avg_ms = vise_live.get("script_avg_ms")
             max_ms = vise_live.get("script_max_ms")
             mem_kb = vise_live.get("script_mem_kb")
-            if bundle_ver or luau_ver or (isinstance(avg_ms, (int, float)) and avg_ms >= 0):
+            sp_cur = vise_live.get("script_sprites")
+            sp_peak = vise_live.get("script_sprites_peak")
+            sp_cap = vise_live.get("script_sprites_cap")
+            if bundle_ver or luau_ver or (isinstance(avg_ms, (int, float)) and avg_ms >= 0) or (isinstance(sp_peak, (int, float)) and sp_peak >= 0):
                 ver_txt = f"v{bundle_ver}" if bundle_ver else "installed"
                 meta_bits: list[str] = []
                 if v_plat:
@@ -5621,8 +5635,15 @@ def run_status_diagnostics(config_path: Path, ps5_override: Optional[dict[str, A
                     perf_bits.append(f"max={max_ms:.2f}ms")
                 if isinstance(mem_kb, (int, float)) and mem_kb >= 0:
                     perf_bits.append(f"mem={int(mem_kb)}KB")
+                if isinstance(sp_peak, (int, float)) and sp_peak >= 0:
+                    cap_i = int(sp_cap) if isinstance(sp_cap, (int, float)) and sp_cap > 0 else 400
+                    cur_i = int(sp_cur) if isinstance(sp_cur, (int, float)) and sp_cur >= 0 else 0
+                    perf_bits.append(f"sprites={cur_i}/{cap_i} (peak {int(sp_peak)})")
                 perf_txt = f" | discord_rpc tick {', '.join(perf_bits)}" if perf_bits else ""
                 print(f"  VISE info : {ver_txt}{perf_txt}")
+                if isinstance(sp_peak, (int, float)) and sp_peak >= 360:
+                    cap_i = int(sp_cap) if isinstance(sp_cap, (int, float)) and sp_cap > 0 else 400
+                    print(f"  [tip] Process-wide script sprites reached {int(sp_peak)}/{cap_i} (GTA VI's shared 400-sprite cap); disable unused HUD mods if sprites clip.")
         print(f"  live state: {vise_live}")
         print(f"  overrides : {len(vise_overrides)} keys (prefer_ingame={cfg.get('prefer_ingame_menu_toggles', True)})")
     else:

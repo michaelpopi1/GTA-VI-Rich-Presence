@@ -327,7 +327,7 @@ if defined SCRIPTS_DIR (
     ) else if exist "!VISE_BIN_DIR!\.vodka-quit-game" if not exist "!VISE_BIN_DIR!\plugins\vise-luau.asi" (
         echo [warn] Detected Vodka Continued's stripped VISE 0.9.10 ^(installed by "Quit Game in pause menu"^).
         echo        That stripped bundle does NOT include vise-luau.asi or the 3D Phone App!
-        echo        Install full VISE v1.1.0+ into !VISE_BIN_DIR! so the mod and Phone App load.
+        echo        Install full VISE v1.2.0+ into !VISE_BIN_DIR! so the mod and Phone App load.
     )
     set "VISE_JSON=!SCRIPTS_DIR!\.data\discord_rpc.json"
 )

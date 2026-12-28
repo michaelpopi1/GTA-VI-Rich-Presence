@@ -1153,6 +1153,24 @@ class TestRunnerAndLuauChecks(unittest.TestCase):
         self.assertEqual(rpc_src.count("VISE v1.0.0+ is recommended"), 0)
         self.assertIn("cached_vise_existed", rpc_src)
 
+        # VISE v1.2.0 sprite_budget telemetry in Luau + debug snapshot formatting
+        self.assertIn("gui_api.sprite_budget", luau_src)
+        self.assertIn("script_sprites_peak", luau_src)
+        sb_live = {
+            "region": "Vice City",
+            "activity": "On Foot",
+            "script_sprites": 48,
+            "script_sprites_peak": 192,
+            "script_sprites_cap": 400,
+            "vise_luau_version": "1.2.0",
+        }
+        sb_payload = rpc.build_feedback_payload(
+            "copy_debug", sb_live, {"details": "Exploring Vice City", "state": "Chapter 1"}, [], {}, None
+        )
+        self.assertEqual(sb_payload["sprite_budget"], "48/400 (peak 192)")
+        sb_txt = rpc.format_debug_snapshot_text(sb_payload)
+        self.assertIn("- Sprites  : 48/400 (peak 192)", sb_txt)
+
 
 if __name__ == "__main__":
     unittest.main()
