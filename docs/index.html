@@ -775,24 +775,27 @@
       display: inline-flex;
       align-items: center;
       padding: 2px;
-      border-radius: 999px;
+      border-radius: 9px;
       background: var(--surface-subtle);
       border: 1px solid var(--border);
       gap: 2px;
       flex-shrink: 0;
     }
     .dc-mode-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 28px;
+      height: 26px;
+      padding: 0;
       border: 0;
+      border-radius: 7px;
       background: transparent;
       color: var(--muted);
-      font-size: 0.72rem;
-      font-weight: 650;
-      padding: 4px 10px;
-      border-radius: 999px;
-      line-height: 1;
       cursor: pointer;
       transition: background-color 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
     }
+    .dc-mode-btn svg { width: 14px; height: 14px; display: block; }
     .dc-mode-btn:hover { color: var(--text); }
     .dc-mode-btn[aria-pressed="true"] {
       background: var(--surface);
@@ -1006,6 +1009,7 @@
     .pg-theme-note { font-size: 0.72rem; color: var(--faint); width: 100%; line-height: 1.35; }
     .discord-window {
       --dw-ring: #111214;
+      --dw-act-bg: #1a1b1e;
       border-radius: 16px;
       background: #111214;
       color: #dbdee1;
@@ -1016,6 +1020,7 @@
     }
     .discord-window.dc-light {
       --dw-ring: #f2f3f5;
+      --dw-act-bg: #ffffff;
       background: #f2f3f5;
       color: #313338;
       border-color: rgba(6, 6, 7, 0.1);
@@ -1062,14 +1067,14 @@
       color: #313338;
     }
     .discord-window.dc-light .dw-activity-box {
-      background: #ffffff;
+      background: var(--dw-act-bg);
       border-color: rgba(6, 6, 7, 0.07);
     }
     .discord-window.dc-light .dw-act-hdr,
     .discord-window.dc-light .dw-act-dots { color: #4e5058; }
     .discord-window.dc-light .dw-small-tile {
-      background-color: #ffffff;
-      border-color: #ffffff;
+      background-color: var(--dw-act-bg);
+      border-color: var(--dw-act-bg);
     }
     .discord-window.dc-light .dw-title { color: #060607; }
     .discord-window.dc-light .dw-line { color: #313338; }
@@ -1085,10 +1090,17 @@
     }
     .discord-window.dc-light .dw-btn:hover { background: #d4d7dc; }
     .discord-window.themed {
+      --dw-top: color-mix(in srgb, var(--dw-p, #5865f2) 38%, #111214);
+      --dw-bot: color-mix(in srgb, var(--dw-a, #db3c8c) 40%, #111214);
+      --dw-ring: var(--dw-top);
+      --dw-act-bg: color-mix(in srgb, var(--dw-bot) 44%, #0d0e11);
       border: 0;
       padding: 3px;
-      background: linear-gradient(180deg, var(--dw-p, #5865f2) 0%, var(--dw-a, #db3c8c) 100%);
-      --dw-ring: color-mix(in srgb, var(--dw-p, #5865f2) 42%, #111214);
+      background: linear-gradient(
+        180deg,
+        color-mix(in srgb, var(--dw-p, #5865f2) 60%, #18191c) 0%,
+        color-mix(in srgb, var(--dw-a, #db3c8c) 60%, #18191c) 100%
+      );
     }
     .dw-card-surface {
       border-radius: 13px;
@@ -1096,44 +1108,42 @@
       background: #111214;
     }
     .discord-window.themed .dw-card-surface {
-      background: linear-gradient(
-        180deg,
-        color-mix(in srgb, var(--dw-p, #5865f2) 42%, #111214) 0%,
-        color-mix(in srgb, var(--dw-a, #db3c8c) 44%, #111214) 100%
-      );
+      background: linear-gradient(180deg, var(--dw-top) 0%, var(--dw-top) 34%, var(--dw-bot) 100%);
     }
     .discord-window.themed .dw-activity-box {
-      background: rgba(12, 13, 16, 0.56);
-      backdrop-filter: blur(8px);
-      -webkit-backdrop-filter: blur(8px);
-      border-color: rgba(255, 255, 255, 0.09);
+      background: var(--dw-act-bg);
+      border-color: rgba(255, 255, 255, 0.08);
     }
     .discord-window.themed .dw-small-tile {
-      background-color: #16171a;
-      border-color: #16171a;
+      background-color: var(--dw-act-bg);
+      border-color: var(--dw-act-bg);
     }
     .discord-window.themed .dw-btn {
-      background: rgba(255, 255, 255, 0.13);
-      border-color: rgba(255, 255, 255, 0.07);
+      background: rgba(255, 255, 255, 0.12);
+      border-color: rgba(255, 255, 255, 0.06);
     }
-    .discord-window.themed .dw-btn:hover { background: rgba(255, 255, 255, 0.2); }
+    .discord-window.themed .dw-btn:hover { background: rgba(255, 255, 255, 0.19); }
     .discord-window.dc-light.themed {
-      --dw-ring: color-mix(in srgb, var(--dw-p, #5865f2) 22%, #f2f3f5);
-    }
-    .discord-window.dc-light.themed .dw-card-surface {
+      --dw-top: color-mix(in srgb, var(--dw-p, #5865f2) 22%, #f2f3f5);
+      --dw-bot: color-mix(in srgb, var(--dw-a, #db3c8c) 24%, #f2f3f5);
+      --dw-ring: var(--dw-top);
+      --dw-act-bg: color-mix(in srgb, var(--dw-bot) 24%, #ffffff);
       background: linear-gradient(
         180deg,
-        color-mix(in srgb, var(--dw-p, #5865f2) 22%, #f2f3f5) 0%,
-        color-mix(in srgb, var(--dw-a, #db3c8c) 24%, #f2f3f5) 100%
+        color-mix(in srgb, var(--dw-p, #5865f2) 48%, #ffffff) 0%,
+        color-mix(in srgb, var(--dw-a, #db3c8c) 48%, #ffffff) 100%
       );
     }
+    .discord-window.dc-light.themed .dw-card-surface {
+      background: linear-gradient(180deg, var(--dw-top) 0%, var(--dw-top) 34%, var(--dw-bot) 100%);
+    }
     .discord-window.dc-light.themed .dw-activity-box {
-      background: rgba(255, 255, 255, 0.74);
-      border-color: rgba(6, 6, 7, 0.08);
+      background: var(--dw-act-bg);
+      border-color: rgba(6, 6, 7, 0.07);
     }
     .discord-window.dc-light.themed .dw-small-tile {
-      background-color: #f6f7f9;
-      border-color: #f6f7f9;
+      background-color: var(--dw-act-bg);
+      border-color: var(--dw-act-bg);
     }
     .discord-window.dc-light.themed .dw-btn {
       background: rgba(6, 6, 7, 0.08);
@@ -1173,6 +1183,7 @@
       height: 100%;
       border-radius: 50%;
       overflow: hidden;
+      background: var(--dw-ring, #111214);
     }
     .dw-avatar {
       width: 100%;
@@ -1239,7 +1250,7 @@
       margin: 12px 14px 14px;
       padding: 12px 13px 13px;
       border-radius: 10px;
-      background: #1a1b1e;
+      background: var(--dw-act-bg, #1a1b1e);
       border: 1px solid rgba(255, 255, 255, 0.045);
     }
     .dw-act-hdr {
@@ -1283,9 +1294,9 @@
       width: 32px;
       height: 32px;
       border-radius: 50%;
-      background-color: #1a1b1e;
+      background-color: var(--dw-act-bg, #1a1b1e);
       background-repeat: no-repeat;
-      border: 3px solid #1a1b1e;
+      border: 3px solid var(--dw-act-bg, #1a1b1e);
     }
     .dw-small-tile[hidden] { display: none; }
     .dw-info { min-width: 0; flex: 1; }
@@ -2412,8 +2423,12 @@
             <div class="pg-stage-head">
               <span class="pg-stage-lbl">Discord Preview</span>
               <div class="dc-mode-switch" role="group" aria-label="Discord card appearance">
-                <button type="button" class="dc-mode-btn" data-dc-mode="dark" aria-pressed="true">Dark</button>
-                <button type="button" class="dc-mode-btn" data-dc-mode="light" aria-pressed="false">Light</button>
+                <button type="button" class="dc-mode-btn" data-dc-mode="dark" aria-pressed="true" title="Discord Dark Mode" aria-label="Discord Dark Mode">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+                </button>
+                <button type="button" class="dc-mode-btn" data-dc-mode="light" aria-pressed="false" title="Discord Light Mode" aria-label="Discord Light Mode">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+                </button>
               </div>
             </div>
 
@@ -3235,13 +3250,13 @@
         el.style.backgroundPosition = (-(col * 80 + 2) * scale).toFixed(2) + 'px ' + (-(row * 80 + 2) * scale).toFixed(2) + 'px';
       }
       function paintAtlasCircleTile(el, slot, sizePx) {
-        // Trim the 3px dark circular rim baked into portrait atlas cells (inner circle spans 5..75 = 70px)
+        // Trim the full 4.5px dark circular rim + anti-aliased halo baked into portrait atlas cells (clean inner circle: 6.5..73.5 = 67px)
         var col = slot % 8;
         var row = Math.floor(slot / 8);
-        var scale = sizePx / 70;
+        var scale = sizePx / 67;
         el.style.backgroundImage = 'url("' + ATLAS_URL + '")';
         el.style.backgroundSize = (640 * scale).toFixed(2) + 'px ' + (800 * scale).toFixed(2) + 'px';
-        el.style.backgroundPosition = (-(col * 80 + 5) * scale).toFixed(2) + 'px ' + (-(row * 80 + 5) * scale).toFixed(2) + 'px';
+        el.style.backgroundPosition = (-(col * 80 + 6.5) * scale).toFixed(2) + 'px ' + (-(row * 80 + 6.5) * scale).toFixed(2) + 'px';
       }
 
       // ======================================================

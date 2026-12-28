@@ -526,24 +526,27 @@
     .dc-mode-switch {
       display: inline-flex;
       align-items: center;
-      padding: 3px;
-      border-radius: 999px;
+      padding: 2px;
+      border-radius: 9px;
       background: var(--surface-subtle);
       border: 1px solid var(--border);
       gap: 2px;
     }
     .dc-mode-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 28px;
+      height: 26px;
+      padding: 0;
       border: 0;
+      border-radius: 7px;
       background: transparent;
       color: var(--muted);
-      font-size: 0.74rem;
-      font-weight: 600;
-      padding: 4px 9px;
-      border-radius: 999px;
-      line-height: 1;
       cursor: pointer;
       transition: background-color 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
     }
+    .dc-mode-btn svg { width: 14px; height: 14px; display: block; }
     .dc-mode-btn:hover { color: var(--text); }
     .dc-mode-btn[aria-pressed="true"] {
       background: var(--surface);
@@ -1304,8 +1307,12 @@
           <span class="preview-label" id="prevLabel">Live Discord Preview</span>
           <div class="preview-controls">
             <div class="dc-mode-switch" role="group" aria-label="Discord card appearance">
-              <button type="button" class="dc-mode-btn" data-dc-mode="dark" aria-pressed="true">Dark</button>
-              <button type="button" class="dc-mode-btn" data-dc-mode="light" aria-pressed="false">Light</button>
+              <button type="button" class="dc-mode-btn" data-dc-mode="dark" aria-pressed="true" title="Discord Dark Mode" aria-label="Discord Dark Mode">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+              </button>
+              <button type="button" class="dc-mode-btn" data-dc-mode="light" aria-pressed="false" title="Discord Light Mode" aria-label="Discord Light Mode">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+              </button>
             </div>
             <div class="char-pills" role="group" aria-label="Preview character">
               <button type="button" class="char-pill active" data-char="jason">Jason</button>
@@ -1541,8 +1548,8 @@
         const ctx = c.getContext("2d");
         const col = slotIdx % 8;
         const row = Math.floor(slotIdx / 8);
-        const inset = isCircle ? 5 : 2;
-        const span = isCircle ? 70 : 76;
+        const inset = isCircle ? 6.5 : 2;
+        const span = isCircle ? 67 : 76;
         ctx.clearRect(0, 0, 76, 76);
         ctx.drawImage(atlasImg, col * 80 + inset, row * 80 + inset, span, span, 0, 0, 76, 76);
         atlasDataCache[key] = c.toDataURL("image/png");
