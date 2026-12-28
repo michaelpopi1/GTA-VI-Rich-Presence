@@ -4772,16 +4772,14 @@ end
 
 local PRT_UI: { [string]: any } = if PreviewData ~= nil and type(PreviewData.PRT_UI) == "table" then PreviewData.PRT_UI else {}
 
--- Draws a rounded card with real screen-aligned Gaussian-blurred backdrop
+-- Draws a rounded card with real screen-aligned Gaussian-blurred backdrop (flush edges -> zero rim)
 local function prt_draw_card_box(D: any, T: { [string]: any }, blur_key: string?, p_key: string?, sw: number, cx: number, y: number, cw: number, h: number, rad: number, fill: { number }, use_mask: boolean)
     if blur_key ~= nil and sw > 0 then
-        local ins = 3.5
-        local bx, by, bw, bh = cx + ins, y + ins, cw - ins * 2, h - ins * 2
         D.image(
             prt_tex("bg_blur", blur_key, active_blur_tname),
-            bx, by, bw, bh,
+            cx, y, cw, h,
             T.white,
-            { bx / sw, by / 1080, (bx + bw) / sw, (by + bh) / 1080 }
+            { cx / sw, y / 1080, (cx + cw) / sw, (y + h) / 1080 }
         )
     end
     if use_mask and p_key ~= nil then
@@ -4958,22 +4956,24 @@ local function prt_draw_footer_card(D: any, T: { [string]: any }, blur_key: stri
     local pv = cur_row.preview
     local title_col = if cur_row.kind == "danger" then T.danger else T.accent
 
-    -- Compact side-by-side live demo Discord card preview on System -> Test Presence
+    -- Compact Discord-accurate live demo card preview on System -> Test Presence
     if pv == "test_presence" and demo_preset_index > 0 and p_key ~= nil then
         prt_ensure_preview_cache()
-        local box_h = 118
+        local box_h = 132
         local box_y = 1030 - box_h
         prt_draw_card_box(D, T, blur_key, p_key, sw, 32, box_y, 554, box_h, 13, T.panel, false)
-        prt_draw_preview_tile(D, p_key, prt_prev_large, 48, box_y + 18, 82, T.white)
-        if prt_prev_small ~= nil then
-            prt_draw_preview_tile(D, p_key, prt_prev_small, 102, box_y + 72, 32, T.white)
-        end
-        prt_text(D, "Test Preview", 148, box_y + 16, 17, T.coral, 240, false, true)
+        prt_text(D, if prt_prev_listening then "Listening" else "Playing", 48, box_y + 12, 15, T.muted, 240, false, false)
         if cur_row.value_text ~= nil and cur_row.value_text ~= "" then
-            prt_text(D, cur_row.value_text, 564, box_y + 16, 17, T.ink, 180, true, true)
+            prt_text(D, cur_row.value_text, 566, box_y + 12, 15, T.coral, 200, true, true)
         end
-        prt_text(D, prt_prev_l1, 148, box_y + 42, 20, T.ink, 418, false, true)
-        prt_text(D, prt_prev_l2, 148, box_y + 72, 18, T.muted, 418, false, false)
+        prt_draw_preview_tile(D, p_key, prt_prev_large, 48, box_y + 36, 80, T.white)
+        if prt_prev_small ~= nil then
+            D.shape("circle", 101, box_y + 87, 34, 34, T.panel)
+            prt_draw_preview_tile(D, p_key, prt_prev_small, 103, box_y + 89, 30, T.white)
+        end
+        prt_text(D, "Grand Theft Auto VI", 146, box_y + 36, 19, T.ink, 420, false, true)
+        prt_text(D, prt_prev_l1, 146, box_y + 62, 17, T.ink, 420, false, false)
+        prt_text(D, prt_prev_l2, 146, box_y + 86, 16, T.muted, 420, false, false)
         return
     end
 
@@ -5190,8 +5190,8 @@ local function draw_phone_rt_page(D: any, dt: number)
     if phone_rt_mode == "home" then
         prt_text(D, "Discord RPC", 32, 30, 34, T.ink, 445, false, true)
         local st_label = if not cfg.enabled then "Paused"
-            elseif demo_preset_index > 0 then ("Test Mode \226\128\162 " .. (DEMO_PRESETS[demo_preset_index].short or "Demo"))
-            else ("Live \226\128\162 " .. active_preset_label())
+            elseif demo_preset_index > 0 then ("Test Mode (" .. (DEMO_PRESETS[demo_preset_index].short or "Demo") .. ")")
+            else ("Live (" .. active_preset_label() .. ")")
         local st_col = if not cfg.enabled then T.muted
             elseif demo_preset_index > 0 then T.coral
             else T.green
@@ -5221,9 +5221,8 @@ local function draw_phone_rt_page(D: any, dt: number)
 
     if phone_rt_mode == "home" then
         -- Smooth scroll keeping focused row cleanly above bottom nav bar
-        local target_sy = if phone_rt_row >= 10 then 186.0
-            elseif phone_rt_row == 9 then 104.0
-            elseif phone_rt_row == 8 then 24.0
+        local target_sy = if phone_rt_row >= 10 then 84.0
+            elseif phone_rt_row == 9 then 34.0
             else 0.0
         local lerp_k = math.min(1.0, math.max(0.0, dt) * 16.0)
         phone_rt_home_scroll += (target_sy - phone_rt_home_scroll) * lerp_k
@@ -5236,52 +5235,51 @@ local function draw_phone_rt_page(D: any, dt: number)
         -- Refresh cached preview text/slots only when telemetry or config changes
         prt_ensure_preview_cache()
 
-        -- Frosted Discord Rich Presence live hero card (skipped when scrolled above clip)
-        if 234 - sy > 106 then
-            prt_draw_card_box(D, T, blur_key, p_key, w, 32, 118 - sy, 554, 116, 13, T.panel, false)
-            local card_bar_col = if not cfg.enabled then T.muted
-                elseif prt_prev_listening then T.green
-                elseif demo_preset_index > 0 then T.coral
-                else T.accent
-            D.rect(36, 130 - sy, 4, 92, card_bar_col)
-            local tx = 54
-            local tw = 510
+        -- Authentic Discord Rich Presence profile card preview (skipped when scrolled above clip)
+        if 250 - sy > 106 then
+            prt_draw_card_box(D, T, blur_key, p_key, w, 32, 116 - sy, 554, 134, 13, T.panel, false)
+            local card_hdr = if not cfg.enabled then "Paused"
+                elseif prt_prev_listening then "Listening to Grand Theft Auto VI"
+                elseif demo_preset_index > 0 then "Playing (Test Mode)"
+                else "Playing"
+            local card_hdr_col = if demo_preset_index > 0 then T.coral else T.muted
+            prt_text(D, card_hdr, 48, 128 - sy, 15, card_hdr_col, 460, false, false)
+            -- Discord's subtle three-dot overflow indicator in top-right of the card
+            D.shape("circle", 544, 134 - sy, 4, 4, T.muted)
+            D.shape("circle", 553, 134 - sy, 4, 4, T.muted)
+            D.shape("circle", 562, 134 - sy, 4, 4, T.muted)
+
+            local tx = 48
+            local tw = 520
             if p_key ~= nil then
                 local cl_k: string?, cl_tn = nil, ""
                 if cfg.icon_option == 6 and not cfg.use_official_app_id and not cfg.show_runner_logo and not prt_prev_listening then
                     cl_k, cl_tn = ensure_custom_slot_key("large", false)
                 end
                 if cl_k ~= nil then
-                    D.image(prt_tex("c_large", cl_k, cl_tn), 50, 134 - sy, 82, 82, T.white)
+                    D.image(prt_tex("c_large", cl_k, cl_tn), 48, 152 - sy, 82, 82, T.white)
                 else
-                    prt_draw_preview_tile(D, p_key, prt_prev_large, 50, 134 - sy, 82, T.white)
+                    prt_draw_preview_tile(D, p_key, prt_prev_large, 48, 152 - sy, 82, T.white)
                 end
                 if prt_prev_small ~= nil then
                     local cs_k: string?, cs_tn = nil, ""
                     if cfg.character_icon_style == 6 and prt_prev_small_slot ~= "" then
                         cs_k, cs_tn = ensure_custom_slot_key(prt_prev_small_slot, false)
                     end
+                    D.shape("circle", 101, 203 - sy, 34, 34, T.panel)
                     if cs_k ~= nil then
-                        D.rect(101, 185 - sy, 36, 36, T.panel)
-                        D.image(prt_tex("c_" .. prt_prev_small_slot, cs_k, cs_tn), 103, 187 - sy, 32, 32, T.white)
+                        D.image(prt_tex("c_" .. prt_prev_small_slot, cs_k, cs_tn), 103, 205 - sy, 30, 30, T.white)
                     else
-                        prt_draw_preview_tile(D, p_key, prt_prev_small, 104, 188 - sy, 32, T.white)
+                        prt_draw_preview_tile(D, p_key, prt_prev_small, 103, 205 - sy, 30, T.white)
                     end
                 end
-                tx = 150
-                tw = 418
+                tx = 148
+                tw = 420
             end
-            local card_hdr = if not cfg.enabled then "Discord RPC Paused"
-                elseif prt_prev_listening then "Listening on Discord"
-                elseif demo_preset_index > 0 then "Test Presence Active"
-                else "Playing Grand Theft Auto VI"
-            local card_hdr_col = if not cfg.enabled then T.muted
-                elseif prt_prev_listening then T.green
-                elseif demo_preset_index > 0 then T.coral
-                else T.hdr_accent
-            prt_text(D, card_hdr, tx, 130 - sy, 16, card_hdr_col, tw, false, true)
-            prt_text(D, prt_prev_l1, tx, 152 - sy, 21, T.ink, tw, false, true)
-            prt_text(D, prt_prev_l2, tx, 180 - sy, 18, T.muted, tw, false, false)
+            local card_title = if not cfg.enabled then "Discord RPC Paused" else "Grand Theft Auto VI"
+            prt_text(D, card_title, tx, 151 - sy, 20, if cfg.enabled then T.ink else T.muted, tw, false, true)
+            prt_text(D, prt_prev_l1, tx, 176 - sy, 17, if cfg.enabled then T.ink else T.muted, tw, false, false)
+            prt_text(D, prt_prev_l2, tx, 198 - sy, 16, T.muted, tw, false, false)
             if cfg.enabled and cfg.show_elapsed then
                 local cur_sec = math.max(0, math.floor(uptime_s))
                 if cur_sec ~= prt_prev_elapsed_sec then
@@ -5289,64 +5287,62 @@ local function draw_phone_rt_page(D: any, dt: number)
                     prt_prev_elapsed_str = prt_format_elapsed(cur_sec)
                 end
                 if p_key ~= nil then
-                    prt_draw_preview_tile(D, p_key, 46, tx, 204 - sy, 18, T.green)
-                    prt_text_mid(D, prt_prev_elapsed_str, tx + 24, 213 - sy, 16, T.green, tw - 26, false, true)
+                    prt_draw_preview_tile(D, p_key, 46, tx, 220 - sy, 17, T.green)
+                    prt_text_mid(D, prt_prev_elapsed_str, tx + 23, 229 - sy, 15, T.green, tw - 25, false, true)
                 else
-                    D.shape("circle", tx, 209 - sy, 8, 8, T.green)
-                    prt_text_mid(D, prt_prev_elapsed_str, tx + 15, 213 - sy, 16, T.green, tw - 20, false, true)
+                    D.shape("circle", tx, 225 - sy, 8, 8, T.green)
+                    prt_text_mid(D, prt_prev_elapsed_str, tx + 14, 229 - sy, 15, T.green, tw - 18, false, true)
                 end
             end
         end
 
-        -- Section 1: Quick Controls (Rows 1-3)
-        if 276 - sy > 106 then
-            prt_text(D, "QUICK CONTROLS", 34, 250 - sy, 17, T.accent, 360, false, true)
+        -- Section 1: Quick Controls (Rows 1-3; uniform 66 px height everywhere)
+        if 290 - sy > 106 then
+            prt_text(D, "QUICK CONTROLS", 34, 264 - sy, 17, T.accent, 360, false, true)
         end
         for i = 1, math.min(3, count) do
-            local ry = 280 + (i - 1) * 76 - sy
-            if ry + 64 > 106 and ry < 1038 then
-                draw_phone_rt_row(D, T, blur_key, p_key, w, rows[i], ry, 64, i == phone_rt_row, locked)
+            local ry = 292 + (i - 1) * 78 - sy
+            if ry + 66 > 106 and ry < 1038 then
+                draw_phone_rt_row(D, T, blur_key, p_key, w, rows[i], ry, 66, i == phone_rt_row, locked)
             end
         end
 
-        -- Section 2: Settings (Rows 4-10)
-        if 552 - sy > 106 then
-            prt_text(D, "SETTINGS", 34, 526 - sy, 17, T.accent, 360, false, true)
+        -- Section 2: Settings (Rows 4-10; uniform 66 px height everywhere)
+        if 560 - sy > 106 then
+            prt_text(D, "SETTINGS", 34, 534 - sy, 17, T.accent, 360, false, true)
         end
         for i = 4, count do
-            local ry = 556 + (i - 4) * 82 - sy
-            if ry + 68 > 106 and ry < 1038 then
-                draw_phone_rt_row(D, T, blur_key, p_key, w, rows[i], ry, 68, i == phone_rt_row, locked)
+            local ry = 562 + (i - 4) * 78 - sy
+            if ry + 66 > 106 and ry < 1038 then
+                draw_phone_rt_row(D, T, blur_key, p_key, w, rows[i], ry, 66, i == phone_rt_row, locked)
             end
         end
         D.clip(nil)
 
         -- Subtle vertical scroll indicator on the right edge (1 sprite)
-        local sb_frac = math.clamp(sy / 186.0, 0.0, 1.0)
-        D.rect(600, 124 + math.floor(sb_frac * 690), 4, 200, T.sw_off)
+        local sb_frac = math.clamp(sy / 84.0, 0.0, 1.0)
+        D.rect(600, 124 + math.floor(sb_frac * 210), 4, 680, T.sw_off)
     elseif phone_rt_mode == "app" then
-        prt_text(D, "GENERAL & UPDATES", 34, 120, 17, T.accent, 360, false, true)
+        prt_text(D, "GENERAL & UPDATES", 34, 116, 17, T.accent, 360, false, true)
         for i = 1, math.min(5, count) do
-            draw_phone_rt_row(D, T, blur_key, p_key, w, rows[i], 148 + (i - 1) * 72, 60, i == phone_rt_row, locked)
+            draw_phone_rt_row(D, T, blur_key, p_key, w, rows[i], 142 + (i - 1) * 76, 66, i == phone_rt_row, locked)
         end
         if count > 5 then
-            prt_text(D, "DANGER ZONE", 34, 524, 17, T.danger, 360, false, true)
+            prt_text(D, "DANGER ZONE", 34, 532, 17, T.danger, 360, false, true)
             for i = 6, count do
-                draw_phone_rt_row(D, T, blur_key, p_key, w, rows[i], 552 + (i - 6) * 72, 60, i == phone_rt_row, locked)
+                draw_phone_rt_row(D, T, blur_key, p_key, w, rows[i], 558 + (i - 6) * 76, 66, i == phone_rt_row, locked)
             end
         end
     else
-        local list_top = 128
+        local list_top = 124
         if locked and phone_rt_mode ~= "phone" and phone_rt_mode ~= "report" and phone_rt_mode ~= "custom_img" then
-            prt_draw_card_box(D, T, blur_key, p_key, w, 32, 120, 554, 52, 12, T.panel, true)
-            D.shape("lock", 54, 136, 20, 20, T.coral)
-            prt_text_mid(D, "Locked by " .. active_preset_label() .. " \226\128\162 switch Preset to Default", 84, 146, 19, T.coral, 480, false, false)
-            list_top = 188
+            prt_draw_card_box(D, T, blur_key, p_key, w, 32, 118, 554, 52, 12, T.panel, true)
+            D.shape("lock", 54, 134, 20, 20, T.coral)
+            prt_text_mid(D, "Locked by " .. active_preset_label() .. " \226\128\162 switch Preset to Default", 84, 144, 19, T.coral, 480, false, false)
+            list_top = 186
         end
-        local row_h = if count >= 7 then 66 else 74
-        local row_step = if count >= 7 then 78 else 88
         for i = 1, count do
-            draw_phone_rt_row(D, T, blur_key, p_key, w, rows[i], list_top + (i - 1) * row_step, row_h, i == phone_rt_row, locked)
+            draw_phone_rt_row(D, T, blur_key, p_key, w, rows[i], list_top + (i - 1) * 78, 66, i == phone_rt_row, locked)
         end
     end
 
