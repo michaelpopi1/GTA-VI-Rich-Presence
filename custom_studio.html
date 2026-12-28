@@ -363,7 +363,7 @@
     .preview-wrap {
       background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: var(--radius);
+      border-radius: 20px;
       padding: 16px;
       box-shadow: var(--shadow-md);
     }
@@ -427,7 +427,7 @@
       height: 82px;
       border-radius: 10px;
       object-fit: cover;
-      background: #1e1f22;
+      background: transparent;
       display: block;
     }
     .dc-small {
@@ -475,7 +475,7 @@
     .card {
       background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: var(--radius);
+      border-radius: 18px;
       padding: 18px;
       box-shadow: var(--shadow-sm);
       display: flex;
@@ -631,7 +631,7 @@
       max-width: 440px;
       background: var(--surface);
       border: 1px solid var(--border-strong);
-      border-radius: 18px;
+      border-radius: 20px;
       padding: 20px;
       box-shadow: 0 24px 70px rgba(0, 0, 0, 0.55);
       display: flex;
@@ -644,7 +644,7 @@
       width: 320px;
       height: 320px;
       margin: 0 auto;
-      border-radius: 14px;
+      border-radius: 12px;
       overflow: hidden;
       background: #14121f;
       border: 1px solid var(--border-strong);
@@ -658,7 +658,7 @@
       position: absolute;
       inset: 0;
       box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.6);
-      border-radius: 14px;
+      border-radius: 12px;
     }
     .crop-ring.circle {
       border-radius: 50%;
@@ -885,8 +885,11 @@
               const slotIdx = ATLAS_SLOTS[k];
               const col = slotIdx % 8;
               const row = Math.floor(slotIdx / 8);
+              const isCircle = k !== "large";
+              const inset = isCircle ? 5 : 2;
+              const span = isCircle ? 70 : 76;
               ctx.clearRect(0, 0, 76, 76);
-              ctx.drawImage(atlasImg, col * 80 + 2, row * 80 + 2, 76, 76, 0, 0, 76, 76);
+              ctx.drawImage(atlasImg, col * 80 + inset, row * 80 + inset, span, span, 0, 0, 76, 76);
               DEFAULTS[k] = c.toDataURL("image/png");
             });
             SLOTS.forEach(function (s) { refreshSlotCard(s.id); });

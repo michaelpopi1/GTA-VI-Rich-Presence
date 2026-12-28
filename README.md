@@ -1,7 +1,7 @@
 <div align="center">
 
 <p>
-  <img src="assets/banner.png?v=1.3.1" alt="GTA VI Discord Rich Presence (GTA 6 RPC Mod) Banner" width="840" />
+  <img src="assets/banner.png?v=1.3.2" alt="GTA VI Discord Rich Presence (GTA 6 RPC Mod) Banner" width="840" />
 </p>
 
 # GTA VI Discord Rich Presence (GTA 6 RPC Mod)
@@ -59,13 +59,13 @@
 
 <div align="center">
   <p>
-    <img src="assets/gallery-1-showcase.png?v=1.3.1" alt="GTA 6 Discord Rich Presence — Radio Listening Mode, Leonida Postcards and Live Racing" width="840" />
+    <img src="assets/gallery-1-showcase.png?v=1.3.2" alt="GTA 6 Discord Rich Presence — Radio Listening Mode, Leonida Postcards and Live Racing" width="840" />
   </p>
   <p>
-    <img src="assets/gallery-2-states.png?v=1.3.1" alt="GTA VI Discord RPC — JoySystem Minigames, Live Activities and 60+ PC Runners" width="840" />
+    <img src="assets/gallery-2-states.png?v=1.3.2" alt="GTA VI Discord RPC — JoySystem Minigames, Live Activities and 60+ PC Runners" width="840" />
   </p>
   <p>
-    <img src="assets/gallery-3-phone-themes.png?v=1.3.1" alt="GTA 6 Rich Presence 3D In-Game Smartphone App and 5 Themes" width="840" />
+    <img src="assets/gallery-3-phone-themes.png?v=1.3.2" alt="GTA 6 Rich Presence 3D In-Game Smartphone App and 5 Themes" width="840" />
   </p>
   <details>
     <summary>View full-size screenshots of all 5 Phone App themes</summary>
@@ -75,16 +75,16 @@
         <td align="center"><img src="assets/phone-themes/raindrops.png" alt="Raindrops Theme (Default)" width="155" /><br /><sub><b>Raindrops</b> (Default)</sub></td>
         <td align="center"><img src="assets/phone-themes/dark.png" alt="Dark Theme" width="155" /><br /><sub><b>Dark</b></sub></td>
         <td align="center"><img src="assets/phone-themes/light.png" alt="Light Theme" width="155" /><br /><sub><b>Light</b></sub></td>
-        <td align="center"><img src="assets/phone-themes/vice-sunset.png" alt="Vice Sunset Theme" width="155" /><br /><sub><b>Vice Sunset</b></sub></td>
+        <td align="center"><img src="assets/phone-themes/vice-sunset.png?v=1.3.2" alt="Vice Sunset Theme" width="155" /><br /><sub><b>Vice Sunset</b></sub></td>
         <td align="center"><img src="assets/phone-themes/discord.png" alt="Discord Theme" width="155" /><br /><sub><b>Discord</b></sub></td>
       </tr>
     </table>
   </details>
   <p>
-    <img src="assets/gallery-4-portraits.png?v=1.3.1" alt="5 Unified Character Portrait Sets" width="840" />
+    <img src="assets/gallery-4-portraits.png?v=1.3.2" alt="5 Unified Character Portrait Sets" width="840" />
   </p>
   <p>
-    <img src="assets/gallery-5-phone-features.png?v=1.3.1" alt="Live In-Game Controls & Update Alerts" width="840" />
+    <img src="assets/gallery-5-phone-features.png?v=1.3.2" alt="Live In-Game Controls & Update Alerts" width="840" />
   </p>
 </div>
 

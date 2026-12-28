@@ -17,7 +17,7 @@
   <meta property="og:title" content="GTA VI Discord Rich Presence Mod (GTA 6 RPC)" />
   <meta property="og:description" content="Live, spoiler-free Discord Rich Presence for Grand Theft Auto VI (1.0.2.1) on PC &amp; VISE — 3D in-game phone app, radio Listening mode, GTA6 Custom Radio, Real Car Logos, 160 regions &amp; 60+ runners." />
   <meta property="og:url" content="https://michaelpopi1.github.io/GTA-VI-Rich-Presence/" />
-  <meta property="og:image" content="https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/banner.png" />
+  <meta property="og:image" content="https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/portwatch/banner.png?v=1.3.2" />
   <meta property="og:image:width" content="1280" />
   <meta property="og:image:height" content="720" />
   <meta property="og:image:alt" content="GTA VI Discord Rich Presence (GTA 6 RPC Mod) showcase banner" />
@@ -26,7 +26,7 @@
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="GTA VI Discord Rich Presence Mod (GTA 6 RPC)" />
   <meta name="twitter:description" content="Free, spoiler-free GTA 6 Discord RPC mod for PC &amp; VISE — 3D in-game smartphone app, live radio Listening mode, Custom Radio, Real Car Logos &amp; 60+ runners." />
-  <meta name="twitter:image" content="https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/banner.png" />
+  <meta name="twitter:image" content="https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/portwatch/banner.png?v=1.3.2" />
 
   <!-- Apply saved or system theme before first paint to prevent flash -->
   <script>
@@ -505,7 +505,7 @@
     }
     .pill b { color: var(--text); font-weight: 650; }
     .hero-frame {
-      border-radius: 20px;
+      border-radius: 18px;
       overflow: hidden;
       border: 1px solid var(--border);
       box-shadow: var(--shadow-hero);
@@ -586,8 +586,8 @@
       grid-template-columns: 0.94fr 1.06fr;
       gap: 24px;
       align-items: start;
-      padding: 26px;
-      border-radius: 22px;
+      padding: 24px;
+      border-radius: 24px;
       background: var(--surface);
       border: 1px solid var(--border);
       box-shadow: var(--shadow-md);
@@ -600,7 +600,7 @@
       top: 84px;
     }
     .discord-window {
-      border-radius: 16px;
+      border-radius: 14px;
       background: #111214;
       color: #dbdee1;
       border: 1px solid rgba(255, 255, 255, 0.09);
@@ -680,8 +680,8 @@
     .dw-large-tile {
       width: 84px;
       height: 84px;
-      border-radius: 10px;
-      background-color: #1e1f22;
+      border-radius: 12px;
+      background-color: transparent;
       background-repeat: no-repeat;
       overflow: hidden;
       display: block;
@@ -779,7 +779,7 @@
       justify-content: space-between;
       gap: 12px;
       padding: 13px 15px;
-      border-radius: 13px;
+      border-radius: 12px;
       background: var(--surface-subtle);
       border: 1px solid var(--border);
       font-size: 0.84rem;
@@ -1055,6 +1055,10 @@
       font-size: 0.78rem;
       color: var(--accent-text);
     }
+    .runner-logo--atlas {
+      border: 0;
+      background-color: transparent;
+    }
     .runner-name {
       font-weight: 700;
       font-size: 0.91rem;
@@ -1102,8 +1106,8 @@
       grid-template-columns: 310px 1fr;
       gap: 28px;
       align-items: center;
-      padding: 26px;
-      border-radius: 22px;
+      padding: 24px;
+      border-radius: 24px;
       background: var(--surface);
       border: 1px solid var(--border);
       box-shadow: var(--shadow-md);
@@ -1115,7 +1119,7 @@
       max-width: 280px;
       margin: 0 auto;
       padding: 10px;
-      border-radius: 30px;
+      border-radius: 32px;
       background: #141221;
       border: 2px solid rgba(255, 255, 255, 0.14);
       box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
@@ -1277,7 +1281,7 @@
       gap: 12px;
       margin-top: 10px;
       padding: 12px 14px;
-      border-radius: 12px;
+      border-radius: 10px;
       background: var(--pre-bg);
       color: var(--pre-text);
       border: 1px solid var(--border);
@@ -1290,7 +1294,7 @@
       justify-content: center;
       min-height: 30px;
       padding: 0 11px;
-      border-radius: 8px;
+      border-radius: 7px;
       border: 1px solid rgba(255, 255, 255, 0.18);
       background: rgba(255, 255, 255, 0.08);
       color: #ffffff;
@@ -1398,7 +1402,7 @@
       max-height: 94vh;
       padding: 14px;
       border: 1px solid var(--border-strong);
-      border-radius: 18px;
+      border-radius: 20px;
       background: var(--dialog-bg);
       color: var(--text);
       box-shadow: var(--shadow-hero);
@@ -1600,7 +1604,7 @@
 
         <div class="hero-frame">
           <img
-            src="https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/banner.png?v=1.3.1"
+            src="https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/portwatch/banner.png?v=1.3.2"
             alt="GTA VI Discord Rich Presence (GTA 6 RPC Mod) banner showcasing Discord status cards and 3D phone app"
             width="1280"
             height="720"
@@ -1900,7 +1904,7 @@
 
         <div class="phone-showcase">
           <div class="phone-frame" id="phoneFrameZoom" title="Click to zoom">
-            <img id="phoneThemeImg" src="https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/phone-themes/raindrops.png?v=1.3.1" alt="GTA VI Rich Presence Phone App Raindrops theme" width="618" height="1080" loading="lazy" />
+            <img id="phoneThemeImg" src="https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/phone-themes/raindrops.png?v=1.3.2" alt="GTA VI Rich Presence Phone App Raindrops theme" width="618" height="1080" loading="lazy" />
           </div>
           <div class="phone-info">
             <h3 id="phoneThemeTitle">Raindrops (Default)</h3>
@@ -1919,8 +1923,8 @@
                 <span class="pt-meta"><strong>Light</strong><span>Bright daytime frost</span></span>
               </button>
               <button type="button" class="pt-btn" data-pt="vice-sunset">
-                <span class="pt-swatch" style="background:linear-gradient(135deg,#f45ca8,#fb923c);"></span>
-                <span class="pt-meta"><strong>Vice Sunset</strong><span>Leonida neon dusk</span></span>
+                <span class="pt-swatch" style="background:linear-gradient(135deg,#b93080,#382656 58%,#ffa876);"></span>
+                <span class="pt-meta"><strong>Vice Sunset</strong><span>Leonida twilight</span></span>
               </button>
               <button type="button" class="pt-btn" data-pt="discord">
                 <span class="pt-swatch" style="background:linear-gradient(135deg,#5865f2,#313338);"></span>
@@ -1932,34 +1936,34 @@
               <span style="font-size:0.82rem;color:var(--faint);">+ 6th option: Snap any in-game view as your custom phone wallpaper!</span>
             </div>
             <div class="all-themes-grid" id="allThemesGrid" hidden>
-              <figure class="theme-card"><img src="https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/phone-themes/raindrops.png?v=1.3.1" alt="Raindrops theme" loading="lazy" /><figcaption>Raindrops</figcaption></figure>
-              <figure class="theme-card"><img src="https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/phone-themes/dark.png?v=1.3.1" alt="Dark theme" loading="lazy" /><figcaption>Dark</figcaption></figure>
-              <figure class="theme-card"><img src="https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/phone-themes/light.png?v=1.3.1" alt="Light theme" loading="lazy" /><figcaption>Light</figcaption></figure>
-              <figure class="theme-card"><img src="https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/phone-themes/vice-sunset.png?v=1.3.1" alt="Vice Sunset theme" loading="lazy" /><figcaption>Vice Sunset</figcaption></figure>
-              <figure class="theme-card"><img src="https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/phone-themes/discord.png?v=1.3.1" alt="Discord theme" loading="lazy" /><figcaption>Discord</figcaption></figure>
+              <figure class="theme-card"><img src="https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/phone-themes/raindrops.png?v=1.3.2" alt="Raindrops theme" loading="lazy" /><figcaption>Raindrops</figcaption></figure>
+              <figure class="theme-card"><img src="https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/phone-themes/dark.png?v=1.3.2" alt="Dark theme" loading="lazy" /><figcaption>Dark</figcaption></figure>
+              <figure class="theme-card"><img src="https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/phone-themes/light.png?v=1.3.2" alt="Light theme" loading="lazy" /><figcaption>Light</figcaption></figure>
+              <figure class="theme-card"><img src="https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/phone-themes/vice-sunset.png?v=1.3.2" alt="Vice Sunset theme" loading="lazy" /><figcaption>Vice Sunset</figcaption></figure>
+              <figure class="theme-card"><img src="https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/phone-themes/discord.png?v=1.3.2" alt="Discord theme" loading="lazy" /><figcaption>Discord</figcaption></figure>
             </div>
           </div>
         </div>
 
         <div class="gallery-grid">
           <figure class="shot wide">
-            <img src="https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/gallery-1-showcase.png?v=1.3.1" alt="GTA 6 Discord Rich Presence — Listening Radio Mode, Leonida Postcards and Live Street Racing" width="1280" height="720" loading="lazy" />
+            <img src="https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/portwatch/gallery-1-showcase.png?v=1.3.2" alt="GTA 6 Discord Rich Presence — Listening Radio Mode, Leonida Postcards and Live Street Racing" width="1280" height="720" loading="lazy" />
             <figcaption><strong>Radio Listening Mode, Region Postcards &amp; Live Racing</strong> — real-time song progress bar, station logos, and dynamic Leonida artwork.</figcaption>
           </figure>
           <figure class="shot">
-            <img src="https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/gallery-2-states.png?v=1.3.1" alt="GTA VI Discord RPC — JoySystem arcade games, activities, and 60+ PC runners" width="1280" height="720" loading="lazy" />
+            <img src="https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/portwatch/gallery-2-states.png?v=1.3.2" alt="GTA VI Discord RPC — JoySystem arcade games, activities, and 60+ PC runners" width="1280" height="720" loading="lazy" />
             <figcaption><strong>JoySystem Games, Activities &amp; Runner Branding</strong> — custom arcade covers and official runner logos.</figcaption>
           </figure>
           <figure class="shot">
-            <img src="https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/gallery-3-phone-themes.png?v=1.3.1" alt="GTA 6 Rich Presence 3D in-game smartphone app rendered on the phone screen" width="1280" height="720" loading="lazy" />
+            <img src="https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/portwatch/gallery-3-phone-themes.png?v=1.3.2" alt="GTA 6 Rich Presence 3D in-game smartphone app rendered on the phone screen" width="1280" height="720" loading="lazy" />
             <figcaption><strong>3D In-Game Smartphone App</strong> — renders straight onto the phone screen on 16:9, ultrawide, and 4K.</figcaption>
           </figure>
           <figure class="shot">
-            <img src="https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/gallery-4-portraits.png?v=1.3.1" alt="GTA VI Rich Presence 5 unified Jason, Lucia, and Duo character portrait sets" width="1280" height="720" loading="lazy" />
+            <img src="https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/portwatch/gallery-4-portraits.png?v=1.3.2" alt="GTA VI Rich Presence 5 unified Jason, Lucia, and Duo character portrait sets" width="1280" height="720" loading="lazy" />
             <figcaption><strong>5 Character Portrait Presets</strong> — Default, Alternate, Cutesie, Mog, and Aesthetic across Jason, Lucia &amp; Duo.</figcaption>
           </figure>
           <figure class="shot">
-            <img src="https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/gallery-5-phone-features.png?v=1.3.1" alt="GTA 6 RPC live in-game controls, preview card, and native GTA VI update notification alerts" width="1280" height="720" loading="lazy" />
+            <img src="https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/portwatch/gallery-5-phone-features.png?v=1.3.2" alt="GTA 6 RPC live in-game controls, preview card, and native GTA VI update notification alerts" width="1280" height="720" loading="lazy" />
             <figcaption><strong>Live In-Game Controls &amp; Native Update Alerts</strong> — instant previews, demo presets, and one-click update checks.</figcaption>
           </figure>
         </div>
@@ -2230,6 +2234,15 @@
         el.style.backgroundSize = (640 * scale).toFixed(2) + 'px ' + (800 * scale).toFixed(2) + 'px';
         el.style.backgroundPosition = (-(col * 80 + 2) * scale).toFixed(2) + 'px ' + (-(row * 80 + 2) * scale).toFixed(2) + 'px';
       }
+      function paintAtlasCircleTile(el, slot, sizePx) {
+        // Trim the 3px dark circular rim baked into portrait atlas cells (inner circle spans 5..75 = 70px)
+        var col = slot % 8;
+        var row = Math.floor(slot / 8);
+        var scale = sizePx / 70;
+        el.style.backgroundImage = 'url("' + ATLAS_URL + '")';
+        el.style.backgroundSize = (640 * scale).toFixed(2) + 'px ' + (800 * scale).toFixed(2) + 'px';
+        el.style.backgroundPosition = (-(col * 80 + 5) * scale).toFixed(2) + 'px ' + (-(row * 80 + 5) * scale).toFixed(2) + 'px';
+      }
 
       // ======================================================
       // 4. Interactive Live Discord Card Playground
@@ -2286,8 +2299,8 @@
       function renderPlayground() {
         var charSlot = PORTRAIT_SETS[pg.portraitSet][pg.charIdx];
         var charLabels = ['Playing as Jason', 'Playing as Lucia', 'Jason & Lucia'];
-        paintAtlasTile(pgAvatar, charSlot, 52);
-        paintAtlasTile(pgSmall, charSlot, 24);
+        paintAtlasCircleTile(pgAvatar, charSlot, 52);
+        paintAtlasCircleTile(pgSmall, charSlot, 24);
         pgSmall.title = charLabels[pg.charIdx] || 'Grand Theft Auto VI';
         pgSmall.hidden = false;
         pgRegionRow.hidden = pg.icon !== 'postcard';
@@ -2537,8 +2550,8 @@
             logo.loading = 'lazy';
           } else if (typeof r.atlas === 'number') {
             logo = document.createElement('div');
-            logo.className = 'runner-logo';
-            paintAtlasTile(logo, r.atlas, 34);
+            logo.className = 'runner-logo runner-logo--atlas';
+            paintAtlasTile(logo, r.atlas, 36);
           } else {
             logo = document.createElement('div');
             logo.className = 'runner-logo';
@@ -2603,27 +2616,27 @@
         raindrops: {
           title: 'Raindrops (Default)',
           desc: 'Frosted Vice City raindrops wallpaper with true screen-aligned Gaussian glass blur behind every card and a live Discord status preview at the top.',
-          img: RAW_BASE + 'phone-themes/raindrops.png?v=1.3.1'
+          img: RAW_BASE + 'phone-themes/raindrops.png?v=1.3.2'
         },
         dark: {
           title: 'Dark Glass',
           desc: 'Deep midnight OLED theme with crisp high-contrast labels, subtle border glows, and distraction-free late-night readability.',
-          img: RAW_BASE + 'phone-themes/dark.png?v=1.3.1'
+          img: RAW_BASE + 'phone-themes/dark.png?v=1.3.2'
         },
         light: {
           title: 'Light Frost',
           desc: 'Bright daytime smartphone aesthetic with crisp dark typography and clean elevated cards that stay readable even in bright Vice Beach sunlight.',
-          img: RAW_BASE + 'phone-themes/light.png?v=1.3.1'
+          img: RAW_BASE + 'phone-themes/light.png?v=1.3.2'
         },
         'vice-sunset': {
           title: 'Vice Sunset',
-          desc: 'Signature Leonida sunset magenta, warm coral, and violet gradients inspired by Vice City at golden hour.',
-          img: RAW_BASE + 'phone-themes/vice-sunset.png?v=1.3.1'
+          desc: 'Matches VISE\'s signature magenta-violet Leonida twilight backdrop with warm coral accents and pink selection highlights.',
+          img: RAW_BASE + 'phone-themes/vice-sunset.png?v=1.3.2'
         },
         discord: {
           title: 'Discord Blurple',
           desc: 'Matches Discord\'s own dark UI palette and signature Blurple highlights right inside Jason & Lucia\'s in-game smartphone.',
-          img: RAW_BASE + 'phone-themes/discord.png?v=1.3.1'
+          img: RAW_BASE + 'phone-themes/discord.png?v=1.3.2'
         }
       };
 
