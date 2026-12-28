@@ -466,7 +466,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "prefer_ingame_menu_toggles": True,
     "check_updates": True,
     "auto_hotfixes": True,
-    "feedback_url": "https://gta6-rpc-feedback.creeperclaw22.workers.dev/report",
+    "feedback_url": "https://gta6-rpc-feedback.michaelpopi1.workers.dev/report",
     "custom_images": {
         "large": "",
         "jason": "",
@@ -553,6 +553,11 @@ def load_config(path: Path) -> dict[str, Any]:
                     if dtid.upper() not in existing_tids:
                         ps5_cfg["title_ids"].append(dtid)
                         existing_tids.add(dtid.upper())
+            # Migrate legacy default Cloudflare Workers subdomain to the current relay endpoint
+            cur_fb = str(merged.get("feedback_url") or "").strip()
+            def_fb = str(DEFAULT_CONFIG.get("feedback_url") or "").strip()
+            if cur_fb and cur_fb != def_fb and cur_fb.startswith("https://gta6-rpc-feedback.") and cur_fb.endswith(".workers.dev/report"):
+                merged["feedback_url"] = def_fb
             return merged
     except Exception as exc:
         print(f"[warn] failed to read {path}: {exc}; using defaults", file=sys.stderr)
@@ -8024,7 +8029,12 @@ def apply_data_hotfix(
     if hf_fb_url.startswith("https://"):
         cur_fb = str(cfg.get("feedback_url") or "").strip()
         def_fb = str(DEFAULT_CONFIG.get("feedback_url") or "").strip()
-        if not cur_fb or cur_fb == def_fb or (_HOTFIX_APPLIED_FEEDBACK_URL is not None and cur_fb == _HOTFIX_APPLIED_FEEDBACK_URL):
+        if (
+            not cur_fb
+            or cur_fb == def_fb
+            or (cur_fb.startswith("https://gta6-rpc-feedback.") and cur_fb.endswith(".workers.dev/report"))
+            or (_HOTFIX_APPLIED_FEEDBACK_URL is not None and cur_fb == _HOTFIX_APPLIED_FEEDBACK_URL)
+        ):
             cfg["feedback_url"] = hf_fb_url
             _HOTFIX_APPLIED_FEEDBACK_URL = hf_fb_url
 

@@ -6,6 +6,9 @@ This log tracks **data-only hotfixes** pushed to [`hotfix.json`](hotfix.json). E
 
 ---
 
+## Revision 14 — 2026-12-28
+- Updated the default Cloudflare Worker feedback relay endpoint to `gta6-rpc-feedback.michaelpopi1.workers.dev`.
+
 ## Revision 13 (2026-12-28)
 - Removed external runner repository links while keeping all 60+ runner auto-detections, official runner logos, and VISE Button 2 fallback.
 

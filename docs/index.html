@@ -7,7 +7,7 @@
   <meta name="description" content="Free, spoiler-free GTA VI (GTA 6) Discord Rich Presence mod for PC &amp; VISE — 3D in-game phone app, Listening radio mode, GTA6 Custom Radio, Real Car Logos, Custom Image Studio, 160 Leonida regions &amp; 323 vehicles." />
   <meta name="robots" content="index, follow, max-image-preview:large" />
   <meta name="referrer" content="strict-origin-when-cross-origin" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.jsdelivr.net; font-src 'self' https://fonts.gstatic.com https://cdn.jsdelivr.net; img-src 'self' data: blob: https://raw.githubusercontent.com https://cdn.discordapp.com https://is1-ssl.mzstatic.com; connect-src 'self' https://gta6-rpc-feedback.creeperclaw22.workers.dev https://api.lanyard.rest https://api.github.com; object-src 'none'; base-uri 'self'; form-action 'none';" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.jsdelivr.net; font-src 'self' https://fonts.gstatic.com https://cdn.jsdelivr.net; img-src 'self' data: blob: https://raw.githubusercontent.com https://cdn.discordapp.com https://is1-ssl.mzstatic.com; connect-src 'self' https://gta6-rpc-feedback.michaelpopi1.workers.dev https://api.lanyard.rest https://api.github.com; object-src 'none'; base-uri 'self'; form-action 'none';" />
   <meta name="color-scheme" content="light dark" />
   <meta name="theme-color" content="#0c0916" id="meta-theme-color" />
   <link rel="canonical" href="https://michaelpopi1.github.io/GTA-VI-Rich-Presence/" />
@@ -4247,7 +4247,7 @@
         if (pgLoadProfileBtn) pgLoadProfileBtn.disabled = true;
         setProfileHint('Loading Discord profile...', '', false);
 
-        var workerUrl = 'https://gta6-rpc-feedback.creeperclaw22.workers.dev/discord-user/' + cleaned;
+        var workerUrl = 'https://gta6-rpc-feedback.michaelpopi1.workers.dev/discord-user/' + cleaned;
         fetch(workerUrl, { headers: { Accept: 'application/json' } })
           .then(function (r) {
             return r.json().catch(function () { return {}; }).then(function (d) { return { ok: r.ok, status: r.status, data: d }; });
@@ -4550,7 +4550,7 @@
           else if (cat === 'missing_song') payload.radio_song = ctx;
           else if (ctx) payload.activity = ctx;
 
-          fetch('https://gta6-rpc-feedback.creeperclaw22.workers.dev/report', {
+          fetch('https://gta6-rpc-feedback.michaelpopi1.workers.dev/report', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
             body: JSON.stringify(payload)

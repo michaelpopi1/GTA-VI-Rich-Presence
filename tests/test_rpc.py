@@ -427,7 +427,7 @@ class TestRunnerAndLuauChecks(unittest.TestCase):
         self.assertGreaterEqual(sanitized["revision"], 9)
         self.assertEqual(
             sanitized["feedback_url"],
-            "https://gta6-rpc-feedback.creeperclaw22.workers.dev/report",
+            "https://gta6-rpc-feedback.michaelpopi1.workers.dev/report",
         )
         self.assertEqual(len(sanitized["process_names_add"]), len(raw_hf["process_names_add"]))
         self.assertLessEqual(len(sanitized["process_names_add"]), 64)

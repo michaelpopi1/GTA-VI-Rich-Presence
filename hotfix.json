@@ -1,9 +1,16 @@
 {
   "schema": 1,
-  "revision": 13,
+  "revision": 14,
   "updated_at": "2026-12-28",
-  "feedback_url": "https://gta6-rpc-feedback.creeperclaw22.workers.dev/report",
+  "feedback_url": "https://gta6-rpc-feedback.michaelpopi1.workers.dev/report",
   "changelog": [
+    {
+      "revision": 14,
+      "date": "2026-12-28",
+      "changes": [
+        "Updated default feedback relay Worker subdomain to gta6-rpc-feedback.michaelpopi1.workers.dev."
+      ]
+    },
     {
       "revision": 13,
       "date": "2026-12-28",
