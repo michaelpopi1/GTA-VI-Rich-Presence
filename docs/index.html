@@ -10,6 +10,9 @@
   <meta name="theme-color" content="#0c0916" id="meta-theme-color" />
   <link rel="canonical" href="https://michaelpopi1.github.io/GTA-VI-Rich-Presence/" />
   <link rel="icon" type="image/png" href="https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/discord_rpc_logo.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
 
   <!-- Open Graph / Discord / Social -->
   <meta property="og:type" content="website" />
@@ -170,6 +173,12 @@
       --pre-text: #ebe4ff;
       --dialog-bg: #ffffff;
       --dialog-backdrop: rgba(15, 11, 28, 0.72);
+      --glow-primary: -6px 6px 18px -3px rgba(219, 60, 140, 0.34), 6px 6px 18px -3px rgba(124, 58, 237, 0.34);
+      --glow-primary-hover: -8px 10px 24px -2px rgba(219, 60, 140, 0.44), 8px 10px 24px -2px rgba(124, 58, 237, 0.44);
+      --glow-chip: -4px 4px 12px -2px rgba(219, 60, 140, 0.28), 4px 4px 12px -2px rgba(124, 58, 237, 0.28);
+      --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --font-display: "Plus Jakarta Sans", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
       --radius: 16px;
       --max: 1120px;
     }
@@ -208,13 +217,17 @@
       --pre-text: #e2dbff;
       --dialog-bg: #140f24;
       --dialog-backdrop: rgba(4, 2, 10, 0.84);
+      --glow-primary: -6px 6px 20px -3px rgba(244, 92, 168, 0.38), 6px 6px 20px -3px rgba(155, 92, 255, 0.38);
+      --glow-primary-hover: -9px 10px 26px -2px rgba(244, 92, 168, 0.5), 9px 10px 26px -2px rgba(155, 92, 255, 0.5);
+      --glow-chip: -4px 4px 13px -2px rgba(244, 92, 168, 0.32), 4px 4px 13px -2px rgba(155, 92, 255, 0.32);
     }
 
     *, *::before, *::after { box-sizing: border-box; }
     html { scroll-behavior: smooth; }
     body {
       margin: 0;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, "Helvetica Neue", Arial, sans-serif;
+      font-family: var(--font-sans);
+      font-feature-settings: "cv02", "cv03", "cv04", "cv11";
       color: var(--text);
       background-color: var(--bg);
       background-image: var(--bg-glow);
@@ -226,9 +239,11 @@
       transition: background-color 0.2s ease, color 0.2s ease;
     }
 
+    h1, h2, h3, .stat-num { font-family: var(--font-display); }
+
     a { color: inherit; text-decoration: none; }
     img { max-width: 100%; height: auto; display: block; }
-    button, input { font: inherit; color: inherit; }
+    button, input, select, textarea { font: inherit; color: inherit; }
     :focus-visible { outline: 2px solid var(--accent-1); outline-offset: 2px; border-radius: 6px; }
 
     .container {
@@ -238,15 +253,22 @@
       padding: 0 20px;
     }
 
-    /* Sticky Navbar */
+    /* Sticky Navbar (shared pixel-identical layout with Web Studio) */
     .nav {
       position: sticky;
       top: 0;
       z-index: 50;
-      backdrop-filter: blur(16px);
-      -webkit-backdrop-filter: blur(16px);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
       background: var(--nav-bg);
       border-bottom: 1px solid var(--border);
+      transition: background-color 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+    }
+    .nav.scrolled {
+      box-shadow: 0 8px 28px rgba(12, 9, 22, 0.14);
+    }
+    :root[data-resolved-theme="dark"] .nav.scrolled {
+      box-shadow: 0 10px 32px rgba(0, 0, 0, 0.42);
     }
     .nav-inner {
       display: flex;
@@ -259,43 +281,74 @@
       display: inline-flex;
       align-items: center;
       gap: 10px;
+      font-family: var(--font-display);
       font-weight: 700;
-      letter-spacing: -0.015em;
+      letter-spacing: -0.02em;
       font-size: 0.96rem;
       white-space: nowrap;
       flex-shrink: 0;
     }
-    .brand img {
+    .brand-logo {
+      height: 32px;
+      width: auto;
+      display: block;
+      object-fit: contain;
+      filter: drop-shadow(0 1px 4px rgba(23, 19, 38, 0.16));
+      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), filter 0.22s ease;
+    }
+    :root[data-resolved-theme="dark"] .brand-logo {
+      filter: drop-shadow(0 2px 8px rgba(0, 0, 0, 0.38));
+    }
+    .brand:hover .brand-logo {
+      transform: scale(1.025);
+    }
+    .brand-fallback {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .brand-badge {
       width: 30px;
       height: 30px;
       border-radius: 8px;
+      background: linear-gradient(135deg, var(--accent-1), var(--accent-2));
+      display: grid;
+      place-items: center;
+      color: #ffffff;
+      font-weight: 800;
+      font-size: 0.78rem;
       flex-shrink: 0;
     }
     .nav-links {
+      position: relative;
       display: flex;
       align-items: center;
       gap: 18px;
-      font-size: 0.88rem;
+      font-size: 0.87rem;
       font-weight: 550;
       color: var(--muted);
     }
     .nav-links a {
-      padding: 6px 2px;
+      padding: 8px 2px;
       position: relative;
-      transition: color 0.15s ease;
+      transition: color 0.2s ease;
       white-space: nowrap;
     }
     .nav-links a:hover,
     .nav-links a.active { color: var(--text); }
-    .nav-links a.active::after {
-      content: "";
+    .nav-indicator {
       position: absolute;
       left: 0;
-      right: 0;
-      bottom: -2px;
-      height: 2px;
-      border-radius: 2px;
+      bottom: 0;
+      height: 2.5px;
+      width: 0;
+      border-radius: 999px;
       background: linear-gradient(90deg, var(--accent-1), var(--accent-2));
+      box-shadow: -3px 1px 10px rgba(244, 92, 168, 0.45), 3px 1px 10px rgba(155, 92, 255, 0.45);
+      pointer-events: none;
+      opacity: 0;
+      transform: translate3d(0, 0, 0);
+      transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1), width 0.32s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
     }
     .nav-sep {
       width: 1px;
@@ -308,6 +361,30 @@
       align-items: center;
       gap: 8px;
       flex-shrink: 0;
+    }
+    .nav-source-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      min-height: 36px;
+      padding: 0 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface-subtle);
+      color: var(--muted);
+      font-size: 0.84rem;
+      font-weight: 600;
+      line-height: 1;
+      white-space: nowrap;
+      transition: color 0.18s ease, border-color 0.18s ease, background-color 0.18s ease, transform 0.18s ease;
+    }
+    .nav-source-btn svg { width: 15px; height: 15px; flex-shrink: 0; display: block; }
+    .nav-source-btn:hover {
+      color: var(--text);
+      border-color: var(--border-strong);
+      background: var(--surface-hover);
+      transform: translateY(-1px);
     }
 
     /* Theme Switcher (System / Light / Dark) */
@@ -332,7 +409,7 @@
       background: transparent;
       color: var(--muted);
       cursor: pointer;
-      transition: background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+      transition: background-color 0.18s ease, color 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease;
     }
     .theme-btn:hover { color: var(--text); }
     .theme-btn[aria-pressed="true"] {
@@ -342,7 +419,7 @@
     }
     .theme-btn svg { width: 15px; height: 15px; display: block; }
 
-    /* Mobile Hamburger */
+    /* Mobile Hamburger & Smooth Drawer */
     .menu-toggle {
       display: none;
       align-items: center;
@@ -355,17 +432,29 @@
       background: var(--surface-subtle);
       color: var(--text);
       cursor: pointer;
+      transition: background-color 0.18s ease, border-color 0.18s ease;
     }
+    .menu-toggle:hover { background: var(--surface-hover); border-color: var(--border-strong); }
     .menu-toggle svg { width: 18px; height: 18px; display: block; }
     .mobile-drawer {
-      display: none;
-      border-top: 1px solid var(--border);
+      max-height: 0;
+      opacity: 0;
+      overflow: hidden;
+      border-top: 1px solid transparent;
       background: var(--nav-bg);
       backdrop-filter: blur(18px);
       -webkit-backdrop-filter: blur(18px);
-      padding: 12px 20px 18px;
+      padding: 0 20px;
+      pointer-events: none;
+      transition: max-height 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease, padding 0.28s ease, border-color 0.22s ease;
     }
-    .mobile-drawer.open { display: block; }
+    .mobile-drawer.open {
+      max-height: 360px;
+      opacity: 1;
+      border-top-color: var(--border);
+      padding: 12px 20px 18px;
+      pointer-events: auto;
+    }
     .mobile-drawer-links {
       display: grid;
       grid-template-columns: repeat(2, 1fr);
@@ -375,6 +464,7 @@
       display: flex;
       align-items: center;
       justify-content: center;
+      gap: 6px;
       min-height: 40px;
       padding: 0 12px;
       border-radius: 10px;
@@ -383,7 +473,9 @@
       font-size: 0.88rem;
       font-weight: 600;
       color: var(--text);
+      transition: border-color 0.16s ease, background-color 0.16s ease;
     }
+    .mobile-drawer-links a:hover { border-color: var(--border-accent); background: var(--surface-hover); }
 
     /* Buttons */
     .btn {
@@ -404,7 +496,7 @@
       color: var(--text);
       box-shadow: var(--shadow-sm);
       cursor: pointer;
-      transition: transform 0.15s ease, border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+      transition: transform 0.18s ease, border-color 0.18s ease, background-color 0.18s ease, box-shadow 0.2s ease, filter 0.18s ease;
     }
     .btn svg { width: 16px; height: 16px; flex-shrink: 0; display: block; }
     .btn:hover {
@@ -416,13 +508,13 @@
       border-color: transparent;
       background: linear-gradient(135deg, var(--accent-1) 0%, var(--accent-2) 100%);
       color: #ffffff;
-      box-shadow: 0 8px 24px rgba(155, 92, 255, 0.28);
+      box-shadow: var(--glow-primary);
     }
     .btn-primary:hover {
       border-color: transparent;
       filter: brightness(1.06);
       background: linear-gradient(135deg, var(--accent-1) 0%, var(--accent-2) 100%);
-      box-shadow: 0 12px 28px rgba(155, 92, 255, 0.36);
+      box-shadow: var(--glow-primary-hover);
     }
     .btn-sm {
       min-height: 36px;
@@ -545,7 +637,8 @@
     }
 
     /* Sections & Scroll Reveal */
-    section { padding: 52px 0; scroll-margin-top: 68px; }
+    section { padding: 64px 0; scroll-margin-top: 68px; }
+    main > section + section { border-top: 1px solid var(--border); }
     .reveal {
       opacity: 0;
       transform: translateY(16px);
@@ -558,35 +651,56 @@
     .sec-head {
       text-align: center;
       max-width: 700px;
-      margin: 0 auto 34px;
+      margin: 0 auto 38px;
     }
     .sec-kicker {
       display: inline-block;
-      font-size: 0.75rem;
+      font-size: 0.74rem;
       font-weight: 750;
       text-transform: uppercase;
-      letter-spacing: 0.09em;
+      letter-spacing: 0.1em;
       color: var(--accent-1);
       margin-bottom: 8px;
     }
     h2 {
       margin: 0 0 10px;
-      font-size: clamp(1.55rem, 3vw, 2.2rem);
+      font-size: clamp(1.6rem, 3vw, 2.25rem);
       letter-spacing: -0.025em;
-      line-height: 1.18;
-      font-weight: 780;
+      line-height: 1.16;
+      font-weight: 800;
     }
     .sec-head p { margin: 0; color: var(--muted); font-size: 0.97rem; }
+    .sub-head {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+      margin: 40px 0 18px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+    }
+    .sub-head h3 {
+      margin: 0;
+      font-size: 1.18rem;
+      font-weight: 750;
+      letter-spacing: -0.02em;
+    }
+    .sub-head p {
+      margin: 3px 0 0;
+      font-size: 0.88rem;
+      color: var(--muted);
+    }
 
     /* ======================================================
        INTERACTIVE DISCORD CARD PLAYGROUND
        ====================================================== */
     .playground-shell {
       display: grid;
-      grid-template-columns: 0.94fr 1.06fr;
-      gap: 24px;
+      grid-template-columns: minmax(340px, 410px) 1fr;
+      gap: 32px;
       align-items: start;
-      padding: 24px;
+      padding: 28px;
       border-radius: 24px;
       background: var(--surface);
       border: 1px solid var(--border);
@@ -595,18 +709,43 @@
     .pg-stage {
       display: flex;
       flex-direction: column;
-      gap: 14px;
+      gap: 16px;
       position: sticky;
       top: 84px;
     }
+    .pg-stage-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .pg-stage-lbl {
+      font-size: 0.74rem;
+      font-weight: 750;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--faint);
+    }
+    .pg-mode-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.74rem;
+      font-weight: 650;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent-text);
+      border: 1px solid var(--border-accent);
+    }
     .discord-window {
-      border-radius: 14px;
+      border-radius: 16px;
       background: #111214;
       color: #dbdee1;
-      border: 1px solid rgba(255, 255, 255, 0.09);
+      border: 1px solid rgba(255, 255, 255, 0.08);
       box-shadow: 0 22px 54px rgba(0, 0, 0, 0.45);
       overflow: hidden;
-      font-family: "gg sans", "Segoe UI", Roboto, sans-serif;
+      font-family: "gg sans", "Inter", "Segoe UI", Roboto, sans-serif;
     }
     .dw-banner {
       height: 58px;
@@ -617,7 +756,7 @@
       display: flex;
       align-items: flex-end;
       justify-content: space-between;
-      padding: 0 18px;
+      padding: 0 16px;
       margin-top: -28px;
       position: relative;
       z-index: 2;
@@ -647,40 +786,47 @@
       background: #23a55a;
       border: 4px solid #111214;
     }
-    .dw-tag {
-      font-size: 0.72rem;
-      font-weight: 700;
-      padding: 4px 9px;
-      border-radius: 999px;
-      background: rgba(255, 255, 255, 0.07);
-      color: #b5bac1;
-      margin-bottom: 6px;
-    }
-    .dw-name-block { padding: 8px 18px 12px; border-bottom: 1px solid rgba(255, 255, 255, 0.07); }
-    .dw-display { font-size: 1.02rem; font-weight: 750; color: #f2f3f5; line-height: 1.2; }
-    .dw-handle { font-size: 0.79rem; color: #949ba4; }
+    .dw-name-block { padding: 8px 16px 2px; }
+    .dw-display { font-size: 1.04rem; font-weight: 700; color: #f2f3f5; line-height: 1.2; }
+    .dw-handle { font-size: 0.78rem; color: #949ba4; margin-top: 1px; }
 
-    .dw-activity { padding: 14px 18px 18px; }
+    /* Authentic Discord Inner Activity Box */
+    .dw-activity-box {
+      margin: 12px 14px 14px;
+      padding: 12px 13px 13px;
+      border-radius: 10px;
+      background: #1a1b1e;
+      border: 1px solid rgba(255, 255, 255, 0.045);
+    }
     .dw-act-hdr {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      font-size: 0.73rem;
-      font-weight: 700;
+      gap: 8px;
+      font-size: 0.74rem;
+      font-weight: 600;
       color: #b5bac1;
-      margin-bottom: 11px;
+      margin-bottom: 10px;
     }
-    .dw-body { display: flex; align-items: center; gap: 14px; }
+    .dw-act-dots {
+      display: inline-flex;
+      align-items: center;
+      color: #949ba4;
+      opacity: 0.8;
+      flex-shrink: 0;
+    }
+    .dw-act-dots svg { width: 16px; height: 16px; display: block; }
+    .dw-body { display: flex; align-items: center; gap: 12px; }
     .dw-art-wrap {
       position: relative;
-      width: 84px;
-      height: 84px;
+      width: 76px;
+      height: 76px;
       flex-shrink: 0;
     }
     .dw-large-tile {
-      width: 84px;
-      height: 84px;
-      border-radius: 12px;
+      width: 76px;
+      height: 76px;
+      border-radius: 8px;
       background-color: transparent;
       background-repeat: no-repeat;
       overflow: hidden;
@@ -690,52 +836,73 @@
       position: absolute;
       right: -5px;
       bottom: -5px;
-      width: 30px;
-      height: 30px;
+      width: 26px;
+      height: 26px;
       border-radius: 50%;
-      background-color: #1e1f22;
+      background-color: #1a1b1e;
       background-repeat: no-repeat;
-      border: 3px solid #111214;
+      border: 3px solid #1a1b1e;
     }
     .dw-small-tile[hidden] { display: none; }
     .dw-info { min-width: 0; flex: 1; }
     .dw-title {
-      font-size: 0.94rem;
+      font-size: 0.9rem;
       font-weight: 700;
       color: #f2f3f5;
+      line-height: 1.25;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
     }
     .dw-line {
-      font-size: 0.83rem;
+      font-size: 0.81rem;
       color: #dbdee1;
+      line-height: 1.32;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
     }
     .dw-sub {
-      font-size: 0.79rem;
+      font-size: 0.78rem;
       color: #b5bac1;
+      line-height: 1.32;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
     }
     .dw-time {
-      margin-top: 4px;
-      font-size: 0.77rem;
+      margin-top: 3px;
+      font-size: 0.76rem;
       font-weight: 600;
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
       color: #23a55a;
       display: inline-flex;
       align-items: center;
       gap: 5px;
     }
     .dw-time svg { width: 15px; height: 15px; display: block; flex-shrink: 0; }
-    .dw-progress { margin-top: 9px; }
+    /* Authentic Discord Inline Horizontal Progress Bar */
+    .dw-progress {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .dw-progress[hidden] { display: none; }
+    .dw-bar-t {
+      font-size: 0.7rem;
+      font-weight: 500;
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      color: #b5bac1;
+      flex-shrink: 0;
+    }
     .dw-bar-track {
+      flex: 1;
       height: 4px;
       border-radius: 999px;
-      background: rgba(255, 255, 255, 0.16);
+      background: rgba(255, 255, 255, 0.18);
       overflow: hidden;
     }
     .dw-bar-fill {
@@ -745,19 +912,10 @@
       background: #f2f3f5;
       transition: width 0.4s linear;
     }
-    .dw-bar-times {
-      display: flex;
-      justify-content: space-between;
-      font-size: 0.71rem;
-      font-weight: 600;
-      color: #b5bac1;
-      margin-top: 4px;
-      font-variant-numeric: tabular-nums;
-    }
     .dw-buttons {
       display: grid;
       gap: 7px;
-      margin-top: 13px;
+      margin-top: 11px;
     }
     .dw-btn {
       display: flex;
@@ -769,44 +927,70 @@
       background: #2b2d31;
       color: #f2f3f5;
       font-size: 0.8rem;
-      font-weight: 600;
-      border: 0;
+      font-weight: 500;
+      border: 1px solid rgba(255, 255, 255, 0.04);
       cursor: default;
+      transition: background-color 0.15s ease;
     }
+    .dw-btn:hover { background: #35373c; }
+    .pg-share-card {
+      padding: 14px 15px;
+      border-radius: 14px;
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .pg-share-head strong { display: block; font-size: 0.86rem; color: var(--text); }
+    .pg-share-head span { display: block; font-size: 0.78rem; color: var(--muted); line-height: 1.4; margin-top: 2px; }
     .pg-studio-cta {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 12px;
       padding: 13px 15px;
-      border-radius: 12px;
+      border-radius: 14px;
       background: var(--surface-subtle);
       border: 1px solid var(--border);
-      font-size: 0.84rem;
+      font-size: 0.82rem;
       color: var(--muted);
     }
-    .pg-studio-cta strong { color: var(--text); display: block; font-size: 0.87rem; }
+    .pg-studio-cta strong { color: var(--text); display: block; font-size: 0.85rem; margin-bottom: 1px; }
 
-    .pg-controls { display: flex; flex-direction: column; gap: 16px; }
+    .pg-controls { display: flex; flex-direction: column; gap: 0; }
+    .pg-group { padding: 16px 0; }
+    .pg-group:first-child { padding-top: 2px; }
+    .pg-group:last-child { padding-bottom: 2px; }
+    .pg-group + .pg-group { border-top: 1px solid var(--border); }
+    .pg-group[hidden] { display: none; }
+    .pg-sub-stack { display: flex; flex-direction: column; gap: 12px; }
+    .pg-sub-lbl {
+      font-size: 0.72rem;
+      font-weight: 650;
+      color: var(--muted);
+      margin-bottom: 7px;
+      display: block;
+    }
     .pg-group-lbl {
       font-size: 0.74rem;
       font-weight: 750;
       text-transform: uppercase;
-      letter-spacing: 0.07em;
+      letter-spacing: 0.08em;
       color: var(--faint);
-      margin-bottom: 8px;
+      margin-bottom: 10px;
       display: flex;
       align-items: center;
       justify-content: space-between;
     }
-    .chip-row { display: flex; flex-wrap: wrap; gap: 7px; }
+    .chip-row { display: flex; flex-wrap: wrap; gap: 8px; }
     .chip {
       display: inline-flex;
       align-items: center;
       justify-content: center;
       gap: 6px;
-      min-height: 34px;
-      padding: 0 12px;
+      min-height: 35px;
+      padding: 0 13px;
       border-radius: 999px;
       border: 1px solid var(--border);
       background: var(--surface-subtle);
@@ -815,14 +999,14 @@
       font-weight: 600;
       line-height: 1;
       cursor: pointer;
-      transition: all 0.14s ease;
+      transition: all 0.16s ease;
     }
     .chip:hover { color: var(--text); border-color: var(--border-strong); background: var(--surface-hover); }
     .chip.active {
       background: linear-gradient(135deg, var(--accent-1), var(--accent-2));
       border-color: transparent;
       color: #ffffff;
-      box-shadow: 0 4px 14px rgba(155, 92, 255, 0.25);
+      box-shadow: var(--glow-chip);
     }
     .chip-mini-tile {
       width: 18px;
@@ -834,22 +1018,22 @@
     .toggle-grid {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 8px;
+      gap: 10px;
     }
     .pg-toggle {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 8px;
-      padding: 9px 12px;
-      border-radius: 11px;
+      gap: 10px;
+      padding: 11px 14px;
+      border-radius: 12px;
       border: 1px solid var(--border);
       background: var(--surface-subtle);
       font-size: 0.83rem;
       font-weight: 600;
       color: var(--text);
       cursor: pointer;
-      transition: border-color 0.14s ease, background-color 0.14s ease;
+      transition: border-color 0.16s ease, background-color 0.16s ease;
     }
     .pg-toggle:hover { border-color: var(--border-strong); background: var(--surface-hover); }
     .pg-switch {
@@ -1198,27 +1382,30 @@
     .pt-btn {
       display: flex;
       align-items: center;
-      gap: 10px;
+      gap: 12px;
       padding: 10px 12px;
-      border-radius: 12px;
+      border-radius: 13px;
       border: 1px solid var(--border);
       background: var(--surface-subtle);
       text-align: left;
       cursor: pointer;
-      transition: all 0.15s ease;
+      transition: all 0.16s ease;
     }
+    .pt-btn:last-child:nth-child(odd) { grid-column: 1 / -1; }
     .pt-btn:hover { border-color: var(--border-strong); background: var(--surface-hover); }
     .pt-btn.active {
       border-color: var(--border-accent);
       background: var(--accent-soft);
       box-shadow: var(--shadow-sm);
     }
-    .pt-swatch {
-      width: 26px;
-      height: 26px;
-      border-radius: 8px;
+    .pt-swatch-img {
+      width: 40px;
+      height: 40px;
+      border-radius: 9px;
+      object-fit: cover;
       flex-shrink: 0;
-      border: 1px solid rgba(255, 255, 255, 0.2);
+      border: 1px solid var(--border-strong);
+      box-shadow: var(--shadow-sm);
     }
     .pt-meta strong { display: block; font-size: 0.87rem; line-height: 1.2; color: var(--text); }
     .pt-meta span { display: block; font-size: 0.75rem; color: var(--muted); }
@@ -1307,6 +1494,41 @@
     }
     .tab-panel { padding: 24px 26px; }
     .tab-panel[hidden] { display: none; }
+    .dl-panel-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      flex-wrap: wrap;
+      padding: 14px 16px;
+      margin-bottom: 20px;
+      border-radius: 13px;
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+    }
+    .dl-panel-meta strong { display: block; font-size: 0.94rem; color: var(--text); }
+    .dl-panel-meta span { display: block; font-size: 0.8rem; color: var(--muted); margin-top: 2px; }
+    .proton-note {
+      margin-top: 18px;
+      padding: 13px 15px;
+      border-radius: 12px;
+      background: var(--accent-soft);
+      border: 1px solid var(--border-accent);
+      font-size: 0.85rem;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+    .proton-note strong { color: var(--text); }
+    .proton-note-subtle {
+      margin-top: 16px;
+      padding: 11px 14px;
+      border-radius: 11px;
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      font-size: 0.83rem;
+      color: var(--muted);
+    }
+    .proton-note-subtle a { color: var(--link); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
     .steps {
       margin: 0;
       padding-left: 20px;
@@ -1322,7 +1544,7 @@
       text-decoration: underline;
       text-underline-offset: 3px;
     }
-    code, pre { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+    code, pre { font-family: var(--font-mono); }
     code {
       padding: 2px 6px;
       border-radius: 6px;
@@ -1545,16 +1767,16 @@
     .footer-links a:hover { color: var(--text); }
     .disclaimer { font-size: 0.8rem; color: var(--faint); margin: 0; }
 
+    @media (max-width: 1120px) {
+      .nav-links { display: none; }
+      .menu-toggle { display: inline-flex; }
+    }
     @media (max-width: 1020px) {
-      .playground-shell { grid-template-columns: 1fr; }
+      .playground-shell { grid-template-columns: 1fr; gap: 24px; }
       .pg-stage { position: static; }
       .runner-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
       .phone-showcase { grid-template-columns: 1fr; }
       .help-grid { grid-template-columns: 1fr; }
-    }
-    @media (max-width: 980px) {
-      .nav-links { display: none; }
-      .menu-toggle { display: inline-flex; }
     }
     @media (max-width: 900px) {
       .stats { grid-template-columns: repeat(3, 1fr); }
@@ -1562,7 +1784,9 @@
       .all-themes-grid { grid-template-columns: repeat(3, 1fr); }
     }
     @media (max-width: 680px) {
-      .brand span { font-size: 0.9rem; }
+      .brand-logo { height: 27px; }
+      .nav-source-btn span { display: none; }
+      .nav-source-btn { padding: 0 9px; }
       .stats { grid-template-columns: repeat(2, 1fr); }
       .grid-3, .grid-2, .integrations-grid, .gallery-grid { grid-template-columns: 1fr; }
       .runner-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -1575,13 +1799,13 @@
   </style>
 </head>
 <body>
-  <header class="nav">
+  <header class="nav" id="siteNav">
     <div class="container nav-inner">
-      <a class="brand" href="#top">
-        <img src="https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/discord_rpc_logo.png" alt="GTA VI Rich Presence icon" width="30" height="30" />
-        <span>GTA VI Rich Presence</span>
+      <a class="brand" href="#top" aria-label="GTA VI Rich Presence Home">
+        <img class="brand-logo" src="https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/logo-navbar.png?v=1.3.3" alt="GTA VI Rich Presence" width="166" height="32" onerror="this.style.display='none';this.nextElementSibling.style.display='inline-flex';" />
+        <span class="brand-fallback" style="display:none;"><span class="brand-badge">VI</span><span>GTA VI Rich Presence</span></span>
       </a>
-      <nav class="nav-links" aria-label="Primary">
+      <nav class="nav-links" id="navLinks" aria-label="Primary">
         <a href="#playground" data-spy="playground">Playground</a>
         <a href="#features" data-spy="features">Features</a>
         <a href="#runners" data-spy="runners">Runners</a>
@@ -1590,8 +1814,13 @@
         <a href="#faq" data-spy="faq">FAQ</a>
         <span class="nav-sep" aria-hidden="true"></span>
         <a href="custom.html">Web Studio</a>
+        <span class="nav-indicator" id="navIndicator" aria-hidden="true"></span>
       </nav>
       <div class="nav-right">
+        <a class="nav-source-btn" href="https://github.com/michaelpopi1/GTA-VI-Rich-Presence" target="_blank" rel="noopener" title="View source code on GitHub">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5a12 12 0 0 0-3.79 23.39c.6.11.82-.26.82-.58v-2.03c-3.34.73-4.04-1.61-4.04-1.61-.55-1.39-1.33-1.76-1.33-1.76-1.09-.74.08-.73.08-.73 1.2.09 1.84 1.24 1.84 1.24 1.07 1.83 2.81 1.3 3.49 1 .11-.78.42-1.3.76-1.6-2.66-.3-5.47-1.33-5.47-5.93 0-1.31.47-2.38 1.24-3.22-.13-.3-.54-1.52.12-3.18 0 0 1.01-.32 3.3 1.23a11.5 11.5 0 0 1 6 0c2.29-1.55 3.3-1.23 3.3-1.23.66 1.66.25 2.88.12 3.18.77.84 1.24 1.91 1.24 3.22 0 4.61-2.81 5.62-5.48 5.92.43.37.81 1.1.81 2.22v3.29c0 .32.22.7.82.58A12 12 0 0 0 12 .5Z"/></svg>
+          <span>Source</span>
+        </a>
         <div class="theme-switch" role="group" aria-label="Color theme">
           <button class="theme-btn" type="button" data-theme-choice="system" aria-pressed="true" title="Match System Theme" aria-label="Match System Theme">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
@@ -1603,7 +1832,7 @@
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
           </button>
         </div>
-        <a class="btn btn-primary btn-sm nav-dl-btn" id="nav-dl-btn" href="https://github.com/michaelpopi1/GTA-VI-Rich-Presence/releases/latest">Download</a>
+        <a class="btn btn-primary btn-sm nav-dl-btn" id="nav-dl-btn" href="#install">Download</a>
         <button class="menu-toggle" id="menuToggle" type="button" aria-expanded="false" aria-controls="mobileDrawer" aria-label="Open menu">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg>
         </button>
@@ -1616,9 +1845,9 @@
         <a href="#runners">Runners</a>
         <a href="#gallery">Screenshots</a>
         <a href="#install">Install</a>
-        <a href="#changelog">Changelog</a>
         <a href="#faq">FAQ &amp; Help</a>
         <a href="custom.html">Web Studio</a>
+        <a href="https://github.com/michaelpopi1/GTA-VI-Rich-Presence" target="_blank" rel="noopener">Source (GitHub)</a>
       </div>
     </div>
   </header>
@@ -1637,17 +1866,13 @@
         </p>
 
         <div class="cta-row">
-          <a class="btn btn-primary" id="hero-dl-btn" href="https://github.com/michaelpopi1/GTA-VI-Rich-Presence/releases/latest">
+          <a class="btn btn-primary" id="hero-dl-btn" href="#install">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
             <span id="hero-dl-label">Download</span>
           </a>
           <a class="btn" href="https://vise.website/mod/gta-vi-rich-presence-rpc"><span>VISE Mod Hub</span></a>
           <a class="btn" href="https://portwatch-vi.xyz/mods/#gta-vi-rich-presence"><span>PortWatch</span></a>
           <a class="btn" href="custom.html"><span>Web Studio</span></a>
-          <a class="btn" href="https://github.com/michaelpopi1/GTA-VI-Rich-Presence">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
-            <span>GitHub</span>
-          </a>
         </div>
 
         <div class="meta-pills">
@@ -1690,6 +1915,11 @@
 
         <div class="playground-shell">
           <div class="pg-stage">
+            <div class="pg-stage-head">
+              <span class="pg-stage-lbl">Live Discord Profile</span>
+              <span class="pg-mode-pill" id="pgModeTag">VISE Live Telemetry</span>
+            </div>
+
             <div class="discord-window" aria-live="polite">
               <div class="dw-banner"></div>
               <div class="dw-profile-row">
@@ -1697,16 +1927,17 @@
                   <div id="pgAvatar" class="dw-avatar"></div>
                   <span class="dw-online" aria-hidden="true"></span>
                 </div>
-                <span class="dw-tag" id="pgModeTag">VISE Live Telemetry</span>
               </div>
               <div class="dw-name-block">
                 <div class="dw-display">Vice Cruiser</div>
                 <div class="dw-handle">@leonida.player</div>
               </div>
-              <div class="dw-activity">
+              <div class="dw-activity-box">
                 <div class="dw-act-hdr">
                   <span id="pgActHdr">Playing</span>
-                  <span id="pgStationHint"></span>
+                  <span class="dw-act-dots" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>
+                  </span>
                 </div>
                 <div class="dw-body">
                   <div class="dw-art-wrap">
@@ -1724,8 +1955,9 @@
                   </div>
                 </div>
                 <div id="pgProgressWrap" class="dw-progress" hidden>
+                  <span id="pgBarCur" class="dw-bar-t">1:12</span>
                   <div class="dw-bar-track"><div id="pgBarFill" class="dw-bar-fill"></div></div>
-                  <div class="dw-bar-times"><span id="pgBarCur">1:12</span><span id="pgBarEnd">3:36</span></div>
+                  <span id="pgBarEnd" class="dw-bar-t">3:36</span>
                 </div>
                 <div id="pgButtons" class="dw-buttons">
                   <div class="dw-btn">Get GTA VI RPC Mod</div>
@@ -1733,17 +1965,30 @@
               </div>
             </div>
 
+            <div class="pg-share-card">
+              <div class="pg-share-head">
+                <strong>Share or Apply This Setup</strong>
+                <span>Every button updates your preset code live. Paste it in your local <strong>GTA VI RPC Dashboard</strong> to apply straight to Discord, or preview on the web.</span>
+              </div>
+              <div class="pg-share-bar">
+                <button type="button" class="btn btn-sm" id="pgCopyShareBtn">Copy Share Link</button>
+                <button type="button" class="btn btn-sm" id="pgCopyCodeBtn">Copy Preset Code</button>
+                <a class="btn btn-sm btn-primary" id="pgApplyStudioBtn" href="custom.html?tab=settings">Load in Web Studio</a>
+                <span id="pgShareMsg" class="pg-share-msg" aria-live="polite"></span>
+              </div>
+            </div>
+
             <div class="pg-studio-cta">
               <div>
-                <strong>Want live controls or your own PNG, JPG, or GIF?</strong>
-                <span>Open Web Studio to apply presets, toggle settings live, or crop custom art.</span>
+                <strong>Want your own PNG, JPG, or GIF?</strong>
+                <span>Crop custom icons &amp; portraits right in Web Studio.</span>
               </div>
-              <a class="btn btn-sm btn-primary" id="pgOpenStudioLink" href="custom.html">Open Web Studio</a>
+              <a class="btn btn-sm" id="pgOpenStudioLink" href="custom.html">Custom Images</a>
             </div>
           </div>
 
           <div class="pg-controls">
-            <div>
+            <div class="pg-group">
               <div class="pg-group-lbl"><span>Activity Scenario</span></div>
               <div class="chip-row" id="pgScenarios">
                 <button type="button" class="chip active" data-sc="driving">Driving</button>
@@ -1755,7 +2000,7 @@
               </div>
             </div>
 
-            <div>
+            <div class="pg-group">
               <div class="pg-group-lbl"><span>Large Icon Style</span></div>
               <div class="chip-row" id="pgIcons">
                 <button type="button" class="chip active" data-icon="0">Full Logo</button>
@@ -1767,7 +2012,7 @@
               </div>
             </div>
 
-            <div id="pgRegionRow" hidden>
+            <div class="pg-group" id="pgRegionRow" hidden>
               <div class="pg-group-lbl"><span>Leonida Postcard Region</span></div>
               <div class="chip-row" id="pgRegions">
                 <button type="button" class="chip active" data-reg="8" data-regname="Vice City">Vice City</button>
@@ -1779,23 +2024,31 @@
               </div>
             </div>
 
-            <div>
+            <div class="pg-group">
               <div class="pg-group-lbl"><span>Character &amp; Portrait Set</span></div>
-              <div class="chip-row" id="pgChars" style="margin-bottom:8px;">
-                <button type="button" class="chip active" data-char="0">Jason</button>
-                <button type="button" class="chip" data-char="1">Lucia</button>
-                <button type="button" class="chip" data-char="2">Jason &amp; Lucia</button>
-              </div>
-              <div class="chip-row" id="pgPortraitSets">
-                <button type="button" class="chip active" data-pset="0">Default</button>
-                <button type="button" class="chip" data-pset="1">Alternate</button>
-                <button type="button" class="chip" data-pset="2">Cutesie</button>
-                <button type="button" class="chip" data-pset="3">Mog</button>
-                <button type="button" class="chip" data-pset="4">Aesthetic</button>
+              <div class="pg-sub-stack">
+                <div>
+                  <span class="pg-sub-lbl">Active Character</span>
+                  <div class="chip-row" id="pgChars">
+                    <button type="button" class="chip active" data-char="0">Jason</button>
+                    <button type="button" class="chip" data-char="1">Lucia</button>
+                    <button type="button" class="chip" data-char="2">Jason &amp; Lucia</button>
+                  </div>
+                </div>
+                <div>
+                  <span class="pg-sub-lbl">Portrait Art Style</span>
+                  <div class="chip-row" id="pgPortraitSets">
+                    <button type="button" class="chip active" data-pset="0">Default</button>
+                    <button type="button" class="chip" data-pset="1">Alternate</button>
+                    <button type="button" class="chip" data-pset="2">Cutesie</button>
+                    <button type="button" class="chip" data-pset="3">Mog</button>
+                    <button type="button" class="chip" data-pset="4">Aesthetic</button>
+                  </div>
+                </div>
               </div>
             </div>
 
-            <div>
+            <div class="pg-group">
               <div class="pg-group-lbl"><span>Live Options</span></div>
               <div class="toggle-grid">
                 <button type="button" class="pg-toggle" data-opt="realCars" aria-pressed="false"><span>Real Car Logos</span><span class="pg-switch"></span></button>
@@ -1804,16 +2057,6 @@
                 <button type="button" class="pg-toggle" data-opt="money" aria-pressed="false"><span>Cash ($42,850)</span><span class="pg-switch"></span></button>
                 <button type="button" class="pg-toggle" data-opt="speed" aria-pressed="false"><span>Live Speed</span><span class="pg-switch"></span></button>
                 <button type="button" class="pg-toggle" data-opt="button" aria-pressed="true"><span>Profile Button</span><span class="pg-switch"></span></button>
-              </div>
-            </div>
-
-            <div>
-              <div class="pg-group-lbl"><span>Share or Apply to Mod</span></div>
-              <div class="pg-share-bar">
-                <button type="button" class="btn btn-sm" id="pgCopyShareBtn">Copy Share Link</button>
-                <button type="button" class="btn btn-sm" id="pgCopyCodeBtn">Copy Preset Code</button>
-                <a class="btn btn-sm btn-primary" id="pgApplyStudioBtn" href="custom.html?tab=settings">Load in Web Studio</a>
-                <span id="pgShareMsg" class="pg-share-msg" aria-live="polite"></span>
               </div>
             </div>
           </div>
@@ -1881,6 +2124,12 @@
         </div>
 
         <!-- Community Mod Integrations Spotlight -->
+        <div class="sub-head">
+          <div>
+            <h3>Community Mod Integrations &amp; Extensibility</h3>
+            <p>Automatically pairs with popular GTA VI PC community mods and exposes an open VISE event API.</p>
+          </div>
+        </div>
         <div class="integrations-grid">
           <article class="int-card">
             <div class="int-top">
@@ -1977,24 +2226,24 @@
             <p id="phoneThemeDesc">Frosted Vice City raindrops wallpaper with true screen-aligned Gaussian glass blur behind every card and live Discord status preview at the top.</p>
             <div class="phone-theme-list" id="phoneThemeBtns">
               <button type="button" class="pt-btn active" data-pt="raindrops">
-                <span class="pt-swatch" style="background:linear-gradient(135deg,#38bdf8,#6366f1);"></span>
+                <img class="pt-swatch-img" src="https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/phone-themes/swatch-raindrops.png?v=1.3.3" alt="" width="40" height="40" loading="lazy" />
                 <span class="pt-meta"><strong>Raindrops</strong><span>Frosted blur (Default)</span></span>
               </button>
               <button type="button" class="pt-btn" data-pt="dark">
-                <span class="pt-swatch" style="background:linear-gradient(135deg,#1e1b2e,#090710);"></span>
+                <img class="pt-swatch-img" src="https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/phone-themes/swatch-dark.png?v=1.3.3" alt="" width="40" height="40" loading="lazy" />
                 <span class="pt-meta"><strong>Dark</strong><span>Clean OLED midnight</span></span>
               </button>
               <button type="button" class="pt-btn" data-pt="light">
-                <span class="pt-swatch" style="background:linear-gradient(135deg,#f8f6fc,#ddd6fe);"></span>
+                <img class="pt-swatch-img" src="https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/phone-themes/swatch-light.png?v=1.3.3" alt="" width="40" height="40" loading="lazy" />
                 <span class="pt-meta"><strong>Light</strong><span>Bright daytime frost</span></span>
               </button>
               <button type="button" class="pt-btn" data-pt="vice-sunset">
-                <span class="pt-swatch" style="background:linear-gradient(135deg,#b93080,#382656 58%,#ffa876);"></span>
+                <img class="pt-swatch-img" src="https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/phone-themes/swatch-vice-sunset.png?v=1.3.3" alt="" width="40" height="40" loading="lazy" />
                 <span class="pt-meta"><strong>Vice Sunset</strong><span>Leonida twilight</span></span>
               </button>
               <button type="button" class="pt-btn" data-pt="discord">
-                <span class="pt-swatch" style="background:linear-gradient(135deg,#5865f2,#313338);"></span>
-                <span class="pt-meta"><strong>Discord</strong><span>Authentic Blurple UI</span></span>
+                <img class="pt-swatch-img" src="https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/phone-themes/swatch-discord.png?v=1.3.3" alt="" width="40" height="40" loading="lazy" />
+                <span class="pt-meta"><strong>Discord</strong><span>Authentic dark theme &amp; Blurple UI</span></span>
               </button>
             </div>
             <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
@@ -2011,6 +2260,12 @@
           </div>
         </div>
 
+        <div class="sub-head">
+          <div>
+            <h3>In-Game &amp; Discord Gallery</h3>
+            <p>Click any screenshot to inspect it full-screen with keyboard navigation.</p>
+          </div>
+        </div>
         <div class="gallery-grid">
           <figure class="shot wide">
             <img src="https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/portwatch/gallery-1-showcase.png?v=1.3.2" alt="GTA 6 Discord Rich Presence — Listening Radio Mode, Leonida Postcards and Live Street Racing" width="1280" height="720" loading="lazy" />
@@ -2053,15 +2308,38 @@
           </div>
 
           <div class="tab-panel" role="tabpanel" id="panel-win" aria-labelledby="tab-win">
+            <div class="dl-panel-bar">
+              <div class="dl-panel-meta">
+                <strong>Windows 10 / 11 Package</strong>
+                <span>Includes signed Embeddable Python — zero setup needed</span>
+              </div>
+              <a class="btn btn-primary btn-sm" id="win-dl-cta" href="https://github.com/michaelpopi1/GTA-VI-Rich-Presence/releases/latest">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                <span>Download Windows (.zip)</span>
+              </a>
+            </div>
             <ol class="steps">
               <li>Install <a href="https://github.com/letilav0/VISE">VISE (VI Script Extender v1.2.0+)</a> into your GTA VI runner folder (for Coroq / Kelvaroq, use VISE Manager's <code>VISE-Hook</code> folder and add <code>vise_kelvaroq_hook.dll</code> in the Mods tab).</li>
               <li>Download <a id="win-zip-link" href="https://github.com/michaelpopi1/GTA-VI-Rich-Presence/releases/latest"><code>gta6-discord-rpc-windows-x64.zip</code></a> and extract it.</li>
               <li>Double-click <code>install.cmd</code> — it auto-detects your VISE scripts folder, installs the Luau script &amp; phone app assets, configures silent Windows startup, and starts the background bridge immediately.</li>
               <li>Launch GTA VI and open the <strong>Discord RPC</strong> app on your in-game smartphone (or press <code>F4</code> → Extensions → Discord Rich Presence) to customize everything live.</li>
             </ol>
+            <div class="proton-note-subtle">
+              On <strong>Linux or Steam Deck</strong> running a Windows runner through Proton / Wine? Use the <a href="#install" id="jumpLinuxTabLink">Linux / SteamOS tab</a> instead — the native Linux bridge connects to Linux Discord while supporting Proton runners.
+            </div>
           </div>
 
           <div class="tab-panel" role="tabpanel" id="panel-linux" aria-labelledby="tab-linux" hidden>
+            <div class="dl-panel-bar">
+              <div class="dl-panel-meta">
+                <strong>Linux &amp; SteamOS Package</strong>
+                <span>Works with native Linux runners <em>and</em> Windows runners via Proton / Wine</span>
+              </div>
+              <a class="btn btn-primary btn-sm" id="linux-dl-cta" href="https://github.com/michaelpopi1/GTA-VI-Rich-Presence/releases/latest">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                <span>Download Linux / SteamOS (.tar.gz)</span>
+              </a>
+            </div>
             <ol class="steps">
               <li>Download <a id="linux-tar-link" href="https://github.com/michaelpopi1/GTA-VI-Rich-Presence/releases/latest"><code>gta6-discord-rpc-linux.tar.gz</code></a> and extract it.</li>
               <li>Run the installer (installs the VISE Luau script and a lightweight <code>systemd --user</code> background service):
@@ -2072,6 +2350,9 @@
               </li>
               <li>Ensure <strong>Discord</strong>, <strong>Equibop</strong>, or <strong>Vesktop</strong> (with <code>arRPC</code> enabled) is running, then launch GTA VI.</li>
             </ol>
+            <div class="proton-note">
+              <strong>Using a Windows runner via Proton / Wine / Steam Deck?</strong> You still want this <strong>Linux / SteamOS</strong> archive! The companion bridge runs natively on Linux so it can talk directly to your Linux Discord / Equibop / Vesktop client, while <code>./install.sh</code> installs the VISE Luau script straight into your Proton runner's <code>bin/scripts/</code> folder.
+            </div>
           </div>
 
           <div class="tab-panel" role="tabpanel" id="panel-vise" aria-labelledby="tab-vise" hidden>
@@ -2288,7 +2569,60 @@
         });
       }
 
+      var siteNav = document.getElementById('siteNav');
+      var navLinksBox = document.getElementById('navLinks');
+      var navIndicator = document.getElementById('navIndicator');
+      var allNavLinks = navLinksBox ? navLinksBox.querySelectorAll('a') : [];
       var spyLinks = document.querySelectorAll('.nav-links a[data-spy]');
+      var activeNavLink = null;
+      var hoveredNavLink = null;
+
+      function moveNavIndicator(target) {
+        if (!navIndicator || !navLinksBox) return;
+        if (!target || navLinksBox.offsetParent === null) {
+          navIndicator.style.opacity = '0';
+          return;
+        }
+        var boxRect = navLinksBox.getBoundingClientRect();
+        var rect = target.getBoundingClientRect();
+        navIndicator.style.width = rect.width.toFixed(1) + 'px';
+        navIndicator.style.transform = 'translate3d(' + (rect.left - boxRect.left).toFixed(1) + 'px, 0, 0)';
+        navIndicator.style.opacity = '1';
+      }
+
+      function syncNavScrollState() {
+        var y = window.scrollY || window.pageYOffset || 0;
+        if (siteNav) siteNav.classList.toggle('scrolled', y > 10);
+        if (y < 140) {
+          activeNavLink = null;
+          spyLinks.forEach(function (l) { l.classList.remove('active'); });
+          if (!hoveredNavLink) moveNavIndicator(null);
+        }
+      }
+
+      allNavLinks.forEach(function (link) {
+        link.addEventListener('mouseenter', function () {
+          hoveredNavLink = link;
+          moveNavIndicator(link);
+        });
+        link.addEventListener('focus', function () {
+          hoveredNavLink = link;
+          moveNavIndicator(link);
+        });
+      });
+      if (navLinksBox) {
+        navLinksBox.addEventListener('mouseleave', function () {
+          hoveredNavLink = null;
+          moveNavIndicator(activeNavLink);
+        });
+      }
+      window.addEventListener('scroll', syncNavScrollState, { passive: true });
+      window.addEventListener('resize', function () { moveNavIndicator(hoveredNavLink || activeNavLink); });
+      if (document.fonts && document.fonts.ready) {
+        document.fonts.ready.then(function () { moveNavIndicator(hoveredNavLink || activeNavLink); });
+      }
+      syncNavScrollState();
+
       if ('IntersectionObserver' in window) {
         var revealObs = new IntersectionObserver(function (entries) {
           entries.forEach(function (entry) {
@@ -2304,7 +2638,13 @@
           entries.forEach(function (entry) {
             if (entry.isIntersecting) {
               var id = entry.target.id;
-              spyLinks.forEach(function (l) { l.classList.toggle('active', l.getAttribute('data-spy') === id); });
+              activeNavLink = null;
+              spyLinks.forEach(function (l) {
+                var isMatch = l.getAttribute('data-spy') === id;
+                l.classList.toggle('active', isMatch);
+                if (isMatch) activeNavLink = l;
+              });
+              if (!hoveredNavLink) moveNavIndicator(activeNavLink);
             }
           });
         }, { rootMargin: '-32% 0px -56% 0px' });
@@ -2369,7 +2709,6 @@
       var pgLarge = document.getElementById('pgLarge');
       var pgSmall = document.getElementById('pgSmall');
       var pgActHdr = document.getElementById('pgActHdr');
-      var pgStationHint = document.getElementById('pgStationHint');
       var pgTitle = document.getElementById('pgTitle');
       var pgLine1 = document.getElementById('pgLine1');
       var pgLine2 = document.getElementById('pgLine2');
@@ -2393,7 +2732,7 @@
         var charSlot = PORTRAIT_SETS[pg.portraitSet][pg.charIdx];
         var charLabels = ['Playing as Jason', 'Playing as Lucia', 'Jason & Lucia'];
         paintAtlasCircleTile(pgAvatar, charSlot, 52);
-        paintAtlasCircleTile(pgSmall, charSlot, 24);
+        paintAtlasCircleTile(pgSmall, charSlot, 20);
         pgSmall.title = charLabels[pg.charIdx] || 'Grand Theft Auto VI';
         pgSmall.hidden = false;
         pgRegionRow.hidden = pg.icon !== 'postcard';
@@ -2411,7 +2750,6 @@
           pgProgressWrap.hidden = false;
           if (pg.scenario === 'radio') {
             pgModeTag.textContent = 'Stock Leonida Radio';
-            pgStationHint.textContent = 'Flash FM';
             pgTitle.textContent = 'Out of Touch';
             pgLine1.textContent = 'Daryl Hall & John Oates';
             pgLine2.textContent = 'Flash FM';
@@ -2421,7 +2759,6 @@
             if (pg.button) buttons.push('Listen on Spotify');
           } else {
             pgModeTag.textContent = 'GTA6 Custom Radio';
-            pgStationHint.textContent = 'Synthwave FM';
             pgTitle.textContent = 'Nightcall';
             pgLine1.textContent = 'Kavinsky';
             pgLine2.textContent = 'Synthwave FM';
@@ -2436,7 +2773,6 @@
           pgBarEnd.textContent = fmtMMSS(pg.trackDur);
         } else {
           pgActHdr.textContent = 'Playing';
-          pgStationHint.textContent = '';
           pgElapsed.style.display = 'inline-flex';
           pgProgressWrap.hidden = true;
           pgTitle.textContent = 'Grand Theft Auto VI';
@@ -2484,7 +2820,7 @@
           pgLarge.style.backgroundSize = 'cover';
           pgLarge.style.backgroundPosition = 'center';
         } else {
-          paintAtlasTile(pgLarge, largeSlot, 84);
+          paintAtlasTile(pgLarge, largeSlot, 76);
         }
 
         pgButtons.innerHTML = '';
@@ -2939,6 +3275,14 @@
         var linuxTab = document.getElementById('tab-linux');
         if (linuxTab) activateTab(linuxTab);
       }
+      var jumpLinuxTabLink = document.getElementById('jumpLinuxTabLink');
+      if (jumpLinuxTabLink) {
+        jumpLinuxTabLink.addEventListener('click', function (e) {
+          e.preventDefault();
+          var lt = document.getElementById('tab-linux');
+          if (lt) activateTab(lt);
+        });
+      }
 
       document.querySelectorAll('[data-copy]').forEach(function (btn) {
         btn.addEventListener('click', function () {
@@ -3050,19 +3394,16 @@
               if (n.indexOf('linux') !== -1 && n.endsWith('.tar.gz')) linuxAsset = a.browser_download_url;
             });
             var winLink = document.getElementById('win-zip-link');
+            var winCta = document.getElementById('win-dl-cta');
             var linuxLink = document.getElementById('linux-tar-link');
+            var linuxCta = document.getElementById('linux-dl-cta');
             if (winAsset && winLink) winLink.href = winAsset;
+            if (winAsset && winCta) winCta.href = winAsset;
             if (linuxAsset && linuxLink) linuxLink.href = linuxAsset;
+            if (linuxAsset && linuxCta) linuxCta.href = linuxAsset;
 
-            var heroDl = document.getElementById('hero-dl-btn');
             var heroLbl = document.getElementById('hero-dl-label');
-            if (isLinuxUser && linuxAsset && heroDl && heroLbl) {
-              heroDl.href = linuxAsset;
-              heroLbl.textContent = 'Download for Linux (' + latest.tag_name + ')';
-            } else if (!isLinuxUser && ua.indexOf('windows') !== -1 && winAsset && heroDl && heroLbl) {
-              heroDl.href = winAsset;
-              heroLbl.textContent = 'Download for Windows (' + latest.tag_name + ')';
-            }
+            if (heroLbl) heroLbl.textContent = 'Download ' + latest.tag_name;
           }
 
           // Render latest 3 releases cleanly
