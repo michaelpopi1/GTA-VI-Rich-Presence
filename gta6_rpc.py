@@ -34,6 +34,7 @@ import shutil
 import signal
 import socket
 import struct
+import zlib
 import subprocess
 import sys
 import threading
@@ -6398,6 +6399,17 @@ def _clear_custom_wallpaper(
     return ver
 
 
+def _make_1x1_ack_png() -> bytes:
+    def _chunk(tag: bytes, data: bytes) -> bytes:
+        return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", zlib.crc32(tag + data) & 0xFFFFFFFF)
+    ihdr = struct.pack(">IIBBBBB", 1, 1, 8, 6, 0, 0, 0)
+    idat = zlib.compress(b"\x00\x00\x00\x00\x00", 9)
+    return _PNG_MAGIC + _chunk(b"IHDR", ihdr) + _chunk(b"IDAT", idat) + _chunk(b"IEND", b"")
+
+
+_TINY_ACK_PNG_BYTES = _make_1x1_ack_png()
+
+
 def _sync_custom_wallpaper_to_vise(
     config_path: Path,
     cfg: dict[str, Any],
@@ -6421,6 +6433,12 @@ def _sync_custom_wallpaper_to_vise(
     if pkg_assets.is_dir() and not pkg_assets.is_symlink():
         target_dirs.append(pkg_assets)
     for tdir in target_dirs:
+        try:
+            for stale in tdir.glob("discord_rpc_wp_ack_*.png"):
+                if stale.is_file() and not stale.is_symlink():
+                    stale.unlink()
+        except OSError:
+            pass
         dst = tdir / CUSTOM_WALLPAPER_FILENAME
         need_copy = True
         try:
@@ -7365,6 +7383,39 @@ class CustomImageStudioServer:
         self._thread: Optional[threading.Thread] = None
         self._last_activity = 0.0
         self.port: int = 0
+        self._wp_ack_nonce: str = ""
+        self._wp_ack_step: int = 0
+
+    def set_wallpaper_ack_nonce(self, nonce: str) -> None:
+        cleaned = str(nonce or "").strip()
+        if cleaned.isdigit() and 4 <= len(cleaned) <= 12:
+            with self._lock:
+                self._wp_ack_nonce = cleaned
+                self._wp_ack_step = 0
+
+    def _emit_wallpaper_ack(self, target_dirs: list[Path]) -> None:
+        with self._lock:
+            nonce = self._wp_ack_nonce
+            if not nonce:
+                return
+            self._wp_ack_step += 1
+            step = self._wp_ack_step
+        fname = f"discord_rpc_wp_ack_{nonce}_{step}.png"
+        written: list[Path] = []
+        for tdir in target_dirs:
+            dst = tdir / fname
+            if _atomic_write_bytes_safe(dst, _TINY_ACK_PNG_BYTES):
+                written.append(dst)
+        if written:
+            def _cleanup() -> None:
+                time.sleep(8.0)
+                for p in written:
+                    try:
+                        if p.is_file() and not p.is_symlink():
+                            p.unlink()
+                    except OSError:
+                        pass
+            threading.Thread(target=_cleanup, name="gta6-rpc-wp-ack-clean", daemon=True).start()
 
     def _find_studio_html(self) -> bytes:
         for cand in (
@@ -7808,7 +7859,10 @@ class CustomImageStudioServer:
                         active_vp = parent.vise_path_getter() if parent.vise_path_getter is not None else None
                         if body.get("clear"):
                             with parent._lock:
-                                ver = _clear_custom_wallpaper(parent.config_path, parent.cfg_getter(), vise_path=active_vp)
+                                cur_cfg = parent.cfg_getter()
+                                ver = _clear_custom_wallpaper(parent.config_path, cur_cfg, vise_path=active_vp)
+                                ack_dirs = _collect_wallpaper_target_dirs(parent.config_path, cur_cfg, vise_path=active_vp)
+                            parent._emit_wallpaper_ack(ack_dirs)
                             self._send_json(200, {"ok": True, "has_custom_wallpaper": False, "wallpaper_version": ver})
                             return
                         img_b64 = str(body.get("image_b64") or "").strip()
@@ -7824,16 +7878,19 @@ class CustomImageStudioServer:
                             self._send_json(400, {"ok": False, "error": "Invalid base64 PNG data."})
                             return
                         with parent._lock:
+                            cur_cfg = parent.cfg_getter()
                             ok_wp, note_wp, ver = _save_custom_wallpaper(
                                 parent.config_path,
-                                parent.cfg_getter(),
+                                cur_cfg,
                                 png_bytes,
                                 blur_bytes=blur_bytes,
                                 vise_path=active_vp,
                             )
+                            ack_dirs = _collect_wallpaper_target_dirs(parent.config_path, cur_cfg, vise_path=active_vp) if ok_wp else []
                         if not ok_wp:
                             self._send_json(400, {"ok": False, "error": note_wp})
                             return
+                        parent._emit_wallpaper_ack(ack_dirs)
                         self._send_json(200, {
                             "ok": True,
                             "has_custom_wallpaper": True,
@@ -7937,7 +7994,10 @@ def start_custom_image_action(
         print(f"[dashboard] Opened Web Dashboard at {url}")
         _send_desktop_notice("GTA VI Rich Presence", "Web Dashboard opened in your browser.")
         return
-    if act == "open_wallpaper":
+    if act == "open_wallpaper" or act.startswith("open_wallpaper:"):
+        wp_nonce = act.split(":", 1)[1].strip() if ":" in act else ""
+        if wp_nonce:
+            studio.set_wallpaper_ack_nonce(wp_nonce)
         url = studio.open_in_browser(tab="images", anchor="phone-wallpaper")
         print(f"[wallpaper] Opened Phone Wallpaper uploader at {url}")
         _send_desktop_notice("GTA VI Rich Presence", "Upload & crop your custom 3D Phone Wallpaper in the browser.")

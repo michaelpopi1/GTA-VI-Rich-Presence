@@ -541,6 +541,39 @@ class TestRunnerAndLuauChecks(unittest.TestCase):
         self.assertLess(len(raw_bytes), 250_000, f"discord_rpc.luau too close to VISE 256 KiB cap: {len(raw_bytes)} B")
         src = raw_bytes.decode("utf-8")
         self.assertTrue(src.startswith("--!strict"), "discord_rpc.luau must start with --!strict")
+        # Order-aware guard: never assign to a local variable before its `local` declaration
+        # (in Luau's frozen _ENV, assigning before declaration throws 'attempt to modify a readonly table').
+        first_local: dict[str, int] = {}
+        luau_lines = src.splitlines()
+        for ln_no, raw_ln in enumerate(luau_lines, 1):
+            st_ln = raw_ln.strip()
+            if st_ln.startswith("--"):
+                continue
+            m_fn = re.match(r"^local\s+function\s+([A-Za-z_][A-Za-z0-9_]*)\b", st_ln)
+            if m_fn:
+                first_local.setdefault(m_fn.group(1), ln_no)
+                continue
+            m_loc = re.match(r"^local\s+([A-Za-z_][A-Za-z0-9_]*(?:\s*:\s*[^=,]+)?(?:\s*,\s*[A-Za-z_][A-Za-z0-9_]*(?:\s*:\s*[^=,]+)?)*)", st_ln)
+            if m_loc:
+                for part in m_loc.group(1).split(","):
+                    vname = part.split(":")[0].strip()
+                    if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", vname):
+                        first_local.setdefault(vname, ln_no)
+        out_of_order: list[str] = []
+        for ln_no, raw_ln in enumerate(luau_lines, 1):
+            st_ln = raw_ln.strip()
+            if st_ln.startswith(("--", "local ", "return ")):
+                continue
+            m_asgn = re.match(r"^([A-Za-z_][A-Za-z0-9_]*)\s*(?:=(?!=)|\+=|-=)\s*(.*)$", st_ln)
+            if not m_asgn:
+                continue
+            vname, rhs = m_asgn.group(1), m_asgn.group(2)
+            if rhs.endswith((",", "{")) or vname == "desc":
+                continue
+            decl_ln = first_local.get(vname)
+            if decl_ln is not None and ln_no < decl_ln:
+                out_of_order.append(f"L{ln_no}: {vname} assigned before local at L{decl_ln}")
+        self.assertEqual(out_of_order, [], f"Out-of-order Luau assignments: {out_of_order}")
         for token in (
             "discord_rpc.set_activity",
             "discord_rpc.clear_activity",
@@ -1778,7 +1811,8 @@ class TestRunnerAndLuauChecks(unittest.TestCase):
                 self.assertEqual(ctx.exception.code, 400)
                 ctx.exception.close()
 
-                # Upload sharp + blurred PNGs
+                # Upload sharp + blurred PNGs (with live ack nonce armed from in-game Upload Wallpaper)
+                studio.set_wallpaper_ack_nonce("424242")
                 ok_req = urllib.request.Request(
                     f"http://127.0.0.1:{studio.port}/api/wallpaper",
                     data=json.dumps({
@@ -1794,11 +1828,14 @@ class TestRunnerAndLuauChecks(unittest.TestCase):
                 self.assertTrue(res["has_custom_wallpaper"])
                 self.assertGreaterEqual(res["wallpaper_version"], 1)
 
-                # Saved both canonically and into active runner scripts/
+                # Saved both canonically and into active runner scripts/ + emitted live 1x1 ack PNG
                 self.assertEqual((root / "custom_wallpaper.png").read_bytes(), fake_png)
                 self.assertEqual((root / "custom_wallpaper_blur.png").read_bytes(), fake_blur)
                 self.assertEqual((scripts1 / "discord_rpc_bg_custom.png").read_bytes(), fake_png)
                 self.assertEqual((scripts1 / "discord_rpc_bg_custom_blur.png").read_bytes(), fake_blur)
+                ack1 = scripts1 / "discord_rpc_wp_ack_424242_1.png"
+                self.assertTrue(ack1.is_file())
+                self.assertTrue(ack1.read_bytes().startswith(b"\x89PNG\r\n\x1a\n"))
 
                 # Served via GET /custom-wallpaper.png and reported in /api/state
                 with urllib.request.urlopen(f"http://127.0.0.1:{studio.port}/custom-wallpaper.png", timeout=3) as resp:

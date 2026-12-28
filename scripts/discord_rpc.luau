@@ -2934,7 +2934,7 @@ vise.on_tick(function(dt: number)
                 show_card_notice("Custom Image Studio opened on desktop.", 5.0)
             elseif cact == "open_dashboard" then
                 show_card_notice("Web Dashboard opened on desktop.", 5.0)
-            elseif cact == "open_wallpaper" then
+            elseif string.sub(cact, 1, 14) == "open_wallpaper" then
                 show_card_notice("Phone Wallpaper uploader opened on desktop.", 5.0)
             elseif string.sub(cact, 1, 10) == "paste_url:" then
                 show_card_notice("Applying URL from clipboard...", 5.0)
@@ -3757,6 +3757,10 @@ local wp_state: {
     attempts: number,
     next_try_s: number,
     reload_on_open: boolean,
+    wait_nonce: number,
+    wait_step: number,
+    watch_until_s: number,
+    next_watch_s: number,
 } = {
     key = nil,
     tname = "gta6_discord_rpc_wp",
@@ -3765,7 +3769,13 @@ local wp_state: {
     attempts = 0,
     next_try_s = 0.0,
     reload_on_open = false,
+    wait_nonce = 0,
+    wait_step = 1,
+    watch_until_s = 0.0,
+    next_watch_s = 0.0,
 }
+local phone_rt_rows_dirty = true
+local prt_preview_dirty = true
 local pending_rpc_snap_slot = ""
 local prt_custom_slot_idx = 1
 local preview_atlas_attempts = 0
@@ -3892,9 +3902,19 @@ local function reload_custom_phone_wallpaper(switch_theme: boolean, quiet: boole
         end
         pending_save_cfg = true
         phone_rt_rows_dirty = true
+        prt_preview_dirty = true
         sync_menu_bridge()
         if not quiet then
             show_card_notice("Custom Phone Wallpaper applied!", 4.5)
+        end
+    elseif cfg.phone_theme == 6 then
+        cfg.phone_theme = 1
+        pending_save_cfg = true
+        phone_rt_rows_dirty = true
+        prt_preview_dirty = true
+        sync_menu_bridge()
+        if not quiet then
+            show_card_notice("Custom wallpaper cleared — switched to Raindrops.", 4.5)
         end
     elseif not quiet then
         show_card_notice("No custom wallpaper uploaded yet — select Upload Wallpaper first.", 5.5)
@@ -4396,8 +4416,13 @@ local function build_phone_rt_rows(mode: string): { PhoneRtRow }
                 unlocked = true,
                 value_text = "Open",
                 on_select = function()
+                    local nonce = (math.floor(uptime_s * 100) % 899999) + 100000
                     wp_state.reload_on_open = true
-                    pending_custom_img_action = "open_wallpaper"
+                    wp_state.wait_nonce = nonce
+                    wp_state.wait_step = 1
+                    wp_state.watch_until_s = uptime_s + 600.0
+                    wp_state.next_watch_s = uptime_s + 0.8
+                    pending_custom_img_action = "open_wallpaper:" .. tostring(nonce)
                 end,
             },
             {
@@ -4599,8 +4624,6 @@ end
 
 local phone_rt_rows_cache: { PhoneRtRow } = {}
 local phone_rt_rows_mode = ""
-local phone_rt_rows_dirty = true
-local prt_preview_dirty = true
 local prt_prev_l1 = "Exploring Leonida"
 local prt_prev_l2 = ""
 local prt_prev_large = 0
@@ -5681,6 +5704,25 @@ local function tick_phone_app_rt(safe_dt: number)
     end
     if phone_rt_active then
         phone_rt_age += safe_dt
+        if wp_state.wait_nonce > 0 then
+            if uptime_s > wp_state.watch_until_s then
+                wp_state.wait_nonce = 0
+            elseif uptime_s >= wp_state.next_watch_s then
+                wp_state.next_watch_s = uptime_s + 0.5
+                if type(gui) == "table" and type(gui.picture_load) == "function" then
+                    local ack_f = "discord_rpc_wp_ack_" .. tostring(wp_state.wait_nonce) .. "_" .. tostring(wp_state.wait_step) .. ".png"
+                    local ok_ack, ack_k = pcall(gui.picture_load, ack_f, "gta6_discord_rpc_wp_ack")
+                    if ok_ack and type(ack_k) == "string" and ack_k ~= "" then
+                        if type(gui.picture_release) == "function" then
+                            pcall(gui.picture_release, ack_k)
+                        end
+                        wp_state.wait_step += 1
+                        wp_state.reload_on_open = false
+                        reload_custom_phone_wallpaper(true, false)
+                    end
+                end
+            end
+        end
         -- Re-enable ONLY the 18 nav hashes for this brief read so PAD::IS_CONTROL_PRESSED
         -- sees the controller even when disabled on the previous tick, then immediately
         -- disable all gameplay + hidden phone menu controls before returning to GTA VI.
@@ -5720,12 +5762,17 @@ return {
 end)()
 
 -- 3D smartphone app render-target tick
+local phone_rt_tick_err_logged = false
 vise.on_tick(function(dt: number)
     local safe_dt = ViseHelpers.safe_dt(dt, 0.25)
     if live.online and not live.initial_loading and not live.loading then
-        PhoneAppRT.tick(safe_dt)
+        local ok_pt, err_pt = pcall(PhoneAppRT.tick, safe_dt)
+        if not ok_pt and not phone_rt_tick_err_logged then
+            phone_rt_tick_err_logged = true
+            vise.log("discord_rpc: phone tick error: " .. tostring(err_pt))
+        end
     elseif PhoneAppRT.is_busy() then
-        PhoneAppRT.close(true)
+        pcall(PhoneAppRT.close, true)
     end
 end)
 

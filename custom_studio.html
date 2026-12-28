@@ -2909,14 +2909,14 @@
       function buildWallpaperBlurDataUrl(srcCanvas) {
         try {
           const bc = document.createElement("canvas");
-          bc.width = 618;
-          bc.height = 1080;
+          bc.width = 128;
+          bc.height = 224;
           const bctx = bc.getContext("2d");
           bctx.fillStyle = "#0e0a18";
-          bctx.fillRect(0, 0, 618, 1080);
-          bctx.filter = "blur(22px)";
+          bctx.fillRect(0, 0, 128, 224);
+          bctx.filter = "blur(5px)";
           // Slight bleed keeps blurred edges rich without darkening corners
-          bctx.drawImage(srcCanvas, -26, -44, 670, 1168);
+          bctx.drawImage(srcCanvas, -6, -10, 140, 244);
           bctx.filter = "none";
           return bc.toDataURL("image/png");
         } catch (_) {
@@ -2958,7 +2958,7 @@
           setWpMsg(
             data.note
               ? ("Wallpaper saved! " + data.note)
-              : "Wallpaper saved! Reopen your phone in-game or tap Phone Settings → Reload Wallpaper.",
+              : "Wallpaper saved! Applies automatically to your open 3D Phone App (or tap Reload Wallpaper anytime).",
             "ok"
           );
         } catch (_) {
