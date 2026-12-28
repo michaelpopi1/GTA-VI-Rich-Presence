@@ -70,17 +70,10 @@ local SCENARIO_ACTIVITY_BY_HASH: { [number]: string } = if PreviewData ~= nil an
     then PreviewData.SCENARIO_ACTIVITY_BY_HASH
     else {}
 
--- Verified GTA VI 1.0.2.1 sports weapon & carried prop hashes (ragetools/vi-data weapons.json & items.json)
-local SPORTS_WEAPON_BY_HASH: { [number]: string } = {
-    [0x2CB4FDBE] = "Playing Basketball", -- WEAPON_SPORTS_BASKETBALL
-    [0x665A20B5] = "Playing Basketball", -- prop_am_basketball_01a (item id)
-    [0xF71EAF88] = "Fishing",            -- WEAPON_SPORTS_FISHINGROD
-    [0x0B7318B4] = "Playing Golf",       -- WEAPON_SPORTS_GOLFCLUB
-    [0x359273AB] = "Playing Tennis",     -- WEAPON_SPORTS_TENNIS_RACKET
-    [0xD5AC2328] = "Playing Volleyball", -- WEAPON_SPORTS_VOLLEYBALL
-    [0x056AB8BD] = "Playing Football",   -- WEAPON_SPORTS_AMERICAN_FOOTBALL
-    [0x19B78236] = "Playing Frisbee",    -- WEAPON_SPORTS_FLYING_DISC
-}
+-- Verified GTA VI 1.0.2.1 sports weapon & carried prop hashes (loaded from companion discord_rpc_data module)
+local SPORTS_WEAPON_BY_HASH: { [number]: string } = if PreviewData ~= nil and type(PreviewData.SPORTS_WEAPON_BY_HASH) == "table"
+    then PreviewData.SPORTS_WEAPON_BY_HASH
+    else {}
 
 local CARRIED_SPORT_MODEL_BY_HASH: { [string]: string } = {
     [string.upper(vise.mm3_64("prop_am_basketball_01a"))] = "Playing Basketball", -- prop_am_basketball_01a
@@ -5371,8 +5364,13 @@ local function draw_phone_rt_page(D: any, dt: number)
                 prt_prev_elapsed_sec = cur_sec
                 prt_prev_elapsed_str = prt_format_elapsed(cur_sec)
             end
-            D.shape("circle", tx, 209 - sy, 8, 8, T.green)
-            prt_text_mid(D, prt_prev_elapsed_str, tx + 15, 213 - sy, 16, T.green, tw - 20, false, true)
+            if p_key ~= nil then
+                prt_draw_preview_tile(D, p_key, 46, tx, 204 - sy, 18, T.green)
+                prt_text_mid(D, prt_prev_elapsed_str, tx + 24, 213 - sy, 16, T.green, tw - 26, false, true)
+            else
+                D.shape("circle", tx, 209 - sy, 8, 8, T.green)
+                prt_text_mid(D, prt_prev_elapsed_str, tx + 15, 213 - sy, 16, T.green, tw - 20, false, true)
+            end
         end
 
         -- Section 1: Quick Controls (Rows 1-2; full 64 px height, 14 px vertical gap)

@@ -1215,4 +1215,11 @@ Data.PHONE_APP_BLOCK_CONTROLS = {
     0x9D2AEA88, 0x27568539, 0x8DDDC16E, 0xB28245D7,
 }
 
+Data.SPORTS_WEAPON_BY_HASH = {
+    [0x2CB4FDBE] = "Playing Basketball", [0x665A20B5] = "Playing Basketball",
+    [0xF71EAF88] = "Fishing", [0x0B7318B4] = "Playing Golf",
+    [0x359273AB] = "Playing Tennis", [0xD5AC2328] = "Playing Volleyball",
+    [0x056AB8BD] = "Playing Football", [0x19B78236] = "Playing Frisbee",
+}
+
 return Data
