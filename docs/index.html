@@ -1738,122 +1738,363 @@
     }
 
     /* ======================================================
-       SEARCHABLE RUNNER COMPATIBILITY CHECKER
+       SUPPORTED RUNNERS COMPATIBILITY CHECKER
        ====================================================== */
+    .runner-shell {
+      padding: 24px 26px;
+      border-radius: 24px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow-md);
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
     .runner-toolbar {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
       gap: 12px;
-      margin-bottom: 16px;
     }
     .runner-search-wrap {
       position: relative;
       flex: 1;
       min-width: 240px;
-      max-width: 420px;
+      max-width: 430px;
     }
-    .runner-search-wrap svg {
+    .runner-search-icon {
       position: absolute;
       left: 13px;
       top: 50%;
       transform: translateY(-50%);
-      width: 16px;
-      height: 16px;
+      width: 15px;
+      height: 15px;
       color: var(--faint);
       pointer-events: none;
     }
     .runner-search {
       width: 100%;
-      height: 42px;
-      padding: 0 14px 0 38px;
+      height: 40px;
+      padding: 0 34px 0 37px;
       border-radius: 12px;
       border: 1px solid var(--border);
+      background: var(--surface-subtle);
+      color: var(--text);
+      font-size: 0.875rem;
+      transition: border-color 0.16s ease, background-color 0.16s ease, box-shadow 0.16s ease;
+    }
+    .runner-search::placeholder { color: var(--faint); }
+    .runner-search::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; }
+    .runner-search:focus {
+      border-color: var(--accent-1);
       background: var(--surface);
-      font-size: 0.9rem;
-      box-shadow: var(--shadow-sm);
+      box-shadow: 0 0 0 3px var(--accent-soft);
+      outline: none;
     }
-    .runner-search:focus { border-color: var(--accent-1); outline: none; }
-    .runner-meta {
-      font-size: 0.83rem;
+    .runner-search-clear {
+      position: absolute;
+      right: 8px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 24px;
+      height: 24px;
+      border-radius: 999px;
+      border: 0;
+      background: transparent;
+      color: var(--faint);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background-color 0.15s ease, color 0.15s ease;
+    }
+    .runner-search-clear:hover { background: var(--surface-hover); color: var(--text); }
+    .runner-search-clear[hidden] { display: none; }
+    .runner-search-clear svg { width: 13px; height: 13px; display: block; }
+    .chip-count {
+      font-size: 0.71rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      opacity: 0.72;
+    }
+    .chip.active .chip-count { opacity: 0.9; }
+    .runner-status-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px 16px;
+      flex-wrap: wrap;
+      font-size: 0.81rem;
       color: var(--muted);
-      margin-bottom: 14px;
+      padding: 0 2px;
     }
+    .runner-status-left {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+    .runner-live-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--green);
+      box-shadow: 0 0 0 3px var(--green-soft);
+      flex-shrink: 0;
+    }
+    .runner-status-hint {
+      font-size: 0.76rem;
+      color: var(--faint);
+    }
+    .runner-tip-banner {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 14px;
+      border-radius: 14px;
+      background: var(--amber-soft);
+      border: 1px solid rgba(251, 191, 36, 0.32);
+      animation: runnerTipFade 0.18s ease;
+    }
+    .runner-tip-banner[hidden] { display: none; }
+    .runner-tip-banner--info {
+      background: var(--accent-soft);
+      border-color: var(--border-accent);
+    }
+    @keyframes runnerTipFade {
+      from { opacity: 0; transform: translateY(-4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .runner-tip-banner-body {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .runner-tip-banner-title {
+      font-size: 0.84rem;
+      font-weight: 720;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      flex-wrap: wrap;
+    }
+    .runner-tip-banner-text {
+      font-size: 0.82rem;
+      color: var(--muted);
+      line-height: 1.45;
+    }
+    .runner-tip-close {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: background-color 0.15s ease, color 0.15s ease;
+    }
+    .runner-tip-close:hover { background: var(--surface-hover); color: var(--text); }
+    .runner-tip-close svg { width: 14px; height: 14px; display: block; }
     .runner-grid {
       display: grid;
       grid-template-columns: repeat(4, minmax(0, 1fr));
-      gap: 12px;
+      gap: 10px;
     }
     .runner-card {
-      padding: 13px 14px;
+      padding: 11px 12px;
       border-radius: 14px;
-      background: var(--surface);
+      background: var(--surface-subtle);
       border: 1px solid var(--border);
-      box-shadow: var(--shadow-sm);
       display: flex;
-      flex-direction: column;
-      gap: 8px;
-      transition: border-color 0.16s ease, transform 0.16s ease;
+      align-items: center;
+      gap: 11px;
+      min-height: 62px;
+      min-width: 0;
+      transition: border-color 0.16s ease, background-color 0.16s ease, transform 0.16s ease, box-shadow 0.16s ease;
     }
-    .runner-card:hover { border-color: var(--border-accent); transform: translateY(-1px); }
-    .runner-head { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .runner-card:hover {
+      border-color: var(--border-accent);
+      background: var(--surface-hover);
+      transform: translateY(-1px);
+    }
+    .runner-card--tip { cursor: pointer; }
+    .runner-card--tip:focus-visible {
+      outline: 2px solid var(--accent-1);
+      outline-offset: 2px;
+    }
+    .runner-card.is-selected {
+      border-color: rgba(251, 191, 36, 0.55);
+      background: var(--surface-hover);
+      box-shadow: 0 0 0 2px var(--amber-soft);
+    }
+    .runner-card.is-selected.runner-card--info {
+      border-color: var(--border-accent);
+      box-shadow: 0 0 0 2px var(--accent-soft);
+    }
     .runner-logo {
-      width: 36px;
-      height: 36px;
-      border-radius: 9px;
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
       object-fit: cover;
-      background-color: var(--surface-subtle);
+      background-color: var(--surface);
       background-repeat: no-repeat;
       border: 1px solid var(--border);
       flex-shrink: 0;
       display: grid;
       place-items: center;
       font-weight: 800;
-      font-size: 0.78rem;
+      font-size: 0.76rem;
+      letter-spacing: 0.02em;
       color: var(--accent-text);
     }
     .runner-logo--atlas {
       border: 0;
       background-color: transparent;
     }
+    .runner-logo--mono {
+      background: linear-gradient(135deg, rgba(244, 92, 168, 0.16), rgba(155, 92, 255, 0.2));
+      border-color: var(--border-accent);
+    }
+    .runner-info {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
     .runner-name {
       font-weight: 700;
-      font-size: 0.91rem;
-      line-height: 1.2;
+      font-size: 0.89rem;
+      line-height: 1.22;
+      color: var(--text);
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
     }
-    .runner-os { font-size: 0.74rem; color: var(--faint); }
-    .runner-tags { display: flex; flex-wrap: wrap; gap: 5px; }
-    .rtag {
-      font-size: 0.69rem;
+    .runner-os {
+      font-size: 0.73rem;
+      color: var(--faint);
+      line-height: 1.25;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .runner-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 0.68rem;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 999px;
+      flex-shrink: 0;
+      white-space: nowrap;
+      line-height: 1.1;
+    }
+    .runner-badge--warn {
+      background: var(--amber-soft);
+      color: var(--amber);
+      border: 1px solid rgba(251, 191, 36, 0.32);
+    }
+    .runner-badge--info {
+      background: var(--accent-soft);
+      color: var(--accent-text);
+      border: 1px solid var(--border-accent);
+    }
+    .runner-expand-wrap {
+      display: flex;
+      justify-content: center;
+      padding-top: 2px;
+    }
+    .runner-expand-wrap[hidden] { display: none; }
+    .runner-expand-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      height: 38px;
+      padding: 0 18px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface-subtle);
+      color: var(--text);
+      font-size: 0.83rem;
       font-weight: 650;
+      cursor: pointer;
+      transition: border-color 0.16s ease, background-color 0.16s ease, transform 0.16s ease;
+    }
+    .runner-expand-btn:hover {
+      border-color: var(--border-accent);
+      background: var(--surface-hover);
+      transform: translateY(-1px);
+    }
+    .runner-expand-btn svg {
+      width: 15px;
+      height: 15px;
+      color: var(--muted);
+      transition: transform 0.2s ease;
+    }
+    .runner-expand-btn[aria-expanded="true"] svg { transform: rotate(180deg); }
+    .runner-expand-pill {
+      font-size: 0.72rem;
+      font-weight: 700;
       padding: 2px 7px;
       border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent-text);
+    }
+    .runner-notes {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+    }
+    .runner-notes[hidden] { display: none; }
+    .runner-note-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: 12px;
       background: var(--surface-subtle);
-      color: var(--muted);
       border: 1px solid var(--border);
-    }
-    .rtag.ok { background: var(--green-soft); color: var(--green); border-color: rgba(52, 211, 153, 0.25); }
-    .rtag.warn { background: var(--amber-soft); color: var(--amber); border-color: rgba(251, 191, 36, 0.28); }
-    .runner-tip {
-      font-size: 0.75rem;
-      line-height: 1.4;
+      font-size: 0.79rem;
+      line-height: 1.45;
       color: var(--muted);
-      background: var(--surface-subtle);
-      border-radius: 8px;
-      padding: 6px 8px;
     }
+    .runner-note-item strong { color: var(--text); font-weight: 700; }
+    .runner-note-item code { font-size: 0.74rem; }
+    .runner-note-dot {
+      width: 18px;
+      height: 18px;
+      border-radius: 6px;
+      background: var(--amber-soft);
+      color: var(--amber);
+      border: 1px solid rgba(251, 191, 36, 0.28);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      margin-top: 1px;
+    }
+    .runner-note-dot svg { width: 11px; height: 11px; display: block; }
     .runner-empty {
       text-align: center;
       padding: 28px 18px;
       border-radius: 14px;
-      background: var(--surface);
+      background: var(--surface-subtle);
       border: 1px dashed var(--border-strong);
       color: var(--muted);
-      font-size: 0.92rem;
+      font-size: 0.9rem;
+      line-height: 1.5;
     }
 
     /* ======================================================
@@ -2308,11 +2549,15 @@
       .stats { grid-template-columns: repeat(2, 1fr); }
       .grid-3, .grid-2, .integrations-grid, .gallery-grid { grid-template-columns: 1fr; }
       .runner-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .runner-notes { grid-template-columns: 1fr; }
       .phone-theme-list, .toggle-grid { grid-template-columns: 1fr; }
       .all-themes-grid { grid-template-columns: repeat(2, 1fr); }
       .hero { padding-top: 36px; }
-      .playground-shell, .phone-showcase { padding: 18px; }
+      .playground-shell, .runner-shell, .phone-showcase { padding: 18px; border-radius: 20px; }
       .nav-dl-btn { display: none; }
+    }
+    @media (max-width: 460px) {
+      .runner-grid { grid-template-columns: 1fr; }
     }
   </style>
 </head>
@@ -2778,31 +3023,76 @@
       </div>
     </section>
 
-    <!-- SEARCHABLE RUNNER COMPATIBILITY CHECKER -->
+    <!-- SUPPORTED RUNNERS COMPATIBILITY CHECKER -->
     <section id="runners" class="reveal">
       <div class="container">
         <div class="sec-head">
           <span class="sec-kicker">Compatibility</span>
-          <h2>Searchable Runner Checker</h2>
-          <p>Auto-detects 60+ GTA VI (<code>1.0.2.1</code>) PC runners &amp; launchers with official logos, dynamic profile buttons, and built-in RPC conflict alerts.</p>
+          <h2>Supported Runners</h2>
+          <p>Auto-detects 60+ GTA VI (<code>1.0.2.1</code>) PC runners &amp; launchers with official logos and automatic VISE fallback.</p>
         </div>
 
-        <div class="runner-toolbar">
-          <div class="runner-search-wrap">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-            <input id="runnerSearch" class="runner-search" type="search" placeholder="Search runner (e.g. Larp, Tequila, Coroq, Vodka Continued, Linux, PS5)..." aria-label="Search supported GTA VI runners" />
+        <div class="runner-shell">
+          <div class="runner-toolbar">
+            <div class="runner-search-wrap">
+              <svg class="runner-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+              <input id="runnerSearch" class="runner-search" type="search" placeholder="Search runners (Larp, Tequila, Coroq, PS5...)" aria-label="Search supported GTA VI runners" />
+              <button type="button" id="runnerSearchClear" class="runner-search-clear" aria-label="Clear runner search" hidden>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+              </button>
+            </div>
+            <div class="chip-row" id="runnerFilters" role="group" aria-label="Filter runners by platform">
+              <button type="button" class="chip active" data-os="all">All <span class="chip-count" data-count="all">35</span></button>
+              <button type="button" class="chip" data-os="windows">Windows <span class="chip-count" data-count="windows">31</span></button>
+              <button type="button" class="chip" data-os="linux">Linux / SteamOS <span class="chip-count" data-count="linux">6</span></button>
+              <button type="button" class="chip" data-os="ps5">PS5 / Emu <span class="chip-count" data-count="ps5">3</span></button>
+            </div>
           </div>
-          <div class="chip-row" id="runnerFilters" role="group" aria-label="Filter runners by platform">
-            <button type="button" class="chip active" data-os="all">All</button>
-            <button type="button" class="chip" data-os="windows">Windows</button>
-            <button type="button" class="chip" data-os="linux">Linux / SteamOS</button>
-            <button type="button" class="chip" data-os="ps5">PS5 / Emu</button>
+
+          <div class="runner-status-bar">
+            <div class="runner-status-left">
+              <span class="runner-live-dot" aria-hidden="true"></span>
+              <span id="runnerMeta">Showing 12 popular runners · All 35 featured + 25+ more auto-detected via VISE</span>
+            </div>
+            <span id="runnerStatusHint" class="runner-status-hint">Click any badged runner for setup details</span>
+          </div>
+
+          <div id="runnerTipBanner" class="runner-tip-banner" hidden role="status">
+            <div id="runnerTipLogo"></div>
+            <div class="runner-tip-banner-body">
+              <div class="runner-tip-banner-title">
+                <span id="runnerTipName"></span>
+                <span id="runnerTipTag" class="runner-badge runner-badge--warn">Setup Tip</span>
+              </div>
+              <div id="runnerTipText" class="runner-tip-banner-text"></div>
+            </div>
+            <button type="button" id="runnerTipClose" class="runner-tip-close" aria-label="Dismiss setup tip">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            </button>
+          </div>
+
+          <div id="runnerGrid" class="runner-grid"></div>
+          <div id="runnerEmpty" class="runner-empty" hidden>No matching featured runner found — if your runner loads <strong>VISE</strong>, GTA VI Rich Presence will still detect it automatically via VISE storage fallback!</div>
+
+          <div id="runnerExpandWrap" class="runner-expand-wrap">
+            <button type="button" id="runnerExpandBtn" class="runner-expand-btn" aria-expanded="false">
+              <span id="runnerExpandLabel">Show all 35 runners</span>
+              <span id="runnerExpandCount" class="runner-expand-pill">+23</span>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+            </button>
+          </div>
+
+          <div id="runnerNotes" class="runner-notes" aria-label="Quick setup tips for runners with built-in Discord RPC">
+            <div class="runner-note-item">
+              <span class="runner-note-dot" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg></span>
+              <div><strong>Tequila:</strong> Disable <em>Settings → Game &amp; Paths → Discord Rich Presence</em> so it won't conflict.</div>
+            </div>
+            <div class="runner-note-item">
+              <span class="runner-note-dot" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg></span>
+              <div><strong>Coroq:</strong> Use VISE-Hook (<code>vise_kelvaroq_hook.dll</code>) &amp; turn off Coroq's built-in Discord status.</div>
+            </div>
           </div>
         </div>
-
-        <div id="runnerMeta" class="runner-meta">Showing all featured runners (+ 25+ additional runners via automatic VISE fallback)</div>
-        <div id="runnerGrid" class="runner-grid"></div>
-        <div id="runnerEmpty" class="runner-empty" hidden>No matching featured runner found — if your runner loads <strong>VISE</strong>, GTA VI Rich Presence will still detect it automatically via VISE storage fallback!</div>
       </div>
     </section>
 
@@ -4235,14 +4525,94 @@
         { name: 'PS5 (etaHEN)', os: ['ps5'], img: 'runners/runner_ps5_etahen.png', vise: false, tip: 'PS5 Beta LAN bridge — enable via --ps5 <IP> or --config [Z].' }
       ];
 
+      var RUNNER_PREVIEW_COUNT = 12;
       var runnerGrid = document.getElementById('runnerGrid');
       var runnerSearch = document.getElementById('runnerSearch');
+      var runnerSearchClear = document.getElementById('runnerSearchClear');
       var runnerMeta = document.getElementById('runnerMeta');
       var runnerEmpty = document.getElementById('runnerEmpty');
+      var runnerExpandWrap = document.getElementById('runnerExpandWrap');
+      var runnerExpandBtn = document.getElementById('runnerExpandBtn');
+      var runnerExpandLabel = document.getElementById('runnerExpandLabel');
+      var runnerExpandCount = document.getElementById('runnerExpandCount');
+      var runnerTipBanner = document.getElementById('runnerTipBanner');
+      var runnerTipLogo = document.getElementById('runnerTipLogo');
+      var runnerTipName = document.getElementById('runnerTipName');
+      var runnerTipTag = document.getElementById('runnerTipTag');
+      var runnerTipText = document.getElementById('runnerTipText');
+      var runnerTipClose = document.getElementById('runnerTipClose');
+      var runnerStatusHint = document.getElementById('runnerStatusHint');
+      var runnerNotes = document.getElementById('runnerNotes');
       var runnerOsFilter = 'all';
+      var runnerShowAll = false;
+      var selectedTipRunner = null;
+
+      function updateRunnerFilterCounts() {
+        var counts = { all: RUNNERS.length, windows: 0, linux: 0, ps5: 0 };
+        RUNNERS.forEach(function (r) {
+          if (r.os.indexOf('windows') !== -1) counts.windows++;
+          if (r.os.indexOf('linux') !== -1) counts.linux++;
+          if (r.os.indexOf('ps5') !== -1) counts.ps5++;
+        });
+        document.querySelectorAll('#runnerFilters .chip-count').forEach(function (el) {
+          var key = el.getAttribute('data-count');
+          if (key && typeof counts[key] === 'number') el.textContent = String(counts[key]);
+        });
+      }
+
+      function formatRunnerOs(r) {
+        if (!r.vise && r.os.length === 1 && r.os[0] === 'ps5') return 'PS5 · LAN Bridge';
+        if (r.os.length === 1 && r.os[0] === 'linux') return 'Linux · SteamOS';
+        return r.os.map(function (o) {
+          return o === 'windows' ? 'Windows' : o === 'linux' ? 'Linux' : 'PS5';
+        }).join(' · ');
+      }
+
+      function createRunnerLogoEl(r, sizePx) {
+        var logo;
+        if (r.img) {
+          logo = document.createElement('img');
+          logo.className = 'runner-logo';
+          logo.src = RAW_BASE + r.img;
+          logo.alt = r.name + ' logo';
+          logo.loading = 'lazy';
+        } else if (typeof r.atlas === 'number') {
+          logo = document.createElement('div');
+          logo.className = 'runner-logo runner-logo--atlas';
+          paintAtlasTile(logo, r.atlas, sizePx);
+        } else {
+          logo = document.createElement('div');
+          logo.className = 'runner-logo runner-logo--mono';
+          logo.textContent = r.initials || r.name.slice(0, 2).toUpperCase();
+        }
+        if (sizePx !== 38) {
+          logo.style.width = sizePx + 'px';
+          logo.style.height = sizePx + 'px';
+        }
+        return logo;
+      }
+
+      function renderRunnerTipBanner() {
+        if (!runnerTipBanner) return;
+        if (!selectedTipRunner || !selectedTipRunner.tip) {
+          runnerTipBanner.hidden = true;
+          return;
+        }
+        var isConflict = /conflict|built-in/i.test(selectedTipRunner.tip);
+        runnerTipBanner.hidden = false;
+        runnerTipBanner.className = 'runner-tip-banner' + (isConflict ? '' : ' runner-tip-banner--info');
+        runnerTipLogo.innerHTML = '';
+        runnerTipLogo.appendChild(createRunnerLogoEl(selectedTipRunner, 34));
+        runnerTipName.textContent = selectedTipRunner.name;
+        runnerTipTag.className = 'runner-badge ' + (isConflict ? 'runner-badge--warn' : 'runner-badge--info');
+        runnerTipTag.textContent = isConflict ? 'Setup Tip' : (selectedTipRunner.os.indexOf('windows') !== -1 ? 'Emulator' : 'PS5 LAN');
+        runnerTipText.textContent = selectedTipRunner.tip;
+      }
 
       function renderRunners() {
         var q = (runnerSearch ? runnerSearch.value : '').trim().toLowerCase();
+        if (runnerSearchClear) runnerSearchClear.hidden = !q;
+
         var filtered = RUNNERS.filter(function (r) {
           if (runnerOsFilter !== 'all' && r.os.indexOf(runnerOsFilter) === -1) return false;
           if (!q) return true;
@@ -4250,75 +4620,132 @@
           return hay.indexOf(q) !== -1;
         });
 
+        var isDefaultOverview = (runnerOsFilter === 'all' && !q);
+        var visible = (isDefaultOverview && !runnerShowAll) ? filtered.slice(0, RUNNER_PREVIEW_COUNT) : filtered;
+
+        if (selectedTipRunner && visible.indexOf(selectedTipRunner) === -1) {
+          selectedTipRunner = null;
+        }
+        renderRunnerTipBanner();
+
         runnerGrid.innerHTML = '';
         runnerEmpty.hidden = filtered.length > 0;
-        runnerMeta.textContent = 'Showing ' + filtered.length + ' of ' + RUNNERS.length + ' featured runners (+ 25+ additional runners via automatic VISE fallback)';
 
-        filtered.forEach(function (r) {
+        if (isDefaultOverview && !runnerShowAll) {
+          runnerMeta.textContent = 'Showing ' + visible.length + ' popular runners · All ' + RUNNERS.length + ' featured + 25+ more auto-detected via VISE';
+        } else if (isDefaultOverview) {
+          runnerMeta.textContent = 'Showing all ' + RUNNERS.length + ' featured runners · + 25+ more auto-detected via VISE';
+        } else {
+          runnerMeta.textContent = 'Showing ' + filtered.length + ' matching runner' + (filtered.length === 1 ? '' : 's') + ' · Auto-detected automatically';
+        }
+
+        if (runnerStatusHint) {
+          runnerStatusHint.hidden = !visible.some(function (r) { return !!r.tip; });
+        }
+        if (runnerNotes) {
+          var hasConflictVisible = visible.some(function (r) { return r.tip && /conflict|built-in/i.test(r.tip); });
+          runnerNotes.hidden = !hasConflictVisible;
+        }
+
+        if (runnerExpandWrap && runnerExpandBtn) {
+          var canCollapse = isDefaultOverview && filtered.length > RUNNER_PREVIEW_COUNT;
+          runnerExpandWrap.hidden = !canCollapse;
+          if (canCollapse) {
+            runnerExpandBtn.setAttribute('aria-expanded', runnerShowAll ? 'true' : 'false');
+            runnerExpandLabel.textContent = runnerShowAll ? 'Show top ' + RUNNER_PREVIEW_COUNT + ' runners' : 'Show all ' + filtered.length + ' runners';
+            runnerExpandCount.hidden = runnerShowAll;
+            runnerExpandCount.textContent = '+' + (filtered.length - RUNNER_PREVIEW_COUNT);
+          }
+        }
+
+        visible.forEach(function (r) {
+          var hasTip = !!r.tip;
+          var isConflict = hasTip && /conflict|built-in/i.test(r.tip);
           var card = document.createElement('article');
-          card.className = 'runner-card';
+          card.className = 'runner-card'
+            + (hasTip ? ' runner-card--tip' : '')
+            + (hasTip && !isConflict ? ' runner-card--info' : '')
+            + (selectedTipRunner === r ? ' is-selected' : '');
 
-          var head = document.createElement('div');
-          head.className = 'runner-head';
-
-          var logo;
-          if (r.img) {
-            logo = document.createElement('img');
-            logo.className = 'runner-logo';
-            logo.src = RAW_BASE + r.img;
-            logo.alt = r.name + ' logo';
-            logo.loading = 'lazy';
-          } else if (typeof r.atlas === 'number') {
-            logo = document.createElement('div');
-            logo.className = 'runner-logo runner-logo--atlas';
-            paintAtlasTile(logo, r.atlas, 36);
-          } else {
-            logo = document.createElement('div');
-            logo.className = 'runner-logo';
-            logo.textContent = r.initials || r.name.slice(0, 2).toUpperCase();
+          if (hasTip) {
+            card.tabIndex = 0;
+            card.setAttribute('role', 'button');
+            card.setAttribute('aria-expanded', selectedTipRunner === r ? 'true' : 'false');
+            card.title = 'Click to view setup tip for ' + r.name;
+            var toggleTip = function () {
+              selectedTipRunner = (selectedTipRunner === r) ? null : r;
+              renderRunners();
+            };
+            card.addEventListener('click', toggleTip);
+            card.addEventListener('keydown', function (ev) {
+              if (ev.key === 'Enter' || ev.key === ' ') {
+                ev.preventDefault();
+                toggleTip();
+              }
+            });
           }
 
-          var titleWrap = document.createElement('div');
-          titleWrap.style.minWidth = '0';
-          var nameEl = document.createElement(r.url ? 'a' : 'div');
+          card.appendChild(createRunnerLogoEl(r, 38));
+
+          var info = document.createElement('div');
+          info.className = 'runner-info';
+          var nameEl = document.createElement('div');
           nameEl.className = 'runner-name';
           nameEl.textContent = r.name;
-          if (r.url) {
-            nameEl.href = r.url;
-            nameEl.target = '_blank';
-            nameEl.rel = 'noopener';
-            nameEl.style.display = 'block';
-          }
           var osEl = document.createElement('div');
           osEl.className = 'runner-os';
-          osEl.textContent = r.os.map(function (o) {
-            return o === 'windows' ? 'Windows' : o === 'linux' ? 'Linux / SteamOS' : 'PS5';
-          }).join(' • ');
-          titleWrap.appendChild(nameEl);
-          titleWrap.appendChild(osEl);
-          head.appendChild(logo);
-          head.appendChild(titleWrap);
-          card.appendChild(head);
+          osEl.textContent = formatRunnerOs(r);
+          info.appendChild(nameEl);
+          info.appendChild(osEl);
+          card.appendChild(info);
 
-          var tags = document.createElement('div');
-          tags.className = 'runner-tags';
-          tags.innerHTML = '<span class="rtag ok">Auto-Detected</span>'
-            + (r.vise ? '<span class="rtag">VISE</span>' : '<span class="rtag">LAN / Emu</span>')
-            + (r.tip && /conflict|built-in/i.test(r.tip) ? '<span class="rtag warn">RPC Tip</span>' : '');
-          card.appendChild(tags);
-
-          if (r.tip) {
-            var tipEl = document.createElement('div');
-            tipEl.className = 'runner-tip';
-            tipEl.textContent = r.tip;
-            card.appendChild(tipEl);
+          if (isConflict) {
+            var badge = document.createElement('span');
+            badge.className = 'runner-badge runner-badge--warn';
+            badge.textContent = 'Tip';
+            card.appendChild(badge);
+          } else if (!r.vise) {
+            var lanBadge = document.createElement('span');
+            lanBadge.className = 'runner-badge runner-badge--info';
+            lanBadge.textContent = r.os.indexOf('windows') !== -1 ? 'Emu' : 'LAN';
+            card.appendChild(lanBadge);
           }
 
           runnerGrid.appendChild(card);
         });
       }
 
-      if (runnerSearch) runnerSearch.addEventListener('input', renderRunners);
+      updateRunnerFilterCounts();
+      if (runnerSearch) {
+        runnerSearch.addEventListener('input', renderRunners);
+        runnerSearch.addEventListener('keydown', function (ev) {
+          if (ev.key === 'Escape' && runnerSearch.value) {
+            runnerSearch.value = '';
+            renderRunners();
+          }
+        });
+      }
+      if (runnerSearchClear) {
+        runnerSearchClear.addEventListener('click', function () {
+          if (runnerSearch) {
+            runnerSearch.value = '';
+            runnerSearch.focus();
+          }
+          renderRunners();
+        });
+      }
+      if (runnerExpandBtn) {
+        runnerExpandBtn.addEventListener('click', function () {
+          runnerShowAll = !runnerShowAll;
+          renderRunners();
+        });
+      }
+      if (runnerTipClose) {
+        runnerTipClose.addEventListener('click', function () {
+          selectedTipRunner = null;
+          renderRunners();
+        });
+      }
       document.querySelectorAll('#runnerFilters .chip').forEach(function (btn) {
         btn.addEventListener('click', function () {
           document.querySelectorAll('#runnerFilters .chip').forEach(function (b) { b.classList.remove('active'); });
