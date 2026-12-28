@@ -477,19 +477,20 @@ class TestRunnerAndLuauChecks(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as td:
             out_zip = pathlib.Path(td) / "gta-vi-rich-presence-rpc.zip"
-            entries = mod.build_vise_package_zip(REPO_ROOT, out_zip, "v1.3.0")
+            entries = mod.build_vise_package_zip(REPO_ROOT, out_zip, "v2.0.0")
             self.assertIn("vise.mod.json", entries)
             self.assertIn("scripts/discord_rpc.luau", entries)
             self.assertIn("scripts/lib/discord_rpc_data.luau", entries)
+            self.assertIn("scripts/lib/discord_rpc_web_prefs.luau", entries)
             for name in entries:
                 self.assertFalse(name.lower().endswith(mod.FORBIDDEN_EXTS), f"Forbidden file in VISE zip: {name}")
             with zipfile.ZipFile(out_zip) as zf:
                 meta = json.loads(zf.read("vise.mod.json").decode("utf-8"))
-                self.assertEqual(meta["version"], "1.3.0")
+                self.assertEqual(meta["version"], "2.0.0")
                 self.assertEqual(meta["id"], "gta6-discord-rpc")
-        cl = mod.extract_vise_changelog(REPO_ROOT / "CHANGELOG.md", "v1.3.0")
-        self.assertIn("GTA VI Rich Presence v1.3.0", cl)
-        self.assertIn("In-Game 3D Smartphone App", cl)
+        cl = mod.extract_vise_changelog(REPO_ROOT / "CHANGELOG.md", "v2.0.0")
+        self.assertIn("GTA VI Rich Presence v2.0.0", cl)
+        self.assertIn("Web Dashboard & Custom Studio", cl)
 
     def test_feedback_payload_and_local_copy_debug(self) -> None:
         live = {

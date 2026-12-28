@@ -2768,7 +2768,7 @@ vise.on_tick(function(dt: number)
         end
         if pending_test_update_popup then
             pending_test_update_popup = false
-            local demo_ver = if pending_update_ver ~= "" then pending_update_ver else "1.3.0"
+            local demo_ver = if pending_update_ver ~= "" then pending_update_ver else "2.0.0"
             show_update_notice(demo_ver)
         end
         if pending_feedback_cat ~= "" then

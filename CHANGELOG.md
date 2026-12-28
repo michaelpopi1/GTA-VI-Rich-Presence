@@ -3,6 +3,45 @@
 All notable changes to **GTA VI Rich Presence** are documented here.
 GitHub Releases automatically publish the matching version section below as the release description.
 
+## v2.0.0
+
+### Added
+- **Official Website, Interactive Discord Playground & Local Web Dashboard (`gta6_rpc.py --dashboard`):**
+  - Launched the official site at [michaelpopi1.github.io/GTA-VI-Rich-Presence](https://michaelpopi1.github.io/GTA-VI-Rich-Presence/) with an interactive Discord Rich Presence playground, live Discord User ID profile preview (avatar, decoration, banner, Nitro colors & display name styles), interactive 3D Phone Theme Switcher, searchable runner compatibility checker, and custom release banners.
+  - Added a local 3-tab **Web Dashboard & Custom Studio** (`Custom Images`, `Live Settings & Presets`, `Status & Diagnostics`) reachable from Start Menu / App Menu, **Quick Controls → Open Web Controls** inside the 3D Phone App, or `--dashboard`.
+  - **15-Second Test Presence & 1-Click Runner Switcher:** Send a live 15-second Discord test card straight from the Web Dashboard without launching GTA VI (safely skips if the game is already running), switch or install VISE scripts into any detected runner folder in 1 click, copy/apply shareable `GTA6RPC-v1:...` preset links, and get plain-English fix hints for common setup issues.
+- **Custom Image Studio, Custom 3D Phone Wallpapers & Auto Accent Matching:**
+  - Upload and crop custom square artwork for your Main Icon, Jason, Lucia, and Together portraits — automatically proxied for crisp display on Discord and live-mirrored into the 3D Phone App preview.
+  - Upload and crop any custom 9:16 photo as your 3D Phone App wallpaper with instant ~0.5s live hot-reload (no game restart needed) and automatic **Material-You Accent Matching** that tunes highlights across the phone app to complement your wallpaper.
+  - **Custom Button 2 Editor:** Customize the second Discord profile button's label and URL live from the Web Dashboard alongside the **Show 3D Phone App** and **Match App Icons** toggles (with instant VISE hot-reload via `scripts/lib/discord_rpc_web_prefs.luau`).
+- **Community Mod Support (`GTA6 Custom Radio` & `Real Car Logos`):**
+  - **GTA6 Custom Radio:** Detects active custom radio stations and tracks with a 4-tier live Discord Listening progress bar (Windows SMTC, Linux MPRIS/gdbus, track duration, and metadata fallback) plus optional album cover art.
+  - **Real Car Logos:** Reads live GXT2 vehicle names with a 179-vehicle fallback table (`Auto`, `Always`, or `Off`) so real-world vehicle names appear on Discord automatically.
+- **In-Game Phone Feedback & Issue Reporting:**
+  - Report wrong locations, missing vehicles, missing songs, or bugs straight from the 3D Phone App (**System → Report Issue**) or the website via a spoiler-free Cloudflare relay, plus a 1-click **Copy Debug Snapshot** tool.
+- **60+ Auto-Detected PC Runners, KytyPS5 & Expanded Logos:**
+  - Added 22+ official runner logos (`Vodka Continued`, `Anachronic`, `Tequila`, `Coroq`, `Darner`, `VCRR`, `Kestrel-Next`, `Yotikz`, `Mandy`, `VILocity`, `X2Win`, `LarpSandwich`, `KytyPS5`, and more), title-gated `KytyPS5` + PS5 Title ID `PPSA01547` support, and automatic **Tequila & Coroq** built-in RPC conflict detection.
+- **VISE v1.1.0 & v1.2.0 Integration:**
+  - Added mod shop activity detection, `sprite_budget` live telemetry & diagnostics, and an optional **Solo Portrait Only** toggle to always show the active protagonist instead of Together.
+
+### Improved & Changed
+- **3D In-Game Smartphone App Redesign & Polish:**
+  - Upgraded the Home screen with an authentic Discord Rich Presence preview card (`Playing` header, circular portrait cutout, green gamepad elapsed timer, and live enabled profile buttons), clean single-dot live status header, uniform `66px` rows across every menu, matching game app font, adaptive controller/keyboard bottom nav bar, and optional matching circular GTA VI phone icon (`Phone Settings → Match App Icons`).
+  - Added live visual preview strips inside **Icons & Links** and **Phone Settings**, clean single-pass translucent rounded glass cards on Custom wallpapers, and decluttered the **System** menu.
+  - Improved portrait crops for Jason, Lucia, and Together (swapped Default and Alternate sets for cleaner framing) and added **Open Web Controls** directly to **Quick Controls** — plus reliable Linux/Wayland/Proton browser launching.
+- **Installers & Automated Publishing:**
+  - Updated `install.sh` and `install.cmd` with a post-install Web Dashboard prompt (`--no-open` flag for silent installs), full `scripts/` bundle mirroring for 1-click runner installs, Darner `bin/scripts` auto-detection, and automated **VISE Mod Hub** package publishing in CI.
+
+### Fixed
+- **3D Phone App Custom Wallpaper Reload Stability:** Fixed a Luau variable-declaration-order crash when reloading custom wallpapers, guarded `PhoneAppRT.tick` in `pcall`, and added a permanent Luau local-declaration audit to the test suite.
+- **Custom Image Discord Display (`?` Icon Fix):** Automatically normalizes `files.catbox.moe` URLs through Automattic Photon CDN (`i0.wp.com`) so Discord's media proxy always renders uploaded custom portraits and icons cleanly.
+- **Runner & Radio Edge Cases:** Fixed `Coroq` launcher vs. engine detection and VISE hook discovery, `Vodka Continued` phone app support, Custom Radio index-255 gating, and `Preview Mode` button visibility in the Web Dashboard.
+
+### Security & Privacy
+- Hardened the local Web Dashboard and Cloudflare feedback worker with strict Content-Security-Policy & referrer headers, origin & DNS-rebinding checks, PNG dimension bounds, token URL stripping, and automatic PII filtering — zero telemetry, zero ads, and zero game file edits.
+
+---
+
 ## v1.3.0
 
 ### Added

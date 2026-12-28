@@ -10,7 +10,7 @@
 *Works with Discord, Equibop, and Vesktop on Windows, Linux, and SteamOS / Steam Deck.*
 
 <p>
-  <b>Latest Release — v1.3.0:</b> 3D In-Game Smartphone App (5 themes, sounds &amp; haptics), 5 Character Portrait presets, Live Race detection, native GTA VI update cards, VISE 1.0.0+ package support, and major performance improvements! <i>Testing the PS5 Beta is still greatly appreciated &lt;3</i>
+  <b>Latest Release — v2.0.0:</b> Official Website, Live Web Dashboard &amp; Custom Image Studio (crop icons, portraits, custom Button 2 &amp; custom 3D Phone Wallpapers with auto accent matching), GTA6 Custom Radio live progress bar, Real Car Logos support, 60+ auto-detected PC runners &amp; KytyPS5, 1-click runner switcher &amp; 15s test presence, in-game feedback reporting, and a polished 3D Phone App! <i>Testing the PS5 Beta is still greatly appreciated &lt;3</i>
 </p>
 
 <p>

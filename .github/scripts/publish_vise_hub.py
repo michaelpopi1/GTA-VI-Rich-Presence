@@ -33,6 +33,7 @@ FORBIDDEN_EXTS = (".exe", ".bat", ".cmd", ".ps1", ".vbs", ".asi", ".dll")
 PACKAGE_FILES: tuple[tuple[str, str], ...] = (
     ("scripts/discord_rpc.luau", "scripts/discord_rpc.luau"),
     ("scripts/lib/discord_rpc_data.luau", "scripts/lib/discord_rpc_data.luau"),
+    ("scripts/lib/discord_rpc_web_prefs.luau", "scripts/lib/discord_rpc_web_prefs.luau"),
     ("assets/discord_rpc_logo.png", "assets/discord_rpc_logo.png"),
     ("assets/discord_rpc_logo_clean.png", "assets/discord_rpc_logo_clean.png"),
     ("assets/discord_rpc_bg_rain.png", "assets/discord_rpc_bg_rain.png"),
@@ -168,7 +169,7 @@ def publish_to_vise_hub(
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Build and publish GTA VI Rich Presence package to VISE Mod Hub.")
-    parser.add_argument("--version", required=True, help="Release version or tag (e.g. v1.3.0 or 1.3.0)")
+    parser.add_argument("--version", required=True, help="Release version or tag (e.g. v2.0.0 or 2.0.0)")
     parser.add_argument("--repo-root", default=".", help="Repository root directory")
     parser.add_argument("--out-zip", default=ZIP_FILENAME, help="Output zip path")
     parser.add_argument("--slug", default=DEFAULT_MOD_SLUG, help="VISE Mod Hub slug")
