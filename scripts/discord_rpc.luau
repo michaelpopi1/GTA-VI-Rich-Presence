@@ -180,48 +180,20 @@ local function load_bool(key: string, fallback: boolean): boolean
     return fallback
 end
 
-local function load_icon_option(): number
-    local v = read_cfg_val("icon_option", "cfg_icon_option")
+local function load_int(field: string, min_v: number, max_v: number?, fallback: number): number
+    local v = read_cfg_val(field, "cfg_" .. field)
     if type(v) == "number" then
         local n = math.floor(v)
-        if n >= 1 and n <= 6 then
+        if n >= min_v and (max_v == nil or n <= max_v) then
             return n
         end
     end
-    return 1
+    return fallback
 end
 
-local function load_character_icon_style(): number
-    local v = read_cfg_val("character_icon_style", "cfg_character_icon_style")
-    if type(v) == "number" then
-        local n = math.floor(v)
-        if n >= 1 and n <= 6 then
-            return n
-        end
-    end
-    return 1
-end
-
-local function load_song_service(): number
-    local v = read_cfg_val("song_button_service", "cfg_song_button_service")
-    if type(v) == "number" then
-        local n = math.floor(v)
-        if n >= 1 and n <= 5 then
-            return n
-        end
-    end
-    return 1
-end
-
-local function load_real_car_names(): number
-    local v = read_cfg_val("real_car_names", "cfg_real_car_names")
-    if type(v) == "number" then
-        local n = math.floor(v)
-        if n >= 1 and n <= 3 then
-            return n
-        end
-    end
-    return 1
+local function load_str(field: string, fallback: string): string
+    local v = read_cfg_val(field, "cfg_" .. field)
+    return if type(v) == "string" then v else fallback
 end
 
 local cfg = {
@@ -233,14 +205,14 @@ local cfg = {
     show_precise_location = load_bool("cfg_show_precise_location", true),
     show_character = load_bool("cfg_show_character", false),
     show_character_icon = load_bool("cfg_show_character_icon", true),
-    character_icon_style = load_character_icon_style(),
+    character_icon_style = load_int("character_icon_style", 1, 6, 1),
     solo_character_icon = load_bool("cfg_solo_character_icon", false),
-    icon_option = load_icon_option(),
+    icon_option = load_int("icon_option", 1, 6, 1),
     use_official_app_id = load_bool("cfg_use_official_app_id", false),
     show_runner_logo = load_bool("cfg_show_runner_logo", false),
     show_activity = load_bool("cfg_show_activity", true),
     show_vehicle = load_bool("cfg_show_vehicle", true),
-    real_car_names = load_real_car_names(),
+    real_car_names = load_int("real_car_names", 1, 3, 1),
     show_menu_state = load_bool("cfg_show_menu_state", true),
     show_button_1 = load_bool("cfg_show_button_1", true),
     show_button_2 = load_bool("cfg_show_button_2", false),
@@ -251,7 +223,7 @@ local cfg = {
     radio_station_icon = load_bool("cfg_radio_station_icon", true),
     show_song_cover_art = load_bool("cfg_show_song_cover_art", false),
     show_song_button = load_bool("cfg_show_song_button", false),
-    song_button_service = load_song_service(),
+    song_button_service = load_int("song_button_service", 1, 5, 1),
     show_clock = load_bool("cfg_show_clock", false),
     use_12h_clock = load_bool("cfg_use_12h_clock", true),
     show_weather = load_bool("cfg_show_weather", false),
@@ -264,32 +236,11 @@ local cfg = {
     phone_icon_match = load_bool("cfg_phone_icon_match", false),
     phone_sounds = load_bool("cfg_phone_sounds", true),
     phone_vibrate = load_bool("cfg_phone_vibrate", true),
-    phone_theme = (function(): number
-        local v = read_cfg_val("phone_theme", "cfg_phone_theme")
-        if type(v) == "number" then
-            local n = math.floor(v)
-            if n >= 1 and n <= 6 then
-                return n
-            end
-        end
-        return 1
-    end)(),
-    phone_wp_file = (function(): string
-        local v = read_cfg_val("phone_wp_file", "cfg_phone_wp_file")
-        return if type(v) == "string" then v else ""
-    end)(),
-    phone_wp_seq = (function(): number
-        local v = read_cfg_val("phone_wp_seq", "cfg_phone_wp_seq")
-        return if type(v) == "number" and v >= 0 then math.floor(v) else 0
-    end)(),
-    phone_wp_accent = (function(): number
-        local v = read_cfg_val("phone_wp_accent", "cfg_phone_wp_accent")
-        return if type(v) == "number" and v >= 0 and v <= 13 then math.floor(v) else 0
-    end)(),
-    web_prefs_rev = (function(): number
-        local v = read_cfg_val("web_prefs_rev", "cfg_web_prefs_rev")
-        return if type(v) == "number" and v >= 0 then math.floor(v) else 0
-    end)(),
+    phone_theme = load_int("phone_theme", 1, 6, 1),
+    phone_wp_file = load_str("phone_wp_file", ""),
+    phone_wp_seq = load_int("phone_wp_seq", 0, nil, 0),
+    phone_wp_accent = load_int("phone_wp_accent", 0, 13, 0),
+    web_prefs_rev = load_int("web_prefs_rev", 0, nil, 0),
 }
 
 local PRESET_FIELDS: { string } = if PreviewData ~= nil and type(PreviewData.PRESET_FIELDS) == "table"
@@ -1720,10 +1671,47 @@ local function lookup_game_vehicle_labels(vmodel: string): (string, string)
     return gname, gmake
 end
 
-local function sample_state()
-    if not cfg.enabled then
-        return
+local function clear_live_veh()
+    live.vehicle_model = ""
+    live.vehicle_addon_name = ""
+    live.vehicle_addon_maker = ""
+    live.vehicle_addon_category = ""
+    live.vehicle_game_name = ""
+    live.vehicle_game_make = ""
+end
+
+local function reset_offline_live(clear_radio: boolean)
+    cached_ped = nil
+    shootout_timer_s = 0.0
+    basketball_timer_s = 0.0
+    workout_timer_s = 0.0
+    interaction_timer_s = 0.0
+    last_interaction_label = ""
+    call_state_stale = false
+    reset_story_flow_tracking(true)
+    live.interior_id = 0
+    live.in_vehicle = false
+    live.is_passenger = false
+    live.in_cutscene = false
+    clear_live_veh()
+    live.phone_ringing = false
+    live.phone_app = ""
+    live.in_shootout = false
+    live.in_melee = false
+    live.in_race = false
+    live.in_mod_shop = false
+    live.minigame = ""
+    if clear_radio then
+        live.radio_station = ""
+        live.radio_is_custom = false
+        live.radio_track_hash = 0
+        live.radio_song_text_hash = 0
+        live.radio_song_title = ""
+        live.radio_song_artist = ""
     end
+end
+
+local function sample_state()
     if not vise.native.available() then
         live.online = false
         return
@@ -1735,43 +1723,13 @@ local function sample_state()
     local ok_ld, is_load = pcall(vise.native.call, "DLC::GET_IS_LOADING_SCREEN_ACTIVE", "->b")
     live.loading = ok_ld and is_load == true
     if live.initial_loading or live.loading then
-        cached_ped = nil
-        shootout_timer_s = 0.0
-        basketball_timer_s = 0.0
-        workout_timer_s = 0.0
-        interaction_timer_s = 0.0
-        last_interaction_label = ""
-        call_state_stale = false
-        reset_story_flow_tracking(true)
+        reset_offline_live(true)
         if live.initial_loading then
             live.online = false
             live.activity = "Main Menu / Loading"
         else
             live.activity = "Loading Screen"
         end
-        live.interior_id = 0
-        live.in_vehicle = false
-        live.is_passenger = false
-        live.in_cutscene = false
-        live.vehicle_model = ""
-        live.vehicle_addon_name = ""
-        live.vehicle_addon_maker = ""
-        live.vehicle_addon_category = ""
-        live.vehicle_game_name = ""
-        live.vehicle_game_make = ""
-        live.phone_ringing = false
-        live.phone_app = ""
-        live.in_shootout = false
-        live.in_melee = false
-        live.in_race = false
-        live.in_mod_shop = false
-        live.minigame = ""
-        live.radio_station = ""
-        live.radio_is_custom = false
-        live.radio_track_hash = 0
-        live.radio_song_text_hash = 0
-        live.radio_song_title = ""
-        live.radio_song_artist = ""
         return
     end
     local ok_p, is_paused = pcall(vise.native.call, "MISC::_GET_PAUSE_STATE_FLAGS", "->b")
@@ -1779,38 +1737,17 @@ local function sample_state()
 
     local ped = ViseHelpers.player_ped()
     if not ped then
-        cached_ped = nil
-        shootout_timer_s = 0.0
-        basketball_timer_s = 0.0
-        workout_timer_s = 0.0
-        interaction_timer_s = 0.0
-        last_interaction_label = ""
-        call_state_stale = false
-        reset_story_flow_tracking(true)
+        reset_offline_live(false)
         live.online = false
-        live.interior_id = 0
-        live.in_vehicle = false
-        live.is_passenger = false
-        live.in_cutscene = false
-        live.vehicle_model = ""
-        live.vehicle_addon_name = ""
-        live.vehicle_addon_maker = ""
-        live.vehicle_addon_category = ""
-        live.vehicle_game_name = ""
-        live.vehicle_game_make = ""
-        live.phone_ringing = false
-        live.phone_app = ""
-        live.in_shootout = false
-        live.in_melee = false
-        live.in_race = false
-        live.in_mod_shop = false
-        live.minigame = ""
         live.activity = "Main Menu / Loading"
         return
     end
     cached_ped = ped
 
     live.online = true
+    if not cfg.enabled then
+        return
+    end
 
     -- Protagonist (Jason / Lucia)
     local ok_ch, char_hash = pcall(vise.native.call, "PLAYER::_GET_PLAYER_CHARACTER_HASH", "i32->u32", 0)
@@ -1846,12 +1783,7 @@ local function sample_state()
             live.vehicle_game_name = gname
             live.vehicle_game_make = gmake
         else
-            live.vehicle_model = ""
-            live.vehicle_addon_name = ""
-            live.vehicle_addon_maker = ""
-            live.vehicle_addon_category = ""
-            live.vehicle_game_name = ""
-            live.vehicle_game_make = ""
+            clear_live_veh()
         end
         local ok_sp, spd = pcall(vise.native.call, "ENTITY::GET_ENTITY_SPEED", "h->f32", veh)
         local mps = if ok_sp and type(spd) == "number" then math.max(0.0, spd) else 0.0
@@ -1884,12 +1816,7 @@ local function sample_state()
     else
         live.in_vehicle = false
         live.is_passenger = false
-        live.vehicle_model = ""
-        live.vehicle_addon_name = ""
-        live.vehicle_addon_maker = ""
-        live.vehicle_addon_category = ""
-        live.vehicle_game_name = ""
-        live.vehicle_game_make = ""
+        clear_live_veh()
         live.speed_mph = 0
         live.speed_kph = 0
         local ok_uw, is_uw = pcall(vise.native.call, "PED::IS_PED_SWIMMING_UNDER_WATER", "h->b", ped)
@@ -3190,6 +3117,8 @@ local phone_app_tile_id: number? = nil
 local phone_app_using_fallback_icon = false
 local phone_app_diag_logged = false
 local phone_app_add_err_logged = ""
+local phone_app_poll_err_logged = ""
+local phone_app_gui_gen: number? = nil
 local phone_app_overlay_active = false
 local phone_app_block_grace_s = 0.0
 local phone_app_block_max_s = 0.0
@@ -3442,7 +3371,11 @@ local function set_phone_app_overlay(active: boolean, force_send: boolean?)
 end
 
 local function phone_rt_valid_entity(e: any): boolean
-    return type(e) == "string" and vise.native.available() and vise.native.handle_valid(e)
+    if type(e) ~= "string" or not vise.native.available() then
+        return false
+    end
+    local ok, v = pcall(vise.native.handle_valid, e)
+    return ok and v == true
 end
 
 local PHONE_HAND_NATIVES: { string } = {
@@ -3511,7 +3444,10 @@ local function phone_rt_clean(force_now: boolean?)
             end
             if phone_rt_restoring and not force_now then
                 phone_rt_restore_ticks += 1
-                if current ~= phone_rt_original and phone_rt_restore_ticks < 30 then
+                if current ~= phone_rt_original and phone_rt_restore_ticks < 6 then
+                    if phone_rt_restore_ticks == 2 then
+                        phone_rt_put_id(phone_rt_entity, phone_rt_original)
+                    end
                     return
                 end
             end
@@ -3897,6 +3833,23 @@ local function teardown_phone_app()
         phone_app_tile_id = nil
         phone_app_using_fallback_icon = false
     end
+end
+
+local function replace_phone_tile_icon(phone: any, icon_key: string): boolean
+    if type(phone) ~= "table" or type(phone.app_add) ~= "function" then
+        return false
+    end
+    local old_tid = phone_app_tile_id
+    local ok_re, tid_re = pcall(phone.app_add, "discord_rpc", "Discord RPC", icon_key)
+    if ok_re and type(tid_re) == "number" then
+        phone_app_tile_id = tid_re
+        phone_app_using_fallback_icon = false
+        if old_tid ~= nil and tid_re ~= old_tid and type(phone.app_remove) == "function" then
+            pcall(phone.app_remove, old_tid)
+        end
+        return true
+    end
+    return false
 end
 
 type PhoneRtRow = {
@@ -4293,14 +4246,7 @@ local function build_phone_rt_rows(mode: string): { PhoneRtRow }
                     local new_key = ensure_rpc_logo_key(true)
                     if new_key ~= nil and phone_app_tile_id ~= nil then
                         local gui = (vise :: any).gameui
-                        local phone = if type(gui) == "table" then gui.phone else nil
-                        if type(phone) == "table" and type(phone.app_add) == "function" then
-                            local ok_re, tid_re = pcall(phone.app_add, "discord_rpc", "Discord RPC", new_key)
-                            if ok_re and type(tid_re) == "number" then
-                                phone_app_tile_id = tid_re
-                                phone_app_using_fallback_icon = false
-                            end
-                        end
+                        replace_phone_tile_icon(if type(gui) == "table" then gui.phone else nil, new_key)
                     end
                 end,
             },
@@ -5362,12 +5308,15 @@ local function render_phone_rt(dt: number)
     if e == nil and phone_rt_entity == nil and phone_rt_age < 1.0 then
         return
     end
+    if e ~= nil and not phone_rt_attached and phone_rt_entity ~= nil and phone_rt_entity ~= e then
+        phone_rt_entity = e
+    end
     if e == nil or (phone_rt_entity ~= nil and phone_rt_entity ~= e) then
         if not phone_rt_attached and not phone_rt_err_logged then
             phone_rt_err_logged = true
             vise.log("discord_rpc: phone RT handset missing before attach (age=" .. string.format("%.2f", phone_rt_age) .. ")")
         end
-        close_phone_app(false)
+        close_phone_app(e == nil)
         return
     end
     if phone_rt_id == nil then
@@ -5387,16 +5336,19 @@ local function render_phone_rt(dt: number)
         if not phone_rt_attached then
             local orig = phone_rt_get_id(e)
             if type(orig) ~= "number" or orig <= 0 or orig == phone_rt_id then
-                if not phone_rt_err_logged then
-                    phone_rt_err_logged = true
-                    vise.log("discord_rpc: invalid original phone display RT (" .. tostring(orig) .. ")")
+                if phone_rt_age >= 1.2 then
+                    if not phone_rt_err_logged then
+                        phone_rt_err_logged = true
+                        vise.log("discord_rpc: invalid original phone display RT (" .. tostring(orig) .. ")")
+                    end
+                    close_phone_app(true)
+                    return
                 end
-                close_phone_app(true)
-                return
+            else
+                phone_rt_original = orig
+                phone_rt_attached = true
+                phone_rt_put_id(e, phone_rt_id :: number)
             end
-            phone_rt_original = orig
-            phone_rt_attached = true
-            phone_rt_put_id(e, phone_rt_id :: number)
         else
             local current = phone_rt_get_id(e)
             if current == phone_rt_id then
@@ -5405,6 +5357,15 @@ local function render_phone_rt(dt: number)
                 -- Game switched away from our display (e.g. incoming story call)
                 close_phone_app(false)
                 return
+            elseif phone_rt_age > 1.2 then
+                if not phone_rt_err_logged then
+                    phone_rt_err_logged = true
+                    vise.log("discord_rpc: phone RT attach unconfirmed (cur=" .. tostring(current) .. ", want=" .. tostring(phone_rt_id) .. ")")
+                end
+                close_phone_app(true)
+                return
+            else
+                phone_rt_put_id(e, phone_rt_id :: number)
             end
         end
     end
@@ -5478,6 +5439,19 @@ local function ensure_phone_app_registered()
         end
         return
     end
+    if type(gui.generation) == "function" then
+        local ok_g, gen = pcall(gui.generation)
+        if ok_g and type(gen) == "number" then
+            if phone_app_gui_gen ~= nil and gen ~= phone_app_gui_gen then
+                vise.log("discord_rpc: gameui host reset, re-registering phone app")
+                close_phone_app(true)
+                phone_app_tile_id = nil
+                phone_app_overlay_active = false
+                phone_app_add_next_try_s = 0.0
+            end
+            phone_app_gui_gen = gen
+        end
+    end
     if phone_app_tile_id == nil then
         -- Stagger registration 350ms past script load so PNG decode + Story Flow scan don't stack on Tick 1
         if uptime_s < 0.35 or uptime_s < phone_app_add_next_try_s then
@@ -5512,10 +5486,7 @@ local function ensure_phone_app_registered()
     elseif phone_app_using_fallback_icon and (rpc_logo_state.clean_attempts < 3 or rpc_logo_state.classic_attempts < 3) then
         local upgraded = ensure_rpc_logo_key()
         if upgraded ~= nil then
-            local ok_up, tid_up = pcall(phone.app_add, "discord_rpc", "Discord RPC", upgraded)
-            if ok_up and type(tid_up) == "number" then
-                phone_app_tile_id = tid_up
-                phone_app_using_fallback_icon = false
+            if replace_phone_tile_icon(phone, upgraded) then
                 vise.log("discord_rpc: phone app icon upgraded to custom logo")
             else
                 phone_app_using_fallback_icon = false
@@ -5562,6 +5533,9 @@ local function tick_phone_app_rt(safe_dt: number)
             set_phone_app_overlay(false, true)
             enable_all_phone_blocked_controls()
         end
+    elseif not phone_rt_active and phone_app_overlay_active then
+        set_phone_app_overlay(false, true)
+        enable_all_phone_blocked_controls()
     end
     if phone_app_tile_id == nil then
         return
@@ -5575,26 +5549,36 @@ local function tick_phone_app_rt(safe_dt: number)
             api_open = is_o
         end
     end
-    -- Never gate app_poll on phone.is_open() (after hot-reload or home-page rebuilds, is_open()
-    -- can lag behind the live handset). Only close an active app when BOTH is_open() is false
-    -- AND the 3D handset entity is gone (after initial attach settle).
+    -- Never gate app_poll on phone.is_open() or phone_rt_closing (is_open() can lag and closing cleanup
+    -- should never swallow a quick reopen click). Close active app only when phone & handset are both gone.
     if phone_rt_active and api_open == false and phone_rt_age > 0.35 and phone_rt_get_handset() == nil then
         close_phone_app(true)
         return
     end
-    if not phone_rt_active and not phone_rt_closing and phone_app_block_grace_s <= 0.0 and type(phone) == "table" and type(phone.app_poll) == "function" then
+    if not phone_rt_active and phone_app_block_grace_s <= 0.0 and type(phone) == "table" and type(phone.app_poll) == "function" then
         local ok_pl, clicks, poll_err = pcall(phone.app_poll, phone_app_tile_id)
         if ok_pl and poll_err == "not_found" then
             vise.log("discord_rpc: phone tile lost (not_found), re-registering")
             phone_app_tile_id = nil
-        elseif ok_pl and type(clicks) == "number" and clicks > 0 then
+            phone_app_add_next_try_s = 0.0
+        elseif not ok_pl or (type(poll_err) == "string" and poll_err ~= "") then
+            local emsg = if not ok_pl then tostring(clicks) else tostring(poll_err)
+            if emsg ~= phone_app_poll_err_logged then
+                phone_app_poll_err_logged = emsg
+                vise.log("discord_rpc: phone.app_poll error (" .. emsg .. ")")
+            end
+        elseif (type(clicks) == "number" and clicks > 0) or clicks == true then
+            phone_app_poll_err_logged = ""
+            if phone_rt_closing or phone_rt_id ~= nil then
+                pcall(phone_rt_clean, true)
+            end
             vise.log("discord_rpc: phone app open click (tile=" .. tostring(phone_app_tile_id) .. ", handset=" .. tostring(phone_rt_get_handset() ~= nil) .. ")")
             phone_rt_active = true
             if wp_state.reload_on_open then
                 wp_state.reload_on_open = false
-                reload_custom_phone_wallpaper(true, true)
+                pcall(reload_custom_phone_wallpaper, true, true)
             elseif cfg.phone_theme == 6 and wp_state.key == nil then
-                ensure_custom_wp_keys(true)
+                pcall(ensure_custom_wp_keys, true)
             end
             phone_rt_age = 0.0
             phone_rt_warm = 0
@@ -5701,6 +5685,8 @@ local function tick_phone_app_rt(safe_dt: number)
             end
         elseif phone_rt_attached and phone_rt_age > 0.18 then
             handle_phone_rt_input()
+        elseif phone_rt_age > 0.25 and phone_nav_pressed.back then
+            close_phone_app(false)
         end
         if phone_rt_active or phone_app_block_grace_s > 0.0 then
             block_phone_app_controls()
@@ -5722,7 +5708,7 @@ return {
         return phone_rt_active
     end,
     is_busy = function(): boolean
-        return phone_rt_active or phone_rt_closing
+        return phone_rt_active or phone_rt_closing or phone_app_overlay_active or phone_app_block_grace_s > 0.0
     end,
 }
 end)()

@@ -635,9 +635,17 @@ class TestRunnerAndLuauChecks(unittest.TestCase):
             '"open_wallpaper"',
             '"discord_rpc_bg_custom.png"',
             '"discord_rpc_bg_custom_blur.png"',
+            "phone_app_gui_gen",
+            "replace_phone_tile_icon",
+            "phone RT attach unconfirmed",
+            "phone_app_overlay_active or phone_app_block_grace_s > 0.0",
             "0x3B87E6A5",
         ):
             self.assertIn(token, src, f"Missing expected feature marker: {token}")
+        # Phone app must never stall app_poll behind phone_rt_closing, and must keep live.online updated when RPC is paused
+        self.assertNotIn("not phone_rt_active and not phone_rt_closing", src)
+        sample_idx = src.index("local function sample_state()")
+        self.assertLess(src.index("live.online = true", sample_idx), src.index("if not cfg.enabled then", sample_idx))
         self.assertNotIn('"Snap Photo Wallpaper"', src)
         self.assertNotIn('"Reload Wallpaper"', src)
         self.assertNotIn("capture_custom_phone_wallpaper", src)
