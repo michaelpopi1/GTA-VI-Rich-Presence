@@ -101,6 +101,7 @@ PY
     "$HOME/Games"/*/HustlerAMD*/amd/scripts \
     "$HOME/Games"/*/Hustler*/bin/scripts \
     "$HOME/Games"/*/LarpSandwich*/bin/scripts \
+    "$HOME/Games"/*/Darner*/bin/scripts \
     "$HOME/Games"/*/Darner*/native/scripts \
     "$HOME/Games"/*/Darner*/scripts \
     "$HOME/Games"/*/vodka-continued*/scripts \
@@ -184,6 +185,12 @@ if [[ -f "$SRC_DIR/custom_studio.html" ]]; then
 fi
 if [[ -f "$SRC_DIR/scripts/discord_rpc_logo.png" ]]; then
   cp "$SRC_DIR/scripts/discord_rpc_logo.png" "$INSTALL_DIR/discord_rpc_logo.png"
+fi
+if [[ -f "$SRC_DIR/scripts/discord_rpc_preview.png" ]]; then
+  cp "$SRC_DIR/scripts/discord_rpc_preview.png" "$INSTALL_DIR/discord_rpc_preview.png"
+fi
+if [[ -f "$SRC_DIR/scripts/discord_rpc_bg_rain.png" ]]; then
+  cp "$SRC_DIR/scripts/discord_rpc_bg_rain.png" "$INSTALL_DIR/discord_rpc_bg_rain.png"
 fi
 if [[ ! -f "$INSTALL_DIR/config.json" ]]; then
   cp "$SRC_DIR/config.json" "$INSTALL_DIR/config.json"

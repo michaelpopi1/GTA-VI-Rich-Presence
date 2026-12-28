@@ -286,6 +286,8 @@ if exist "%SRC_DIR%\radio_tracks.json" copy /y "%SRC_DIR%\radio_tracks.json" "%I
 if exist "%SRC_DIR%\vehicles.json" copy /y "%SRC_DIR%\vehicles.json" "%INSTALL_DIR%\vehicles.json" >nul
 if exist "%SRC_DIR%\map_regions.json" copy /y "%SRC_DIR%\map_regions.json" "%INSTALL_DIR%\map_regions.json" >nul
 if exist "%SRC_DIR%\custom_studio.html" copy /y "%SRC_DIR%\custom_studio.html" "%INSTALL_DIR%\custom_studio.html" >nul
+if exist "%SRC_DIR%\scripts\discord_rpc_preview.png" copy /y "%SRC_DIR%\scripts\discord_rpc_preview.png" "%INSTALL_DIR%\discord_rpc_preview.png" >nul
+if exist "%SRC_DIR%\scripts\discord_rpc_bg_rain.png" copy /y "%SRC_DIR%\scripts\discord_rpc_bg_rain.png" "%INSTALL_DIR%\discord_rpc_bg_rain.png" >nul
 if not exist "%INSTALL_DIR%\config.json" (
     copy /y "%SRC_DIR%\config.json" "%INSTALL_DIR%\config.json" >nul
 ) else (
