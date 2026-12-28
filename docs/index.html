@@ -813,7 +813,57 @@
     .pg-profile-hint.ok { color: var(--green); font-weight: 600; }
     .pg-profile-hint.warn { color: var(--amber); font-weight: 600; }
     .pg-profile-hint.err { color: #f87171; font-weight: 600; }
+    .pg-theme-details {
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface-subtle);
+      padding: 7px 11px;
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+    .pg-theme-details summary {
+      cursor: pointer;
+      font-weight: 650;
+      color: var(--text);
+      list-style: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .pg-theme-details summary::-webkit-details-marker { display: none; }
+    .pg-theme-details summary::after { content: "▾"; font-size: 0.8rem; color: var(--faint); transition: transform 0.18s ease; }
+    .pg-theme-details[open] summary::after { transform: rotate(180deg); }
+    .pg-theme-row {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 9px;
+      padding-top: 9px;
+      border-top: 1px solid var(--border);
+    }
+    .pg-color-pick {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.76rem;
+      font-weight: 600;
+      color: var(--muted);
+      cursor: pointer;
+    }
+    .pg-color-pick input[type="color"] {
+      width: 26px;
+      height: 26px;
+      padding: 0;
+      border: 1px solid var(--border-strong);
+      border-radius: 7px;
+      background: transparent;
+      cursor: pointer;
+    }
+    .pg-theme-note { font-size: 0.72rem; color: var(--faint); width: 100%; line-height: 1.35; }
     .discord-window {
+      --dw-ring: #111214;
       border-radius: 16px;
       background: #111214;
       color: #dbdee1;
@@ -822,30 +872,63 @@
       overflow: hidden;
       font-family: "gg sans", "Inter", "Segoe UI", Roboto, sans-serif;
     }
+    .discord-window.themed {
+      border: 0;
+      padding: 3px;
+      background: linear-gradient(180deg, var(--dw-p, #5865f2) 0%, var(--dw-a, #db3c8c) 100%);
+      --dw-ring: color-mix(in srgb, var(--dw-p, #5865f2) 42%, #111214);
+    }
+    .dw-card-surface {
+      border-radius: 13px;
+      overflow: hidden;
+      background: #111214;
+    }
+    .discord-window.themed .dw-card-surface {
+      background: linear-gradient(
+        180deg,
+        color-mix(in srgb, var(--dw-p, #5865f2) 42%, #111214) 0%,
+        color-mix(in srgb, var(--dw-a, #db3c8c) 44%, #111214) 100%
+      );
+    }
+    .discord-window.themed .dw-activity-box {
+      background: rgba(12, 13, 16, 0.56);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border-color: rgba(255, 255, 255, 0.09);
+    }
+    .discord-window.themed .dw-small-tile {
+      background-color: #16171a;
+      border-color: #16171a;
+    }
+    .discord-window.themed .dw-btn {
+      background: rgba(255, 255, 255, 0.13);
+      border-color: rgba(255, 255, 255, 0.07);
+    }
+    .discord-window.themed .dw-btn:hover { background: rgba(255, 255, 255, 0.2); }
     .dw-banner {
-      height: 58px;
+      height: 68px;
       background: linear-gradient(125deg, #d93b8b 0%, #6d28d9 55%, #1e1b4b 100%);
       background-size: cover;
       background-position: center;
       position: relative;
       transition: height 0.24s ease;
     }
-    .dw-banner.has-img { height: 96px; }
+    .dw-banner.has-img { height: 112px; }
     .dw-profile-row {
       display: flex;
       align-items: flex-end;
       justify-content: space-between;
       padding: 0 16px;
-      margin-top: -28px;
+      margin-top: -46px;
       position: relative;
       z-index: 2;
     }
     .dw-avatar-wrap {
       position: relative;
-      width: 62px;
-      height: 62px;
+      width: 92px;
+      height: 92px;
       border-radius: 50%;
-      border: 5px solid #111214;
+      border: 6px solid var(--dw-ring, #111214);
       background: #1e1f22;
       flex-shrink: 0;
     }
@@ -861,8 +944,8 @@
       position: absolute;
       top: 50%;
       left: 50%;
-      width: 68px;
-      height: 68px;
+      width: 100px;
+      height: 100px;
       max-width: none;
       transform: translate(-50%, -50%);
       pointer-events: none;
@@ -871,18 +954,24 @@
     .dw-avatar-deco[hidden] { display: none; }
     .dw-online {
       position: absolute;
-      right: -2px;
-      bottom: -2px;
-      width: 18px;
-      height: 18px;
+      right: -1px;
+      bottom: -1px;
+      width: 24px;
+      height: 24px;
       border-radius: 50%;
       background: #23a55a;
-      border: 4px solid #111214;
+      border: 4.5px solid var(--dw-ring, #111214);
       z-index: 3;
     }
-    .dw-name-block { padding: 8px 16px 2px; }
-    .dw-display-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-    .dw-display { font-size: 1.04rem; font-weight: 700; color: #f2f3f5; line-height: 1.2; }
+    .dw-name-block { padding: 10px 16px 2px; }
+    .dw-display-row { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+    .dw-display {
+      font-size: 1.18rem;
+      font-weight: 700;
+      color: #f2f3f5;
+      line-height: 1.24;
+      display: inline-block;
+    }
     .dw-clan-badge {
       display: inline-flex;
       align-items: center;
@@ -891,14 +980,14 @@
       border-radius: 5px;
       background: rgba(255, 255, 255, 0.08);
       border: 1px solid rgba(255, 255, 255, 0.1);
-      font-size: 0.68rem;
+      font-size: 0.69rem;
       font-weight: 700;
       color: #dbdee1;
       line-height: 1.2;
     }
     .dw-clan-badge[hidden] { display: none; }
     .dw-clan-badge img { width: 13px; height: 13px; border-radius: 2px; display: block; }
-    .dw-handle { font-size: 0.78rem; color: #949ba4; margin-top: 1px; }
+    .dw-handle { font-size: 0.81rem; color: #b5bac1; opacity: 0.88; margin-top: 2px; }
 
     /* Authentic Discord Inner Activity Box */
     .dw-activity-box {
@@ -2063,54 +2152,66 @@
             </div>
             <div id="pgProfileHint" class="pg-profile-hint">Tip: Discord Settings → Advanced → Developer Mode → right-click yourself → <strong>Copy User ID</strong>.</div>
 
-            <div class="discord-window" aria-live="polite">
-              <div id="pgBanner" class="dw-banner"></div>
-              <div class="dw-profile-row">
-                <div class="dw-avatar-wrap">
-                  <div id="pgAvatar" class="dw-avatar"></div>
-                  <img id="pgAvatarDeco" class="dw-avatar-deco" alt="" hidden />
-                  <span class="dw-online" aria-hidden="true"></span>
-                </div>
-              </div>
-              <div class="dw-name-block">
-                <div class="dw-display-row">
-                  <div id="pgDisplayName" class="dw-display">Vice Cruiser</div>
-                  <span id="pgClanBadge" class="dw-clan-badge" hidden></span>
-                </div>
-                <div id="pgHandle" class="dw-handle">@leonida.player</div>
-              </div>
-              <div class="dw-activity-box">
-                <div class="dw-act-hdr">
-                  <span id="pgActHdr">Playing</span>
-                  <span class="dw-act-dots" aria-hidden="true">
-                    <svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>
-                  </span>
-                </div>
-                <div class="dw-body">
-                  <div class="dw-art-wrap">
-                    <div id="pgLarge" class="dw-large-tile" title="Grand Theft Auto VI"></div>
-                    <div id="pgSmall" class="dw-small-tile" title="Playing as Jason"></div>
+            <div class="discord-window" id="pgDiscordWindow" aria-live="polite">
+              <div class="dw-card-surface">
+                <div id="pgBanner" class="dw-banner"></div>
+                <div class="dw-profile-row">
+                  <div class="dw-avatar-wrap">
+                    <div id="pgAvatar" class="dw-avatar"></div>
+                    <img id="pgAvatarDeco" class="dw-avatar-deco" alt="" hidden />
+                    <span class="dw-online" aria-hidden="true"></span>
                   </div>
-                  <div class="dw-info">
-                    <div id="pgTitle" class="dw-title">Grand Theft Auto VI</div>
-                    <div id="pgLine1" class="dw-line">Driving a Banshee in Vice City</div>
-                    <div id="pgLine2" class="dw-sub">Chapter 1 • ★★ Wanted</div>
-                    <div id="pgElapsed" class="dw-time">
-                      <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M6.4 5h11.2a4.6 4.6 0 0 1 4.5 3.7l.8 4.4a4 4 0 0 1-3.9 4.7c-1.4 0-2.6-.7-3.3-1.8l-.6-.9a1.2 1.2 0 0 0-1-.5H9.9c-.4 0-.8.2-1 .5l-.6.9a3.9 3.9 0 0 1-3.3 1.8 4 4 0 0 1-3.9-4.7l.8-4.4A4.6 4.6 0 0 1 6.4 5ZM7 8.5a.8.8 0 0 1 .8.8v1.1h1.1a.8.8 0 1 1 0 1.6H7.8v1.1a.8.8 0 1 1-1.6 0V12H5.1a.8.8 0 1 1 0-1.6h1.1V9.3a.8.8 0 0 1 .8-.8Zm10.7 1a1.25 1.25 0 1 0 0 2.5 1.25 1.25 0 0 0 0-2.5Zm-2.6 2.7a1.25 1.25 0 1 0 0 2.5 1.25 1.25 0 0 0 0-2.5Z" clip-rule="evenodd"/></svg>
-                      <span id="pgClock">14:28</span>
+                </div>
+                <div class="dw-name-block">
+                  <div class="dw-display-row">
+                    <div id="pgDisplayName" class="dw-display">Vice Cruiser</div>
+                    <span id="pgClanBadge" class="dw-clan-badge" hidden></span>
+                  </div>
+                  <div id="pgHandle" class="dw-handle">@leonida.player</div>
+                </div>
+                <div class="dw-activity-box">
+                  <div class="dw-act-hdr">
+                    <span id="pgActHdr">Playing</span>
+                    <span class="dw-act-dots" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>
+                    </span>
+                  </div>
+                  <div class="dw-body">
+                    <div class="dw-art-wrap">
+                      <div id="pgLarge" class="dw-large-tile" title="Grand Theft Auto VI"></div>
+                      <div id="pgSmall" class="dw-small-tile" title="Playing as Jason"></div>
+                    </div>
+                    <div class="dw-info">
+                      <div id="pgTitle" class="dw-title">Grand Theft Auto VI</div>
+                      <div id="pgLine1" class="dw-line">Driving a Banshee in Vice City</div>
+                      <div id="pgLine2" class="dw-sub">Chapter 1 • ★★ Wanted</div>
+                      <div id="pgElapsed" class="dw-time">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M6.4 5h11.2a4.6 4.6 0 0 1 4.5 3.7l.8 4.4a4 4 0 0 1-3.9 4.7c-1.4 0-2.6-.7-3.3-1.8l-.6-.9a1.2 1.2 0 0 0-1-.5H9.9c-.4 0-.8.2-1 .5l-.6.9a3.9 3.9 0 0 1-3.3 1.8 4 4 0 0 1-3.9-4.7l.8-4.4A4.6 4.6 0 0 1 6.4 5ZM7 8.5a.8.8 0 0 1 .8.8v1.1h1.1a.8.8 0 1 1 0 1.6H7.8v1.1a.8.8 0 1 1-1.6 0V12H5.1a.8.8 0 1 1 0-1.6h1.1V9.3a.8.8 0 0 1 .8-.8Zm10.7 1a1.25 1.25 0 1 0 0 2.5 1.25 1.25 0 0 0 0-2.5Zm-2.6 2.7a1.25 1.25 0 1 0 0 2.5 1.25 1.25 0 0 0 0-2.5Z" clip-rule="evenodd"/></svg>
+                        <span id="pgClock">14:28</span>
+                      </div>
                     </div>
                   </div>
-                </div>
-                <div id="pgProgressWrap" class="dw-progress" hidden>
-                  <span id="pgBarCur" class="dw-bar-t">1:12</span>
-                  <div class="dw-bar-track"><div id="pgBarFill" class="dw-bar-fill"></div></div>
-                  <span id="pgBarEnd" class="dw-bar-t">3:36</span>
-                </div>
-                <div id="pgButtons" class="dw-buttons">
-                  <div class="dw-btn">Get GTA VI RPC Mod</div>
+                  <div id="pgProgressWrap" class="dw-progress" hidden>
+                    <span id="pgBarCur" class="dw-bar-t">1:12</span>
+                    <div class="dw-bar-track"><div id="pgBarFill" class="dw-bar-fill"></div></div>
+                    <span id="pgBarEnd" class="dw-bar-t">3:36</span>
+                  </div>
+                  <div id="pgButtons" class="dw-buttons">
+                    <div class="dw-btn">Get GTA VI RPC Mod</div>
+                  </div>
                 </div>
               </div>
             </div>
+
+            <details class="pg-theme-details" id="pgThemeDetails">
+              <summary><span>Profile Theme Colors (Nitro)</span></summary>
+              <div class="pg-theme-row">
+                <label class="pg-color-pick"><span>Primary</span><input type="color" id="pgThemePrimary" value="#6b21a8" /></label>
+                <label class="pg-color-pick"><span>Accent</span><input type="color" id="pgThemeAccent" value="#be185d" /></label>
+                <button type="button" class="btn btn-sm" id="pgResetThemeBtn">Default Dark</button>
+                <span class="pg-theme-note">Discord hides 2-color Nitro themes &amp; profile effects from public bots, so you can pick your exact card colors here.</span>
+              </div>
+            </details>
 
             <div class="pg-share-card">
               <div class="pg-share-head">
@@ -2852,6 +2953,10 @@
         trackDur: 216
       };
 
+      var pgDiscordWindow = document.getElementById('pgDiscordWindow');
+      var pgThemePrimary = document.getElementById('pgThemePrimary');
+      var pgThemeAccent = document.getElementById('pgThemeAccent');
+      var pgResetThemeBtn = document.getElementById('pgResetThemeBtn');
       var pgBanner = document.getElementById('pgBanner');
       var pgAvatar = document.getElementById('pgAvatar');
       var pgAvatarDeco = document.getElementById('pgAvatarDeco');
@@ -2891,6 +2996,106 @@
         return (typeof u === 'string' && /^https:\/\/cdn\.discordapp\.com\/[A-Za-z0-9_./?=&-]+$/.test(u)) ? u : '';
       }
 
+      var DISCORD_NAME_FONTS = {
+        1: { family: "'Bangers', cursive", gf: 'Bangers', size: '1.36rem', ls: '0.03em' },
+        2: { family: "'BioRhyme', serif", gf: 'BioRhyme:wght@700', size: '1.14rem', ls: '' },
+        3: { family: "'Cherry Bomb One', cursive", gf: 'Cherry+Bomb+One', size: '1.3rem', ls: '' },
+        4: { family: "'Chicle', cursive", gf: 'Chicle', size: '1.36rem', ls: '0.02em' },
+        5: { family: "'Space Mono', monospace", gf: 'Space+Mono:wght@700', size: '1.08rem', ls: '' },
+        6: { family: "'MuseoModerno', sans-serif", gf: 'MuseoModerno:wght@700', size: '1.22rem', ls: '' },
+        7: { family: "'UnifrakturMaguntia', serif", gf: 'UnifrakturMaguntia', size: '1.34rem', ls: '' },
+        8: { family: "'Pixelify Sans', monospace", gf: 'Pixelify+Sans:wght@700', size: '1.26rem', ls: '' },
+        9: { family: "'Cinzel Decorative', serif", gf: 'Cinzel+Decorative:wght@700', size: '1.16rem', ls: '' },
+        10: { family: "'Cinzel Decorative', serif", gf: 'Cinzel+Decorative:wght@700', size: '1.16rem', ls: '' },
+        11: { family: "'gg sans', 'Inter', sans-serif", gf: '', size: '1.18rem', ls: '' },
+        12: { family: "'Zilla Slab', serif", gf: 'Zilla+Slab:wght@700', size: '1.26rem', ls: '' }
+      };
+      var loadedNameFonts = {};
+      function ensureNameFontLoaded(gfParam) {
+        if (!gfParam || loadedNameFonts[gfParam]) return;
+        loadedNameFonts[gfParam] = true;
+        var link = document.createElement('link');
+        link.rel = 'stylesheet';
+        link.href = 'https://fonts.googleapis.com/css2?family=' + gfParam + '&display=swap';
+        document.head.appendChild(link);
+      }
+
+      function applyDisplayNameStyle(el, styleObj) {
+        if (!el) return;
+        el.style.fontFamily = '';
+        el.style.fontSize = '';
+        el.style.letterSpacing = '';
+        el.style.color = '';
+        el.style.background = '';
+        el.style.webkitBackgroundClip = '';
+        el.style.backgroundClip = '';
+        el.style.textShadow = '';
+        el.style.webkitTextStroke = '';
+        if (!styleObj || typeof styleObj !== 'object') return;
+
+        var fontSpec = DISCORD_NAME_FONTS[styleObj.font_id];
+        if (fontSpec) {
+          if (fontSpec.gf) ensureNameFontLoaded(fontSpec.gf);
+          el.style.fontFamily = fontSpec.family;
+          if (fontSpec.size) el.style.fontSize = fontSpec.size;
+          if (fontSpec.ls) el.style.letterSpacing = fontSpec.ls;
+        }
+        var colors = Array.isArray(styleObj.colors)
+          ? styleObj.colors.filter(function (c) { return typeof c === 'string' && /^#[0-9a-fA-F]{6}$/.test(c); })
+          : [];
+        var c1 = colors[0] || '';
+        var c2 = colors[1] || c1;
+        var eff = styleObj.effect_id;
+        if (eff === 2 && colors.length >= 2) {
+          el.style.background = 'linear-gradient(90deg, ' + colors.join(', ') + ')';
+          el.style.webkitBackgroundClip = 'text';
+          el.style.backgroundClip = 'text';
+          el.style.color = 'transparent';
+        } else if (eff === 3 && c1) {
+          el.style.color = '#ffffff';
+          el.style.textShadow = '0 0 6px ' + c1 + ', 0 0 14px ' + c1 + ', 0 0 24px ' + c1;
+        } else if (eff === 4 && c1) {
+          el.style.color = c1;
+          el.style.webkitTextStroke = '0.7px rgba(0, 0, 0, 0.72)';
+          el.style.textShadow = '0 2px 0 rgba(0, 0, 0, 0.75), 0 0 1px rgba(0, 0, 0, 0.9)';
+        } else if (eff === 5 && c1) {
+          el.style.color = '#ffffff';
+          el.style.textShadow = '2px 2px 0 ' + c1 + ', 3.5px 3.5px 0 rgba(0, 0, 0, 0.48)';
+        } else if (c1) {
+          el.style.color = c1;
+        }
+      }
+
+      function applyCardThemeColors(pHex, aHex, persist) {
+        if (!pgDiscordWindow) return;
+        if (pHex && aHex && /^#[0-9a-fA-F]{6}$/.test(pHex) && /^#[0-9a-fA-F]{6}$/.test(aHex)) {
+          pgDiscordWindow.classList.add('themed');
+          pgDiscordWindow.style.setProperty('--dw-p', pHex);
+          pgDiscordWindow.style.setProperty('--dw-a', aHex);
+          if (pgThemePrimary) pgThemePrimary.value = pHex;
+          if (pgThemeAccent) pgThemeAccent.value = aHex;
+          if (persist) {
+            try { localStorage.setItem('gta6_rpc_preview_theme', JSON.stringify({ p: pHex, a: aHex })); } catch (e) {}
+          }
+        } else {
+          pgDiscordWindow.classList.remove('themed');
+          pgDiscordWindow.style.removeProperty('--dw-p');
+          pgDiscordWindow.style.removeProperty('--dw-a');
+          if (persist) {
+            try { localStorage.removeItem('gta6_rpc_preview_theme'); } catch (e) {}
+          }
+        }
+      }
+
+      if (pgThemePrimary && pgThemeAccent) {
+        var onPickTheme = function () { applyCardThemeColors(pgThemePrimary.value, pgThemeAccent.value, true); };
+        pgThemePrimary.addEventListener('input', onPickTheme);
+        pgThemeAccent.addEventListener('input', onPickTheme);
+      }
+      if (pgResetThemeBtn) {
+        pgResetThemeBtn.addEventListener('click', function () { applyCardThemeColors('', '', true); });
+      }
+
       function applyDiscordProfileUI(profile) {
         loadedDiscordProfile = profile || null;
         if (!profile) {
@@ -2900,7 +3105,7 @@
             pgBanner.style.backgroundColor = '';
           }
           if (pgAvatarDeco) { pgAvatarDeco.hidden = true; pgAvatarDeco.src = ''; }
-          if (pgDisplayName) pgDisplayName.textContent = 'Vice Cruiser';
+          if (pgDisplayName) { pgDisplayName.textContent = 'Vice Cruiser'; applyDisplayNameStyle(pgDisplayName, null); }
           if (pgHandle) pgHandle.textContent = '@leonida.player';
           if (pgClanBadge) { pgClanBadge.hidden = true; pgClanBadge.innerHTML = ''; }
           if (pgResetProfileBtn) pgResetProfileBtn.hidden = true;
@@ -2942,7 +3147,10 @@
             pgAvatarDeco.src = '';
           }
         }
-        if (pgDisplayName) pgDisplayName.textContent = profile.display_name || profile.username || 'Discord User';
+        if (pgDisplayName) {
+          pgDisplayName.textContent = profile.display_name || profile.username || 'Discord User';
+          applyDisplayNameStyle(pgDisplayName, profile.display_name_style || null);
+        }
         if (pgHandle) pgHandle.textContent = profile.username ? ('@' + profile.username) : '';
         if (pgClanBadge) {
           pgClanBadge.innerHTML = '';
@@ -3073,7 +3281,7 @@
         var charSlot = PORTRAIT_SETS[pg.portraitSet][pg.charIdx];
         var charLabels = ['Playing as Jason', 'Playing as Lucia', 'Jason & Lucia'];
         if (!loadedDiscordProfile) {
-          paintAtlasCircleTile(pgAvatar, charSlot, 52);
+          paintAtlasCircleTile(pgAvatar, charSlot, 80);
         }
         paintAtlasCircleTile(pgSmall, charSlot, 20);
         pgSmall.title = charLabels[pg.charIdx] || 'Grand Theft Auto VI';
@@ -3341,12 +3549,18 @@
       (function restoreSavedProfile() {
         try {
           var raw = localStorage.getItem('gta6_rpc_preview_profile');
-          if (!raw) return;
-          var saved = JSON.parse(raw);
-          if (saved && saved.id && saved.avatar_url) {
-            if (pgDiscordIdInput) pgDiscordIdInput.value = saved.id;
-            applyDiscordProfileUI(saved);
-            setProfileHint('Previewing @' + (saved.username || saved.id) + ' (saved locally).', 'ok', false);
+          if (raw) {
+            var saved = JSON.parse(raw);
+            if (saved && saved.id && saved.avatar_url) {
+              if (pgDiscordIdInput) pgDiscordIdInput.value = saved.id;
+              applyDiscordProfileUI(saved);
+              setProfileHint('Previewing @' + (saved.username || saved.id) + ' (saved locally).', 'ok', false);
+            }
+          }
+          var rawTheme = localStorage.getItem('gta6_rpc_preview_theme');
+          if (rawTheme) {
+            var th = JSON.parse(rawTheme);
+            if (th && th.p && th.a) applyCardThemeColors(th.p, th.a, false);
           }
         } catch (e) {}
       })();
@@ -3371,12 +3585,18 @@
       (function restoreSavedProfile() {
         try {
           var raw = localStorage.getItem('gta6_rpc_preview_profile');
-          if (!raw) return;
-          var saved = JSON.parse(raw);
-          if (saved && saved.id && saved.avatar_url) {
-            if (pgDiscordIdInput) pgDiscordIdInput.value = saved.id;
-            applyDiscordProfileUI(saved);
-            setProfileHint('Previewing @' + (saved.username || saved.id) + ' (saved locally).', 'ok', false);
+          if (raw) {
+            var saved = JSON.parse(raw);
+            if (saved && saved.id && saved.avatar_url) {
+              if (pgDiscordIdInput) pgDiscordIdInput.value = saved.id;
+              applyDiscordProfileUI(saved);
+              setProfileHint('Previewing @' + (saved.username || saved.id) + ' (saved locally).', 'ok', false);
+            }
+          }
+          var rawTheme = localStorage.getItem('gta6_rpc_preview_theme');
+          if (rawTheme) {
+            var th = JSON.parse(rawTheme);
+            if (th && th.p && th.a) applyCardThemeColors(th.p, th.a, false);
           }
         } catch (e) {}
       })();
@@ -3415,12 +3635,18 @@
       (function restoreSavedProfile() {
         try {
           var raw = localStorage.getItem('gta6_rpc_preview_profile');
-          if (!raw) return;
-          var saved = JSON.parse(raw);
-          if (saved && saved.id && saved.avatar_url) {
-            if (pgDiscordIdInput) pgDiscordIdInput.value = saved.id;
-            applyDiscordProfileUI(saved);
-            setProfileHint('Previewing @' + (saved.username || saved.id) + ' (saved locally).', 'ok', false);
+          if (raw) {
+            var saved = JSON.parse(raw);
+            if (saved && saved.id && saved.avatar_url) {
+              if (pgDiscordIdInput) pgDiscordIdInput.value = saved.id;
+              applyDiscordProfileUI(saved);
+              setProfileHint('Previewing @' + (saved.username || saved.id) + ' (saved locally).', 'ok', false);
+            }
+          }
+          var rawTheme = localStorage.getItem('gta6_rpc_preview_theme');
+          if (rawTheme) {
+            var th = JSON.parse(rawTheme);
+            if (th && th.p && th.a) applyCardThemeColors(th.p, th.a, false);
           }
         } catch (e) {}
       })();

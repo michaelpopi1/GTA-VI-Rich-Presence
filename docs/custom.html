@@ -535,13 +535,13 @@
     .dc-user-strip[hidden] { display: none; }
     .dc-user-av-wrap {
       position: relative;
-      width: 36px;
-      height: 36px;
+      width: 46px;
+      height: 46px;
       flex-shrink: 0;
     }
     .dc-user-av {
-      width: 36px;
-      height: 36px;
+      width: 46px;
+      height: 46px;
       border-radius: 50%;
       object-fit: cover;
       background: #1e1f22;
@@ -551,8 +551,8 @@
       position: absolute;
       top: 50%;
       left: 50%;
-      width: 44px;
-      height: 44px;
+      width: 56px;
+      height: 56px;
       max-width: none;
       transform: translate(-50%, -50%);
       pointer-events: none;
@@ -562,14 +562,14 @@
       position: absolute;
       right: -1px;
       bottom: -1px;
-      width: 12px;
-      height: 12px;
+      width: 14px;
+      height: 14px;
       border-radius: 50%;
       background: #23a55a;
-      border: 2.5px solid #111214;
+      border: 3px solid #111214;
     }
     .dc-user-meta { min-width: 0; flex: 1; }
-    .dc-user-name { font-size: 0.88rem; font-weight: 700; color: #f2f3f5; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .dc-user-name { font-size: 0.96rem; font-weight: 700; color: #f2f3f5; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: inline-block; max-width: 100%; }
     .dc-user-handle { font-size: 0.74rem; color: #949ba4; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .dc-inner {
       background: #1a1b1e;
@@ -1717,7 +1717,62 @@
             const decoUrl = safeCdn(activeUser.decoration_url);
             if (decoUrl) { decoEl.src = decoUrl; decoEl.hidden = false; }
             else { decoEl.hidden = true; decoEl.src = ""; }
-            document.getElementById("dcUserName").textContent = activeUser.display_name || activeUser.username || "Discord User";
+            const nameEl = document.getElementById("dcUserName");
+            nameEl.textContent = activeUser.display_name || activeUser.username || "Discord User";
+            nameEl.style.fontFamily = "";
+            nameEl.style.color = "";
+            nameEl.style.background = "";
+            nameEl.style.webkitBackgroundClip = "";
+            nameEl.style.backgroundClip = "";
+            nameEl.style.textShadow = "";
+            nameEl.style.webkitTextStroke = "";
+            const dns = activeUser.display_name_style;
+            if (dns && typeof dns === "object") {
+              const fMap = {
+                1: ["'Bangers', cursive", "Bangers"],
+                2: ["'BioRhyme', serif", "BioRhyme:wght@700"],
+                3: ["'Cherry Bomb One', cursive", "Cherry+Bomb+One"],
+                4: ["'Chicle', cursive", "Chicle"],
+                5: ["'Space Mono', monospace", "Space+Mono:wght@700"],
+                6: ["'MuseoModerno', sans-serif", "MuseoModerno:wght@700"],
+                7: ["'UnifrakturMaguntia', serif", "UnifrakturMaguntia"],
+                8: ["'Pixelify Sans', monospace", "Pixelify+Sans:wght@700"],
+                9: ["'Cinzel Decorative', serif", "Cinzel+Decorative:wght@700"],
+                10: ["'Cinzel Decorative', serif", "Cinzel+Decorative:wght@700"],
+                12: ["'Zilla Slab', serif", "Zilla+Slab:wght@700"],
+              };
+              const fs = fMap[dns.font_id];
+              if (fs) {
+                if (!document.querySelector('link[data-dfont="' + fs[1] + '"]')) {
+                  const lk = document.createElement("link");
+                  lk.rel = "stylesheet";
+                  lk.setAttribute("data-dfont", fs[1]);
+                  lk.href = "https://fonts.googleapis.com/css2?family=" + fs[1] + "&display=swap";
+                  document.head.appendChild(lk);
+                }
+                nameEl.style.fontFamily = fs[0];
+              }
+              const cols = Array.isArray(dns.colors) ? dns.colors.filter(function (c) { return /^#[0-9a-fA-F]{6}$/.test(c); }) : [];
+              const c1 = cols[0] || "";
+              if (dns.effect_id === 2 && cols.length >= 2) {
+                nameEl.style.background = "linear-gradient(90deg, " + cols.join(", ") + ")";
+                nameEl.style.webkitBackgroundClip = "text";
+                nameEl.style.backgroundClip = "text";
+                nameEl.style.color = "transparent";
+              } else if (dns.effect_id === 3 && c1) {
+                nameEl.style.color = "#ffffff";
+                nameEl.style.textShadow = "0 0 6px " + c1 + ", 0 0 14px " + c1;
+              } else if (dns.effect_id === 4 && c1) {
+                nameEl.style.color = c1;
+                nameEl.style.webkitTextStroke = "0.6px rgba(0,0,0,0.72)";
+                nameEl.style.textShadow = "0 2px 0 rgba(0,0,0,0.75)";
+              } else if (dns.effect_id === 5 && c1) {
+                nameEl.style.color = "#ffffff";
+                nameEl.style.textShadow = "2px 2px 0 " + c1;
+              } else if (c1) {
+                nameEl.style.color = c1;
+              }
+            }
             document.getElementById("dcUserHandle").textContent = activeUser.username ? ("@" + activeUser.username) : "";
             strip.hidden = false;
           } else {

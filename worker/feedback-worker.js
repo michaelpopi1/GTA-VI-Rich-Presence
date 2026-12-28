@@ -233,7 +233,36 @@ function buildPublicDiscordProfile(u) {
     ? u.avatar_decoration_data.asset
     : "";
   if (decoAsset && /^[a-zA-Z0-9_]+$/.test(decoAsset)) {
-    decorationUrl = `https://cdn.discordapp.com/avatar-decoration-presets/${decoAsset}.png?size=160&passthrough=true`;
+    decorationUrl = `https://cdn.discordapp.com/avatar-decoration-presets/${decoAsset}.png?size=240&passthrough=true`;
+  }
+
+  let displayNameStyle = null;
+  if (u.display_name_styles && typeof u.display_name_styles === "object") {
+    const dns = u.display_name_styles;
+    const fontId = Number.isInteger(dns.font_id) ? dns.font_id : null;
+    const effectId = Number.isInteger(dns.effect_id) ? dns.effect_id : null;
+    const rawColors = Array.isArray(dns.colors) ? dns.colors : [];
+    const hexColors = rawColors
+      .filter((c) => typeof c === "number" && Number.isFinite(c) && c >= 0 && c <= 0xffffff)
+      .slice(0, 5)
+      .map((c) => "#" + Math.round(c).toString(16).padStart(6, "0"));
+    if (fontId !== null || effectId !== null || hexColors.length > 0) {
+      displayNameStyle = {
+        font_id: fontId,
+        effect_id: effectId,
+        colors: hexColors,
+      };
+    }
+  }
+
+  let nameplatePalette = "";
+  if (
+    u.collectibles &&
+    typeof u.collectibles === "object" &&
+    u.collectibles.nameplate &&
+    typeof u.collectibles.nameplate.palette === "string"
+  ) {
+    nameplatePalette = cleanText(u.collectibles.nameplate.palette, 24).toLowerCase();
   }
 
   const guildObj = (u.primary_guild && typeof u.primary_guild === "object")
@@ -255,6 +284,8 @@ function buildPublicDiscordProfile(u) {
     banner_url: bannerUrl,
     banner_color: bannerColor,
     decoration_url: decorationUrl,
+    display_name_style: displayNameStyle,
+    nameplate_palette: nameplatePalette,
     clan_tag: clanTag,
     clan_badge_url: clanBadgeUrl,
   };
@@ -269,7 +300,7 @@ async function handleDiscordUserLookup(userId, request, env, ctx) {
   }
 
   const cache = caches.default;
-  const cacheKey = new Request(`https://discord-profile.internal/v1/${userId}`);
+  const cacheKey = new Request(`https://discord-profile.internal/v2/${userId}`);
   const cached = await cache.match(cacheKey);
   if (cached) {
     try {
