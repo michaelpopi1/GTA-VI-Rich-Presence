@@ -2,13 +2,14 @@
 set -euo pipefail
 
 # One-click installer for GTA VI Discord Rich Presence (Linux / SteamOS)
-# Usage: ./install.sh [--scripts-dir /path/to/VISE/scripts] [--no-vise] [--no-autostart]
+# Usage: ./install.sh [--scripts-dir /path/to/VISE/scripts] [--no-vise] [--no-autostart] [--no-open]
 
 SRC_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 INSTALL_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/gta6-discord-rpc"
 SCRIPTS_DIR=""
 NO_VISE=0
 NO_AUTOSTART=0
+NO_OPEN=0
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -24,6 +25,10 @@ while [[ $# -gt 0 ]]; do
       NO_AUTOSTART=1
       shift
       ;;
+    --no-open)
+      NO_OPEN=1
+      shift
+      ;;
     -h|--help)
       cat <<'EOF'
 Usage: ./install.sh [options]
@@ -32,6 +37,7 @@ Options:
   --scripts-dir <dir>   Path to your VISE scripts/ folder (e.g. Larp/bin/scripts)
   --no-vise             Install bridge only (no-VISE fallback: saves + play.log)
   --no-autostart        Do not install systemd --user background autostart
+  --no-open             Skip the prompt to open the browser Web Dashboard after install
   -h, --help            Show this help message
 EOF
       exit 0
@@ -196,6 +202,16 @@ fi
 if [[ -f "$SRC_DIR/scripts/discord_rpc_bg_rain.png" ]]; then
   cp "$SRC_DIR/scripts/discord_rpc_bg_rain.png" "$INSTALL_DIR/discord_rpc_bg_rain.png"
 fi
+# Mirror scripts/ bundle into $INSTALL_DIR/scripts so Web Studio can 1-click install to other runners later
+if [[ -d "$SRC_DIR/scripts" ]]; then
+  mkdir -p "$INSTALL_DIR/scripts/lib" "$INSTALL_DIR/scripts/discord_rpc_sfx"
+  for f in discord_rpc.luau discord_rpc_logo.png discord_rpc_logo_clean.png discord_rpc_bg_rain.png discord_rpc_bg_rain_blur.png discord_rpc_preview.png; do
+    [[ -f "$SRC_DIR/scripts/$f" ]] && cp "$SRC_DIR/scripts/$f" "$INSTALL_DIR/scripts/$f"
+  done
+  [[ -f "$SRC_DIR/scripts/lib/discord_rpc_data.luau" ]] && cp "$SRC_DIR/scripts/lib/discord_rpc_data.luau" "$INSTALL_DIR/scripts/lib/discord_rpc_data.luau"
+  [[ -f "$SRC_DIR/scripts/lib/discord_rpc_web_prefs.luau" ]] && cp "$SRC_DIR/scripts/lib/discord_rpc_web_prefs.luau" "$INSTALL_DIR/scripts/lib/discord_rpc_web_prefs.luau"
+  cp "$SRC_DIR/scripts/discord_rpc_sfx/"*.wav "$INSTALL_DIR/scripts/discord_rpc_sfx/" 2>/dev/null || true
+fi
 if [[ ! -f "$INSTALL_DIR/config.json" ]]; then
   cp "$SRC_DIR/config.json" "$INSTALL_DIR/config.json"
 else
@@ -302,3 +318,11 @@ printf '  - Open browser Web Dashboard: python3 "%s/gta6_rpc.py" --dashboard  (o
 printf '  - Configure in terminal:      python3 "%s/gta6_rpc.py" --config\n' "$INSTALL_DIR"
 printf '  - Send a 15s test right now:  python3 "%s/gta6_rpc.py" --test\n' "$INSTALL_DIR"
 printf '  - Uninstall anytime:          ./uninstall.sh\n\n'
+
+if [[ "$NO_OPEN" -eq 0 && -t 0 ]]; then
+  read -r -p 'Open Web Dashboard now to verify Discord & VISE? [Y/n]: ' OPEN_ANS || OPEN_ANS="n"
+  if [[ -z "$OPEN_ANS" || "$OPEN_ANS" =~ ^[Yy]$ ]]; then
+    nohup python3 "$INSTALL_DIR/gta6_rpc.py" --dashboard --config-file "$INSTALL_DIR/config.json" >/dev/null 2>&1 &
+    printf '[ok] Opening GTA VI RPC Web Dashboard in your browser...\n\n'
+  fi
+fi

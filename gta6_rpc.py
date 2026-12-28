@@ -6720,6 +6720,428 @@ def _sync_web_prefs_to_vise(
     return rev
 
 
+def _build_dashboard_hints(
+    *,
+    discord_connected: bool,
+    vise_installed: bool,
+    tequila_conflict: bool,
+    coroq_conflict: bool,
+    vise_path: Optional[Path] = None,
+    check_discord: bool = True,
+) -> list[dict[str, str]]:
+    """Generate concise, actionable troubleshooting hints for Status & Diagnostics (empty when healthy)."""
+    hints: list[dict[str, str]] = []
+    if check_discord and not discord_connected:
+        if sys.platform.startswith("linux"):
+            body = (
+                "Open Discord, Equibop, or Vesktop. In Equibop/Vesktop, enable Rich Presence (arRPC) in Settings. "
+                "If using Flatpak Discord, make sure Discord IPC socket access is enabled."
+            )
+        else:
+            body = (
+                "Open Discord, Equibop, or Vesktop and make sure 'Share my detected activity' is turned on "
+                "under Discord Settings -> Activity Privacy."
+            )
+        hints.append({"severity": "warn", "title": "Discord isn't connected yet", "body": body})
+    if tequila_conflict:
+        hints.append({
+            "severity": "warn",
+            "title": "Tequila built-in RPC conflict",
+            "body": "Disable Tequila -> Settings -> Game & Paths -> Discord Rich Presence so it doesn't overwrite this mod.",
+        })
+    if coroq_conflict:
+        hints.append({
+            "severity": "warn",
+            "title": "Coroq built-in Discord status conflict",
+            "body": "Turn off Coroq's built-in Discord status in Coroq Settings and load VISE via VISE-Hook (vise_kelvaroq_hook.dll).",
+        })
+    if vise_path is not None:
+        for tip in _diagnose_vise_setup(vise_path):
+            hints.append({"severity": "warn", "title": "VISE setup check", "body": tip})
+    elif not vise_installed:
+        hints.append({
+            "severity": "info",
+            "title": "VISE not detected in your runner folder",
+            "body": "Install VISE v1.2.0+ in your runner folder (or switch to your active runner below) to unlock live locations, radio, and the 3D Phone App.",
+        })
+    return hints
+
+
+_TEST_RPC_LOCK = threading.Lock()
+_TEST_RPC_UNTIL: float = 0.0
+
+
+def _send_test_rpc_once(cfg: dict[str, Any], duration_sec: float = 15.0) -> tuple[bool, str]:
+    """Send a live 15-second GTA VI test status to Discord/Equibop/Vesktop using current user settings."""
+    global _TEST_RPC_UNTIL
+    now_m = time.monotonic()
+    with _TEST_RPC_LOCK:
+        if now_m < _TEST_RPC_UNTIL:
+            rem = max(1, int(round(_TEST_RPC_UNTIL - now_m)))
+            return True, f"A test status is already active on Discord ({rem}s remaining) — check your profile!"
+
+    disp = dict(cfg.get("display") or DEFAULT_CONFIG["display"])
+    if not disp.get("enabled", True):
+        return False, "Discord RPC is currently paused — turn on 'Discord RPC On' in Live Settings first."
+    use_official = bool(disp.get("use_official_app_id", False))
+    app_id = OFFICIAL_GTA6_APP_ID if use_official else str(cfg.get("application_id", "")).strip()
+    if not app_id:
+        return False, "No Discord Application ID configured in config.json."
+
+    ipc = DiscordIPC(app_id, cfg.get("paths", {}).get("ipc_socket", "auto"))
+    if not ipc.connect():
+        if sys.platform.startswith("linux"):
+            return False, "Could not connect to Discord, Equibop, or Vesktop — make sure it's open (and arRPC is enabled in Equibop/Vesktop)."
+        return False, "Could not connect to Discord, Equibop, or Vesktop — make sure Discord is running."
+
+    sample_live = {
+        "online": True,
+        "protagonist": "Jason",
+        "together": False,
+        "in_mission": False,
+        "story_chapter": 1,
+        "in_vehicle": True,
+        "vehicle_model": "",
+        "vehicle_game_name": "Banshee",
+        "activity": "Driving",
+        "region": "Vice City",
+        "landmark": "Vice Beach",
+        "wanted_level": 2,
+        "money": 42850,
+        "clock_h": 18,
+        "clock_m": 45,
+        "speed_mph": 118,
+        "speed_kph": 190,
+        "weather_hash": 0,
+    }
+    act = build_activity(
+        disp,
+        cfg.get("assets") or DEFAULT_CONFIG["assets"],
+        sample_live,
+        {},
+        None,
+        int(time.time()),
+        buttons_cfg=cfg.get("buttons"),
+        custom_images=cfg.get("custom_images"),
+    )
+    if not isinstance(act, dict):
+        ipc.close()
+        return False, "Discord RPC is currently paused — turn on 'Discord RPC On' in Live Settings first."
+    if not ipc.set_activity(act):
+        ipc.close()
+        return False, "Connected to Discord, but sending the test status failed — try again in a moment."
+
+    hold_s = max(3.0, min(30.0, float(duration_sec)))
+    with _TEST_RPC_LOCK:
+        _TEST_RPC_UNTIL = time.monotonic() + hold_s
+
+    def _cleanup() -> None:
+        try:
+            time.sleep(hold_s)
+            try:
+                ipc.set_activity(None)
+            except Exception:
+                pass
+        finally:
+            try:
+                ipc.close()
+            except Exception:
+                pass
+
+    threading.Thread(target=_cleanup, name="gta6-rpc-test-hold", daemon=True).start()
+    return True, f"Sent a {int(hold_s)}-second test status to Discord! Check your profile."
+
+
+def _looks_like_vise_root(root_dir: Path) -> bool:
+    for marker in ("vise_core.dll", "vise_kelvaroq_hook.dll", "libvise_core.so", "libvise.so"):
+        try:
+            if (root_dir / marker).is_file():
+                return True
+        except OSError:
+            pass
+    return False
+
+
+def _runner_label_for_scripts_dir(scripts_dir: Path) -> str:
+    """Produce a friendly runner label from a detected scripts/ directory path."""
+    parts = scripts_dir.parts
+    # Strip trailing 'scripts', optional 'bin'/'native'/'VISE-Hook'/'program'/'amd'/'runtime'
+    generic = {"scripts", "bin", "native", "vise-hook", "program", "amd", "runtime", "versions"}
+    meaningful = [p for p in parts[:-1] if p and p.lower() not in generic]
+    if not meaningful:
+        return str(scripts_dir.parent)
+    tail = meaningful[-1]
+    parent_tail = meaningful[-2] if len(meaningful) >= 2 else ""
+    inferred = infer_runner_id(set(), [scripts_dir.parent, scripts_dir.parent.parent], scripts_dir / ".data" / "discord_rpc.json")
+    if inferred and inferred.lower() not in tail.lower():
+        r_meta = DEFAULT_CONFIG["runners"].get(inferred) or {}
+        r_name = str(r_meta.get("name") or inferred)
+        return f"{r_name} ({tail})"
+    if parent_tail and tail.lower() in ("mods", "launcher"):
+        return parent_tail
+    return tail
+
+
+def _resolve_runner_scripts_target(raw_path: str) -> tuple[Optional[Path], str]:
+    """Validate and resolve a user-provided runner folder or scripts/ path safely."""
+    txt = str(raw_path or "").strip().strip('"').strip("'")
+    if not txt or len(txt) > 512 or "\x00" in txt or "\n" in txt or "\r" in txt:
+        return None, "Enter a valid folder path."
+    p = Path(txt).expanduser()
+    if not p.is_absolute() or ".." in p.parts:
+        return None, "Please enter a full absolute folder path (no '..')."
+    try:
+        if p.is_symlink():
+            return None, "Symlink paths are not allowed."
+        resolved = p.resolve(strict=True)
+    except OSError:
+        return None, "Folder does not exist on disk."
+    if not resolved.is_dir():
+        return None, "Path must point to a folder."
+
+    low_str = str(resolved).lower().rstrip("/\\")
+    blocked_prefixes = (
+        "/etc", "/usr", "/bin", "/sbin", "/boot", "/proc", "/sys", "/dev", "/root",
+        "c:\\windows", "c:/windows",
+    )
+    if low_str in ("/", "c:", "c:\\", "c:/") or any(
+        low_str == bp or low_str.startswith(bp + "/") or low_str.startswith(bp + "\\")
+        for bp in blocked_prefixes
+    ):
+        return None, "Refusing to write inside a system directory."
+
+    # Smart-resolve runner root folders -> scripts/ subfolder (matches install.sh / install.cmd)
+    if resolved.name.lower() == "scripts":
+        scripts_dir = resolved
+    else:
+        scripts_dir = None
+        for sub in (
+            Path("VISE-Hook") / "scripts",
+            Path("bin") / "scripts",
+            Path("bin") / "native" / "scripts",
+            Path("native") / "scripts",
+            Path("runtime") / "bin" / "scripts",
+            Path("amd") / "scripts",
+            Path("program") / "scripts",
+            Path("scripts"),
+        ):
+            cand = resolved / sub
+            if cand.is_dir():
+                scripts_dir = cand
+                break
+        if scripts_dir is None:
+            # If user picked a folder directly containing vise_core.dll or a runner exe, use <folder>/scripts
+            if _looks_like_vise_root(resolved) or any(
+                (resolved / exe).is_file()
+                for exe in ("larp.exe", "darner.exe", "vodka-continued.exe", "tequila.exe", "clancy.exe", "polka.exe", "beer.exe")
+            ):
+                scripts_dir = resolved / "scripts"
+            elif (resolved / "bin").is_dir() and _looks_like_vise_root(resolved / "bin"):
+                scripts_dir = resolved / "bin" / "scripts"
+            elif (resolved / "native").is_dir() and _looks_like_vise_root(resolved / "native"):
+                scripts_dir = resolved / "native" / "scripts"
+            else:
+                return None, "That folder doesn't look like a GTA VI runner or VISE scripts/ folder (point to your runner folder or its scripts/ folder)."
+
+    try:
+        if scripts_dir.is_symlink():
+            return None, "Target scripts folder cannot be a symlink."
+    except OSError:
+        return None, "Could not inspect target scripts folder."
+    return scripts_dir, ""
+
+
+def _discover_runner_scripts_dirs(
+    config_path: Path,
+    cfg: dict[str, Any],
+    active_vise_path: Optional[Path] = None,
+) -> list[dict[str, Any]]:
+    """Auto-discover installed GTA VI runner scripts/ folders for 1-click switching in Web Studio."""
+    candidates: list[Path] = []
+    active_scripts: Optional[Path] = None
+    cfg_vj = str((cfg.get("paths") or {}).get("vise_json") or "").strip()
+    if cfg_vj and cfg_vj != "auto":
+        try:
+            cand_act = Path(cfg_vj).expanduser().parent.parent
+            if cand_act.is_dir():
+                active_scripts = cand_act.resolve()
+                candidates.append(active_scripts)
+        except OSError:
+            pass
+    if active_vise_path is not None:
+        try:
+            cand_live = active_vise_path.parent.parent
+            if cand_live.is_dir():
+                if active_scripts is None:
+                    active_scripts = cand_live.resolve()
+                candidates.append(cand_live)
+        except OSError:
+            pass
+
+    if (SCRIPT_DIR.parent / "bin" / "scripts").is_dir():
+        candidates.append(SCRIPT_DIR.parent / "bin" / "scripts")
+
+    if sys.platform == "win32":
+        local_app = os.environ.get("LOCALAPPDATA")
+        app_data = os.environ.get("APPDATA")
+        prog_files = os.environ.get("ProgramFiles")
+        for base_str in (local_app, app_data, prog_files):
+            if not base_str:
+                continue
+            bp = Path(base_str)
+            for host in ("Coroq", "Kelvaroq"):
+                for sub in (bp / host / "VISE-Hook" / "scripts", bp / "Programs" / host / "VISE-Hook" / "scripts"):
+                    if sub.is_dir():
+                        candidates.append(sub)
+            for pat in (
+                "VIctoryBogdy/launcher/versions/*/bin/scripts",
+                "MiniXS/*/bin/scripts",
+                "MiniXS/bin/scripts",
+                "warp-hustler/program/scripts",
+                "Suspect/native/scripts",
+                "Suspect/native/native/scripts",
+                "AmericasLauncher/runners/*/bin/scripts",
+                "AmericasLauncher/runners/*/scripts",
+            ):
+                for hit in bp.glob(pat):
+                    if hit.is_dir():
+                        candidates.append(hit)
+    else:
+        xdg_data = Path(os.environ.get("XDG_DATA_HOME") or (Path.home() / ".local" / "share"))
+        for sub in (
+            xdg_data / "PengVIn" / "scripts",
+            xdg_data / "warp-hustler" / "program" / "scripts",
+            xdg_data / "vesper" / "scripts",
+            xdg_data / "xmem" / "scripts",
+            Path("/opt/xmem/scripts"),
+        ):
+            if sub.is_dir():
+                candidates.append(sub)
+        games_dir = Path.home() / "Games"
+        if games_dir.is_dir():
+            for pat in (
+                "*/*/bin/scripts",
+                "*/*/native/scripts",
+                "*/*/VISE-Hook/scripts",
+                "*/*/scripts",
+                "*/bin/scripts",
+                "*/native/scripts",
+                "*/VISE-Hook/scripts",
+            ):
+                for hit in games_dir.glob(pat):
+                    if hit.is_dir():
+                        candidates.append(hit)
+
+    seen: set[str] = set()
+    out: list[dict[str, Any]] = []
+    for c in candidates:
+        try:
+            if c.is_symlink() or not c.is_dir():
+                continue
+            rc = c.resolve()
+        except OSError:
+            continue
+        key = str(rc).lower()
+        if key in seen:
+            continue
+        has_vise = _looks_like_vise_root(rc.parent) or (rc / "lib" / "ui_kit_draw.luau").is_file()
+        mod_inst = (rc / "discord_rpc.luau").is_file()
+        is_act = bool(active_scripts is not None and str(active_scripts).lower() == key)
+        if not (has_vise or mod_inst or is_act):
+            continue
+        seen.add(key)
+        out.append({
+            "path": str(rc),
+            "label": _runner_label_for_scripts_dir(rc),
+            "has_vise": has_vise,
+            "mod_installed": mod_inst,
+            "active": is_act,
+        })
+
+    out.sort(key=lambda item: (not item["active"], not item["has_vise"], not item["mod_installed"], item["label"].lower()))
+    return out
+
+
+def _find_bundled_scripts_src(config_path: Path) -> Optional[Path]:
+    for cand in (SCRIPT_DIR / "scripts", config_path.parent / "scripts"):
+        if (cand / "discord_rpc.luau").is_file():
+            return cand
+    return None
+
+
+def _install_mod_to_runner_scripts_dir(
+    config_path: Path,
+    cfg: dict[str, Any],
+    raw_path: str,
+) -> tuple[bool, str, Optional[Path]]:
+    """Copy mod Luau scripts & assets into a runner's scripts/ folder and switch active vise_json."""
+    scripts_dir, err = _resolve_runner_scripts_target(raw_path)
+    if scripts_dir is None:
+        return False, err, None
+
+    src_scripts = _find_bundled_scripts_src(config_path)
+    if src_scripts is None:
+        return False, "Bundled scripts/ folder not found next to gta6_rpc.py — re-run install.cmd / install.sh once to restore it.", None
+
+    try:
+        scripts_dir.mkdir(parents=True, exist_ok=True)
+    except OSError as exc:
+        return False, f"Could not create scripts/ folder: {exc}", None
+
+    root_files = (
+        "discord_rpc.luau",
+        "discord_rpc_logo.png",
+        "discord_rpc_logo_clean.png",
+        "discord_rpc_bg_rain.png",
+        "discord_rpc_bg_rain_blur.png",
+        "discord_rpc_preview.png",
+    )
+    copied = 0
+    for fname in root_files:
+        src_f = src_scripts / fname
+        if src_f.is_file():
+            try:
+                if _atomic_write_bytes_safe(scripts_dir / fname, src_f.read_bytes()):
+                    copied += 1
+            except OSError:
+                pass
+    if copied == 0 or not (scripts_dir / "discord_rpc.luau").is_file():
+        return False, "Failed to copy discord_rpc.luau into the target scripts/ folder.", None
+
+    lib_dst = scripts_dir / "lib"
+    try:
+        lib_dst.mkdir(parents=True, exist_ok=True)
+        src_data = src_scripts / "lib" / "discord_rpc_data.luau"
+        if src_data.is_file():
+            _atomic_write_bytes_safe(lib_dst / "discord_rpc_data.luau", src_data.read_bytes())
+        src_wp = src_scripts / "lib" / "discord_rpc_web_prefs.luau"
+        if src_wp.is_file() and not (lib_dst / "discord_rpc_web_prefs.luau").exists():
+            _atomic_write_bytes_safe(lib_dst / "discord_rpc_web_prefs.luau", src_wp.read_bytes())
+    except OSError:
+        pass
+
+    src_sfx = src_scripts / "discord_rpc_sfx"
+    if src_sfx.is_dir():
+        sfx_dst = scripts_dir / "discord_rpc_sfx"
+        try:
+            sfx_dst.mkdir(parents=True, exist_ok=True)
+            for wav in src_sfx.glob("*.wav"):
+                if wav.is_file():
+                    _atomic_write_bytes_safe(sfx_dst / wav.name, wav.read_bytes())
+        except OSError:
+            pass
+
+    new_vise_json = scripts_dir / ".data" / "discord_rpc.json"
+    cfg.setdefault("paths", {})["vise_json"] = str(new_vise_json)
+    save_config(config_path, cfg)
+    _sync_custom_wallpaper_to_vise(config_path, cfg, new_vise_json)
+
+    lbl = _runner_label_for_scripts_dir(scripts_dir)
+    if _looks_like_vise_root(scripts_dir.parent):
+        return True, f"Installed mod into {lbl} and set it as your active runner!", new_vise_json
+    return True, f"Copied mod files to {lbl} (make sure VISE v1.2.0+ is extracted into {scripts_dir.parent}).", new_vise_json
+
+
 def collect_dashboard_status(
     config_path: Path,
     cfg: dict[str, Any],
@@ -6733,23 +7155,29 @@ def collect_dashboard_status(
     if isinstance(live_ctx, dict):
         det_runner = str(live_ctx.get("detected_runner") or "")
         r_meta = runners_cfg.get(det_runner) if isinstance(runners_cfg.get(det_runner), dict) else {}
+        live_vp = live_ctx.get("vise_path")
+        vp_obj = Path(live_vp) if isinstance(live_vp, (str, Path)) and str(live_vp) else None
+        disc_ok = bool(live_ctx.get("discord_connected"))
+        vise_inst = bool(live_ctx.get("vise_installed"))
+        teq_c = bool(live_ctx.get("tequila_conflict"))
+        cor_c = bool(live_ctx.get("coroq_conflict"))
         return {
             "app_version": APP_VERSION,
             "live_daemon": True,
-            "discord_connected": bool(live_ctx.get("discord_connected")),
+            "discord_connected": disc_ok,
             "discord_path": str(live_ctx.get("discord_path") or ""),
             "discord_user": live_ctx.get("discord_user") if isinstance(live_ctx.get("discord_user"), dict) else None,
             "game_running": bool(live_ctx.get("game_running")),
             "detected_runner": det_runner,
             "runner_name": str(r_meta.get("name") or det_runner or ""),
-            "vise_installed": bool(live_ctx.get("vise_installed")),
+            "vise_installed": vise_inst,
             "vise_version": str(live_ctx.get("vise_version") or ""),
             "vise_online": bool(live_ctx.get("vise_online")),
             "sprite_budget": str(live_ctx.get("sprite_budget") or ""),
             "real_car_logos": bool(live_ctx.get("real_car_logos")),
             "custom_radio": bool(live_ctx.get("custom_radio")),
-            "tequila_conflict": bool(live_ctx.get("tequila_conflict")),
-            "coroq_conflict": bool(live_ctx.get("coroq_conflict")),
+            "tequila_conflict": teq_c,
+            "coroq_conflict": cor_c,
             "rpc_mode": str(live_ctx.get("rpc_mode") or "Playing"),
             "rpc_title": str(live_ctx.get("rpc_title") or "Grand Theft Auto VI"),
             "rpc_line1": str(live_ctx.get("rpc_line1") or ""),
@@ -6765,6 +7193,14 @@ def collect_dashboard_status(
             "hotfix_rev": int(cached_hf.get("revision", 0)) if cached_hf else 0,
             "update_available": bool(cached_upd and cached_upd.get("update_available")),
             "update_latest": str((cached_upd or {}).get("latest") or APP_VERSION),
+            "hints": _build_dashboard_hints(
+                discord_connected=disc_ok,
+                vise_installed=vise_inst,
+                tequila_conflict=teq_c,
+                coroq_conflict=cor_c,
+                vise_path=vp_obj,
+                check_discord=bool(live_ctx.get("game_running")),
+            ),
         }
 
     # Standalone probe (when invoked via --dashboard CLI / Start Menu shortcut)
@@ -6840,6 +7276,13 @@ def collect_dashboard_status(
         "hotfix_rev": int(cached_hf.get("revision", 0)) if cached_hf else 0,
         "update_available": bool(cached_upd and cached_upd.get("update_available")),
         "update_latest": str((cached_upd or {}).get("latest") or APP_VERSION),
+        "hints": _build_dashboard_hints(
+            discord_connected=ipc_ok,
+            vise_installed=bool(vise_live) or is_vise_installed(vise_path),
+            tequila_conflict=teq_on is True,
+            coroq_conflict=coroq_on is True,
+            vise_path=vise_path,
+        ),
     }
 
 
@@ -7296,6 +7739,35 @@ class CustomImageStudioServer:
                             }
                             ok_fb, msg_fb = _send_dashboard_feedback(cur_cfg, merged_fb)
                             self._send_json(200 if ok_fb else 400, {"ok": ok_fb, "message": msg_fb})
+                            return
+                        if act == "send_test_rpc":
+                            live_st = parent.status_getter() if parent.status_getter is not None else None
+                            if isinstance(live_st, dict) and live_st.get("game_running") and live_st.get("discord_connected"):
+                                self._send_json(200, {
+                                    "ok": True,
+                                    "message": "GTA VI is already running and connected to Discord — check your profile for your live status!",
+                                })
+                                return
+                            ok_t, msg_t = _send_test_rpc_once(cur_cfg, duration_sec=15.0)
+                            self._send_json(200 if ok_t else 400, {"ok": ok_t, "message": msg_t})
+                            return
+                        if act == "list_runners":
+                            active_vp = parent.vise_path_getter() if parent.vise_path_getter is not None else None
+                            r_list = _discover_runner_scripts_dirs(parent.config_path, cur_cfg, active_vise_path=active_vp)
+                            self._send_json(200, {"ok": True, "runners": r_list})
+                            return
+                        if act == "install_runner":
+                            target_p = str(body.get("path") or "").strip()
+                            with parent._lock:
+                                ok_ir, msg_ir, new_vp = _install_mod_to_runner_scripts_dir(parent.config_path, cur_cfg, target_p)
+                            if ok_ir and parent.action_handler is not None and new_vp is not None:
+                                try:
+                                    parent.action_handler("runner_switched", {"vise_path": new_vp})
+                                except Exception:
+                                    pass
+                            active_vp = new_vp or (parent.vise_path_getter() if parent.vise_path_getter is not None else None)
+                            r_list = _discover_runner_scripts_dirs(parent.config_path, cur_cfg, active_vise_path=active_vp)
+                            self._send_json(200 if ok_ir else 400, {"ok": ok_ir, "message": msg_ir, "runners": r_list})
                             return
                         self._send_json(400, {"ok": False, "error": "Unknown action."})
                         return
@@ -9041,9 +9513,22 @@ def main() -> int:
         with studio_override_lock:
             return str(studio_override_state["last_l1"]), str(studio_override_state["last_l2"])
 
+    def _on_dashboard_action(act_name: str, payload: dict[str, Any]) -> None:
+        nonlocal cached_vise_path, cached_vise_existed, cached_vise_at
+        if act_name == "runner_switched" and isinstance(payload.get("vise_path"), Path):
+            cached_vise_path = payload["vise_path"]
+            cached_vise_existed = bool(cached_vise_path.is_file())
+            cached_vise_at = time.monotonic()
+
     def _get_live_dashboard_status() -> dict[str, Any]:
         with studio_override_lock:
             ctx_copy = dict(studio_override_state["live_ctx"])
+        if cached_vise_path is not None:
+            ctx_copy["vise_path"] = str(cached_vise_path)
+            if not ctx_copy.get("game_running"):
+                ctx_copy["vise_installed"] = is_vise_installed(cached_vise_path)
+                if not ctx_copy.get("vise_version"):
+                    ctx_copy["vise_version"] = read_vise_bundle_version(cached_vise_path) or ""
         return collect_dashboard_status(args.config_file, cfg, live_ctx=ctx_copy)
 
     studio_server = CustomImageStudioServer(
@@ -9053,6 +9538,7 @@ def main() -> int:
         on_applied=_on_custom_image_applied,
         status_getter=_get_live_dashboard_status,
         on_display_changed=_on_dashboard_display_changed,
+        action_handler=_on_dashboard_action,
         vise_path_getter=lambda: cached_vise_path,
     )
     config_mtime = args.config_file.stat().st_mtime if args.config_file.exists() else 0.0

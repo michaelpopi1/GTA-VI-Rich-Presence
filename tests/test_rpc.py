@@ -2056,6 +2056,139 @@ class TestRunnerAndLuauChecks(unittest.TestCase):
             finally:
                 studio.stop()
 
+    def test_dashboard_hints_runner_switcher_and_test_rpc(self) -> None:
+        import struct
+        import urllib.error
+        import urllib.request
+
+        # 1. Actionable Fix Hints: empty when healthy, explicit fixes when issues exist
+        healthy = rpc._build_dashboard_hints(
+            discord_connected=True,
+            vise_installed=True,
+            tequila_conflict=False,
+            coroq_conflict=False,
+            vise_path=None,
+            check_discord=True,
+        )
+        self.assertEqual(healthy, [])
+
+        issues = rpc._build_dashboard_hints(
+            discord_connected=False,
+            vise_installed=False,
+            tequila_conflict=True,
+            coroq_conflict=True,
+            vise_path=None,
+            check_discord=True,
+        )
+        titles = [h["title"] for h in issues]
+        self.assertIn("Discord isn't connected yet", titles)
+        self.assertIn("Tequila built-in RPC conflict", titles)
+        self.assertIn("Coroq built-in Discord status conflict", titles)
+        self.assertIn("VISE not detected in your runner folder", titles)
+
+        # Idle daemon (check_discord=False) suppresses false Discord warning
+        idle_hints = rpc._build_dashboard_hints(
+            discord_connected=False,
+            vise_installed=True,
+            tequila_conflict=False,
+            coroq_conflict=False,
+            vise_path=None,
+            check_discord=False,
+        )
+        self.assertEqual(idle_hints, [])
+
+        # 2. Runner path validation: reject relative, '..', system dirs, unrelated dirs
+        self.assertIsNone(rpc._resolve_runner_scripts_target("relative/scripts")[0])
+        self.assertIsNone(rpc._resolve_runner_scripts_target("/tmp/../etc")[0])
+        if sys.platform != "win32":
+            self.assertIsNone(rpc._resolve_runner_scripts_target("/etc")[0])
+
+        with tempfile.TemporaryDirectory() as td:
+            root = pathlib.Path(td)
+            unrelated = root / "random_folder"
+            unrelated.mkdir()
+            self.assertIsNone(rpc._resolve_runner_scripts_target(str(unrelated))[0])
+
+            # Runner root with bin/vise_core.dll resolves cleanly to bin/scripts
+            darner_root = root / "DarnerRunner"
+            (darner_root / "native").mkdir(parents=True)
+            (darner_root / "native" / "vise_core.dll").write_bytes(b"MZ")
+            resolved_sd, err = rpc._resolve_runner_scripts_target(str(darner_root))
+            self.assertEqual(err, "")
+            self.assertEqual(resolved_sd, (darner_root / "native" / "scripts").resolve() if (darner_root / "native" / "scripts").exists() else darner_root.resolve() / "native" / "scripts")
+
+            # 3. End-to-end 1-Click Runner Switcher + custom wallpaper mirroring + Send Test RPC via /api/action
+            cfg_path = root / "config.json"
+            fake_png = b"\x89PNG\r\n\x1a\n" + b"\x00\x00\x00\rIHDR" + struct.pack(">II", 618, 1080) + b"\x08\x06\x00\x00\x00" + b"W" * 32
+            (root / "custom_wallpaper.png").write_bytes(fake_png)
+            (root / "custom_wallpaper_blur.png").write_bytes(fake_png)
+
+            cfg = json.loads(json.dumps(rpc.DEFAULT_CONFIG))
+            cfg["display"]["enabled"] = False
+            rpc.save_config(cfg_path, cfg)
+
+            switched_to: list[pathlib.Path] = []
+            studio = rpc.CustomImageStudioServer(
+                cfg_path,
+                lambda: cfg,
+                action_handler=lambda name, payload: switched_to.append(payload["vise_path"]) if name == "runner_switched" else None,
+                vise_path_getter=lambda: switched_to[-1] if switched_to else None,
+            )
+            try:
+                studio.ensure_started(tab="status")
+                headers = {"Content-Type": "application/json", "X-Studio-Token": studio.token}
+
+                # send_test_rpc rejects cleanly with 400 when RPC is paused (display.enabled == False)
+                test_req = urllib.request.Request(
+                    f"http://127.0.0.1:{studio.port}/api/action",
+                    data=json.dumps({"action": "send_test_rpc"}).encode("utf-8"),
+                    headers=headers,
+                    method="POST",
+                )
+                with self.assertRaises(urllib.error.HTTPError) as ctx:
+                    urllib.request.urlopen(test_req, timeout=3)
+                self.assertEqual(ctx.exception.code, 400)
+                body_err = json.loads(ctx.exception.read().decode("utf-8"))
+                self.assertIn("paused", body_err["message"].lower())
+                ctx.exception.close()
+
+                # install_runner copies full Luau/PNG/lib/SFX bundle + custom wallpaper & switches active vise_json
+                inst_req = urllib.request.Request(
+                    f"http://127.0.0.1:{studio.port}/api/action",
+                    data=json.dumps({"action": "install_runner", "path": str(darner_root)}).encode("utf-8"),
+                    headers=headers,
+                    method="POST",
+                )
+                with urllib.request.urlopen(inst_req, timeout=5) as resp:
+                    inst = json.loads(resp.read().decode("utf-8"))
+                self.assertTrue(inst["ok"])
+                target_scripts = darner_root.resolve() / "native" / "scripts"
+                self.assertTrue((target_scripts / "discord_rpc.luau").is_file())
+                self.assertTrue((target_scripts / "discord_rpc_logo_clean.png").is_file())
+                self.assertTrue((target_scripts / "lib" / "discord_rpc_data.luau").is_file())
+                self.assertTrue((target_scripts / "lib" / "discord_rpc_web_prefs.luau").is_file())
+                self.assertEqual((target_scripts / "discord_rpc_bg_custom.png").read_bytes(), fake_png)
+                self.assertEqual(pathlib.Path(cfg["paths"]["vise_json"]), target_scripts / ".data" / "discord_rpc.json")
+                self.assertEqual(len(switched_to), 1)
+
+                # list_runners includes our newly installed runner marked active=True & mod_installed=True
+                list_req = urllib.request.Request(
+                    f"http://127.0.0.1:{studio.port}/api/action",
+                    data=json.dumps({"action": "list_runners"}).encode("utf-8"),
+                    headers=headers,
+                    method="POST",
+                )
+                with urllib.request.urlopen(list_req, timeout=5) as resp:
+                    listed = json.loads(resp.read().decode("utf-8"))
+                self.assertTrue(listed["ok"])
+                matched = [r for r in listed["runners"] if pathlib.Path(r["path"]).resolve() == target_scripts]
+                self.assertEqual(len(matched), 1)
+                self.assertTrue(matched[0]["active"])
+                self.assertTrue(matched[0]["mod_installed"])
+                self.assertTrue(matched[0]["has_vise"])
+            finally:
+                studio.stop()
+
 
 if __name__ == "__main__":
     unittest.main()

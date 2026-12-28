@@ -1530,6 +1530,104 @@
     .health-dot.warn { background: var(--amber); box-shadow: 0 0 0 3px var(--amber-soft); }
     .health-val { font-size: 0.94rem; font-weight: 720; color: var(--text); line-height: 1.25; }
     .health-sub { font-size: 0.77rem; color: var(--muted); line-height: 1.4; }
+    .hints-box {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .hints-box[hidden], #runnerCustomRow[hidden], #rescanRunnersBtn[hidden] { display: none; }
+    .hint-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 11px 14px;
+      border-radius: 12px;
+      border: 1px solid rgba(245, 158, 11, 0.32);
+      background: var(--amber-soft);
+      font-size: 0.8rem;
+      line-height: 1.45;
+    }
+    .hint-item.info {
+      border-color: var(--border-strong);
+      background: var(--surface-subtle);
+    }
+    .hint-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      margin-top: 6px;
+      flex-shrink: 0;
+      background: var(--amber);
+    }
+    .hint-item.info .hint-dot { background: var(--accent-2); }
+    .hint-body strong { display: block; color: var(--text); font-size: 0.82rem; margin-bottom: 2px; }
+    .hint-body span { color: var(--muted); }
+    .runner-switch-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 20px 22px;
+      box-shadow: var(--shadow-sm);
+      margin-bottom: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .runner-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .runner-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 14px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--surface-subtle);
+      flex-wrap: wrap;
+    }
+    .runner-row-info {
+      min-width: 0;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .runner-row-title {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-size: 0.86rem;
+      font-weight: 700;
+      color: var(--text);
+    }
+    .runner-row-path {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      color: var(--faint);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .runner-row-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    .runner-row-actions .btn { height: 32px; padding: 0 12px; font-size: 0.77rem; }
+    .runner-empty {
+      font-size: 0.8rem;
+      color: var(--muted);
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: var(--surface-subtle);
+      border: 1px dashed var(--border-strong);
+    }
     .feedback-card {
       background: var(--surface);
       border: 1px solid var(--border);
@@ -1943,6 +2041,10 @@
             </div>
           </div>
           <div class="status-shell-actions">
+            <button type="button" class="btn" id="sendTestRpcBtn" title="Push a live 15-second GTA VI test status to Discord right now">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+              <span>Send 15s Test</span>
+            </button>
             <button type="button" class="btn" id="refreshStatusBtn">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
               <span>Refresh</span>
@@ -1953,8 +2055,32 @@
         </div>
 
         <div class="health-grid" id="healthGrid"></div>
+        <div class="hints-box" id="hintsBox" hidden></div>
         <div id="statusActionMsg" class="slot-msg" style="margin:0;"></div>
       </div>
+
+      <article class="runner-switch-card" id="runnerSwitchCard">
+        <div class="status-shell-head" style="padding-bottom:12px;">
+          <div class="status-shell-left">
+            <span class="settings-card-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+            </span>
+            <div class="settings-card-titles">
+              <h2 class="settings-card-title">Switch or Install to Another Runner</h2>
+              <p class="settings-card-desc">Switched from Larp to Darner, Coroq, or Tequila? Copy the mod and 3D Phone App into another runner in 1 click.</p>
+            </div>
+          </div>
+          <div class="status-shell-actions">
+            <button type="button" class="btn" id="rescanRunnersBtn">Rescan Runners</button>
+          </div>
+        </div>
+        <div id="runnerList" class="runner-list"></div>
+        <div id="runnerCustomRow" class="url-row">
+          <input id="runnerPathInput" class="url-input" type="text" placeholder="Or paste a runner folder or scripts/ path (e.g. C:\Games\Darner or /home/.../native/scripts)" aria-label="Custom runner folder path" />
+          <button id="installRunnerPathBtn" class="btn btn-primary" type="button">Install &amp; Switch</button>
+        </div>
+        <div id="runnerSwitchMsg" class="slot-msg" style="margin:0;"></div>
+      </article>
 
       <article class="feedback-card">
         <div class="settings-card-head">
@@ -3475,11 +3601,13 @@
       // TAB 3: Live Status, Diagnostics & Feedback
       // ======================================================
       const healthGrid = document.getElementById("healthGrid");
+      const hintsBox = document.getElementById("hintsBox");
       const statusShellDesc = document.getElementById("statusShellDesc");
+      const sendTestRpcBtnEl = document.getElementById("sendTestRpcBtn");
       const refreshStatusBtnEl = document.getElementById("refreshStatusBtn");
       if (isLocalConnected) {
         if (statusShellDesc) statusShellDesc.textContent = "Live view of Discord, GTA VI, VISE, and detected add-on mods.";
-        if (refreshStatusBtnEl) refreshStatusBtnEl.classList.add("btn-primary");
+        if (sendTestRpcBtnEl) sendTestRpcBtnEl.classList.add("btn-primary");
       }
 
       function renderHealthGrid() {
@@ -3515,6 +3643,32 @@
           el.querySelector(".health-sub").textContent = c.sub;
           healthGrid.appendChild(el);
         });
+        if (hintsBox) {
+          const hints = (isLocalConnected && st && Array.isArray(st.hints)) ? st.hints : [];
+          hintsBox.innerHTML = "";
+          if (hints.length) {
+            hints.forEach(function (h) {
+              const row = document.createElement("div");
+              row.className = "hint-item" + (h.severity === "info" ? " info" : "");
+              const dot = document.createElement("span");
+              dot.className = "hint-dot";
+              const body = document.createElement("div");
+              body.className = "hint-body";
+              const strong = document.createElement("strong");
+              strong.textContent = h.title || "Quick Fix";
+              const span = document.createElement("span");
+              span.textContent = h.body || "";
+              body.appendChild(strong);
+              body.appendChild(span);
+              row.appendChild(dot);
+              row.appendChild(body);
+              hintsBox.appendChild(row);
+            });
+            hintsBox.hidden = false;
+          } else {
+            hintsBox.hidden = true;
+          }
+        }
       }
       renderHealthGrid();
 
@@ -3523,6 +3677,165 @@
         statusActionMsg.textContent = t || "";
         statusActionMsg.className = "slot-msg" + (k ? " " + k : "");
       }
+
+      if (sendTestRpcBtnEl) {
+        sendTestRpcBtnEl.addEventListener("click", async function () {
+          if (!isLocalConnected) {
+            setStatusActionMsg("Open GTA VI RPC Dashboard locally (Start Menu or Phone App) to send a live test status to Discord.", "warn");
+            return;
+          }
+          sendTestRpcBtnEl.disabled = true;
+          setStatusActionMsg("Sending 15-second test status to Discord...", "");
+          try {
+            const resp = await fetch("/api/action", {
+              method: "POST",
+              headers: { "Content-Type": "application/json", "X-Studio-Token": token },
+              body: JSON.stringify({ action: "send_test_rpc" }),
+            });
+            const data = await resp.json();
+            if (data && data.ok) {
+              setStatusActionMsg(data.message || "Sent a 15-second test status to Discord! Check your profile.", "ok");
+              pollLocalState(false);
+            } else {
+              setStatusActionMsg((data && data.message) || "Could not send test status to Discord.", "err");
+            }
+          } catch (_) {
+            setStatusActionMsg("Lost connection to gta6_rpc.py.", "err");
+          } finally {
+            sendTestRpcBtnEl.disabled = false;
+          }
+        });
+      }
+
+      // 1-Click Runner Switcher / Installer
+      const runnerListEl = document.getElementById("runnerList");
+      const runnerCustomRowEl = document.getElementById("runnerCustomRow");
+      const runnerPathInputEl = document.getElementById("runnerPathInput");
+      const installRunnerPathBtnEl = document.getElementById("installRunnerPathBtn");
+      const rescanRunnersBtnEl = document.getElementById("rescanRunnersBtn");
+      const runnerSwitchMsgEl = document.getElementById("runnerSwitchMsg");
+
+      function setRunnerSwitchMsg(t, k) {
+        if (!runnerSwitchMsgEl) return;
+        runnerSwitchMsgEl.textContent = t || "";
+        runnerSwitchMsgEl.className = "slot-msg" + (k ? " " + k : "");
+      }
+
+      function renderRunnerList(runners) {
+        if (!runnerListEl) return;
+        runnerListEl.innerHTML = "";
+        if (!isLocalConnected) {
+          const note = document.createElement("div");
+          note.className = "runner-empty";
+          note.textContent = "Open the local GTA VI RPC Dashboard (Start Menu or Phone App) to scan your PC for installed runners and install/switch in 1 click.";
+          runnerListEl.appendChild(note);
+          if (runnerCustomRowEl) runnerCustomRowEl.hidden = true;
+          if (rescanRunnersBtnEl) rescanRunnersBtnEl.hidden = true;
+          return;
+        }
+        if (runnerCustomRowEl) runnerCustomRowEl.hidden = false;
+        if (rescanRunnersBtnEl) rescanRunnersBtnEl.hidden = false;
+        if (!Array.isArray(runners) || !runners.length) {
+          const empty = document.createElement("div");
+          empty.className = "runner-empty";
+          empty.textContent = "No other runner folders were auto-detected yet — paste any runner folder or scripts/ path below to install & switch.";
+          runnerListEl.appendChild(empty);
+          return;
+        }
+        runners.forEach(function (r) {
+          const row = document.createElement("div");
+          row.className = "runner-row";
+          const info = document.createElement("div");
+          info.className = "runner-row-info";
+          const title = document.createElement("div");
+          title.className = "runner-row-title";
+          const nameSpan = document.createElement("span");
+          nameSpan.textContent = r.label || "Runner";
+          title.appendChild(nameSpan);
+          const badge = document.createElement("span");
+          badge.className = "badge" + (r.active ? " ok" : (r.mod_installed ? " custom" : ""));
+          badge.textContent = r.active ? "Active" : (r.mod_installed ? "Installed" : (r.has_vise ? "VISE Ready" : "Folder"));
+          title.appendChild(badge);
+          const pathEl = document.createElement("div");
+          pathEl.className = "runner-row-path";
+          pathEl.textContent = r.path || "";
+          pathEl.title = r.path || "";
+          info.appendChild(title);
+          info.appendChild(pathEl);
+
+          const acts = document.createElement("div");
+          acts.className = "runner-row-actions";
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "btn" + (r.active ? "" : " btn-primary");
+          btn.textContent = r.active ? "Reinstall" : (r.mod_installed ? "Switch & Update" : "Install & Switch");
+          btn.addEventListener("click", function () { installToRunnerPath(r.path, btn); });
+          acts.appendChild(btn);
+
+          row.appendChild(info);
+          row.appendChild(acts);
+          runnerListEl.appendChild(row);
+        });
+      }
+
+      async function loadRunnerList(showToast) {
+        if (!isLocalConnected) { renderRunnerList([]); return; }
+        try {
+          const resp = await fetch("/api/action", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "X-Studio-Token": token },
+            body: JSON.stringify({ action: "list_runners" }),
+          });
+          const data = await resp.json();
+          if (data && data.ok) {
+            renderRunnerList(data.runners || []);
+            if (showToast) setRunnerSwitchMsg("Found " + (data.runners || []).length + " runner folder(s).", "ok");
+          }
+        } catch (_) {}
+      }
+
+      async function installToRunnerPath(targetPath, triggerBtn) {
+        const cleaned = String(targetPath || "").trim();
+        if (!cleaned) {
+          setRunnerSwitchMsg("Paste a runner folder or scripts/ path first.", "warn");
+          return;
+        }
+        if (triggerBtn) triggerBtn.disabled = true;
+        setRunnerSwitchMsg("Installing mod files and switching active runner...", "");
+        try {
+          const resp = await fetch("/api/action", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "X-Studio-Token": token },
+            body: JSON.stringify({ action: "install_runner", path: cleaned }),
+          });
+          const data = await resp.json();
+          if (data && data.ok) {
+            setRunnerSwitchMsg(data.message || "Installed and switched active runner!", "ok");
+            if (runnerPathInputEl && triggerBtn === installRunnerPathBtnEl) runnerPathInputEl.value = "";
+            if (Array.isArray(data.runners)) renderRunnerList(data.runners);
+            pollLocalState(false);
+          } else {
+            setRunnerSwitchMsg((data && data.message) || "Could not install to that folder.", "err");
+          }
+        } catch (_) {
+          setRunnerSwitchMsg("Lost connection to gta6_rpc.py.", "err");
+        } finally {
+          if (triggerBtn) triggerBtn.disabled = false;
+        }
+      }
+
+      if (rescanRunnersBtnEl) {
+        rescanRunnersBtnEl.addEventListener("click", function () { loadRunnerList(true); });
+      }
+      if (installRunnerPathBtnEl && runnerPathInputEl) {
+        installRunnerPathBtnEl.addEventListener("click", function () {
+          installToRunnerPath(runnerPathInputEl.value, installRunnerPathBtnEl);
+        });
+        runnerPathInputEl.addEventListener("keydown", function (ev) {
+          if (ev.key === "Enter") installToRunnerPath(runnerPathInputEl.value, installRunnerPathBtnEl);
+        });
+      }
+      loadRunnerList(false);
 
       document.getElementById("refreshStatusBtn").addEventListener("click", function () {
         if (!isLocalConnected) {

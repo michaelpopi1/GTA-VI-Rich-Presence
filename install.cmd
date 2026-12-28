@@ -289,6 +289,16 @@ if exist "%SRC_DIR%\custom_studio.html" copy /y "%SRC_DIR%\custom_studio.html" "
 if exist "%SRC_DIR%\scripts\discord_rpc_preview.png" copy /y "%SRC_DIR%\scripts\discord_rpc_preview.png" "%INSTALL_DIR%\discord_rpc_preview.png" >nul
 if exist "%SRC_DIR%\scripts\discord_rpc_logo_clean.png" copy /y "%SRC_DIR%\scripts\discord_rpc_logo_clean.png" "%INSTALL_DIR%\discord_rpc_logo_clean.png" >nul
 if exist "%SRC_DIR%\scripts\discord_rpc_bg_rain.png" copy /y "%SRC_DIR%\scripts\discord_rpc_bg_rain.png" "%INSTALL_DIR%\discord_rpc_bg_rain.png" >nul
+if exist "%SRC_DIR%\scripts\discord_rpc.luau" (
+    if not exist "%INSTALL_DIR%\scripts\lib" mkdir "%INSTALL_DIR%\scripts\lib"
+    if not exist "%INSTALL_DIR%\scripts\discord_rpc_sfx" mkdir "%INSTALL_DIR%\scripts\discord_rpc_sfx"
+    for %%F in (discord_rpc.luau discord_rpc_logo.png discord_rpc_logo_clean.png discord_rpc_bg_rain.png discord_rpc_bg_rain_blur.png discord_rpc_preview.png) do (
+        if exist "%SRC_DIR%\scripts\%%F" copy /y "%SRC_DIR%\scripts\%%F" "%INSTALL_DIR%\scripts\%%F" >nul
+    )
+    if exist "%SRC_DIR%\scripts\lib\discord_rpc_data.luau" copy /y "%SRC_DIR%\scripts\lib\discord_rpc_data.luau" "%INSTALL_DIR%\scripts\lib\discord_rpc_data.luau" >nul
+    if exist "%SRC_DIR%\scripts\lib\discord_rpc_web_prefs.luau" copy /y "%SRC_DIR%\scripts\lib\discord_rpc_web_prefs.luau" "%INSTALL_DIR%\scripts\lib\discord_rpc_web_prefs.luau" >nul
+    if exist "%SRC_DIR%\scripts\discord_rpc_sfx\*.wav" copy /y "%SRC_DIR%\scripts\discord_rpc_sfx\*.wav" "%INSTALL_DIR%\scripts\discord_rpc_sfx\" >nul
+)
 if not exist "%INSTALL_DIR%\config.json" (
     copy /y "%SRC_DIR%\config.json" "%INSTALL_DIR%\config.json" >nul
 ) else (
@@ -363,5 +373,19 @@ echo   Dashboard : "%BRIDGE_DST%" --dashboard  ^(or search "GTA VI RPC Dashboard
 echo   Configure : "%BRIDGE_DST%" --config
 echo   Update    : "%BRIDGE_DST%" --update
 echo   Diagnose  : "%BRIDGE_DST%" --status
+echo.
+set "OPEN_DASH="
+set /p "OPEN_DASH=Open Web Dashboard now to verify Discord & VISE? [Y/n]: "
+if not defined OPEN_DASH set "OPEN_DASH=Y"
+if /i "!OPEN_DASH!"=="Y" (
+    if "%USE_EMBED%"=="1" (
+        start "" "%INSTALL_DIR%\python\pythonw.exe" "%INSTALL_DIR%\gta6_rpc.py" --dashboard --config-file "%INSTALL_DIR%\config.json"
+    ) else if "%USE_EXE%"=="1" (
+        start "" "%INSTALL_DIR%\gta6_rpc.exe" --dashboard --config-file "%INSTALL_DIR%\config.json"
+    ) else (
+        start "" cmd /c call "%BRIDGE_DST%" --dashboard
+    )
+    echo [ok] Opening GTA VI RPC Web Dashboard in your browser...
+)
 echo.
 pause
