@@ -173,9 +173,9 @@
       --pre-text: #ebe4ff;
       --dialog-bg: #ffffff;
       --dialog-backdrop: rgba(15, 11, 28, 0.72);
-      --glow-primary: -6px 6px 18px -3px rgba(219, 60, 140, 0.34), 6px 6px 18px -3px rgba(124, 58, 237, 0.34);
-      --glow-primary-hover: -8px 10px 24px -2px rgba(219, 60, 140, 0.44), 8px 10px 24px -2px rgba(124, 58, 237, 0.44);
-      --glow-chip: -4px 4px 12px -2px rgba(219, 60, 140, 0.28), 4px 4px 12px -2px rgba(124, 58, 237, 0.28);
+      --glow-btn-op: 0.44;
+      --glow-btn-hover-op: 0.62;
+      --glow-chip-op: 0.36;
       --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       --font-display: "Plus Jakarta Sans", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
       --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
@@ -217,9 +217,9 @@
       --pre-text: #e2dbff;
       --dialog-bg: #140f24;
       --dialog-backdrop: rgba(4, 2, 10, 0.84);
-      --glow-primary: -6px 6px 20px -3px rgba(244, 92, 168, 0.38), 6px 6px 20px -3px rgba(155, 92, 255, 0.38);
-      --glow-primary-hover: -9px 10px 26px -2px rgba(244, 92, 168, 0.5), 9px 10px 26px -2px rgba(155, 92, 255, 0.5);
-      --glow-chip: -4px 4px 13px -2px rgba(244, 92, 168, 0.32), 4px 4px 13px -2px rgba(155, 92, 255, 0.32);
+      --glow-btn-op: 0.56;
+      --glow-btn-hover-op: 0.76;
+      --glow-chip-op: 0.48;
     }
 
     *, *::before, *::after { box-sizing: border-box; }
@@ -289,18 +289,18 @@
       flex-shrink: 0;
     }
     .brand-logo {
-      height: 32px;
+      height: 34px;
       width: auto;
       display: block;
       object-fit: contain;
-      filter: drop-shadow(0 1px 4px rgba(23, 19, 38, 0.16));
+      filter: drop-shadow(0 1px 3px rgba(23, 19, 38, 0.14));
       transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), filter 0.22s ease;
     }
     :root[data-resolved-theme="dark"] .brand-logo {
       filter: drop-shadow(0 2px 8px rgba(0, 0, 0, 0.38));
     }
     .brand:hover .brand-logo {
-      transform: scale(1.025);
+      transform: scale(1.03);
     }
     .brand-fallback {
       display: inline-flex;
@@ -344,11 +344,20 @@
       width: 0;
       border-radius: 999px;
       background: linear-gradient(90deg, var(--accent-1), var(--accent-2));
-      box-shadow: -3px 1px 10px rgba(244, 92, 168, 0.45), 3px 1px 10px rgba(155, 92, 255, 0.45);
       pointer-events: none;
       opacity: 0;
       transform: translate3d(0, 0, 0);
       transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1), width 0.32s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
+    }
+    .nav-indicator::before {
+      content: "";
+      position: absolute;
+      inset: -1px 0 -2px 0;
+      border-radius: inherit;
+      background: inherit;
+      filter: blur(6px);
+      opacity: 0.72;
+      pointer-events: none;
     }
     .nav-sep {
       width: 1px;
@@ -505,16 +514,53 @@
       background: var(--surface-hover);
     }
     .btn-primary {
+      position: relative;
+      isolation: isolate;
       border-color: transparent;
-      background: linear-gradient(135deg, var(--accent-1) 0%, var(--accent-2) 100%);
+      background: transparent;
       color: #ffffff;
-      box-shadow: var(--glow-primary);
+      box-shadow: none;
+    }
+    .btn-primary::before,
+    .btn-primary::after {
+      content: "";
+      position: absolute;
+      border-radius: inherit;
+      pointer-events: none;
+    }
+    .btn-primary::before {
+      inset: 2px 1px -3px 1px;
+      z-index: -2;
+      background: linear-gradient(135deg, var(--accent-1) 0%, var(--accent-2) 100%);
+      filter: blur(14px);
+      opacity: var(--glow-btn-op);
+      transition: opacity 0.2s ease, filter 0.2s ease, transform 0.2s ease;
+    }
+    .btn-primary::after {
+      inset: -1px;
+      z-index: -1;
+      background: linear-gradient(135deg, var(--accent-1) 0%, var(--accent-2) 100%);
+      transition: filter 0.18s ease;
     }
     .btn-primary:hover {
       border-color: transparent;
-      filter: brightness(1.06);
-      background: linear-gradient(135deg, var(--accent-1) 0%, var(--accent-2) 100%);
-      box-shadow: var(--glow-primary-hover);
+      background: transparent;
+      box-shadow: none;
+    }
+    .btn-primary:hover::before {
+      opacity: var(--glow-btn-hover-op);
+      filter: blur(17px);
+      transform: translateY(2px);
+    }
+    .btn-primary:hover::after {
+      filter: brightness(1.07);
+    }
+    .btn-primary.btn-sm::before {
+      inset: 2px 2px -2px 2px;
+      filter: blur(11px);
+    }
+    .btn-primary.btn-sm:hover::before {
+      filter: blur(13px);
     }
     .btn-sm {
       min-height: 36px;
@@ -1003,10 +1049,36 @@
     }
     .chip:hover { color: var(--text); border-color: var(--border-strong); background: var(--surface-hover); }
     .chip.active {
-      background: linear-gradient(135deg, var(--accent-1), var(--accent-2));
+      position: relative;
+      isolation: isolate;
+      background: transparent;
       border-color: transparent;
       color: #ffffff;
-      box-shadow: var(--glow-chip);
+      box-shadow: none;
+    }
+    .chip.active::before,
+    .chip.active::after {
+      content: "";
+      position: absolute;
+      border-radius: inherit;
+      pointer-events: none;
+    }
+    .chip.active::before {
+      inset: 2px 2px -2px 2px;
+      z-index: -2;
+      background: linear-gradient(135deg, var(--accent-1) 0%, var(--accent-2) 100%);
+      filter: blur(9px);
+      opacity: var(--glow-chip-op);
+    }
+    .chip.active::after {
+      inset: -1px;
+      z-index: -1;
+      background: linear-gradient(135deg, var(--accent-1) 0%, var(--accent-2) 100%);
+    }
+    .chip.active:hover {
+      color: #ffffff;
+      border-color: transparent;
+      background: transparent;
     }
     .chip-mini-tile {
       width: 18px;
@@ -1784,7 +1856,7 @@
       .all-themes-grid { grid-template-columns: repeat(3, 1fr); }
     }
     @media (max-width: 680px) {
-      .brand-logo { height: 27px; }
+      .brand-logo { height: 29px; }
       .nav-source-btn span { display: none; }
       .nav-source-btn { padding: 0 9px; }
       .stats { grid-template-columns: repeat(2, 1fr); }
@@ -1802,7 +1874,7 @@
   <header class="nav" id="siteNav">
     <div class="container nav-inner">
       <a class="brand" href="#top" aria-label="GTA VI Rich Presence Home">
-        <img class="brand-logo" src="https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/logo-navbar.png?v=1.3.3" alt="GTA VI Rich Presence" width="166" height="32" onerror="this.style.display='none';this.nextElementSibling.style.display='inline-flex';" />
+        <img class="brand-logo" src="https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/logo-navbar.png?v=1.3.4" alt="GTA VI Rich Presence" width="77" height="34" onerror="this.style.display='none';this.nextElementSibling.style.display='inline-flex';" />
         <span class="brand-fallback" style="display:none;"><span class="brand-badge">VI</span><span>GTA VI Rich Presence</span></span>
       </a>
       <nav class="nav-links" id="navLinks" aria-label="Primary">
