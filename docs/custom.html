@@ -1001,36 +1001,118 @@
     .slot-msg.err { color: var(--danger); }
 
     /* Live Settings Tab */
-    .preset-import-card {
+    .settings-hero-card {
       background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 18px;
-      padding: 16px 18px;
+      border-radius: 20px;
+      padding: 20px 22px;
       box-shadow: var(--shadow-sm);
       margin-bottom: 18px;
       display: flex;
       flex-direction: column;
-      gap: 10px;
+      gap: 14px;
     }
-    .preset-bar-top {
+    .settings-hero-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+    .settings-hero-title {
+      font-size: 1.02rem;
+      font-weight: 740;
+      letter-spacing: -0.015em;
+      margin: 0 0 3px;
+    }
+    .settings-hero-desc {
+      font-size: 0.82rem;
+      color: var(--muted);
+      margin: 0;
+      line-height: 1.4;
+    }
+    .settings-hero-actions {
       display: flex;
       align-items: center;
-      justify-content: space-between;
       gap: 10px;
       flex-wrap: wrap;
     }
-    .preset-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .master-rpc-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 6px 8px 6px 12px;
+      border-radius: 999px;
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      font-size: 0.81rem;
+      font-weight: 680;
+      color: var(--text);
+      transition: border-color 0.16s ease, background-color 0.16s ease;
+    }
+    .master-rpc-pill.is-off {
+      border-color: rgba(248, 113, 113, 0.34);
+      background: var(--danger-soft);
+    }
+    .master-rpc-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--green);
+      box-shadow: 0 0 0 3px var(--green-soft);
+      flex-shrink: 0;
+      transition: background-color 0.16s ease, box-shadow 0.16s ease;
+    }
+    .master-rpc-pill.is-off .master-rpc-dot {
+      background: var(--danger);
+      box-shadow: 0 0 0 3px var(--danger-soft);
+    }
+    .btn-ghost-reset {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 34px;
+      padding: 0 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--muted);
+      font-size: 0.79rem;
+      font-weight: 650;
+      cursor: pointer;
+      transition: color 0.16s ease, border-color 0.16s ease, background-color 0.16s ease;
+    }
+    .btn-ghost-reset svg { width: 13px; height: 13px; display: block; }
+    .btn-ghost-reset:hover {
+      color: var(--danger);
+      border-color: rgba(248, 113, 113, 0.35);
+      background: var(--danger-soft);
+    }
+    .preset-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px 14px;
+      flex-wrap: wrap;
+    }
+    .preset-chips { display: flex; flex-wrap: wrap; gap: 7px; }
+    .preset-summary {
+      font-size: 0.79rem;
+      color: var(--faint);
+      line-height: 1.35;
+    }
     .chip-btn {
-      padding: 6px 12px;
+      padding: 7px 14px;
       border-radius: 999px;
       border: 1px solid var(--border);
       background: var(--surface-subtle);
       color: var(--muted);
-      font-size: 0.8rem;
+      font-size: 0.81rem;
       font-weight: 650;
       cursor: pointer;
+      transition: color 0.16s ease, background-color 0.16s ease, border-color 0.16s ease;
     }
-    .chip-btn:hover { color: var(--text); background: var(--surface-hover); }
+    .chip-btn:hover { color: var(--text); border-color: var(--border-strong); background: var(--surface-hover); }
     .chip-btn.active {
       position: relative;
       isolation: isolate;
@@ -1058,21 +1140,150 @@
       z-index: -1;
       background: linear-gradient(135deg, var(--accent-1) 0%, var(--accent-2) 100%);
     }
-    .chip-btn.active:hover { color: #ffffff; background: transparent; }
-    .setting-list { display: flex; flex-direction: column; gap: 8px; }
+    .chip-btn.active:hover { color: #ffffff; background: transparent; border-color: transparent; }
+    .preset-share-bar {
+      padding-top: 13px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .preset-share-bar .url-row { flex-wrap: wrap; }
+    .preset-share-bar .url-input { min-width: 220px; height: 38px; padding: 0 12px; }
+    .preset-share-bar .btn { height: 38px; padding: 0 14px; }
+
+    .settings-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 18px;
+      transition: opacity 0.2s ease;
+    }
+    .settings-grid.is-paused { opacity: 0.52; }
+    @media (max-width: 820px) {
+      .settings-grid { grid-template-columns: 1fr; }
+    }
+    .settings-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 18px 20px 10px;
+      box-shadow: var(--shadow-sm);
+      display: flex;
+      flex-direction: column;
+    }
+    .settings-card--wide {
+      grid-column: 1 / -1;
+      padding-bottom: 16px;
+    }
+    .settings-card-head {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+    }
+    .settings-card-icon {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: var(--accent-soft);
+      border: 1px solid var(--border-accent);
+      color: var(--accent-text);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .settings-card-icon svg { width: 17px; height: 17px; display: block; }
+    .settings-card-titles { min-width: 0; }
+    .settings-card-title { font-weight: 730; font-size: 0.98rem; margin: 0 0 2px; letter-spacing: -0.015em; }
+    .settings-card-desc { font-size: 0.78rem; color: var(--faint); margin: 0; line-height: 1.35; }
+    .setting-list { display: flex; flex-direction: column; }
+    .settings-card--wide .setting-list {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0 24px;
+      padding-top: 6px;
+    }
+    @media (max-width: 720px) {
+      .settings-card--wide .setting-list { grid-template-columns: 1fr; }
+    }
     .setting-row {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
-      padding: 9px 11px;
+      gap: 14px;
+      padding: 11px 8px;
+      margin: 0 -8px;
       border-radius: 11px;
+      border-bottom: 1px solid var(--border);
+      transition: background-color 0.14s ease, opacity 0.18s ease;
+    }
+    .setting-row:last-child { border-bottom: 0; }
+    .settings-card--wide .setting-row { border-bottom: 0; }
+    .setting-row:hover { background: var(--surface-subtle); }
+    .setting-row.is-dimmed { opacity: 0.45; }
+    .setting-row.is-dimmed:hover { opacity: 0.72; }
+    .setting-info { min-width: 0; }
+    .setting-name { font-size: 0.87rem; font-weight: 650; display: block; line-height: 1.25; color: var(--text); }
+    .setting-sub { font-size: 0.75rem; color: var(--muted); display: block; line-height: 1.35; margin-top: 1px; }
+    .setting-ctrl-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      flex-shrink: 0;
+    }
+    .seg-toggle {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px;
+      border-radius: 9px;
       background: var(--surface-subtle);
       border: 1px solid var(--border);
+      transition: opacity 0.16s ease;
     }
-    .setting-info { min-width: 0; }
-    .setting-name { font-size: 0.86rem; font-weight: 650; display: block; line-height: 1.25; }
-    .setting-sub { font-size: 0.75rem; color: var(--muted); display: block; }
+    .seg-toggle.is-dimmed { opacity: 0.42; }
+    .seg-btn {
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 4px 8px;
+      border-radius: 7px;
+      cursor: pointer;
+      line-height: 1;
+      transition: background-color 0.15s ease, color 0.15s ease;
+    }
+    .seg-btn:hover { color: var(--text); }
+    .seg-btn[aria-pressed="true"] {
+      background: var(--surface);
+      color: var(--text);
+      box-shadow: var(--shadow-sm);
+    }
+    .setting-select {
+      min-width: 146px;
+      max-width: 175px;
+      height: 34px;
+      padding: 0 28px 0 10px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background-color: var(--surface-subtle);
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%239b93b8' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 9px center;
+      -webkit-appearance: none;
+      appearance: none;
+      color: var(--text);
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: border-color 0.15s ease, background-color 0.15s ease;
+    }
+    .setting-select:hover { border-color: var(--border-strong); background-color: var(--surface-hover); }
+    .setting-select:focus { outline: none; border-color: var(--accent-1); }
+    .setting-select option { background: var(--bg); color: var(--text); }
     .sw-btn {
       width: 40px;
       height: 22px;
@@ -1130,16 +1341,35 @@
     /* Standalone export bar */
     .standalone-bar {
       margin-top: 22px;
-      padding: 16px 20px;
-      border-radius: 18px;
+      padding: 18px 22px;
+      border-radius: 20px;
       border: 1px solid var(--border);
       background: var(--surface);
+      box-shadow: var(--shadow-sm);
       display: none;
       align-items: center;
       justify-content: space-between;
-      gap: 16px;
+      gap: 18px;
     }
     .standalone-bar.show { display: flex; }
+    .standalone-bar-info {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 0;
+    }
+    .standalone-bar-head {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .standalone-bar-head strong { font-size: 0.95rem; font-weight: 730; }
+    .standalone-bar-sub {
+      font-size: 0.82rem;
+      color: var(--muted);
+      line-height: 1.45;
+    }
     @media (max-width: 720px) {
       .standalone-bar { flex-direction: column; align-items: flex-start; }
     }
@@ -1384,29 +1614,46 @@
 
     <!-- TAB 2: LIVE SETTINGS & PRESETS -->
     <section id="pane-settings" class="tab-pane" role="tabpanel" aria-labelledby="tabBtn-settings" hidden>
-      <div class="preset-import-card">
-        <div class="preset-bar-top">
+      <div class="settings-hero-card">
+        <div class="settings-hero-top">
           <div>
-            <strong>Presets &amp; Shareable Playground Codes</strong>
-            <div style="font-size:0.8rem;color:var(--muted);">Paste a Playground link or <code>GTA6RPC-v1:...</code> code. In <strong>Connected Local Mode</strong> (<code>127.0.0.1</code>) changes save straight to <code>config.json</code> &amp; update Discord live; on GitHub Pages (<strong>Preview Mode</strong>) they update the live preview &amp; <code>config.json</code> snippet below.</div>
+            <h2 class="settings-hero-title">Quick Presets &amp; Sharing</h2>
+            <p class="settings-hero-desc">Pick a ready-made style, fine-tune individual toggles below, or share your setup with friends.</p>
           </div>
-          <div class="preset-chips" id="presetModeChips">
+          <div class="settings-hero-actions">
+            <div id="masterRpcPill" class="master-rpc-pill">
+              <span class="master-rpc-dot" aria-hidden="true"></span>
+              <span id="masterRpcLabel">Discord RPC On</span>
+              <button type="button" id="masterRpcSwitch" class="sw-btn" aria-label="Enable Discord Rich Presence" aria-pressed="true"></button>
+            </div>
+            <button type="button" class="btn-ghost-reset" id="resetDefaultsBtn" title="Restore default settings">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
+              <span>Reset</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="preset-row">
+          <div class="preset-chips" id="presetModeChips" role="group" aria-label="Quick style presets">
             <button type="button" class="chip-btn active" data-pmode="default">Default</button>
             <button type="button" class="chip-btn" data-pmode="minimal">Minimal</button>
             <button type="button" class="chip-btn" data-pmode="max">Max</button>
             <button type="button" class="chip-btn" data-pmode="streamer">Streamer</button>
-            <button type="button" class="btn btn-clear" id="resetDefaultsBtn" style="display:inline-flex;">Reset Defaults</button>
           </div>
+          <span id="presetModeDesc" class="preset-summary">Balanced look — logos, character portraits, radio, chapter &amp; wanted stars.</span>
         </div>
-        <div class="url-row">
-          <input id="presetCodeInput" class="url-input" type="text" placeholder="Paste a Playground Share Link or GTA6RPC-v1:... preset code..." />
-          <button id="applyPresetCodeBtn" class="btn btn-primary" type="button">Apply Preset</button>
-          <button id="copyCurrentPresetBtn" class="btn" type="button">Copy Share Link</button>
+
+        <div class="preset-share-bar">
+          <div class="url-row">
+            <input id="presetCodeInput" class="url-input" type="text" placeholder="Paste a share link or preset code from the Playground..." aria-label="Paste Playground share link or preset code" />
+            <button id="applyPresetCodeBtn" class="btn btn-primary" type="button">Apply</button>
+            <button id="copyCurrentPresetBtn" class="btn" type="button">Share Setup</button>
+          </div>
+          <div id="settingsMsg" class="slot-msg"></div>
         </div>
-        <div id="settingsMsg" class="slot-msg"></div>
       </div>
 
-      <div id="settingsGrid" class="grid"></div>
+      <div id="settingsGrid" class="settings-grid"></div>
     </section>
 
     <!-- TAB 3: LIVE STATUS & DIAGNOSTICS -->
@@ -1448,14 +1695,17 @@
     </section>
 
     <section id="standaloneBar" class="standalone-bar">
-      <div>
-        <strong>Running on the website (Preview Mode)</strong>
-        <div style="font-size:0.84rem;color:var(--muted);">
-          Launch <strong>GTA VI RPC Dashboard</strong> from your Start Menu / App Menu, open <strong>System → Open Web Dashboard</strong> in the 3D Phone App, or run <code>gta6_rpc.cmd --dashboard</code> for instant 1-click live apply!
+      <div class="standalone-bar-info">
+        <div class="standalone-bar-head">
+          <span class="badge">Preview Mode</span>
+          <strong>Want changes to apply to Discord automatically?</strong>
+        </div>
+        <div class="standalone-bar-sub">
+          Open <strong>GTA VI RPC Dashboard</strong> from your Start Menu or in-game Phone App (<strong>System → Open Web Dashboard</strong>) for 1-click live sync — or copy your config to paste into <code>config.json</code>.
         </div>
       </div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;">
-        <button id="copySnippetBtn" class="btn btn-primary" type="button">Copy config.json Snippet</button>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;flex-shrink:0;">
+        <button id="copySnippetBtn" class="btn btn-primary" type="button">Copy Config</button>
       </div>
     </section>
   </main>
@@ -2202,57 +2452,74 @@
       // ======================================================
       // TAB 2: Live Settings & Playground Preset Import/Export
       // ======================================================
+      const PRESET_DESCS = {
+        default: "Balanced look — logos, character portraits, radio, chapter & wanted stars.",
+        minimal: "Clean & quiet — just game title, location, and basic activity.",
+        max: "Everything on — region postcards, live speed, cash, weather, clock & album art.",
+        streamer: "Privacy-friendly — hides exact streets, cash, live speed & story chapter.",
+      };
+
       const SETTINGS_GROUPS = [
         {
-          title: "Icons & Character Portraits",
-          desc: "Choose large card artwork, portrait presets, and Discord app mode",
+          title: "Artwork & Portraits",
+          desc: "Main card logo, corner character portrait, and Discord app style",
+          icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>',
           items: [
-            { kind: "bool", key: "enabled", name: "Enable Discord Rich Presence", sub: "Master toggle for sending status updates to Discord" },
-            { kind: "select", key: "icon_option", name: "Large Icon Style", sub: "Main Discord card image", opts: [[1,"Full Logo"],[2,"VI Logo"],[3,"Cover Art"],[4,"Mono VI"],[5,"Region Postcards"],[6,"Custom Image"]] },
-            { kind: "select", key: "character_icon_style", name: "Portrait Set", sub: "Jason, Lucia & Together corner badge", opts: [[1,"Default"],[2,"Alternate"],[3,"Cutesie"],[4,"Mog"],[5,"Aesthetic"],[6,"Custom"]] },
-            { kind: "bool", key: "show_character_icon", name: "Show Portrait Badge", sub: "Small circular character portrait on the card" },
-            { kind: "bool", key: "solo_character_icon", name: "Solo Portrait Only", sub: "Always show active protagonist instead of Together" },
-            { kind: "bool", key: "show_runner_logo", name: "Runner Logo as Main Icon", sub: "Show your detected PC runner's icon on Discord" },
-            { kind: "bool", key: "use_official_app_id", name: "Official Discord GTA VI Entry", sub: "Use Discord's verified GTA VI app (hides custom art)" },
+            { kind: "select", key: "icon_option", name: "Main Icon", sub: "Big artwork on the left of your Discord card", dimIf: function (d) { return d.show_runner_logo || d.use_official_app_id; }, opts: [[1,"Full Logo"],[2,"VI Logo"],[3,"Cover Art"],[4,"Mono VI"],[5,"Region Postcards"],[6,"Custom Image"]] },
+            { kind: "bool", key: "show_runner_logo", name: "Use Runner Logo Instead", sub: "Show your PC runner's icon (Larp, Tequila, etc.)", dimIf: function (d) { return d.use_official_app_id; } },
+            { kind: "bool", key: "show_character_icon", name: "Character Portrait Badge", sub: "Small Jason or Lucia circle in the corner", dimIf: function (d) { return d.use_official_app_id; } },
+            { kind: "select", key: "character_icon_style", name: "Portrait Art Style", sub: "Art set for Jason, Lucia & Together", dimIf: function (d) { return !d.show_character_icon || d.use_official_app_id; }, opts: [[1,"Default"],[2,"Alternate"],[3,"Cutesie"],[4,"Mog"],[5,"Aesthetic"],[6,"Custom"]] },
+            { kind: "bool", key: "solo_character_icon", name: "Solo Character Only", sub: "Show only who you're playing instead of Together", dimIf: function (d) { return !d.show_character_icon || d.use_official_app_id; } },
+            { kind: "bool", key: "use_official_app_id", name: "Official Discord Game Entry", sub: "Uses Discord's built-in GTA VI entry (hides custom art)" },
           ],
         },
         {
-          title: "World, Vehicles & Community Mods",
-          desc: "Leonida regions, landmarks, Real Car Logos, and live speed",
+          title: "Map, Vehicles & Driving",
+          desc: "Leonida areas, street names, car models, and live speed",
+          icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg>',
           items: [
-            { kind: "bool", key: "show_location", name: "Show Leonida Region", sub: "160 official point-in-polygon map regions" },
-            { kind: "bool", key: "show_precise_location", name: "Precise Landmarks", sub: "2,051 exact Leonida streets, clubs & shops" },
-            { kind: "bool", key: "show_activity", name: "Live Activities", sub: "Driving, racing, JoySystem, shootouts, workouts & calls" },
-            { kind: "bool", key: "show_vehicle", name: "Show Vehicle Names", sub: "323 GTA VI vehicles & custom VISE add-on cars" },
-            { kind: "select", key: "real_car_names", name: "Real Car Names", sub: "Real Car Logos mod support", opts: [[1,"Auto (if mod found)"],[2,"Always On"],[3,"Off (GTA names)"]] },
-            { kind: "bool", key: "show_speed", name: "Live Vehicle Speed", sub: "Append real-time driving/flying speed" },
-            { kind: "bool", key: "use_mph", name: "Use MPH (off = KM/H)", sub: "Speed units shown on Discord" },
+            { kind: "bool", key: "show_location", name: "Current Area", sub: "Show which part of Leonida you're in (Vice City, Keys...)" },
+            { kind: "bool", key: "show_precise_location", name: "Exact Streets & Places", sub: "Show specific shops, clubs, and street names", dimIf: function (d) { return !d.show_location; } },
+            { kind: "bool", key: "show_activity", name: "Current Activity", sub: "Driving, racing, JoySystem arcade, shootouts & calls" },
+            { kind: "bool", key: "show_vehicle", name: "Vehicle Names", sub: "Show the car, bike, boat, or aircraft you're using" },
+            { kind: "select", key: "real_car_names", name: "Real-World Car Names", sub: "Real Car Logos mod support", dimIf: function (d) { return !d.show_vehicle; }, opts: [[1,"Auto (if installed)"],[2,"Always On"],[3,"Off (GTA names)"]] },
+            { kind: "speed_unit", key: "show_speed", unitKey: "use_mph", name: "Live Speed", sub: "Show how fast you're driving or flying" },
           ],
         },
         {
-          title: "Radio & Listening Mode",
-          desc: "Stock Leonida radio + GTA6 Custom Radio live progress bar",
+          title: "Radio & Music",
+          desc: "In-game Leonida radio & GTA6 Custom Radio progress bar",
+          icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>',
           items: [
-            { kind: "bool", key: "show_radio", name: "Radio Status", sub: "Detect active Leonida & GTA6 Custom Radio tracks" },
-            { kind: "bool", key: "radio_listening_mode", name: "Discord Listening Mode", sub: "Switch to 'Listening to Grand Theft Auto VI' with progress bar" },
-            { kind: "bool", key: "radio_station_icon", name: "Radio Station Logos", sub: "Show all 25 transparent station logos" },
-            { kind: "bool", key: "show_song_cover_art", name: "Live Album Cover Art", sub: "Fetch crisp 600×600 cover art when available" },
-            { kind: "bool", key: "show_song_button", name: "Show 'Listen On' Button", sub: "Add a direct track link button on Discord" },
-            { kind: "select", key: "song_button_service", name: "Music Platform", sub: "Service used for the song button", opts: [[1,"Spotify"],[2,"YouTube Music"],[3,"Apple Music"],[4,"YouTube"],[5,"SoundCloud"]] },
+            { kind: "bool", key: "show_radio", name: "Radio & Music Status", sub: "Show what's playing on Leonida or Custom Radio" },
+            { kind: "bool", key: "radio_listening_mode", name: "Discord Listening Mode", sub: "Shows 'Listening' card with a live song progress bar", dimIf: function (d) { return !d.show_radio; } },
+            { kind: "bool", key: "radio_station_icon", name: "Station Logos", sub: "Show the active radio station's logo", dimIf: function (d) { return !d.show_radio; } },
+            { kind: "bool", key: "show_song_cover_art", name: "Album Cover Art", sub: "Display high-res song artwork when available", dimIf: function (d) { return !d.show_radio; } },
+            { kind: "bool", key: "show_song_button", name: "'Listen On' Button", sub: "Add a button to open the song on your music app", dimIf: function (d) { return !d.show_radio; } },
+            { kind: "select", key: "song_button_service", name: "Music Service", sub: "App opened by the song button", dimIf: function (d) { return !d.show_radio || !d.show_song_button; }, opts: [[1,"Spotify"],[2,"YouTube Music"],[3,"Apple Music"],[4,"YouTube"],[5,"SoundCloud"]] },
           ],
         },
         {
-          title: "HUD Details & Profile Buttons",
-          desc: "Chapter, wanted level, cash, weather, clock & Discord buttons",
+          title: "Status Details",
+          desc: "Optional info added to your live Discord status",
+          icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>',
           items: [
-            { kind: "bool", key: "show_chapter", name: "Story Chapter", sub: "Spoiler-free chapter number (no mission names)" },
-            { kind: "bool", key: "show_wanted", name: "Wanted Stars", sub: "Show live ★–★★★★★ Leonida Police wanted level" },
-            { kind: "bool", key: "show_money", name: "Wallet Cash Balance", sub: "Display active character wallet cash" },
-            { kind: "bool", key: "show_weather", name: "Live Weather", sub: "167 Leonida weather states" },
-            { kind: "bool", key: "show_clock", name: "In-Game Clock", sub: "Show Leonida time of day" },
-            { kind: "bool", key: "show_elapsed", name: "Session Elapsed Timer", sub: "Green gamepad timer showing play duration" },
-            { kind: "bool", key: "show_button_1", name: "Mod Website Button", sub: "Show 'Get GTA VI RPC Mod' button on your profile" },
-            { kind: "bool", key: "show_button_2", name: "VISE Script Extender Button", sub: "Show optional 2nd Discord profile button" },
+            { kind: "bool", key: "show_chapter", name: "Story Chapter", sub: "Spoiler-free chapter number only (no mission names)" },
+            { kind: "bool", key: "show_wanted", name: "Wanted Stars", sub: "Show active ★–★★★★★ Leonida Police wanted level" },
+            { kind: "bool", key: "show_money", name: "Wallet Cash", sub: "Show your character's current cash balance" },
+            { kind: "bool", key: "show_weather", name: "Live Weather", sub: "Show current Leonida weather (sunny, storm, etc.)" },
+            { kind: "bool", key: "show_clock", name: "In-Game Clock", sub: "Show the current time of day in Leonida" },
+            { kind: "bool", key: "show_elapsed", name: "Playtime Timer", sub: "Green gamepad timer showing how long you've played" },
+          ],
+        },
+        {
+          title: "Discord Profile Buttons",
+          desc: "Clickable buttons shown at the bottom of your Discord activity card",
+          wide: true,
+          icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>',
+          items: [
+            { kind: "bool", key: "show_button_1", name: "Mod Website Button", sub: "Shows 'Get GTA VI RPC Mod' link on your card" },
+            { kind: "bool", key: "show_button_2", name: "VISE Script Extender Button", sub: "Optional second link button for VISE" },
           ],
         },
       ];
@@ -2313,22 +2580,25 @@
         ].join(",");
       }
 
+      const DEFAULT_DISPLAY = {
+        enabled: true, icon_option: 1, character_icon_style: 1, show_character_icon: true,
+        solo_character_icon: false, show_runner_logo: false, use_official_app_id: false,
+        show_location: true, show_precise_location: true, show_activity: true, show_vehicle: true,
+        real_car_names: 1, show_speed: false, use_mph: true, show_radio: true, radio_listening_mode: true,
+        radio_station_icon: true, show_song_cover_art: false, show_song_button: false, song_button_service: 1,
+        show_chapter: true, show_wanted: true, show_money: false, show_weather: false, show_clock: false,
+        show_elapsed: true, show_button_1: true, show_button_2: false,
+      };
+
       async function pushDisplayChange(payload, okText) {
         if (!isLocalConnected) {
           if (payload.reset) {
             state.active_preset = "default";
-            state.display = Object.assign({}, state.display, {
-              enabled: true, icon_option: 1, character_icon_style: 1, show_character_icon: true,
-              solo_character_icon: false, show_runner_logo: false, use_official_app_id: false,
-              show_location: true, show_precise_location: true, show_activity: true, show_vehicle: true,
-              real_car_names: 1, show_speed: false, use_mph: true, show_radio: true, radio_listening_mode: true,
-              radio_station_icon: true, show_song_cover_art: false, show_song_button: false, song_button_service: 1,
-              show_chapter: true, show_wanted: true, show_money: false, show_weather: false, show_clock: false,
-              show_elapsed: true, show_button_1: true, show_button_2: false,
-            });
+            state.display = Object.assign({}, DEFAULT_DISPLAY);
           } else {
             if (payload.preset_mode) {
               state.active_preset = payload.preset_mode;
+              state.display = Object.assign({}, DEFAULT_DISPLAY);
               if (payload.preset_mode === "minimal") Object.assign(state.display, { show_chapter: false, show_wanted: false, show_money: false, show_speed: false, show_weather: false, show_clock: false, show_character_icon: false, show_button_1: false, show_button_2: false });
               if (payload.preset_mode === "max") Object.assign(state.display, { show_chapter: true, show_wanted: true, show_money: true, show_speed: true, show_weather: true, show_clock: true, show_character_icon: true, icon_option: 5, show_song_cover_art: true, show_song_button: true });
               if (payload.preset_mode === "streamer") Object.assign(state.display, { show_location: true, show_precise_location: false, show_money: false, show_speed: false, show_wanted: false, show_chapter: false, show_button_1: true });
@@ -2337,7 +2607,7 @@
           }
           syncSettingsUI();
           updatePreview();
-          setSettingsMsg(okText || "Preview updated — click Copy config.json Snippet below.", "ok");
+          setSettingsMsg(okText || "Preview updated — click Copy Config below to export.", "ok");
           return;
         }
         try {
@@ -2362,11 +2632,32 @@
       }
 
       const settingsGrid = document.getElementById("settingsGrid");
+      const masterRpcPill = document.getElementById("masterRpcPill");
+      const masterRpcLabel = document.getElementById("masterRpcLabel");
+      const masterRpcSwitch = document.getElementById("masterRpcSwitch");
+      const presetModeDesc = document.getElementById("presetModeDesc");
       const settingControls = {};
+      const settingRowDeps = [];
+
+      if (masterRpcSwitch) {
+        masterRpcSwitch.addEventListener("click", function () {
+          const nextVal = !Boolean(state.display.enabled);
+          pushDisplayChange({ updates: { enabled: nextVal } }, nextVal ? "Discord Rich Presence enabled." : "Discord Rich Presence paused.");
+        });
+      }
+
       SETTINGS_GROUPS.forEach(function (grp) {
         const card = document.createElement("article");
-        card.className = "card";
-        card.innerHTML = '<div><h2 class="card-title">' + grp.title + '</h2><p class="card-desc">' + grp.desc + '</p></div><div class="setting-list"></div>';
+        card.className = "settings-card" + (grp.wide ? " settings-card--wide" : "");
+        card.innerHTML =
+          '<div class="settings-card-head">'
+          + '<span class="settings-card-icon" aria-hidden="true">' + grp.icon + '</span>'
+          + '<div class="settings-card-titles">'
+          + '<h2 class="settings-card-title">' + grp.title + '</h2>'
+          + '<p class="settings-card-desc">' + grp.desc + '</p>'
+          + '</div>'
+          + '</div>'
+          + '<div class="setting-list"></div>';
         const list = card.querySelector(".setting-list");
         grp.items.forEach(function (item) {
           const row = document.createElement("div");
@@ -2375,6 +2666,11 @@
           info.className = "setting-info";
           info.innerHTML = '<span class="setting-name">' + item.name + '</span><span class="setting-sub">' + item.sub + '</span>';
           row.appendChild(info);
+
+          if (item.dimIf) {
+            settingRowDeps.push({ row: row, dimIf: item.dimIf });
+          }
+
           if (item.kind === "bool") {
             const sw = document.createElement("button");
             sw.type = "button";
@@ -2385,13 +2681,55 @@
               const nextVal = !Boolean(state.display[item.key]);
               const upd = {};
               upd[item.key] = nextVal;
-              pushDisplayChange({ updates: upd }, item.name + ": " + (nextVal ? "ON" : "OFF"));
+              pushDisplayChange({ updates: upd }, item.name + ": " + (nextVal ? "On" : "Off"));
             });
             settingControls[item.key] = { kind: "bool", el: sw };
             row.appendChild(sw);
+          } else if (item.kind === "speed_unit") {
+            const grpWrap = document.createElement("div");
+            grpWrap.className = "setting-ctrl-group";
+
+            const seg = document.createElement("div");
+            seg.className = "seg-toggle";
+            seg.setAttribute("role", "group");
+            seg.setAttribute("aria-label", "Speed units");
+            const btnMph = document.createElement("button");
+            btnMph.type = "button";
+            btnMph.className = "seg-btn";
+            btnMph.textContent = "MPH";
+            const btnKmh = document.createElement("button");
+            btnKmh.type = "button";
+            btnKmh.className = "seg-btn";
+            btnKmh.textContent = "KM/H";
+            btnMph.addEventListener("click", function () {
+              if (!state.display[item.unitKey]) pushDisplayChange({ updates: { use_mph: true } }, "Speed units set to MPH.");
+            });
+            btnKmh.addEventListener("click", function () {
+              if (state.display[item.unitKey]) pushDisplayChange({ updates: { use_mph: false } }, "Speed units set to KM/H.");
+            });
+            seg.appendChild(btnMph);
+            seg.appendChild(btnKmh);
+
+            const sw = document.createElement("button");
+            sw.type = "button";
+            sw.className = "sw-btn";
+            sw.setAttribute("aria-label", item.name);
+            sw.setAttribute("aria-pressed", state.display[item.key] ? "true" : "false");
+            sw.addEventListener("click", function () {
+              const nextVal = !Boolean(state.display[item.key]);
+              const upd = {};
+              upd[item.key] = nextVal;
+              pushDisplayChange({ updates: upd }, item.name + ": " + (nextVal ? "On" : "Off"));
+            });
+
+            settingControls[item.key] = { kind: "bool", el: sw };
+            settingControls[item.unitKey] = { kind: "seg", wrap: seg, btnTrue: btnMph, btnFalse: btnKmh, parentKey: item.key };
+            grpWrap.appendChild(seg);
+            grpWrap.appendChild(sw);
+            row.appendChild(grpWrap);
           } else {
             const sel = document.createElement("select");
-            sel.className = "select-input";
+            sel.className = "setting-select";
             sel.setAttribute("aria-label", item.name);
             item.opts.forEach(function (o) {
               const opt = document.createElement("option");
@@ -2404,7 +2742,7 @@
               const nextVal = parseInt(sel.value, 10);
               const upd = {};
               upd[item.key] = nextVal;
-              pushDisplayChange({ updates: upd }, "Updated " + item.name);
+              pushDisplayChange({ updates: upd }, "Updated " + item.name + ".");
             });
             settingControls[item.key] = { kind: "select", el: sel };
             row.appendChild(sel);
@@ -2415,44 +2753,70 @@
       });
 
       function syncSettingsUI() {
+        const isEnabled = Boolean(state.display.enabled);
+        if (masterRpcSwitch) masterRpcSwitch.setAttribute("aria-pressed", isEnabled ? "true" : "false");
+        if (masterRpcPill) masterRpcPill.classList.toggle("is-off", !isEnabled);
+        if (masterRpcLabel) masterRpcLabel.textContent = isEnabled ? "Discord RPC On" : "Discord RPC Paused";
+        if (settingsGrid) settingsGrid.classList.toggle("is-paused", !isEnabled);
+
         Object.keys(settingControls).forEach(function (k) {
           const ctrl = settingControls[k];
-          if (ctrl.kind === "bool") ctrl.el.setAttribute("aria-pressed", state.display[k] ? "true" : "false");
-          else if (state.display[k] != null) ctrl.el.value = String(state.display[k]);
+          if (ctrl.kind === "bool") {
+            ctrl.el.setAttribute("aria-pressed", state.display[k] ? "true" : "false");
+          } else if (ctrl.kind === "seg") {
+            const val = Boolean(state.display[k]);
+            ctrl.btnTrue.setAttribute("aria-pressed", val ? "true" : "false");
+            ctrl.btnFalse.setAttribute("aria-pressed", val ? "false" : "true");
+            if (ctrl.wrap && ctrl.parentKey) {
+              ctrl.wrap.classList.toggle("is-dimmed", !Boolean(state.display[ctrl.parentKey]));
+            }
+          } else if (state.display[k] != null) {
+            ctrl.el.value = String(state.display[k]);
+          }
+        });
+        settingRowDeps.forEach(function (dep) {
+          dep.row.classList.toggle("is-dimmed", Boolean(dep.dimIf(state.display)));
         });
         document.querySelectorAll("#presetModeChips [data-pmode]").forEach(function (btn) {
           btn.classList.toggle("active", btn.getAttribute("data-pmode") === state.active_preset);
         });
+        if (presetModeDesc) {
+          presetModeDesc.textContent = PRESET_DESCS[state.active_preset] || PRESET_DESCS.default;
+        }
       }
       syncSettingsUI();
 
       document.querySelectorAll("#presetModeChips [data-pmode]").forEach(function (btn) {
         btn.addEventListener("click", function () {
           const pm = btn.getAttribute("data-pmode");
-          pushDisplayChange({ preset_mode: pm }, "Switched preset to " + pm.charAt(0).toUpperCase() + pm.slice(1));
+          pushDisplayChange({ preset_mode: pm }, "Switched preset to " + pm.charAt(0).toUpperCase() + pm.slice(1) + ".");
         });
       });
       document.getElementById("resetDefaultsBtn").addEventListener("click", function () {
-        pushDisplayChange({ reset: true }, "Restored factory default settings.");
+        pushDisplayChange({ reset: true }, "Restored default settings.");
       });
 
       const presetCodeInput = document.getElementById("presetCodeInput");
-      document.getElementById("applyPresetCodeBtn").addEventListener("click", function () {
+      function applyPresetFromInput() {
         const raw = presetCodeInput.value.trim();
         const decoded = decodePresetCode(raw);
         if (!decoded) {
-          setSettingsMsg("Paste a valid Playground Share Link or GTA6RPC-v1:... preset code.", "err");
+          setSettingsMsg("Paste a valid Playground share link or preset code first.", "err");
           return;
         }
-        pushDisplayChange(isLocalConnected ? { preset_code: raw } : { updates: decoded }, "Applied Playground preset!");
+        pushDisplayChange(isLocalConnected ? { preset_code: raw } : { updates: decoded }, "Applied preset!");
+      }
+      document.getElementById("applyPresetCodeBtn").addEventListener("click", applyPresetFromInput);
+      presetCodeInput.addEventListener("keydown", function (ev) {
+        if (ev.key === "Enter") applyPresetFromInput();
       });
       document.getElementById("copyCurrentPresetBtn").addEventListener("click", async function () {
         const shareUrl = SITE_BASE + "?preset=" + encodeCurrentPresetParam() + "#playground";
         try {
           await navigator.clipboard.writeText(shareUrl);
-          setSettingsMsg("Copied shareable Playground URL to clipboard!", "ok");
+          setSettingsMsg("Share link copied — paste it in the Playground or your local Dashboard!", "ok");
         } catch (_) {
-          window.prompt("Copy this Playground share link:", shareUrl);
+          window.prompt("Copy this share link:", shareUrl);
         }
       });
 
@@ -2634,7 +2998,7 @@
         try {
           await navigator.clipboard.writeText(snippet);
           copySnippetBtn.textContent = "Copied!";
-          setTimeout(function () { copySnippetBtn.textContent = "Copy config.json Snippet"; }, 2000);
+          setTimeout(function () { copySnippetBtn.textContent = "Copy Config"; }, 2000);
         } catch (_) {
           window.prompt("Copy this into config.json:", snippet);
         }
