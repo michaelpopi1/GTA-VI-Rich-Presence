@@ -23,15 +23,22 @@ import { DurableObject } from "cloudflare:workers";
 
 const MAX_BODY_BYTES = 2048;
 const MAX_VISIT_BODY_BYTES = 256;
+const MAX_ADMIN_BODY_BYTES = 1024;
 const MAX_REPORTS_PER_HOUR = 5;
 const COOLDOWN_SECONDS = 30;
 const MAX_LOOKUPS_PER_MINUTE = 20;
+const MAX_STATUS_LOOKUPS_PER_MINUTE = 30;
+const MAX_ADMIN_AUTH_FAILS_PER_5MIN = 10;
 const MAX_VISIT_PINGS_PER_MINUTE = 24;
 const MAX_NEW_VISITS_PER_10MIN = 5;
+const MAX_STORED_REPORTS = 1000;
 const ACTIVE_VISITOR_TTL_MS = 120_000;
 const SEEN_VISIT_TTL_MS = 86_400_000;
 const PROFILE_CACHE_TTL_SEC = 600;
 const VISITOR_ID_RE = /^[a-f0-9-]{16,40}$/;
+const REPORT_ID_RE = /^RPC-[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{4,8}$/;
+const REPORT_ID_ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
+const VALID_REPORT_STATUSES = new Set(["open", "seen", "investigating", "fixed", "wontfix"]);
 
 const CATEGORIES = {
   wrong_location: {
@@ -271,6 +278,628 @@ async function checkVisitorRateLimit(request, env, ctx, wantNewVisit) {
   }
 
   return { allowed: true, allowNewVisit };
+}
+
+function generateReportId() {
+  const bytes = new Uint8Array(5);
+  crypto.getRandomValues(bytes);
+  let out = "RPC-";
+  for (let i = 0; i < bytes.length; i++) {
+    out += REPORT_ID_ALPHABET[bytes[i] % REPORT_ID_ALPHABET.length];
+  }
+  return out;
+}
+
+async function verifyAdminToken(request, env) {
+  const expected = typeof env.ADMIN_TOKEN === "string" ? env.ADMIN_TOKEN.trim() : "";
+  if (!expected) return { configured: false, ok: false };
+  const authHeader = request.headers.get("Authorization") || "";
+  let provided = "";
+  if (authHeader.startsWith("Bearer ")) {
+    provided = authHeader.slice(7).trim();
+  } else {
+    provided = (request.headers.get("X-Admin-Token") || "").trim();
+  }
+  if (!provided) return { configured: true, ok: false };
+  const enc = new TextEncoder();
+  const [providedHash, expectedHash] = await Promise.all([
+    crypto.subtle.digest("SHA-256", enc.encode(provided)),
+    crypto.subtle.digest("SHA-256", enc.encode(expected)),
+  ]);
+  return {
+    configured: true,
+    ok: crypto.subtle.timingSafeEqual(providedHash, expectedHash),
+  };
+}
+
+async function checkAdminFailRateLimit(request, env, ctx, recordFailure) {
+  const ip = request.headers.get("CF-Connecting-IP") || "unknown";
+  const nowSec = Math.floor(Date.now() / 1000);
+  const bucket = Math.floor(nowSec / 300);
+  const salt = env.RATE_LIMIT_SALT || "gta6-rpc-admin-v1";
+  const keyHash = await sha256Hex(`${salt}:admin:${bucket}:${ip}`);
+  const cache = caches.default;
+  const cacheKey = new Request(`https://ratelimit.internal/gta6-rpc-admin/${keyHash}`);
+  let fails = 0;
+  const cached = await cache.match(cacheKey);
+  if (cached) {
+    try {
+      fails = Number((await cached.json()).fails) || 0;
+    } catch {
+      fails = 0;
+    }
+  }
+  if (fails >= MAX_ADMIN_AUTH_FAILS_PER_5MIN) {
+    return { allowed: false, retryAfter: 300 - (nowSec % 300) };
+  }
+  if (recordFailure) {
+    ctx.waitUntil(
+      cache.put(
+        cacheKey,
+        new Response(JSON.stringify({ fails: fails + 1 }), {
+          headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=300" },
+        })
+      )
+    );
+  }
+  return { allowed: true, retryAfter: 0 };
+}
+
+async function checkStatusLookupRateLimit(request, env, ctx) {
+  const ip = request.headers.get("CF-Connecting-IP") || "unknown";
+  const nowSec = Math.floor(Date.now() / 1000);
+  const minBucket = Math.floor(nowSec / 60);
+  const salt = env.RATE_LIMIT_SALT || "gta6-rpc-status-v1";
+  const keyHash = await sha256Hex(`${salt}:status:${minBucket}:${ip}`);
+  const cache = caches.default;
+  const cacheKey = new Request(`https://ratelimit.internal/gta6-rpc-status/${keyHash}`);
+  let count = 0;
+  const cached = await cache.match(cacheKey);
+  if (cached) {
+    try {
+      count = Number((await cached.json()).count) || 0;
+    } catch {
+      count = 0;
+    }
+  }
+  if (count >= MAX_STATUS_LOOKUPS_PER_MINUTE) {
+    return { allowed: false, retryAfter: 60 - (nowSec % 60) };
+  }
+  ctx.waitUntil(
+    cache.put(
+      cacheKey,
+      new Response(JSON.stringify({ count: count + 1 }), {
+        headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=60" },
+      })
+    )
+  );
+  return { allowed: true, retryAfter: 0 };
+}
+
+/**
+ * Privacy-first SQLite Durable Object storing spoiler-free RPC reports so the developer
+ * can triage them in /admin (or via authenticated API) and reporters can check live fix
+ * status using their anonymous RPC-XXXXX tracking ID.
+ */
+export class ReportInbox extends DurableObject {
+  constructor(ctx, env) {
+    super(ctx, env);
+    ctx.blockConcurrencyWhile(async () => {
+      this.ctx.storage.sql.exec(`
+        CREATE TABLE IF NOT EXISTS reports (
+          id TEXT PRIMARY KEY,
+          created_at INTEGER NOT NULL,
+          updated_at INTEGER NOT NULL,
+          status TEXT NOT NULL DEFAULT 'open',
+          fixed_in TEXT NOT NULL DEFAULT '',
+          reply TEXT NOT NULL DEFAULT '',
+          category TEXT NOT NULL,
+          source TEXT NOT NULL,
+          mod_version TEXT NOT NULL,
+          vise_version TEXT NOT NULL DEFAULT '',
+          runner TEXT NOT NULL DEFAULT '',
+          region TEXT NOT NULL DEFAULT '',
+          place TEXT NOT NULL DEFAULT '',
+          coords TEXT NOT NULL DEFAULT '',
+          vehicle_model TEXT NOT NULL DEFAULT '',
+          vehicle_name TEXT NOT NULL DEFAULT '',
+          radio_station TEXT NOT NULL DEFAULT '',
+          radio_song TEXT NOT NULL DEFAULT '',
+          radio_song_hash TEXT NOT NULL DEFAULT '',
+          activity TEXT NOT NULL DEFAULT '',
+          note TEXT NOT NULL DEFAULT '',
+          rpc_line1 TEXT NOT NULL DEFAULT '',
+          rpc_line2 TEXT NOT NULL DEFAULT ''
+        );
+        CREATE INDEX IF NOT EXISTS idx_reports_created ON reports (created_at DESC);
+        CREATE INDEX IF NOT EXISTS idx_reports_status ON reports (status, created_at DESC);
+      `);
+    });
+  }
+
+  _serializeRow(row) {
+    let coords = null;
+    if (typeof row.coords === "string" && row.coords) {
+      try {
+        const parsed = JSON.parse(row.coords);
+        if (Array.isArray(parsed) && parsed.length === 3) coords = parsed;
+      } catch {
+        coords = null;
+      }
+    }
+    return {
+      id: row.id,
+      created_at: Number(row.created_at) || 0,
+      updated_at: Number(row.updated_at) || 0,
+      status: row.status || "open",
+      fixed_in: row.fixed_in || "",
+      reply: row.reply || "",
+      category: row.category || "",
+      source: row.source || "phone",
+      mod_version: row.mod_version || "",
+      vise_version: row.vise_version || "",
+      runner: row.runner || "",
+      region: row.region || "",
+      place: row.place || "",
+      coords,
+      vehicle_model: row.vehicle_model || "",
+      vehicle_name: row.vehicle_name || "",
+      radio_station: row.radio_station || "",
+      radio_song: row.radio_song || "",
+      radio_song_hash: row.radio_song_hash || "",
+      activity: row.activity || "",
+      note: row.note || "",
+      rpc_line1: row.rpc_line1 || "",
+      rpc_line2: row.rpc_line2 || "",
+    };
+  }
+
+  async addReport(entry) {
+    const now = Date.now();
+    const id = typeof entry.id === "string" && REPORT_ID_RE.test(entry.id)
+      ? entry.id
+      : generateReportId();
+    const coordsStr = Array.isArray(entry.coords) && entry.coords.length === 3
+      ? JSON.stringify(entry.coords)
+      : "";
+    this.ctx.storage.sql.exec(
+      `INSERT INTO reports (
+        id, created_at, updated_at, status, fixed_in, reply,
+        category, source, mod_version, vise_version, runner,
+        region, place, coords, vehicle_model, vehicle_name,
+        radio_station, radio_song, radio_song_hash, activity,
+        note, rpc_line1, rpc_line2
+      ) VALUES (?, ?, ?, 'open', '', '', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      id,
+      now,
+      now,
+      String(entry.category || ""),
+      String(entry.source || "phone"),
+      String(entry.mod_version || ""),
+      String(entry.vise_version || ""),
+      String(entry.runner || ""),
+      String(entry.region || ""),
+      String(entry.place || ""),
+      coordsStr,
+      String(entry.vehicle_model || ""),
+      String(entry.vehicle_name || ""),
+      String(entry.radio_station || ""),
+      String(entry.radio_song || ""),
+      String(entry.radio_song_hash || ""),
+      String(entry.activity || ""),
+      String(entry.note || ""),
+      String(entry.rpc_line1 || ""),
+      String(entry.rpc_line2 || "")
+    );
+    // Keep SQLite storage bounded to the newest MAX_STORED_REPORTS entries
+    this.ctx.storage.sql.exec(
+      `DELETE FROM reports WHERE id IN (
+        SELECT id FROM reports ORDER BY created_at DESC LIMIT -1 OFFSET ?
+      )`,
+      MAX_STORED_REPORTS
+    );
+    return { id, status: "open", created_at: now };
+  }
+
+  async listReports(opts = {}) {
+    const statusFilter = typeof opts.status === "string" && VALID_REPORT_STATUSES.has(opts.status)
+      ? opts.status
+      : "";
+    const catFilter = typeof opts.category === "string" && Object.prototype.hasOwnProperty.call(CATEGORIES, opts.category)
+      ? opts.category
+      : "";
+    const limit = Math.max(1, Math.min(200, Number(opts.limit) || 100));
+    const offset = Math.max(0, Number(opts.offset) || 0);
+
+    const where = [];
+    const params = [];
+    if (statusFilter) {
+      where.push("status = ?");
+      params.push(statusFilter);
+    }
+    if (catFilter) {
+      where.push("category = ?");
+      params.push(catFilter);
+    }
+    const whereSql = where.length ? `WHERE ${where.join(" AND ")}` : "";
+    const rows = this.ctx.storage.sql
+      .exec(`SELECT * FROM reports ${whereSql} ORDER BY created_at DESC LIMIT ? OFFSET ?`, ...params, limit, offset)
+      .toArray();
+
+    const countRows = this.ctx.storage.sql
+      .exec("SELECT status, COUNT(*) AS c FROM reports GROUP BY status")
+      .toArray();
+    const counts = { total: 0, open: 0, seen: 0, investigating: 0, fixed: 0, wontfix: 0 };
+    for (const r of countRows) {
+      const n = Number(r.c) || 0;
+      counts.total += n;
+      if (Object.prototype.hasOwnProperty.call(counts, r.status)) {
+        counts[r.status] = n;
+      }
+    }
+    return {
+      reports: rows.map((r) => this._serializeRow(r)),
+      counts,
+    };
+  }
+
+  async updateReport(id, patch = {}) {
+    if (typeof id !== "string" || !REPORT_ID_RE.test(id)) return null;
+    const existing = this.ctx.storage.sql
+      .exec("SELECT * FROM reports WHERE id = ?", id)
+      .toArray();
+    if (existing.length === 0) return null;
+    const cur = existing[0];
+    const nextStatus = typeof patch.status === "string" && VALID_REPORT_STATUSES.has(patch.status)
+      ? patch.status
+      : cur.status;
+    const nextFixedIn = typeof patch.fixed_in === "string"
+      ? cleanText(patch.fixed_in, 48)
+      : cur.fixed_in;
+    const nextReply = typeof patch.reply === "string"
+      ? cleanText(patch.reply, 280)
+      : cur.reply;
+    const now = Date.now();
+    this.ctx.storage.sql.exec(
+      "UPDATE reports SET status = ?, fixed_in = ?, reply = ?, updated_at = ? WHERE id = ?",
+      nextStatus,
+      nextFixedIn,
+      nextReply,
+      now,
+      id
+    );
+    const updated = this.ctx.storage.sql
+      .exec("SELECT * FROM reports WHERE id = ?", id)
+      .one();
+    return this._serializeRow(updated);
+  }
+
+  async deleteReport(id) {
+    if (typeof id !== "string" || !REPORT_ID_RE.test(id)) return false;
+    const existing = this.ctx.storage.sql
+      .exec("SELECT id FROM reports WHERE id = ?", id)
+      .toArray();
+    if (existing.length === 0) return false;
+    this.ctx.storage.sql.exec("DELETE FROM reports WHERE id = ?", id);
+    return true;
+  }
+
+  async getPublicStatuses(ids) {
+    const cleanIds = Array.isArray(ids)
+      ? [...new Set(ids.map((s) => String(s || "").trim().toUpperCase()).filter((s) => REPORT_ID_RE.test(s)))].slice(0, 25)
+      : [];
+    const out = {};
+    if (cleanIds.length === 0) return out;
+    const placeholders = cleanIds.map(() => "?").join(",");
+    const rows = this.ctx.storage.sql
+      .exec(
+        `SELECT id, category, status, fixed_in, reply, created_at, updated_at FROM reports WHERE id IN (${placeholders})`,
+        ...cleanIds
+      )
+      .toArray();
+    for (const r of rows) {
+      out[r.id] = {
+        id: r.id,
+        category: r.category || "",
+        status: r.status || "open",
+        fixed_in: r.fixed_in || "",
+        reply: r.reply || "",
+        created_at: Number(r.created_at) || 0,
+        updated_at: Number(r.updated_at) || 0,
+      };
+    }
+    return out;
+  }
+}
+
+function renderAdminHtml() {
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>GTA VI RPC — Report Inbox</title>
+<style>
+  :root{--bg:#0d0918;--card:#17102a;--card2:#1f1637;--line:rgba(255,255,255,.11);--txt:#f6f1ff;--muted:#b4a5d6;--pink:#ff5ea8;--cyan:#3ce4ff;--mint:#34d399;--amber:#fbbf24;--red:#f87171;--purple:#b075ff;}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:radial-gradient(circle at 12% 0%,rgba(255,94,168,.16),transparent 42%),radial-gradient(circle at 88% 10%,rgba(60,228,255,.13),transparent 45%),var(--bg);color:var(--txt);min-height:100vh}
+  .wrap{max-width:1060px;margin:0 auto;padding:24px 16px 64px}
+  .top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:20px}
+  h1{margin:0;font-size:1.35rem;background:linear-gradient(90deg,var(--pink),var(--cyan));-webkit-background-clip:text;color:transparent}
+  .sub{margin:3px 0 0;color:var(--muted);font-size:.86rem}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+  .auth-box{max-width:440px;margin:48px auto}
+  .auth-box h2{margin:0 0 8px;font-size:1.1rem}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  input,select,textarea{background:#100b20;color:var(--txt);border:1px solid var(--line);border-radius:10px;padding:9px 12px;font:inherit;font-size:.88rem;outline:none}
+  input:focus,select:focus,textarea:focus{border-color:var(--cyan)}
+  button{cursor:pointer;font:inherit;font-size:.84rem;font-weight:600;border-radius:10px;padding:8px 13px;border:1px solid var(--line);background:var(--card2);color:var(--txt);transition:.15s}
+  button:hover{border-color:rgba(255,255,255,.28);transform:translateY(-1px)}
+  button.primary{background:linear-gradient(135deg,var(--pink),#a855f7);border-color:transparent;color:#fff}
+  button.mint{background:rgba(52,211,153,.16);border-color:rgba(52,211,153,.45);color:#86efac}
+  button.danger{background:rgba(248,113,113,.13);border-color:rgba(248,113,113,.38);color:#fca5a5}
+  .pills{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
+  .pill{padding:6px 12px;border-radius:999px;font-size:.8rem;background:var(--card2);border:1px solid var(--line);color:var(--muted);cursor:pointer}
+  .pill.active{background:rgba(60,228,255,.15);border-color:var(--cyan);color:#fff}
+  .rep-list{display:flex;flex-direction:column;gap:14px;margin-top:16px}
+  .rep{background:var(--card);border:1px solid var(--line);border-radius:15px;padding:16px}
+  .rep-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+  .badge{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:999px;font-size:.74rem;font-weight:700;letter-spacing:.02em;text-transform:uppercase}
+  .st-open{background:rgba(251,191,36,.15);color:#fde68a;border:1px solid rgba(251,191,36,.4)}
+  .st-seen{background:rgba(176,117,255,.16);color:#d8b4fe;border:1px solid rgba(176,117,255,.4)}
+  .st-investigating{background:rgba(60,228,255,.16);color:#7dd3fc;border:1px solid rgba(60,228,255,.4)}
+  .st-fixed{background:rgba(52,211,153,.16);color:#6ee7b7;border:1px solid rgba(52,211,153,.45)}
+  .st-wontfix{background:rgba(148,163,184,.16);color:#cbd5e1;border:1px solid rgba(148,163,184,.35)}
+  .rid{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-weight:700;color:var(--cyan);font-size:.86rem}
+  .meta{color:var(--muted);font-size:.8rem}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px;margin:10px 0}
+  .kv{background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.06);border-radius:10px;padding:8px 10px}
+  .kv b{display:block;font-size:.72rem;color:var(--muted);text-transform:uppercase;margin-bottom:2px}
+  .kv span{font-size:.86rem;word-break:break-word}
+  pre{margin:8px 0;padding:10px 12px;border-radius:10px;background:#090612;border:1px solid rgba(255,255,255,.08);overflow:auto;font-size:.8rem;color:#e2d9ff;white-space:pre-wrap}
+  .triage{margin-top:12px;padding-top:12px;border-top:1px solid var(--line);display:grid;grid-template-columns:150px 170px 1fr auto;gap:8px;align-items:center}
+  @media(max-width:760px){.triage{grid-template-columns:1fr}}
+  .msg{font-size:.84rem;color:var(--mint);min-height:1.2em;margin-top:6px}
+  .msg.err{color:var(--red)}
+  .hidden{display:none!important}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div>
+      <h1>GTA VI RPC — Report Inbox</h1>
+      <p class="sub">Review incoming reports, update status, and send anonymous fix updates back to reporters.</p>
+    </div>
+    <div id="topActions" class="row hidden">
+      <button id="refreshBtn" type="button">Refresh</button>
+      <button id="logoutBtn" type="button" class="danger">Sign Out</button>
+    </div>
+  </div>
+
+  <div id="authCard" class="card auth-box">
+    <h2>Admin Sign In</h2>
+    <p class="sub" style="margin-bottom:14px">Enter your Cloudflare Worker <code>ADMIN_TOKEN</code> secret.</p>
+    <form id="authForm">
+      <input id="tokenInput" type="password" placeholder="Paste ADMIN_TOKEN..." style="width:100%;margin-bottom:10px" autocomplete="current-password" required />
+      <div class="row" style="justify-content:space-between">
+        <label class="meta" style="display:flex;align-items:center;gap:6px"><input id="rememberChk" type="checkbox" /> Remember on this device</label>
+        <button class="primary" type="submit">Unlock Inbox</button>
+      </div>
+      <div id="authMsg" class="msg err"></div>
+    </form>
+  </div>
+
+  <div id="inboxApp" class="hidden">
+    <div class="card">
+      <div class="row" style="justify-content:space-between">
+        <div id="statusPills" class="pills" style="margin:0"></div>
+        <div class="row">
+          <select id="catFilter">
+            <option value="">All Categories</option>
+            <option value="wrong_location">Wrong / Missing Location</option>
+            <option value="missing_vehicle">Missing / Wrong Vehicle</option>
+            <option value="missing_song">Missing / Wrong Radio Track</option>
+            <option value="wrong_activity">Wrong / Stuck Activity</option>
+            <option value="bug_report">Bug Report</option>
+            <option value="suggestion">Feature / Mod Suggestion</option>
+          </select>
+          <input id="searchInput" type="search" placeholder="Filter by ID, runner, note..." style="width:210px" />
+        </div>
+      </div>
+    </div>
+    <div id="listMsg" class="msg"></div>
+    <div id="repList" class="rep-list"></div>
+  </div>
+</div>
+<script>
+(function(){
+  const CAT_LABELS={wrong_location:"Wrong / Missing Location",missing_vehicle:"Missing / Wrong Vehicle",missing_song:"Missing / Wrong Radio Track",wrong_activity:"Wrong / Stuck Activity",bug_report:"Bug Report",suggestion:"Feature / Mod Suggestion"};
+  const ST_LABELS={open:"Open",seen:"Seen",investigating:"Investigating",fixed:"Fixed",wontfix:"Closed"};
+  let adminToken=sessionStorage.getItem("gta6_rpc_admin_tok")||localStorage.getItem("gta6_rpc_admin_tok")||"";
+  let activeStatus="open";
+  let allReports=[];
+
+  const authCard=document.getElementById("authCard");
+  const inboxApp=document.getElementById("inboxApp");
+  const topActions=document.getElementById("topActions");
+  const authMsg=document.getElementById("authMsg");
+  const listMsg=document.getElementById("listMsg");
+  const repList=document.getElementById("repList");
+  const statusPills=document.getElementById("statusPills");
+  const catFilter=document.getElementById("catFilter");
+  const searchInput=document.getElementById("searchInput");
+
+  function esc(s){return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");}
+  function fmtDate(ms){if(!ms)return"";try{return new Date(ms).toLocaleString();}catch{return"";}}
+  function hotfixHint(r){
+    if(r.category==="wrong_location"&&Array.isArray(r.coords)&&r.coords.length===3){
+      return 'places_add: ["'+(r.place||r.region||"New Place Name")+'", 2, '+r.coords.join(", ")+']';
+    }
+    if(r.category==="missing_vehicle"&&r.vehicle_model){
+      return 'vehicles_patch: "'+r.vehicle_model.toUpperCase()+'": ["Vehicle Name", "Driving"]';
+    }
+    if(r.category==="missing_song"&&r.radio_song_hash){
+      return 'radio_tracks_patch: "'+r.radio_song_hash+'": ["Song Title", "Artist", 0]';
+    }
+    return "";
+  }
+
+  async function api(path,opts){
+    const o=Object.assign({headers:{}},opts||{});
+    o.headers["Authorization"]="Bearer "+adminToken;
+    if(o.body&&!o.headers["Content-Type"])o.headers["Content-Type"]="application/json";
+    const r=await fetch(path,o);
+    const d=await r.json().catch(()=>({}));
+    return {ok:r.ok,status:r.status,data:d};
+  }
+
+  function renderPills(counts){
+    const items=[["open","Open"],["seen","Seen"],["investigating","Investigating"],["fixed","Fixed"],["wontfix","Closed"],["","All"]];
+    statusPills.innerHTML=items.map(([k,lbl])=>{
+      const c=k===""?(counts.total||0):(counts[k]||0);
+      return '<button type="button" class="pill'+(activeStatus===k?" active":"")+'" data-st="'+k+'">'+lbl+' ('+c+')</button>';
+    }).join("");
+    statusPills.querySelectorAll(".pill").forEach(b=>b.addEventListener("click",()=>{activeStatus=b.dataset.st;loadReports();}));
+  }
+
+  function renderList(){
+    const q=searchInput.value.trim().toLowerCase();
+    const filtered=allReports.filter(r=>{
+      if(!q)return true;
+      const hay=[r.id,r.category,r.runner,r.region,r.place,r.vehicle_name,r.vehicle_model,r.radio_station,r.radio_song,r.activity,r.note,r.rpc_line1,r.rpc_line2,r.reply,r.fixed_in].join(" ").toLowerCase();
+      return hay.includes(q);
+    });
+    if(!filtered.length){
+      repList.innerHTML='<div class="card meta" style="text-align:center;padding:28px">No reports match this filter.</div>';
+      return;
+    }
+    repList.innerHTML=filtered.map(r=>{
+      const loc=[r.place,r.region&&r.region!==r.place?"("+r.region+")":""].filter(Boolean).join(" ");
+      const veh=[r.vehicle_name,r.vehicle_model].filter(Boolean).join(" ");
+      const rad=[r.radio_station,r.radio_song,r.radio_song_hash?"#"+r.radio_song_hash:""].filter(Boolean).join(" • ");
+      const cardTxt=[r.rpc_line1,r.rpc_line2].filter(Boolean).join("\\n");
+      const hint=hotfixHint(r);
+      const srcLbl=r.source==="website"?"Website":r.source==="dashboard"?"Web Dashboard":"In-Game Phone";
+      return '<article class="rep" data-id="'+esc(r.id)+'">'+
+        '<div class="rep-head">'+
+          '<div class="row">'+
+            '<span class="rid">'+esc(r.id)+'</span>'+
+            '<span class="badge st-'+esc(r.status)+'">'+esc(ST_LABELS[r.status]||r.status)+'</span>'+
+            '<strong>'+esc(CAT_LABELS[r.category]||r.category)+'</strong>'+
+            (r.fixed_in?'<span class="badge st-fixed">'+esc(r.fixed_in)+'</span>':"")+
+          '</div>'+
+          '<div class="meta">'+esc(srcLbl)+' • Mod v'+esc(r.mod_version)+(r.vise_version?' • VISE '+esc(r.vise_version):"")+(r.runner?' • '+esc(r.runner):"")+' • '+esc(fmtDate(r.created_at))+'</div>'+
+        '</div>'+
+        '<div class="grid">'+
+          (loc?'<div class="kv"><b>Location</b><span>'+esc(loc)+'</span></div>':"")+
+          (r.coords?'<div class="kv"><b>Coords (X,Y,Z)</b><span>'+esc(r.coords.join(", "))+'</span></div>':"")+
+          (r.activity?'<div class="kv"><b>Activity</b><span>'+esc(r.activity)+'</span></div>':"")+
+          (veh?'<div class="kv"><b>Vehicle</b><span>'+esc(veh)+'</span></div>':"")+
+          (rad?'<div class="kv"><b>Radio</b><span>'+esc(rad)+'</span></div>':"")+
+        '</div>'+
+        (r.note?'<div class="kv" style="margin:6px 0"><b>User Details</b><span>'+esc(r.note)+'</span></div>':"")+
+        (cardTxt?'<pre>'+esc(cardTxt)+'</pre>':"")+
+        (hint?'<pre>'+esc(hint)+'</pre>':"")+
+        '<div class="triage">'+
+          '<select class="f-st">'+
+            ["open","seen","investigating","fixed","wontfix"].map(s=>'<option value="'+s+'"'+(r.status===s?" selected":"")+'>'+ST_LABELS[s]+'</option>').join("")+
+          '</select>'+
+          '<input class="f-fix" type="text" maxlength="48" placeholder="Fixed in (e.g. v2.0.4)" value="'+esc(r.fixed_in)+'" />'+
+          '<input class="f-rep" type="text" maxlength="280" placeholder="Public reply shown to reporter..." value="'+esc(r.reply)+'" />'+
+          '<div class="row">'+
+            '<button type="button" class="mint b-save">Save</button>'+
+            '<button type="button" class="danger b-del">Delete</button>'+
+          '</div>'+
+        '</div>'+
+      '</article>';
+    }).join("");
+
+    repList.querySelectorAll(".rep").forEach(el=>{
+      const id=el.dataset.id;
+      el.querySelector(".b-save").addEventListener("click",async()=>{
+        const st=el.querySelector(".f-st").value;
+        const fx=el.querySelector(".f-fix").value.trim();
+        const rp=el.querySelector(".f-rep").value.trim();
+        listMsg.className="msg";listMsg.textContent="Saving "+id+"...";
+        const res=await api("/admin/reports/"+encodeURIComponent(id),{method:"POST",body:JSON.stringify({status:st,fixed_in:fx,reply:rp})});
+        if(res.ok){listMsg.textContent="Saved "+id+" ("+(ST_LABELS[st]||st)+").";loadReports();}
+        else{listMsg.className="msg err";listMsg.textContent="Failed to save "+id+": "+(res.data.error||res.status);}
+      });
+      el.querySelector(".b-del").addEventListener("click",async()=>{
+        if(!confirm("Delete report "+id+"?"))return;
+        const res=await api("/admin/reports/"+encodeURIComponent(id),{method:"DELETE"});
+        if(res.ok){listMsg.className="msg";listMsg.textContent="Deleted "+id+".";loadReports();}
+      });
+    });
+  }
+
+  async function loadReports(){
+    const qs=new URLSearchParams();
+    if(activeStatus)qs.set("status",activeStatus);
+    if(catFilter.value)qs.set("category",catFilter.value);
+    const res=await api("/admin/reports?"+qs.toString());
+    if(!res.ok){
+      if(res.status===401||res.status===403){
+        sessionStorage.removeItem("gta6_rpc_admin_tok");
+        localStorage.removeItem("gta6_rpc_admin_tok");
+        adminToken="";
+        showAuth("Invalid ADMIN_TOKEN. Please try again.");
+      }else{
+        listMsg.className="msg err";
+        listMsg.textContent="Error loading reports ("+(res.data.error||res.status)+").";
+      }
+      return;
+    }
+    authCard.classList.add("hidden");
+    inboxApp.classList.remove("hidden");
+    topActions.classList.remove("hidden");
+    allReports=res.data.reports||[];
+    renderPills(res.data.counts||{});
+    renderList();
+  }
+
+  function showAuth(err){
+    authCard.classList.remove("hidden");
+    inboxApp.classList.add("hidden");
+    topActions.classList.add("hidden");
+    authMsg.textContent=err||"";
+  }
+
+  document.getElementById("authForm").addEventListener("submit",async(e)=>{
+    e.preventDefault();
+    const tok=document.getElementById("tokenInput").value.trim();
+    if(!tok)return;
+    adminToken=tok;
+    authMsg.textContent="Checking...";
+    const res=await api("/admin/reports?limit=1");
+    if(!res.ok){
+      adminToken="";
+      authMsg.textContent=res.status===503?"ADMIN_TOKEN secret is not set on this Worker yet.":res.status===429?"Too many failed attempts — wait 5 minutes.":"Invalid ADMIN_TOKEN.";
+      return;
+    }
+    if(document.getElementById("rememberChk").checked){localStorage.setItem("gta6_rpc_admin_tok",tok);}
+    else{sessionStorage.setItem("gta6_rpc_admin_tok",tok);}
+    document.getElementById("tokenInput").value="";
+    authMsg.textContent="";
+    loadReports();
+  });
+
+  document.getElementById("refreshBtn").addEventListener("click",loadReports);
+  document.getElementById("logoutBtn").addEventListener("click",()=>{
+    sessionStorage.removeItem("gta6_rpc_admin_tok");
+    localStorage.removeItem("gta6_rpc_admin_tok");
+    adminToken="";
+    showAuth("");
+  });
+  catFilter.addEventListener("change",loadReports);
+  searchInput.addEventListener("input",renderList);
+
+  if(adminToken){loadReports();}
+})();
+</script>
+</body>
+</html>`;
 }
 
 /**
@@ -582,7 +1211,7 @@ function buildHotfixHint(category, data) {
   return "";
 }
 
-function buildDiscordEmbed(categoryKey, catMeta, data) {
+function buildDiscordEmbed(categoryKey, catMeta, data, reportId = "") {
   const fields = [];
   if (data.region || data.place) {
     const loc = data.place && data.region
@@ -627,7 +1256,9 @@ function buildDiscordEmbed(categoryKey, catMeta, data) {
       : data.source === "dashboard" ? "Web Dashboard Report"
       : "In-Game Report";
 
-  const metaBits = [`Mod v${data.mod_version}`];
+  const metaBits = [];
+  if (reportId) metaBits.push(`ID: ${reportId}`);
+  metaBits.push(`Mod v${data.mod_version}`);
   if (data.vise_version) metaBits.push(`VISE ${data.vise_version}`);
   if (data.runner) metaBits.push(`Runner: ${data.runner}`);
 
@@ -660,10 +1291,114 @@ export default {
           service: "gta6-rpc-feedback",
           discord_lookup: Boolean(env.DISCORD_BOT_TOKEN),
           visitor_counter: Boolean(env.VISITOR_COUNTER),
+          report_inbox: Boolean(env.REPORT_INBOX),
+          admin_configured: Boolean(env.ADMIN_TOKEN),
         },
         200,
         request
       );
+    }
+
+    if (request.method === "GET" && (url.pathname === "/admin" || url.pathname === "/admin/")) {
+      return new Response(renderAdminHtml(), {
+        status: 200,
+        headers: {
+          "Content-Type": "text/html; charset=utf-8",
+          "Cache-Control": "no-store",
+          "X-Content-Type-Options": "nosniff",
+          "X-Frame-Options": "DENY",
+          "Referrer-Policy": "no-referrer",
+          "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'",
+        },
+      });
+    }
+
+    if (request.method === "GET" && url.pathname === "/report-status") {
+      const reqOrigin = request.headers.get("Origin") || "";
+      if (reqOrigin && !resolveAllowedOrigin(request)) {
+        return jsonResponse({ ok: false, error: "forbidden_origin" }, 403, request);
+      }
+      if (!env.REPORT_INBOX) {
+        return jsonResponse({ ok: true, configured: false, reports: {} }, 200, request);
+      }
+      const rl = await checkStatusLookupRateLimit(request, env, ctx);
+      if (!rl.allowed) {
+        return jsonResponse({ ok: false, error: "rate_limited", retry_after: rl.retryAfter }, 429, request);
+      }
+      const rawIds = (url.searchParams.get("ids") || "").split(",").map((s) => s.trim().toUpperCase()).filter(Boolean);
+      const validIds = [...new Set(rawIds.filter((s) => REPORT_ID_RE.test(s)))].slice(0, 25);
+      if (validIds.length === 0) {
+        return jsonResponse({ ok: true, configured: true, reports: {} }, 200, request);
+      }
+      try {
+        const stub = env.REPORT_INBOX.getByName("rpc-reports");
+        const reports = await stub.getPublicStatuses(validIds);
+        return jsonResponse({ ok: true, configured: true, reports }, 200, request);
+      } catch (err) {
+        console.error(JSON.stringify({ message: "report_status_error", error: err instanceof Error ? err.message : String(err) }));
+        return jsonResponse({ ok: false, error: "inbox_unavailable" }, 503, request);
+      }
+    }
+
+    if (url.pathname === "/admin/reports" || url.pathname.startsWith("/admin/reports/")) {
+      const preRl = await checkAdminFailRateLimit(request, env, ctx, false);
+      if (!preRl.allowed) {
+        return jsonResponse({ ok: false, error: "rate_limited", retry_after: preRl.retryAfter }, 429);
+      }
+      const auth = await verifyAdminToken(request, env);
+      if (!auth.configured) {
+        return jsonResponse({ ok: false, error: "admin_not_configured" }, 503);
+      }
+      if (!auth.ok) {
+        await checkAdminFailRateLimit(request, env, ctx, true);
+        return jsonResponse({ ok: false, error: "unauthorized" }, 401);
+      }
+      if (!env.REPORT_INBOX) {
+        return jsonResponse({ ok: false, error: "inbox_not_configured" }, 503);
+      }
+      const stub = env.REPORT_INBOX.getByName("rpc-reports");
+      if (request.method === "GET" && url.pathname === "/admin/reports") {
+        const result = await stub.listReports({
+          status: url.searchParams.get("status") || "",
+          category: url.searchParams.get("category") || "",
+          limit: Number(url.searchParams.get("limit") || 100),
+          offset: Number(url.searchParams.get("offset") || 0),
+        });
+        return jsonResponse({ ok: true, ...result }, 200);
+      }
+      const targetId = decodeURIComponent(url.pathname.slice("/admin/reports/".length)).trim().toUpperCase();
+      if (!REPORT_ID_RE.test(targetId)) {
+        return jsonResponse({ ok: false, error: "invalid_report_id" }, 400);
+      }
+      if (request.method === "POST") {
+        const cl = Number(request.headers.get("content-length") || 0);
+        if (cl > MAX_ADMIN_BODY_BYTES) {
+          return jsonResponse({ ok: false, error: "payload_too_large" }, 413);
+        }
+        const rawAdmin = await request.text();
+        if (rawAdmin.length > MAX_ADMIN_BODY_BYTES) {
+          return jsonResponse({ ok: false, error: "payload_too_large" }, 413);
+        }
+        let patch = {};
+        try {
+          patch = rawAdmin ? JSON.parse(rawAdmin) : {};
+        } catch {
+          return jsonResponse({ ok: false, error: "invalid_json" }, 400);
+        }
+        const updated = await stub.updateReport(targetId, patch);
+        if (!updated) {
+          return jsonResponse({ ok: false, error: "not_found" }, 404);
+        }
+        return jsonResponse({ ok: true, report: updated }, 200);
+      }
+      if (request.method === "DELETE") {
+        const deleted = await stub.deleteReport(targetId);
+        if (!deleted) {
+          return jsonResponse({ ok: false, error: "not_found" }, 404);
+        }
+        return jsonResponse({ ok: true, deleted: targetId }, 200);
+      }
+      return jsonResponse({ ok: false, error: "method_not_allowed" }, 405);
     }
 
     if (request.method === "POST" && url.pathname === "/visit") {
@@ -754,7 +1489,17 @@ export default {
       rpc_line2: cleanText(body.rpc_line2, 128),
     };
 
-    const discordPayload = buildDiscordEmbed(category, catMeta, data);
+    const reportId = generateReportId();
+    if (env.REPORT_INBOX) {
+      try {
+        const inboxStub = env.REPORT_INBOX.getByName("rpc-reports");
+        await inboxStub.addReport({ id: reportId, category, ...data });
+      } catch (err) {
+        console.error(JSON.stringify({ message: "report_inbox_save_error", error: err instanceof Error ? err.message : String(err) }));
+      }
+    }
+
+    const discordPayload = buildDiscordEmbed(category, catMeta, data, reportId);
     const resp = await fetch(env.DISCORD_WEBHOOK_URL, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -765,6 +1510,6 @@ export default {
       return jsonResponse({ ok: false, error: "upstream_error" }, 502, request);
     }
 
-    return jsonResponse({ ok: true }, 200, request);
+    return jsonResponse({ ok: true, id: reportId, status: "open" }, 200, request);
   },
 };

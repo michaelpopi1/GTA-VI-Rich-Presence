@@ -1925,6 +1925,50 @@
     .wr-msg.ok { color: var(--green); }
     .wr-msg.warn { color: var(--amber); }
     .wr-msg.err { color: #f87171; }
+    .wr-tracker {
+      margin-top: 8px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .wr-tracker-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .wr-tracker-title { font-size: 0.86rem; font-weight: 700; color: var(--text); }
+    .wr-tracker-lookup { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .wr-tracker-lookup .wr-input { width: 165px; padding: 6px 10px; font-size: 0.8rem; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; text-transform: uppercase; }
+    .wr-track-list { display: flex; flex-direction: column; gap: 8px; }
+    .wr-track-item {
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .wr-track-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+    .wr-track-meta { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; font-size: 0.82rem; }
+    .wr-track-id { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-weight: 700; font-size: 0.8rem; color: var(--accent-text); }
+    .wr-st-pill {
+      display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 999px;
+      font-size: 0.72rem; font-weight: 700; letter-spacing: 0.02em; text-transform: uppercase;
+      border: 1px solid transparent;
+    }
+    .wr-st-open { background: rgba(251,191,36,0.14); color: var(--amber); border-color: rgba(251,191,36,0.38); }
+    .wr-st-seen { background: rgba(176,117,255,0.16); color: #c084fc; border-color: rgba(176,117,255,0.38); }
+    .wr-st-investigating { background: rgba(60,228,255,0.14); color: #38bdf8; border-color: rgba(60,228,255,0.38); }
+    .wr-st-fixed { background: rgba(52,211,153,0.16); color: var(--green); border-color: rgba(52,211,153,0.42); }
+    .wr-st-wontfix { background: rgba(148,163,184,0.14); color: var(--muted); border-color: rgba(148,163,184,0.32); }
+    .wr-track-reply { font-size: 0.82rem; color: var(--text); padding: 6px 10px; border-radius: 8px; background: var(--accent-soft); border-left: 2px solid var(--accent-1); }
+    .wr-track-dismiss { background: none; border: none; color: var(--muted); cursor: pointer; font-size: 0.9rem; padding: 2px 6px; border-radius: 6px; }
+    .wr-track-dismiss:hover { color: var(--text); background: var(--surface); }
 
     /* Feature Cards */
     .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
@@ -4117,6 +4161,17 @@
             <a class="btn btn-sm" href="https://github.com/michaelpopi1/GTA-VI-Rich-Presence/issues/new/choose" target="_blank" rel="noopener noreferrer">Open GitHub Issue Instead</a>
             <span id="wrMsg" class="wr-msg" aria-live="polite"></span>
           </div>
+          <div class="wr-tracker" id="wrTracker">
+            <div class="wr-tracker-head">
+              <span class="wr-tracker-title">Your Reports &amp; Fix Status</span>
+              <div class="wr-tracker-lookup">
+                <input id="wrTrackIdInput" class="wr-input" type="text" placeholder="RPC-XXXXX" maxlength="14" aria-label="Track a report ID" />
+                <button type="button" class="btn btn-sm" id="wrTrackAddBtn">Track ID</button>
+                <button type="button" class="btn btn-sm" id="wrTrackRefreshBtn" hidden>Refresh</button>
+              </div>
+            </div>
+            <div id="wrTrackList" class="wr-track-list"></div>
+          </div>
         </div>
       </div>
     </section>
@@ -5190,9 +5245,147 @@
         } catch (e) {}
       })();
 
-      // Direct Website Feedback / Missing Location Relay Form
+      // Direct Website Feedback / Missing Location Relay Form + Anonymous Fix Status Tracker
       var wrBtn = document.getElementById('wrSubmitBtn');
       var wrMsg = document.getElementById('wrMsg');
+      var wrTrackList = document.getElementById('wrTrackList');
+      var wrTrackInput = document.getElementById('wrTrackIdInput');
+      var wrTrackAddBtn = document.getElementById('wrTrackAddBtn');
+      var wrTrackRefreshBtn = document.getElementById('wrTrackRefreshBtn');
+      var WR_STORAGE_KEY = 'gta6_rpc_my_reports_v1';
+      var WR_STATUS_URL = 'https://gta6-rpc-feedback.michaelpopi1.workers.dev/report-status';
+      var WR_ID_RE = /^RPC-[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{4,8}$/;
+      var WR_CAT_NAMES = {
+        wrong_location: 'Location',
+        missing_vehicle: 'Vehicle',
+        missing_song: 'Radio Track',
+        wrong_activity: 'Activity',
+        bug_report: 'Bug Report',
+        suggestion: 'Suggestion'
+      };
+      var WR_ST_LABELS = {
+        open: 'Received',
+        seen: 'Seen',
+        investigating: 'Investigating',
+        fixed: 'Fixed',
+        wontfix: 'Closed'
+      };
+      var wrRemoteStatuses = {};
+
+      function loadSavedReportIds() {
+        try {
+          var raw = localStorage.getItem(WR_STORAGE_KEY);
+          var arr = raw ? JSON.parse(raw) : [];
+          if (!Array.isArray(arr)) return [];
+          return arr.filter(function (it) { return it && typeof it.id === 'string' && WR_ID_RE.test(it.id); }).slice(0, 20);
+        } catch (e) { return []; }
+      }
+      function saveReportIds(arr) {
+        try { localStorage.setItem(WR_STORAGE_KEY, JSON.stringify(arr.slice(0, 20))); } catch (e) {}
+      }
+      function rememberReportId(id, category) {
+        var norm = String(id || '').trim().toUpperCase();
+        if (!WR_ID_RE.test(norm)) return false;
+        var list = loadSavedReportIds().filter(function (it) { return it.id !== norm; });
+        list.unshift({ id: norm, category: category || '', created_at: Date.now() });
+        saveReportIds(list);
+        return true;
+      }
+      function renderTrackedReports() {
+        if (!wrTrackList) return;
+        var saved = loadSavedReportIds();
+        if (wrTrackRefreshBtn) wrTrackRefreshBtn.hidden = saved.length === 0;
+        wrTrackList.textContent = '';
+        if (saved.length === 0) {
+          var empty = document.createElement('div');
+          empty.style.fontSize = '0.8rem';
+          empty.style.color = 'var(--muted)';
+          empty.textContent = 'Reports you submit here get a private tracking ID (e.g. RPC-7K3M) so you can see when the developer marks them Seen or Fixed — zero personal info stored.';
+          wrTrackList.appendChild(empty);
+          return;
+        }
+        saved.forEach(function (item) {
+          var st = wrRemoteStatuses[item.id] || { id: item.id, category: item.category, status: 'open', fixed_in: '', reply: '' };
+          var row = document.createElement('div');
+          row.className = 'wr-track-item';
+          var top = document.createElement('div');
+          top.className = 'wr-track-top';
+          var meta = document.createElement('div');
+          meta.className = 'wr-track-meta';
+
+          var idEl = document.createElement('span');
+          idEl.className = 'wr-track-id';
+          idEl.textContent = item.id;
+          meta.appendChild(idEl);
+
+          var stKey = WR_ST_LABELS[st.status] ? st.status : 'open';
+          var pill = document.createElement('span');
+          pill.className = 'wr-st-pill wr-st-' + stKey;
+          pill.textContent = WR_ST_LABELS[stKey] + (st.fixed_in ? ' • ' + st.fixed_in : '');
+          meta.appendChild(pill);
+
+          var catKey = st.category || item.category || '';
+          if (catKey) {
+            var catEl = document.createElement('span');
+            catEl.style.color = 'var(--muted)';
+            catEl.textContent = WR_CAT_NAMES[catKey] || catKey;
+            meta.appendChild(catEl);
+          }
+          top.appendChild(meta);
+
+          var delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.className = 'wr-track-dismiss';
+          delBtn.title = 'Remove from this browser';
+          delBtn.textContent = '×';
+          delBtn.addEventListener('click', function () {
+            saveReportIds(loadSavedReportIds().filter(function (x) { return x.id !== item.id; }));
+            renderTrackedReports();
+          });
+          top.appendChild(delBtn);
+          row.appendChild(top);
+
+          if (st.reply) {
+            var repEl = document.createElement('div');
+            repEl.className = 'wr-track-reply';
+            repEl.textContent = 'Dev update: ' + st.reply;
+            row.appendChild(repEl);
+          }
+          wrTrackList.appendChild(row);
+        });
+      }
+      function refreshTrackedReports() {
+        var saved = loadSavedReportIds();
+        renderTrackedReports();
+        if (saved.length === 0) return;
+        var idsParam = saved.map(function (it) { return it.id; }).join(',');
+        fetch(WR_STATUS_URL + '?ids=' + encodeURIComponent(idsParam), { headers: { 'Accept': 'application/json' } })
+          .then(function (r) { return r.json().catch(function () { return {}; }); })
+          .then(function (d) {
+            if (d && d.ok && d.reports && typeof d.reports === 'object') {
+              Object.keys(d.reports).forEach(function (k) { wrRemoteStatuses[k] = d.reports[k]; });
+              renderTrackedReports();
+            }
+          })
+          .catch(function () {});
+      }
+      if (wrTrackAddBtn && wrTrackInput) {
+        wrTrackAddBtn.addEventListener('click', function () {
+          var val = wrTrackInput.value.trim().toUpperCase();
+          if (!WR_ID_RE.test(val)) {
+            if (wrMsg) { wrMsg.textContent = 'Enter a valid tracking ID like RPC-7K3M.'; wrMsg.className = 'wr-msg warn'; }
+            return;
+          }
+          rememberReportId(val, '');
+          wrTrackInput.value = '';
+          refreshTrackedReports();
+        });
+      }
+      if (wrTrackRefreshBtn) {
+        wrTrackRefreshBtn.addEventListener('click', refreshTrackedReports);
+      }
+      refreshTrackedReports();
+
       if (wrBtn && wrMsg) {
         wrBtn.addEventListener('click', function () {
           var hp = document.getElementById('wrHp');
@@ -5229,7 +5422,14 @@
               if (res.ok && res.data && res.data.ok) {
                 document.getElementById('wrContext').value = '';
                 document.getElementById('wrNote').value = '';
-                wrMsg.textContent = 'Report sent — thank you!';
+                var rid = typeof res.data.id === 'string' ? res.data.id : '';
+                if (rid && rememberReportId(rid, cat)) {
+                  wrRemoteStatuses[rid] = { id: rid, category: cat, status: 'open', fixed_in: '', reply: '' };
+                  renderTrackedReports();
+                  wrMsg.textContent = 'Report sent (ID: ' + rid + ') — check back below for live fix status!';
+                } else {
+                  wrMsg.textContent = 'Report sent — thank you!';
+                }
                 wrMsg.className = 'wr-msg ok';
               } else if (res.status === 429) {
                 wrMsg.textContent = 'Rate limit reached — please wait a minute before sending another.';
