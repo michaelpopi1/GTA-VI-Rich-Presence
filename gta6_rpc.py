@@ -22,6 +22,8 @@ import base64
 import fnmatch
 import ftplib
 import glob
+import hashlib
+import hmac
 import http.client
 import http.server
 import io
@@ -35,6 +37,9 @@ import shutil
 import signal
 import socket
 import struct
+import tarfile
+import tempfile
+import zipfile
 import zlib
 import subprocess
 import sys
@@ -56,6 +61,16 @@ GITHUB_REPO = "michaelpopi1/GTA-VI-Rich-Presence"
 WEBSITE_URL = "https://michaelpopi1.github.io/GTA-VI-Rich-Presence/"
 RELEASES_API_URL = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
 RELEASES_PAGE_URL = f"https://github.com/{GITHUB_REPO}/releases/latest"
+RELEASE_DOWNLOAD_PREFIX = f"https://github.com/{GITHUB_REPO}/releases/download/"
+ALLOWED_RELEASE_HOSTS = frozenset({
+    "github.com",
+    "objects.githubusercontent.com",
+    "release-assets.githubusercontent.com",
+    "github-releases.githubusercontent.com",
+})
+MAX_RELEASE_ARCHIVE_BYTES = 64 * 1024 * 1024
+MAX_RELEASE_EXTRACTED_BYTES = 128 * 1024 * 1024
+MAX_RELEASE_FILES = 2000
 HOTFIX_URL = f"https://raw.githubusercontent.com/{GITHUB_REPO}/main/hotfix.json"
 UPDATE_CHECK_INTERVAL_SEC = 12 * 3600
 HOTFIX_CHECK_INTERVAL_SEC = 12 * 3600
@@ -401,6 +416,12 @@ DEFAULT_CONFIG: dict[str, Any] = {
             "name": "X2Win",
             "image": "https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/runners/runner_x2win.png",
             "button_label": "X2Win Runner",
+            "button_url": "",
+        },
+        "americas_launcher": {
+            "name": "Americas Launcher",
+            "image": "https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/runners/runner_americas_launcher.png",
+            "button_label": "Americas Launcher",
             "button_url": "",
         },
         "ps5_leonida": {
@@ -825,8 +846,134 @@ def _read_vodka_family_launcher_configs() -> tuple[list[Path], list[Path], Optio
     return exe_dirs, data_dirs, tequila_discord_active
 
 
+_AMERICAS_PATH_KEYS: tuple[str, ...] = (
+    "CustomRunnersDir",
+    "VodkaRoot",
+    "VodkaInstallDir",
+    "VodkaContinuedDir",
+    "DarnerFolder",
+    "CnfFolder",
+    "CnfCommunityFolder",
+    "CnfAmdFolder",
+    "ReVIctoryFolder",
+    "FoxHoundFolder",
+    "MiniXsFolder",
+    "LmbDir",
+    "GameFolder",
+)
+_LINUX_XDG_RUNNER_DIRS: tuple[str, ...] = (
+    "vodka-continued",
+    "vodka",
+    "darner",
+    "coroq",
+    "tequila",
+    "kelvaroq",
+    "clancy",
+    "larp",
+)
+
+
+def _read_americas_launcher_config() -> tuple[list[Path], Optional[bool], str]:
+    """
+    Read Americas Launcher's config.json on Windows and Linux (read-only).
+    Returns:
+      - runner_dirs: configured runner & custom runner directories
+      - discord_rpc_enabled: True if Americas Launcher's built-in DiscordRpcEnabled is on
+      - selected_runner_id: SelectedRunnerId string if present
+    """
+    runner_dirs: list[Path] = []
+    seen: set[str] = set()
+    discord_rpc_enabled: Optional[bool] = None
+    selected_runner_id: str = ""
+
+    def _add_dir(raw_val: Any) -> None:
+        if not isinstance(raw_val, str) or not raw_val.strip():
+            return
+        try:
+            p = Path(raw_val.strip()).expanduser()
+        except OSError:
+            return
+        key = str(p).lower()
+        if key and key not in seen:
+            seen.add(key)
+            runner_dirs.append(p)
+
+    al_dirs: list[Path] = []
+    if sys.platform == "win32":
+        for env_key in ("APPDATA", "LOCALAPPDATA"):
+            env_base = os.environ.get(env_key)
+            if env_base:
+                al_dirs.append(Path(env_base) / "AmericasLauncher")
+        al_dirs.append(Path.home() / ".local" / "share" / "AmericasLauncher")
+    else:
+        xdg_data = Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local" / "share"))
+        xdg_cfg = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config"))
+        al_dirs.extend([xdg_data / "AmericasLauncher", xdg_cfg / "AmericasLauncher"])
+
+    found_any_config = False
+    for al_dir in al_dirs:
+        al_cfg = al_dir / "config.json"
+        raw_al = _read_json_file_cached(al_cfg)
+        if isinstance(raw_al, dict):
+            found_any_config = True
+            if isinstance(raw_al.get("DiscordRpcEnabled"), bool):
+                if raw_al["DiscordRpcEnabled"]:
+                    discord_rpc_enabled = True
+                elif discord_rpc_enabled is None:
+                    discord_rpc_enabled = False
+            if not selected_runner_id and isinstance(raw_al.get("SelectedRunnerId"), str):
+                selected_runner_id = raw_al["SelectedRunnerId"].strip()
+            for key in _AMERICAS_PATH_KEYS:
+                val = raw_al.get(key)
+                _add_dir(val)
+                if key == "CustomRunnersDir" and isinstance(val, str) and val.strip():
+                    croot = Path(val.strip()).expanduser()
+                    try:
+                        if croot.is_dir():
+                            for child in croot.iterdir():
+                                if child.is_dir() and not child.is_symlink():
+                                    _add_dir(str(child))
+                    except OSError:
+                        pass
+            prf = raw_al.get("PlayerRunnerFolders")
+            if isinstance(prf, list):
+                for item in prf:
+                    _add_dir(item)
+            for map_key in ("CustomRunnerLocalFolders", "LinkedRunners"):
+                m = raw_al.get(map_key)
+                if isinstance(m, dict):
+                    for mv in m.values():
+                        if isinstance(mv, str):
+                            _add_dir(mv)
+                        elif isinstance(mv, dict):
+                            for sub_k in ("path", "Path", "folder", "Folder", "dir", "Dir", "installDir", "InstallDir"):
+                                if isinstance(mv.get(sub_k), str):
+                                    _add_dir(mv[sub_k])
+                                    break
+        runners_sub = al_dir / "runners"
+        try:
+            if runners_sub.is_dir():
+                for child in runners_sub.iterdir():
+                    if child.is_dir() and not child.is_symlink():
+                        _add_dir(str(child))
+        except OSError:
+            pass
+
+    if not sys.platform.startswith("win") and found_any_config:
+        xdg_data = Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local" / "share"))
+        for sibling in _LINUX_XDG_RUNNER_DIRS:
+            sp = xdg_data / sibling
+            try:
+                if sp.is_dir() and not sp.is_symlink():
+                    _add_dir(str(sp))
+            except OSError:
+                pass
+
+    return runner_dirs, discord_rpc_enabled, selected_runner_id
+
+
 def _detect_vise_scripts_dir() -> Optional[Path]:
-    """Best-effort auto-detection of an installed VISE scripts directory for install.cmd."""
+    """Best-effort auto-detection of an installed VISE scripts directory for install.cmd / install.sh."""
     hook_dirs, _, _ = _read_script_hook_host_settings()
     for hd in hook_dirs:
         if (hd / "scripts").is_dir():
@@ -834,11 +981,22 @@ def _detect_vise_scripts_dir() -> Optional[Path]:
     for hd in hook_dirs:
         if hd.is_dir():
             return hd / "scripts"
+    al_dirs, _, _ = _read_americas_launcher_config()
+    al_fallback: Optional[Path] = None
+    for ad in al_dirs:
+        for cand in (ad / "scripts", ad / "bin" / "scripts", ad / "native" / "scripts", ad / "VISE-Hook" / "scripts"):
+            if cand.is_dir():
+                if _looks_like_vise_root(cand.parent) or (cand / "discord_rpc.luau").is_file():
+                    return cand
+                if al_fallback is None:
+                    al_fallback = cand
     exe_dirs, _, _ = _read_vodka_family_launcher_configs()
     for ed in exe_dirs:
         for cand in (ed / "scripts", ed / "bin" / "scripts", ed / "native" / "scripts"):
             if cand.is_dir():
                 return cand
+    if al_fallback is not None:
+        return al_fallback
     if sys.platform == "win32":
         local_app = os.environ.get("LOCALAPPDATA")
         if local_app:
@@ -849,6 +1007,12 @@ def _detect_vise_scripts_dir() -> Optional[Path]:
             ):
                 if cand.is_dir():
                     return cand
+    else:
+        xdg_data = Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local" / "share"))
+        for sub_name in _LINUX_XDG_RUNNER_DIRS:
+            for cand in (xdg_data / sub_name / "scripts", xdg_data / sub_name / "bin" / "scripts"):
+                if cand.is_dir() and (_looks_like_vise_root(cand.parent) or (cand / "discord_rpc.luau").is_file()):
+                    return cand
     return None
 
 
@@ -856,16 +1020,16 @@ def detect_vise_json(cfg_val: str, runner_dirs: Optional[list[Path]] = None) -> 
     explicit_path: Optional[Path] = None
     if cfg_val and cfg_val != "auto":
         explicit_path = Path(cfg_val).expanduser()
-        if is_vise_installed(explicit_path):
-            return explicit_path
     candidates: list[Path] = []
     hook_dirs, _, _ = _read_script_hook_host_settings(runner_dirs=runner_dirs)
     is_script_hook_runner = bool(
         runner_dirs
         and any("coroq" in str(rd).lower() or "kelvaroq" in str(rd).lower() for rd in runner_dirs)
     )
+    # Prioritize the LIVE running runner folder before a stale config.json path so build-hopping works seamlessly.
     if runner_dirs:
         runner_hits: list[tuple[float, Path]] = []
+        runner_installed: list[Path] = []
         for rd in runner_dirs:
             for jname in _VISE_JSON_NAMES:
                 for c in (
@@ -888,6 +1052,8 @@ def detect_vise_json(cfg_val: str, runner_dirs: Optional[list[Path]] = None) -> 
                     try:
                         if c.is_file():
                             runner_hits.append((c.stat().st_mtime, c))
+                        elif is_vise_installed(c):
+                            runner_installed.append(c)
                     except OSError:
                         continue
         if is_script_hook_runner:
@@ -898,14 +1064,27 @@ def detect_vise_json(cfg_val: str, runner_dirs: Optional[list[Path]] = None) -> 
                     try:
                         if c.is_file():
                             runner_hits.append((c.stat().st_mtime, c))
+                        elif is_vise_installed(c):
+                            runner_installed.append(c)
                     except OSError:
                         continue
         if runner_hits:
             runner_hits.sort(key=lambda item: item[0], reverse=True)
             return runner_hits[0][1]
+        if runner_installed:
+            return runner_installed[0]
+    if explicit_path is not None and is_vise_installed(explicit_path):
+        return explicit_path
     for hd in hook_dirs:
         for jname in _VISE_JSON_NAMES:
             candidates.append(hd / "scripts" / ".data" / jname)
+    al_runner_dirs, _, _ = _read_americas_launcher_config()
+    for ad in al_runner_dirs:
+        for jname in _VISE_JSON_NAMES:
+            candidates.append(ad / "scripts" / ".data" / jname)
+            candidates.append(ad / "bin" / "scripts" / ".data" / jname)
+            candidates.append(ad / "native" / "scripts" / ".data" / jname)
+            candidates.append(ad / "VISE-Hook" / "scripts" / ".data" / jname)
     vf_exe_dirs, _, _ = _read_vodka_family_launcher_configs()
     for ed in vf_exe_dirs:
         for jname in _VISE_JSON_NAMES:
@@ -979,34 +1158,11 @@ def detect_vise_json(cfg_val: str, runner_dirs: Optional[list[Path]] = None) -> 
                             ):
                                 for hit in mgr_dir.glob(pat):
                                     candidates.append(hit)
-        al_roots: list[Path] = []
         if local_app:
             for jname in _VISE_JSON_NAMES:
                 candidates.append(Path(local_app) / "warp-hustler" / "program" / "scripts" / ".data" / jname)
                 candidates.append(Path(local_app) / "Suspect" / "native" / "scripts" / ".data" / jname)
                 candidates.append(Path(local_app) / "Suspect" / "native" / "native" / "scripts" / ".data" / jname)
-        for env_base in (local_app, app_data):
-            if not env_base:
-                continue
-            al_dir = Path(env_base) / "AmericasLauncher"
-            al_cfg = al_dir / "config.json"
-            if al_cfg.is_file():
-                try:
-                    raw_al = json.loads(al_cfg.read_text(encoding="utf-8-sig"))
-                    custom_dir = raw_al.get("CustomRunnersDir") if isinstance(raw_al, dict) else None
-                    if isinstance(custom_dir, str) and custom_dir.strip():
-                        al_roots.append(Path(custom_dir.strip()))
-                except (OSError, ValueError):
-                    pass
-            al_runners = al_dir / "runners"
-            if al_runners.is_dir():
-                al_roots.append(al_runners)
-        for al_root in al_roots:
-            if al_root.is_dir():
-                for jname in _VISE_JSON_NAMES:
-                    for pat in (f"*/bin/scripts/.data/{jname}", f"*/scripts/.data/{jname}", f"*/*/bin/scripts/.data/{jname}"):
-                        for hit in al_root.glob(pat):
-                            candidates.append(hit)
     else:
         xdg_data = Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local" / "share"))
         for jname in _VISE_JSON_NAMES:
@@ -1016,6 +1172,9 @@ def detect_vise_json(cfg_val: str, runner_dirs: Optional[list[Path]] = None) -> 
                 xdg_data / "vesper" / "scripts" / ".data" / jname,
                 xdg_data / "warp-hustler" / "program" / "scripts" / ".data" / jname,
             ])
+            for sibling in _LINUX_XDG_RUNNER_DIRS:
+                candidates.append(xdg_data / sibling / "scripts" / ".data" / jname)
+                candidates.append(xdg_data / sibling / "bin" / "scripts" / ".data" / jname)
         pengvin_home = xdg_data / "PengVIn"
         if pengvin_home.is_dir():
             for jname in _VISE_JSON_NAMES:
@@ -1094,6 +1253,11 @@ def detect_larp_data_dirs(
     candidates.extend(hook_data_dirs)
     _, vf_data_dirs, _ = _read_vodka_family_launcher_configs()
     candidates.extend(vf_data_dirs)
+    al_runner_dirs, _, _ = _read_americas_launcher_config()
+    for ad in al_runner_dirs:
+        candidates.append(ad / "data")
+        candidates.append(ad / "native" / "data")
+        candidates.append(ad)
     warp_home = os.environ.get("WARP_HOME")
     if warp_home:
         candidates.append(Path(warp_home).expanduser() / "data")
@@ -1669,6 +1833,8 @@ def infer_runner_id(
             return "vesper"
         if "/larp/" in low or low.endswith("/larp"):
             return "larp"
+        if "americaslauncher" in low or "americas-launcher" in low or "americas_launcher" in low:
+            return "americas_launcher"
     return None
 
 
@@ -5912,6 +6078,558 @@ def check_for_updates(timeout: float = 5.0) -> Optional[dict[str, Any]]:
         return None
 
 
+_SHA256_HEX_RE = re.compile(r"^[0-9a-fA-F]{64}$")
+_SELF_UPDATE_LOCK = threading.Lock()
+_RESTART_TOKEN_FILENAME = ".update_restart_token"
+
+
+def _parse_sha256sums(text: str) -> dict[str, str]:
+    """Parse standard sha256sum output ('<64-hex>  <filename>') into {basename: lowercase_sha256}."""
+    sums: dict[str, str] = {}
+    for raw_line in str(text or "").splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith("#"):
+            continue
+        parts = line.split(None, 1)
+        if len(parts) != 2:
+            continue
+        digest, raw_name = parts[0].strip(), parts[1].strip()
+        if not _SHA256_HEX_RE.match(digest):
+            continue
+        fname = raw_name.lstrip("*").strip()
+        if fname.startswith("./"):
+            fname = fname[2:]
+        fname = fname.replace("\\", "/").split("/")[-1]
+        if fname:
+            sums[fname] = digest.lower()
+    return sums
+
+
+def _sha256_file(path: Path) -> str:
+    h = hashlib.sha256()
+    with path.open("rb") as fh:
+        while True:
+            chunk = fh.read(65536)
+            if not chunk:
+                break
+            h.update(chunk)
+    return h.hexdigest().lower()
+
+
+class _AllowlistedRedirectHandler(urllib.request.HTTPRedirectHandler):
+    """Ensure every redirect stays strictly HTTPS on official GitHub release asset hosts."""
+
+    def redirect_request(self, req: Any, fp: Any, code: int, msg: str, headers: Any, newurl: str) -> Any:
+        parsed = urllib.parse.urlsplit(newurl)
+        host = (parsed.hostname or "").lower()
+        if parsed.scheme != "https" or host not in ALLOWED_RELEASE_HOSTS:
+            raise urllib.error.URLError(f"Blocked untrusted release redirect host: {host or newurl}")
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+def _download_release_file(url: str, dest: Path, *, max_bytes: int, timeout: float = 30.0) -> None:
+    """Download an official GitHub release asset with strict HTTPS host allowlist and size cap."""
+    if not str(url or "").startswith(RELEASE_DOWNLOAD_PREFIX):
+        raise ValueError("Refused release download from untrusted URL.")
+    opener = urllib.request.build_opener(_AllowlistedRedirectHandler())
+    req = urllib.request.Request(
+        url,
+        headers={"User-Agent": f"GTA-VI-Rich-Presence/{APP_VERSION}"},
+    )
+    total = 0
+    tmp = dest.with_name(dest.name + ".part")
+    try:
+        with opener.open(req, timeout=timeout) as resp:
+            final_url = resp.geturl()
+            fp = urllib.parse.urlsplit(final_url)
+            if fp.scheme != "https" or (fp.hostname or "").lower() not in ALLOWED_RELEASE_HOSTS:
+                raise ValueError(f"Blocked untrusted final download host: {fp.hostname}")
+            with tmp.open("wb") as out:
+                while True:
+                    chunk = resp.read(65536)
+                    if not chunk:
+                        break
+                    total += len(chunk)
+                    if total > max_bytes:
+                        raise ValueError(f"Release file exceeds maximum allowed size ({max_bytes} bytes).")
+                    out.write(chunk)
+        tmp.replace(dest)
+    except Exception:
+        try:
+            tmp.unlink(missing_ok=True)
+        except OSError:
+            pass
+        raise
+
+
+def _validate_archive_relpath(raw_name: str, dest_resolved: Path) -> Optional[Path]:
+    norm = str(raw_name or "").replace("\\", "/")
+    while norm.startswith("./"):
+        norm = norm[2:]
+    if not norm or norm == ".":
+        return None
+    if norm.startswith("/") or ":" in norm.split("/")[0]:
+        raise ValueError(f"Unsafe absolute path in release archive: {raw_name}")
+    parts = [p for p in norm.split("/") if p]
+    if not parts or any(p in (".", "..") for p in parts):
+        raise ValueError(f"Unsafe path traversal in release archive: {raw_name}")
+    target = (dest_resolved / Path(*parts)).resolve()
+    try:
+        if not target.is_relative_to(dest_resolved):
+            raise ValueError(f"Archive entry escapes destination: {raw_name}")
+    except AttributeError:
+        if dest_resolved not in target.parents and target != dest_resolved:
+            raise ValueError(f"Archive entry escapes destination: {raw_name}")
+    return target
+
+
+def _verify_and_extract_release_archive(archive_path: Path, expected_sha256: str, dest_dir: Path) -> Path:
+    """Verify archive SHA-256 against SHA256SUMS.txt, then safely extract (blocking Zip/Tar-Slip & symlinks)."""
+    exp = str(expected_sha256 or "").strip().lower()
+    if not _SHA256_HEX_RE.match(exp):
+        raise ValueError("Missing or invalid expected SHA-256 checksum.")
+    actual = _sha256_file(archive_path)
+    if not hmac.compare_digest(actual, exp):
+        raise ValueError(f"SHA-256 verification failed (expected {exp[:12]}..., got {actual[:12]}...).")
+
+    dest_dir.mkdir(parents=True, exist_ok=True)
+    dest_resolved = dest_dir.resolve()
+    name_low = archive_path.name.lower()
+    total_bytes = 0
+    file_count = 0
+
+    if name_low.endswith(".zip"):
+        with zipfile.ZipFile(archive_path, "r") as zf:
+            for info in zf.infolist():
+                mode = (info.external_attr >> 16) & 0o170000
+                if mode == 0o120000:
+                    raise ValueError(f"Refused symlink inside zip archive: {info.filename}")
+                target = _validate_archive_relpath(info.filename, dest_resolved)
+                if target is None:
+                    continue
+                if info.is_dir():
+                    target.mkdir(parents=True, exist_ok=True)
+                    continue
+                file_count += 1
+                if file_count > MAX_RELEASE_FILES:
+                    raise ValueError("Release archive exceeds maximum file count.")
+                if info.file_size > MAX_RELEASE_EXTRACTED_BYTES:
+                    raise ValueError(f"Archive file too large: {info.filename}")
+                target.parent.mkdir(parents=True, exist_ok=True)
+                with zf.open(info, "r") as src_fh, target.open("wb") as dst_fh:
+                    while True:
+                        buf = src_fh.read(65536)
+                        if not buf:
+                            break
+                        total_bytes += len(buf)
+                        if total_bytes > MAX_RELEASE_EXTRACTED_BYTES:
+                            raise ValueError("Release archive exceeds maximum extracted size.")
+                        dst_fh.write(buf)
+    elif name_low.endswith(".tar.gz") or name_low.endswith(".tgz"):
+        with tarfile.open(archive_path, "r:gz") as tf:
+            for member in tf.getmembers():
+                if member.issym() or member.islnk() or member.isdev() or member.isfifo():
+                    raise ValueError(f"Refused unsafe non-regular entry in tar archive: {member.name}")
+                if not (member.isdir() or member.isreg()):
+                    raise ValueError(f"Refused unsupported tar entry: {member.name}")
+                target = _validate_archive_relpath(member.name, dest_resolved)
+                if target is None:
+                    continue
+                if member.isdir():
+                    target.mkdir(parents=True, exist_ok=True)
+                    continue
+                file_count += 1
+                if file_count > MAX_RELEASE_FILES:
+                    raise ValueError("Release archive exceeds maximum file count.")
+                if member.size > MAX_RELEASE_EXTRACTED_BYTES:
+                    raise ValueError(f"Archive file too large: {member.name}")
+                target.parent.mkdir(parents=True, exist_ok=True)
+                src_fh = tf.extractfile(member)
+                if src_fh is None:
+                    continue
+                with src_fh, target.open("wb") as dst_fh:
+                    while True:
+                        buf = src_fh.read(65536)
+                        if not buf:
+                            break
+                        total_bytes += len(buf)
+                        if total_bytes > MAX_RELEASE_EXTRACTED_BYTES:
+                            raise ValueError("Release archive exceeds maximum extracted size.")
+                        dst_fh.write(buf)
+    else:
+        raise ValueError(f"Unsupported release archive format: {archive_path.name}")
+
+    if (dest_resolved / "gta6_rpc.py").is_file():
+        return dest_resolved
+    subdirs = [p for p in dest_resolved.iterdir() if p.is_dir() and (p / "gta6_rpc.py").is_file()]
+    if len(subdirs) == 1:
+        return subdirs[0]
+    raise ValueError("Verified release archive is missing gta6_rpc.py.")
+
+
+def _write_restart_token_handoff(config_path: Path, token: str) -> None:
+    """Persist a short-lived 0600 handoff token so Web Studio auto-reconnects after a self-update restart."""
+    if not token or len(token) < 16:
+        return
+    p = config_path.parent / _RESTART_TOKEN_FILENAME
+    try:
+        if p.is_symlink():
+            return
+        payload = json.dumps({"token": token, "exp": int(time.time()) + 45}, separators=(",", ":")).encode("utf-8")
+        tmp = p.with_name(p.name + ".tmp")
+        if tmp.is_symlink():
+            return
+        if os.name == "posix":
+            fd = os.open(str(tmp), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+            try:
+                os.write(fd, payload)
+            finally:
+                os.close(fd)
+        else:
+            tmp.write_bytes(payload)
+        tmp.replace(p)
+    except OSError:
+        pass
+
+
+def _consume_restart_token_handoff(config_path: Path) -> Optional[str]:
+    p = config_path.parent / _RESTART_TOKEN_FILENAME
+    try:
+        if not p.is_file() or p.is_symlink():
+            return None
+        raw = json.loads(p.read_text(encoding="utf-8"))
+        p.unlink(missing_ok=True)
+        if not isinstance(raw, dict):
+            return None
+        tok = str(raw.get("token") or "").strip()
+        exp = int(raw.get("exp") or 0)
+        if len(tok) >= 16 and exp >= int(time.time()):
+            return tok
+    except Exception:
+        try:
+            p.unlink(missing_ok=True)
+        except OSError:
+            pass
+    return None
+
+
+def _linux_systemd_service_installed() -> bool:
+    if not sys.platform.startswith("linux"):
+        return False
+    return (Path.home() / ".config" / "systemd" / "user" / "gta6-discord-rpc.service").is_file() and bool(shutil.which("systemctl"))
+
+
+def _restart_installed_bridge_sync(install_dir: Path, config_path: Path) -> bool:
+    """Restart the background GTA VI RPC bridge after a CLI --update."""
+    try:
+        if sys.platform == "win32":
+            _stop_installed_instance(install_dir)
+            return _start_windows_background(install_dir, _use_legacy_exe(install_dir)) == 0
+        if _linux_systemd_service_installed():
+            res = subprocess.run(
+                ["systemctl", "--user", "restart", "gta6-discord-rpc.service"],
+                check=False,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+            return res.returncode == 0
+    except OSError:
+        return False
+    return False
+
+
+def _schedule_bridge_restart(
+    install_dir: Path,
+    config_path: Path,
+    *,
+    delay_sec: float = 1.0,
+    is_live_daemon: bool = True,
+    shutdown_cb: Optional[Any] = None,
+) -> None:
+    """Gracefully restart the bridge on a short delay so an HTTP self_update response can flush first."""
+    def _do_restart() -> None:
+        time.sleep(max(0.2, float(delay_sec)))
+        try:
+            if sys.platform == "win32":
+                pyw = _find_pythonw_exe(install_dir)
+                script_p = str(install_dir / "gta6_rpc.py")
+                cfg_p = str(config_path)
+                stop_p = install_dir / ".stop"
+                if is_live_daemon:
+                    try:
+                        stop_p.write_text("restart\n", encoding="utf-8")
+                    except OSError:
+                        pass
+                    helper = (
+                        "import os, pathlib, subprocess, sys, time; "
+                        "inst = pathlib.Path(sys.argv[1]); cfg = sys.argv[2]; pyw = sys.argv[3]; "
+                        "time.sleep(1.5); "
+                        "sf = inst / '.stop'; "
+                        "deadline = time.monotonic() + 8.0; "
+                        "while sf.exists() and time.monotonic() < deadline: time.sleep(0.25); "
+                        "sf.unlink(missing_ok=True); "
+                        "flags = getattr(subprocess, 'DETACHED_PROCESS', 0) | getattr(subprocess, 'CREATE_NEW_PROCESS_GROUP', 0); "
+                        "subprocess.Popen([pyw, str(inst / 'gta6_rpc.py'), '--config-file', cfg], cwd=str(inst), "
+                        "stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, close_fds=True, creationflags=flags)"
+                    )
+                    flags = getattr(subprocess, "DETACHED_PROCESS", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+                    subprocess.Popen(
+                        [pyw, "-c", helper, str(install_dir), cfg_p, pyw],
+                        cwd=str(install_dir),
+                        stdin=subprocess.DEVNULL,
+                        stdout=subprocess.DEVNULL,
+                        stderr=subprocess.DEVNULL,
+                        close_fds=True,
+                        creationflags=flags,
+                    )
+                    if shutdown_cb is not None:
+                        try:
+                            shutdown_cb()
+                        except Exception:
+                            pass
+                else:
+                    _restart_installed_bridge_sync(install_dir, config_path)
+            elif _linux_systemd_service_installed():
+                subprocess.Popen(
+                    ["systemctl", "--user", "restart", "gta6-discord-rpc.service"],
+                    stdin=subprocess.DEVNULL,
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                    start_new_session=True,
+                )
+            elif is_live_daemon:
+                try:
+                    (install_dir / ".stop").write_text("restart\n", encoding="utf-8")
+                except OSError:
+                    pass
+                helper = (
+                    "import pathlib, subprocess, sys, time; "
+                    "inst = pathlib.Path(sys.argv[1]); cfg = sys.argv[2]; py = sys.argv[3]; "
+                    "time.sleep(1.5); "
+                    "sf = inst / '.stop'; "
+                    "deadline = time.monotonic() + 8.0; "
+                    "while sf.exists() and time.monotonic() < deadline: time.sleep(0.25); "
+                    "sf.unlink(missing_ok=True); "
+                    "subprocess.Popen([py, str(inst / 'gta6_rpc.py'), '--config-file', cfg], cwd=str(inst), "
+                    "stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)"
+                )
+                subprocess.Popen(
+                    [sys.executable, "-c", helper, str(install_dir), str(config_path), sys.executable],
+                    cwd=str(install_dir),
+                    stdin=subprocess.DEVNULL,
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                    start_new_session=True,
+                )
+                if shutdown_cb is not None:
+                    try:
+                        shutdown_cb()
+                    except Exception:
+                        pass
+        except Exception as exc:
+            _safe_stderr_log(f"[update] Background restart failed: {exc}")
+
+    threading.Thread(target=_do_restart, name="gta6-rpc-self-restart", daemon=True).start()
+
+
+def perform_self_update(
+    config_path: Path,
+    cfg: dict[str, Any],
+    *,
+    active_vise_path: Optional[Path] = None,
+    force: bool = False,
+    schedule_restart: bool = True,
+    is_live_daemon: bool = False,
+    shutdown_cb: Optional[Any] = None,
+    current_token: str = "",
+    timeout: float = 30.0,
+    target_dir: Optional[Path] = None,
+    release_data: Optional[dict[str, Any]] = None,
+    downloader: Optional[Any] = None,
+    allow_dev_dir: bool = False,
+) -> tuple[bool, str, dict[str, Any]]:
+    """
+    Download, SHA-256 verify, and apply the latest official GitHub release in-place.
+    Preserves config.json, custom images, custom wallpaper, and user prefs; updates all installed VISE runner folders.
+    """
+    if not _SELF_UPDATE_LOCK.acquire(blocking=False):
+        return False, "An update is already in progress — please wait a few seconds.", {"busy": True}
+    try:
+        install_dir = (target_dir if target_dir is not None else SCRIPT_DIR).resolve()
+        if getattr(sys, "frozen", False) and target_dir is None:
+            return (
+                False,
+                "Legacy standalone .exe install detected — please download the latest Windows zip and run install.cmd once to enable 1-click updates.",
+                {"url": RELEASES_PAGE_URL},
+            )
+        if not allow_dev_dir and (install_dir / ".git").exists():
+            return (
+                False,
+                "Running from a git repository checkout — use git pull instead of self-update.",
+                {"dev_checkout": True, "url": RELEASES_PAGE_URL},
+            )
+
+        if release_data is None:
+            req = urllib.request.Request(
+                RELEASES_API_URL,
+                headers={
+                    "Accept": "application/vnd.github+json",
+                    "User-Agent": f"GTA-VI-Rich-Presence/{APP_VERSION}",
+                },
+            )
+            try:
+                with urllib.request.urlopen(req, timeout=min(timeout, 12.0)) as resp:
+                    release_data = json.loads(resp.read().decode("utf-8", errors="replace"))
+            except (urllib.error.URLError, TimeoutError, OSError, json.JSONDecodeError, ValueError):
+                return False, "Could not reach GitHub right now (check your internet connection).", {"url": RELEASES_PAGE_URL}
+
+        if not isinstance(release_data, dict):
+            return False, "GitHub returned unexpected release data.", {"url": RELEASES_PAGE_URL}
+
+        tag = str(release_data.get("tag_name") or "").strip()
+        latest = tag.lstrip("vV")
+        rel_url = str(release_data.get("html_url") or RELEASES_PAGE_URL).strip()
+        if not latest:
+            return False, "Could not read latest release version from GitHub.", {"url": rel_url}
+        if not force and parse_version(latest) <= parse_version(APP_VERSION):
+            return True, f"You're already on the latest version (v{APP_VERSION}).", {
+                "updated": False,
+                "current": APP_VERSION,
+                "latest": latest,
+                "url": rel_url,
+            }
+
+        want_asset = "gta6-discord-rpc-windows-x64.zip" if sys.platform == "win32" else "gta6-discord-rpc-linux.tar.gz"
+        assets = release_data.get("assets")
+        if not isinstance(assets, list):
+            return False, "Latest release has no downloadable packages yet.", {"url": rel_url}
+
+        asset_url = ""
+        sums_url = ""
+        for item in assets:
+            if not isinstance(item, dict):
+                continue
+            aname = str(item.get("name") or "").strip()
+            aurl = str(item.get("browser_download_url") or "").strip()
+            if aname == want_asset:
+                asset_url = aurl
+            elif aname == "SHA256SUMS.txt":
+                sums_url = aurl
+        if not asset_url or not sums_url:
+            return (
+                False,
+                f"Release v{latest} is missing {want_asset} or SHA256SUMS.txt — download manually from GitHub.",
+                {"url": rel_url},
+            )
+        if not asset_url.startswith(RELEASE_DOWNLOAD_PREFIX) or not sums_url.startswith(RELEASE_DOWNLOAD_PREFIX):
+            return False, "Blocked untrusted release asset URL.", {"url": rel_url}
+
+        dl_fn = downloader if downloader is not None else _download_release_file
+        with tempfile.TemporaryDirectory(prefix="gta6-rpc-upd-") as tmp_root:
+            tmp_p = Path(tmp_root)
+            sums_file = tmp_p / "SHA256SUMS.txt"
+            archive_file = tmp_p / want_asset
+            extract_dir = tmp_p / "extracted"
+            try:
+                dl_fn(sums_url, sums_file, max_bytes=65536, timeout=min(timeout, 15.0))
+                sums_map = _parse_sha256sums(sums_file.read_text(encoding="utf-8", errors="replace"))
+                expected_sha = sums_map.get(want_asset, "")
+                if not expected_sha:
+                    return False, f"SHA256SUMS.txt does not list {want_asset} — aborting unverified update.", {"url": rel_url}
+                dl_fn(asset_url, archive_file, max_bytes=MAX_RELEASE_ARCHIVE_BYTES, timeout=timeout)
+                extracted_root = _verify_and_extract_release_archive(archive_file, expected_sha, extract_dir)
+            except Exception as exc:
+                return False, f"Update verification/download failed: {exc}", {"url": rel_url}
+
+            # Apply core bridge & data files atomically (strictly preserving config.json & custom media)
+            core_files = [
+                "gta6_rpc.py",
+                "custom_studio.html",
+                "places.json",
+                "radio_tracks.json",
+                "vehicles.json",
+                "map_regions.json",
+                "vise.mod.json",
+                "README.md",
+                "LICENSE",
+            ]
+            if sys.platform == "win32":
+                core_files.extend(["gta6_rpc.cmd", "install.cmd", "uninstall.cmd"])
+            else:
+                core_files.extend(["install.sh", "uninstall.sh"])
+
+            install_dir.mkdir(parents=True, exist_ok=True)
+            for fname in core_files:
+                src_f = extracted_root / fname
+                if src_f.is_file() and not src_f.is_symlink():
+                    dst_f = install_dir / fname
+                    if not _atomic_write_bytes_safe(dst_f, src_f.read_bytes()):
+                        return False, f"Failed to update {fname} (check folder permissions).", {"url": rel_url}
+                    if os.name == "posix" and fname in ("gta6_rpc.py", "install.sh", "uninstall.sh"):
+                        try:
+                            dst_f.chmod(0o755)
+                        except OSError:
+                            pass
+
+            # Refresh top-level icon copies used by desktop shortcuts
+            src_scripts = extracted_root / "scripts"
+            if src_scripts.is_dir():
+                for icon_name in ("discord_rpc_logo.png", "discord_rpc_logo_clean.png", "discord_rpc_preview.png", "discord_rpc_bg_rain.png"):
+                    src_ico = src_scripts / icon_name
+                    if src_ico.is_file() and not src_ico.is_symlink():
+                        _atomic_write_bytes_safe(install_dir / icon_name, src_ico.read_bytes())
+                # Mirror full scripts/ bundle into install_dir/scripts for future 1-click runner installs
+                _copy_mod_bundle_to_scripts_dir(src_scripts, install_dir / "scripts")
+
+            # Sync updated Luau scripts & assets to every detected VISE runner folder
+            runners_updated = 0
+            if src_scripts.is_dir():
+                _, _, runners_updated, _ = _sync_mod_to_all_runners(
+                    config_path,
+                    cfg,
+                    active_vise_path=active_vise_path,
+                    src_scripts=src_scripts,
+                )
+
+        # Record updated version state
+        st = _read_update_state()
+        st["checked_at"] = int(time.time())
+        st["latest"] = latest
+        st["url"] = rel_url
+        st["notified_version"] = latest
+        st["updated_to"] = latest
+        st["updated_at"] = int(time.time())
+        _write_update_state(st)
+
+        restarting = False
+        if schedule_restart:
+            if current_token:
+                _write_restart_token_handoff(config_path, current_token)
+            _schedule_bridge_restart(
+                install_dir,
+                config_path,
+                delay_sec=1.0,
+                is_live_daemon=is_live_daemon,
+                shutdown_cb=shutdown_cb,
+            )
+            restarting = True
+
+        runner_note = f" and updated {runners_updated} runner folder(s)" if runners_updated > 0 else ""
+        msg = f"Updated to v{latest} (SHA-256 verified){runner_note}!"
+        if restarting:
+            msg += " Restarting bridge now..."
+        return True, msg, {
+            "updated": True,
+            "restarting": restarting,
+            "version": latest,
+            "sha256": expected_sha,
+            "runners_updated": runners_updated,
+            "url": rel_url,
+        }
+    finally:
+        _SELF_UPDATE_LOCK.release()
+
+
 def read_vise_bundle_version(vise_path: Optional[Path]) -> str:
     """Read the real VISE release version (e.g. '0.9.9') from vise-bundle.json next to vise_core.dll."""
     if not vise_path:
@@ -6814,6 +7532,7 @@ def _build_safe_diagnostics_line(
     custom_radio: bool = False,
     tequila_conflict: bool = False,
     coroq_conflict: bool = False,
+    americas_conflict: bool = False,
 ) -> str:
     """Build a compact, strictly zero-PII diagnostics string (<=220 chars) for bug reports."""
     parts = [
@@ -6851,6 +7570,8 @@ def _build_safe_diagnostics_line(
             flags.append("teq_rpc=1")
         if coroq_conflict:
             flags.append("cor_rpc=1")
+        if americas_conflict:
+            flags.append("al_rpc=1")
         parts.append("Flags:" + " ".join(flags))
     return " | ".join(parts)[:220]
 
@@ -7142,6 +7863,7 @@ def _build_dashboard_hints(
     vise_installed: bool,
     tequila_conflict: bool,
     coroq_conflict: bool,
+    americas_conflict: bool = False,
     vise_path: Optional[Path] = None,
     check_discord: bool = True,
 ) -> list[dict[str, str]]:
@@ -7171,6 +7893,12 @@ def _build_dashboard_hints(
             "severity": "warn",
             "title": "Coroq built-in Discord status conflict",
             "body": "Turn off Coroq's built-in Discord status in Coroq Settings and load VISE via VISE-Hook (vise_kelvaroq_hook.dll).",
+        })
+    if americas_conflict:
+        hints.append({
+            "severity": "warn",
+            "title": "Americas Launcher built-in RPC conflict",
+            "body": "Turn off Discord Rich Presence in Americas Launcher Settings so it doesn't overwrite this mod.",
         })
     if vise_path is not None:
         for tip in _inspect_vise_install_health(vise_path):
@@ -7398,6 +8126,21 @@ def _discover_runner_scripts_dirs(
     if (SCRIPT_DIR.parent / "bin" / "scripts").is_dir():
         candidates.append(SCRIPT_DIR.parent / "bin" / "scripts")
 
+    hook_dirs, _, _ = _read_script_hook_host_settings()
+    for hd in hook_dirs:
+        if (hd / "scripts").is_dir():
+            candidates.append(hd / "scripts")
+    vf_exe_dirs, _, _ = _read_vodka_family_launcher_configs()
+    for ed in vf_exe_dirs:
+        for sub in (ed / "scripts", ed / "bin" / "scripts", ed / "native" / "scripts"):
+            if sub.is_dir():
+                candidates.append(sub)
+    al_runner_dirs, _, _ = _read_americas_launcher_config()
+    for ad in al_runner_dirs:
+        for sub in (ad / "scripts", ad / "bin" / "scripts", ad / "native" / "scripts", ad / "VISE-Hook" / "scripts"):
+            if sub.is_dir():
+                candidates.append(sub)
+
     if sys.platform == "win32":
         local_app = os.environ.get("LOCALAPPDATA")
         app_data = os.environ.get("APPDATA")
@@ -7434,6 +8177,10 @@ def _discover_runner_scripts_dirs(
         ):
             if sub.is_dir():
                 candidates.append(sub)
+        for sibling in _LINUX_XDG_RUNNER_DIRS:
+            for sub in (xdg_data / sibling / "scripts", xdg_data / sibling / "bin" / "scripts", xdg_data / sibling / "native" / "scripts"):
+                if sub.is_dir():
+                    candidates.append(sub)
         games_dir = Path.home() / "Games"
         if games_dir.is_dir():
             for pat in (
@@ -7486,6 +8233,75 @@ def _find_bundled_scripts_src(config_path: Path) -> Optional[Path]:
     return None
 
 
+def _copy_mod_bundle_to_scripts_dir(
+    src_scripts: Path,
+    scripts_dir: Path,
+    *,
+    config_path: Optional[Path] = None,
+    cfg: Optional[dict[str, Any]] = None,
+) -> tuple[bool, str]:
+    """Copy mod Luau scripts, lib modules, icons, and SFX into a runner scripts/ folder without clobbering user prefs."""
+    try:
+        if scripts_dir.is_symlink():
+            return False, "Target scripts folder cannot be a symlink."
+        scripts_dir.mkdir(parents=True, exist_ok=True)
+    except OSError as exc:
+        return False, f"Could not create scripts/ folder: {exc}"
+
+    root_files = (
+        "discord_rpc.luau",
+        "discord_rpc_logo.png",
+        "discord_rpc_logo_clean.png",
+        "discord_rpc_bg_rain.png",
+        "discord_rpc_bg_rain_blur.png",
+        "discord_rpc_preview.png",
+    )
+    copied = 0
+    for fname in root_files:
+        src_f = src_scripts / fname
+        if src_f.is_file() and not src_f.is_symlink():
+            try:
+                if _atomic_write_bytes_safe(scripts_dir / fname, src_f.read_bytes()):
+                    copied += 1
+            except OSError:
+                pass
+    if copied == 0 or not (scripts_dir / "discord_rpc.luau").is_file():
+        return False, "Failed to copy discord_rpc.luau into the target scripts/ folder."
+
+    src_lib = src_scripts / "lib"
+    if src_lib.is_dir():
+        lib_dst = scripts_dir / "lib"
+        try:
+            lib_dst.mkdir(parents=True, exist_ok=True)
+            for mod_file in sorted(src_lib.glob("*.luau")):
+                if not mod_file.is_file() or mod_file.is_symlink():
+                    continue
+                # Preserve user's persisted Web Studio Show/Hide Phone App prefs if already present
+                if mod_file.name == "discord_rpc_web_prefs.luau" and (lib_dst / mod_file.name).exists():
+                    continue
+                _atomic_write_bytes_safe(lib_dst / mod_file.name, mod_file.read_bytes())
+        except OSError:
+            pass
+
+    src_sfx = src_scripts / "discord_rpc_sfx"
+    if src_sfx.is_dir():
+        sfx_dst = scripts_dir / "discord_rpc_sfx"
+        try:
+            sfx_dst.mkdir(parents=True, exist_ok=True)
+            for wav in src_sfx.glob("*.wav"):
+                if wav.is_file() and not wav.is_symlink():
+                    _atomic_write_bytes_safe(sfx_dst / wav.name, wav.read_bytes())
+        except OSError:
+            pass
+
+    if config_path is not None and isinstance(cfg, dict):
+        try:
+            _sync_custom_wallpaper_to_vise(config_path, cfg, scripts_dir / ".data" / "discord_rpc.json")
+        except Exception:
+            pass
+    return True, ""
+
+
 def _install_mod_to_runner_scripts_dir(
     config_path: Path,
     cfg: dict[str, Any],
@@ -7500,53 +8316,9 @@ def _install_mod_to_runner_scripts_dir(
     if src_scripts is None:
         return False, "Bundled scripts/ folder not found next to gta6_rpc.py — re-run install.cmd / install.sh once to restore it.", None
 
-    try:
-        scripts_dir.mkdir(parents=True, exist_ok=True)
-    except OSError as exc:
-        return False, f"Could not create scripts/ folder: {exc}", None
-
-    root_files = (
-        "discord_rpc.luau",
-        "discord_rpc_logo.png",
-        "discord_rpc_logo_clean.png",
-        "discord_rpc_bg_rain.png",
-        "discord_rpc_bg_rain_blur.png",
-        "discord_rpc_preview.png",
-    )
-    copied = 0
-    for fname in root_files:
-        src_f = src_scripts / fname
-        if src_f.is_file():
-            try:
-                if _atomic_write_bytes_safe(scripts_dir / fname, src_f.read_bytes()):
-                    copied += 1
-            except OSError:
-                pass
-    if copied == 0 or not (scripts_dir / "discord_rpc.luau").is_file():
-        return False, "Failed to copy discord_rpc.luau into the target scripts/ folder.", None
-
-    lib_dst = scripts_dir / "lib"
-    try:
-        lib_dst.mkdir(parents=True, exist_ok=True)
-        src_data = src_scripts / "lib" / "discord_rpc_data.luau"
-        if src_data.is_file():
-            _atomic_write_bytes_safe(lib_dst / "discord_rpc_data.luau", src_data.read_bytes())
-        src_wp = src_scripts / "lib" / "discord_rpc_web_prefs.luau"
-        if src_wp.is_file() and not (lib_dst / "discord_rpc_web_prefs.luau").exists():
-            _atomic_write_bytes_safe(lib_dst / "discord_rpc_web_prefs.luau", src_wp.read_bytes())
-    except OSError:
-        pass
-
-    src_sfx = src_scripts / "discord_rpc_sfx"
-    if src_sfx.is_dir():
-        sfx_dst = scripts_dir / "discord_rpc_sfx"
-        try:
-            sfx_dst.mkdir(parents=True, exist_ok=True)
-            for wav in src_sfx.glob("*.wav"):
-                if wav.is_file():
-                    _atomic_write_bytes_safe(sfx_dst / wav.name, wav.read_bytes())
-        except OSError:
-            pass
+    ok_cp, err_cp = _copy_mod_bundle_to_scripts_dir(src_scripts, scripts_dir)
+    if not ok_cp:
+        return False, err_cp, None
 
     new_vise_json = scripts_dir / ".data" / "discord_rpc.json"
     cfg.setdefault("paths", {})["vise_json"] = str(new_vise_json)
@@ -7557,6 +8329,42 @@ def _install_mod_to_runner_scripts_dir(
     if _looks_like_vise_root(scripts_dir.parent):
         return True, f"Installed mod into {lbl} and set it as your active runner!", new_vise_json
     return True, f"Copied mod files to {lbl} (make sure VISE v1.2.0+ is extracted into {scripts_dir.parent}).", new_vise_json
+
+
+def _sync_mod_to_all_runners(
+    config_path: Path,
+    cfg: dict[str, Any],
+    active_vise_path: Optional[Path] = None,
+    *,
+    src_scripts: Optional[Path] = None,
+) -> tuple[bool, str, int, list[dict[str, Any]]]:
+    """Copy/update the mod scripts & assets across every detected VISE runner folder without changing user settings."""
+    bundle_src = src_scripts if (src_scripts is not None and (src_scripts / "discord_rpc.luau").is_file()) else _find_bundled_scripts_src(config_path)
+    if bundle_src is None:
+        return False, "Bundled scripts/ folder not found next to gta6_rpc.py.", 0, []
+
+    discovered = _discover_runner_scripts_dirs(config_path, cfg, active_vise_path=active_vise_path)
+    targets = [r for r in discovered if r.get("has_vise") or r.get("mod_installed") or r.get("active")]
+    if not targets:
+        return False, "No VISE runner folders were detected yet — paste a runner folder path below first.", 0, discovered
+
+    updated = 0
+    failed: list[str] = []
+    for item in targets:
+        sdir = Path(str(item["path"]))
+        ok_cp, _ = _copy_mod_bundle_to_scripts_dir(bundle_src, sdir, config_path=config_path, cfg=cfg)
+        if ok_cp:
+            updated += 1
+        else:
+            failed.append(str(item.get("label") or sdir.name))
+
+    refreshed = _discover_runner_scripts_dirs(config_path, cfg, active_vise_path=active_vise_path)
+    if updated == 0:
+        return False, "Could not write mod files to any detected runner folder (check folder permissions).", 0, refreshed
+    if failed:
+        return True, f"Synced mod to {updated} runner(s) (skipped {', '.join(failed[:3])}).", updated, refreshed
+    noun = "runner" if updated == 1 else "runners"
+    return True, f"Synced mod & 3D Phone App to all {updated} detected {noun}!", updated, refreshed
 
 
 _STANDALONE_STATIC_DATA: Optional[tuple[Any, Any, Any, Any]] = None
@@ -7622,6 +8430,11 @@ def collect_dashboard_status(
         vise_inst = bool(live_ctx.get("vise_installed"))
         teq_c = bool(live_ctx.get("tequila_conflict"))
         cor_c = bool(live_ctx.get("coroq_conflict"))
+        al_c = bool(live_ctx.get("americas_conflict"))
+        if not al_c:
+            _, al_rpc_live, _ = _read_americas_launcher_config()
+            if al_rpc_live is True:
+                al_c = True
         return {
             "app_version": APP_VERSION,
             "live_daemon": True,
@@ -7639,6 +8452,7 @@ def collect_dashboard_status(
             "custom_radio": bool(live_ctx.get("custom_radio")),
             "tequila_conflict": teq_c,
             "coroq_conflict": cor_c,
+            "americas_conflict": al_c,
             "rpc_mode": str(live_ctx.get("rpc_mode") or "Playing"),
             "rpc_title": str(live_ctx.get("rpc_title") or "Grand Theft Auto VI"),
             "rpc_line1": str(live_ctx.get("rpc_line1") or ""),
@@ -7664,6 +8478,7 @@ def collect_dashboard_status(
                 vise_installed=vise_inst,
                 tequila_conflict=teq_c,
                 coroq_conflict=cor_c,
+                americas_conflict=al_c,
                 vise_path=vp_obj,
                 check_discord=bool(live_ctx.get("game_running")) or bool(live_ctx.get("discord_probed")),
             ),
@@ -7685,6 +8500,7 @@ def collect_dashboard_status(
     vise_ver = read_vise_bundle_version(vise_path) or (str(vise_live.get("vise_luau_version") or "") if isinstance(vise_live, dict) else "")
     _, _, coroq_on = _read_script_hook_host_settings(runner_dirs=runner_dirs)
     _, _, teq_on = _read_vodka_family_launcher_configs()
+    _, al_on, _ = _read_americas_launcher_config()
     rcl_on = bool(detect_real_car_logos_mod(runner_dirs, vise_path))
     cr_dir = detect_custom_radio_dir(runner_dirs, vise_path)
     cr_on = bool(cr_dir)
@@ -7765,6 +8581,7 @@ def collect_dashboard_status(
         custom_radio=cr_on,
         tequila_conflict=(teq_on is True),
         coroq_conflict=(coroq_on is True),
+        americas_conflict=(al_on is True),
     )
 
     return {
@@ -7784,6 +8601,7 @@ def collect_dashboard_status(
         "custom_radio": cr_on,
         "tequila_conflict": teq_on is True,
         "coroq_conflict": coroq_on is True,
+        "americas_conflict": al_on is True,
         "rpc_mode": rpc_mode,
         "rpc_title": rpc_title,
         "rpc_line1": rpc_l1,
@@ -7809,6 +8627,7 @@ def collect_dashboard_status(
             vise_installed=bool(vise_live) or is_vise_installed(vise_path),
             tequila_conflict=teq_on is True,
             coroq_conflict=coroq_on is True,
+            americas_conflict=al_on is True,
             vise_path=vise_path,
         ),
     }
@@ -8164,7 +8983,8 @@ class CustomImageStudioServer:
         self._preferred_port = int(preferred_port or 0)
         self._session_file = session_file
         self._idle_timeout_sec = self.IDLE_TIMEOUT_SEC if idle_timeout_sec is None else float(idle_timeout_sec)
-        self.token = secrets.token_urlsafe(24)
+        handoff_tok = _consume_restart_token_handoff(config_path) if self._preferred_port > 0 else None
+        self.token = handoff_tok or secrets.token_urlsafe(24)
         self._lock = threading.Lock()
         self._server: Optional[http.server.ThreadingHTTPServer] = None
         self._thread: Optional[threading.Thread] = None
@@ -8706,6 +9526,40 @@ class CustomImageStudioServer:
                             active_vp = new_vp or (parent.vise_path_getter() if parent.vise_path_getter is not None else None)
                             r_list = _discover_runner_scripts_dirs(parent.config_path, cur_cfg, active_vise_path=active_vp)
                             self._send_json(200 if ok_ir else 400, {"ok": ok_ir, "message": msg_ir, "runners": r_list})
+                            return
+                        if act == "sync_all_runners":
+                            active_vp = parent.vise_path_getter() if parent.vise_path_getter is not None else None
+                            with parent._lock:
+                                ok_sa, msg_sa, cnt_sa, r_list = _sync_mod_to_all_runners(
+                                    parent.config_path, cur_cfg, active_vise_path=active_vp
+                                )
+                            self._send_json(
+                                200 if ok_sa else 400,
+                                {"ok": ok_sa, "message": msg_sa, "updated_count": cnt_sa, "runners": r_list},
+                            )
+                            return
+                        if act == "self_update":
+                            active_vp = parent.vise_path_getter() if parent.vise_path_getter is not None else None
+                            is_live = parent.status_getter is not None
+                            def _req_shutdown() -> None:
+                                if parent.action_handler is not None:
+                                    try:
+                                        parent.action_handler("self_update_restart", {})
+                                    except Exception:
+                                        pass
+                            ok_su, msg_su, meta_su = perform_self_update(
+                                parent.config_path,
+                                cur_cfg,
+                                active_vise_path=active_vp,
+                                force=bool(body.get("force", False)),
+                                schedule_restart=True,
+                                is_live_daemon=is_live,
+                                shutdown_cb=_req_shutdown if is_live else None,
+                                current_token=parent.token if is_live else "",
+                            )
+                            resp_obj = {"ok": ok_su, "message": msg_su}
+                            resp_obj.update(meta_su)
+                            self._send_json(200 if ok_su else 400, resp_obj)
                             return
                         self._send_json(400, {"ok": False, "error": "Unknown action."})
                         return
@@ -9381,8 +10235,36 @@ def start_background_update_check(
     threading.Thread(target=_worker, name="gta6-rpc-update-check", daemon=True).start()
 
 
-def run_update_check_cli(open_browser: bool = False) -> int:
+def run_update_check_cli(
+    open_browser: bool = False,
+    *,
+    apply_update: bool = False,
+    config_path: Path = DEFAULT_CONFIG_PATH,
+) -> int:
     print(f"GTA VI Discord Rich Presence v{APP_VERSION}")
+    if apply_update:
+        print("Checking GitHub for the latest verified release...")
+        cfg = load_config(config_path) if config_path.is_file() else dict(DEFAULT_CONFIG)
+        ok, msg, meta = perform_self_update(
+            config_path,
+            cfg,
+            force=False,
+            schedule_restart=False,
+        )
+        print(f"[{'ok' if ok else 'warn'}] {msg}")
+        if ok and meta.get("updated"):
+            if _restart_installed_bridge_sync(SCRIPT_DIR, config_path):
+                print("[ok] Restarted background GTA VI Discord RPC bridge!")
+            else:
+                print("[note] Restart the bridge (or reboot) if it was already running in the background.")
+            return 0
+        if ok:
+            return 0
+        if open_browser and not meta.get("dev_checkout"):
+            url = str(meta.get("url") or RELEASES_PAGE_URL)
+            print(f"Opening release page for manual download: {url}")
+            webbrowser.open(url)
+        return 1
     print("Checking GitHub for the latest release...")
     info = check_for_updates(timeout=8.0)
     if info is None:
@@ -9394,8 +10276,7 @@ def run_update_check_cli(open_browser: bool = False) -> int:
     if info["update_available"]:
         print(f"[update] New version available: v{info['latest']} (you have v{info['current']})")
         print(f"         Download: {info['url']}")
-        print("         How to update: download the release for your OS, extract it, and run install.cmd (Windows) or ./install.sh (Linux).")
-        print("         Your config.json and VISE scripts folder are preserved automatically!")
+        print("         Run with --update (or click 'Install Update Now' in Web Dashboard) to auto-update with SHA-256 verification!")
         if open_browser:
             print("Opening release download page in your browser...")
             webbrowser.open(info["url"])
@@ -9987,6 +10868,9 @@ def run_status_diagnostics(config_path: Path, ps5_override: Optional[dict[str, A
     _, _, tequila_discord_on = _read_vodka_family_launcher_configs()
     if tequila_discord_on is True:
         print("  [tip] Tequila's built-in Discord Rich Presence is enabled; turn it off in Tequila -> Settings -> Game & Paths -> Discord Rich Presence so it does not conflict.")
+    _, americas_discord_on, _ = _read_americas_launcher_config()
+    if americas_discord_on is True:
+        print("  [tip] Americas Launcher's built-in Discord Rich Presence is enabled; turn it off in Americas Launcher Settings so it does not conflict.")
     print(f"VISE JSON   : {vise_path} (exists={bool(vise_path and vise_path.is_file())})")
     for health_tip in _inspect_vise_install_health(vise_path):
         print(f"  [tip] {health_tip}")
@@ -10335,7 +11219,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="GTA VI Discord Rich Presence Bridge (VISE + LarpCity)")
     parser.add_argument("--version", action="store_true", help="Print installed version and exit")
     parser.add_argument("--check-update", action="store_true", help="Check GitHub for a newer release and exit")
-    parser.add_argument("--update", action="store_true", help="Check for updates and open the download page if a newer version is out")
+    parser.add_argument("--update", action="store_true", help="Download, SHA-256 verify, and apply the latest release automatically")
     parser.add_argument("--sync-hotfix", action="store_true", help="Fetch latest data-only hotfix.json (links, runners, locations, radio) and exit")
     parser.add_argument("--status", action="store_true", help="Print full diagnostic status (paths, VISE JSON, IPC) and exit")
     parser.add_argument("--config", action="store_true", help="Open interactive config menu")
@@ -10351,6 +11235,7 @@ def main() -> int:
     parser.add_argument("--start", action="store_true", help="Start installed Windows background instance")
     parser.add_argument("--get-vise-dir", action="store_true", help="Print configured VISE scripts directory if present")
     parser.add_argument("--detect-vise-dir", action="store_true", help="Auto-detect VISE scripts directory from runner settings if present")
+    parser.add_argument("--list-vise-dirs", action="store_true", help="Print all auto-detected VISE scripts directories (one per line)")
     parser.add_argument("--set-vise-json", default=None, help="Update paths.vise_json in installed config.json")
     parser.add_argument("--ps5", default=None, metavar="IP", help="Enable PS5 Beta LAN Bridge targeting this PS5 IP (etaHEN + Leonida Menu)")
     parser.add_argument("--ps5-ftp-port", type=int, default=None, help="Override PS5 etaHEN FTP port (default: 1337, auto-falls back to 2121)")
@@ -10372,7 +11257,7 @@ def main() -> int:
     if args.check_update:
         return run_update_check_cli(open_browser=False)
     if args.update:
-        return run_update_check_cli(open_browser=True)
+        return run_update_check_cli(open_browser=True, apply_update=True, config_path=args.config_file)
     if args.sync_hotfix:
         return run_hotfix_sync_cli()
     if args.status:
@@ -10399,8 +11284,23 @@ def main() -> int:
         return 0
     if args.detect_vise_dir:
         sd = _detect_vise_scripts_dir()
+        if sd is None:
+            cfg_probe = load_config(args.config_file) if args.config_file.is_file() else dict(DEFAULT_CONFIG)
+            found_all = _discover_runner_scripts_dirs(args.config_file, cfg_probe)
+            if found_all:
+                sd = Path(str(found_all[0]["path"]))
         if sd is not None:
             print(sd)
+        return 0
+    if args.list_vise_dirs:
+        probe_cfg_path = args.config_file
+        if sys.platform == "win32" and probe_cfg_path == DEFAULT_CONFIG_PATH:
+            win_cfg = _windows_install_dir() / "config.json"
+            if win_cfg.is_file():
+                probe_cfg_path = win_cfg
+        cfg_probe = load_config(probe_cfg_path) if probe_cfg_path.is_file() else dict(DEFAULT_CONFIG)
+        for item in _discover_runner_scripts_dirs(probe_cfg_path, cfg_probe):
+            print(item["path"])
         return 0
     if args.set_vise_json is not None:
         return _set_vise_json_path(_windows_install_dir() / "config.json", args.set_vise_json)
@@ -10494,10 +11394,12 @@ def main() -> int:
         pass
 
     running = True
+    shutdown_evt = threading.Event()
 
     def _stop(_sig: int, _frame: Any) -> None:
         nonlocal running
         running = False
+        shutdown_evt.set()
 
     signal.signal(signal.SIGINT, _stop)
     signal.signal(signal.SIGTERM, _stop)
@@ -10575,6 +11477,7 @@ def main() -> int:
             "custom_radio": False,
             "tequila_conflict": False,
             "coroq_conflict": False,
+            "americas_conflict": False,
             "rpc_mode": "Playing",
             "rpc_title": "Grand Theft Auto VI",
             "rpc_line1": "",
@@ -10616,11 +11519,14 @@ def main() -> int:
             return str(studio_override_state["last_l1"]), str(studio_override_state["last_l2"])
 
     def _on_dashboard_action(act_name: str, payload: dict[str, Any]) -> None:
-        nonlocal cached_vise_path, cached_vise_existed, cached_vise_at
+        nonlocal cached_vise_path, cached_vise_existed, cached_vise_at, running
         if act_name == "runner_switched" and isinstance(payload.get("vise_path"), Path):
             cached_vise_path = payload["vise_path"]
             cached_vise_existed = bool(cached_vise_path.is_file())
             cached_vise_at = time.monotonic()
+        elif act_name == "self_update_restart":
+            running = False
+            shutdown_evt.set()
 
     idle_ipc_probe_lock = threading.Lock()
     idle_ipc_probe_cache: dict[str, Any] = {"at": 0.0, "ok": False, "path": "", "user": None}
@@ -10767,7 +11673,7 @@ def main() -> int:
 
             if game_up is None:
                 # Transient process scan failure; keep existing presence & timer intact
-                time.sleep(poll_sec)
+                shutdown_evt.wait(poll_sec)
                 continue
 
             using_ps5 = False
@@ -10826,7 +11732,7 @@ def main() -> int:
                     if hint_key != last_synced_update_hint:
                         _sync_update_hint_to_vise_json(idle_vise, hint_ver, APP_VERSION)
                         last_synced_update_hint = hint_key
-                time.sleep(poll_sec)
+                shutdown_evt.wait(poll_sec)
                 continue
 
             missed_game_polls = 0
@@ -10869,6 +11775,13 @@ def main() -> int:
                         if coroq_rpc_on is True:
                             warned_runner_rpc_conflict.add("coroq")
                             msg = "Coroq's built-in Discord presence is ON — hide/disable it in Coroq Settings so it doesn't override this mod."
+                            print(f"[tip] {msg}")
+                            _send_desktop_notice("GTA VI Rich Presence", msg)
+                    if "americas" not in warned_runner_rpc_conflict:
+                        _, al_rpc_on, _ = _read_americas_launcher_config()
+                        if al_rpc_on is True:
+                            warned_runner_rpc_conflict.add("americas")
+                            msg = "Americas Launcher's built-in Discord RPC is ON — turn it off in Americas Launcher Settings so it doesn't override this mod."
                             print(f"[tip] {msg}")
                             _send_desktop_notice("GTA VI Rich Presence", msg)
                     if args.verbose:
@@ -11021,6 +11934,7 @@ def main() -> int:
                     custom_radio=bool(custom_radio_companion.radio_dir),
                     tequila_conflict="tequila" in warned_runner_rpc_conflict,
                     coroq_conflict="coroq" in warned_runner_rpc_conflict,
+                    americas_conflict="americas" in warned_runner_rpc_conflict,
                 )
                 studio_override_state["live_ctx"] = {
                     "discord_connected": bool(ipc.connected),
@@ -11036,6 +11950,7 @@ def main() -> int:
                     "custom_radio": bool(custom_radio_companion.radio_dir),
                     "tequila_conflict": "tequila" in warned_runner_rpc_conflict,
                     "coroq_conflict": "coroq" in warned_runner_rpc_conflict,
+                    "americas_conflict": "americas" in warned_runner_rpc_conflict,
                     "rpc_mode": ("Listening" if activity.get("type") == 2 else "Playing") if isinstance(activity, dict) else "Playing",
                     "rpc_title": str(activity.get("name") or "Grand Theft Auto VI") if isinstance(activity, dict) else "Grand Theft Auto VI",
                     "rpc_line1": str(activity.get("details") or "") if isinstance(activity, dict) else "",
@@ -11158,7 +12073,7 @@ def main() -> int:
                         if args.verbose:
                             print("[info] IPC send failed; will reconnect automatically (preserving session timer)")
 
-            time.sleep(poll_sec)
+            shutdown_evt.wait(poll_sec)
     finally:
         custom_radio_companion.stop()
         studio_server.stop()
@@ -11168,6 +12083,10 @@ def main() -> int:
             ipc.set_activity(None)
             ipc.close()
         instance_lock.release()
+        try:
+            (SCRIPT_DIR / ".stop").unlink(missing_ok=True)
+        except OSError:
+            pass
 
     return 0
 

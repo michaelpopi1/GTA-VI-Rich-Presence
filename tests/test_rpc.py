@@ -2814,6 +2814,225 @@ class TestRunnerAndLuauChecks(unittest.TestCase):
             time.sleep(0.35)
             self.assertFalse(expected.exists())
 
+    def test_americas_launcher_and_build_hopping_and_sync_all(self) -> None:
+        import hashlib
+        import tarfile
+        import zipfile
+        from unittest import mock
+
+        with tempfile.TemporaryDirectory() as td:
+            td_p = pathlib.Path(td)
+            xdg_data = td_p / "xdg_data"
+            xdg_cfg = td_p / "xdg_cfg"
+            al_dir = xdg_data / "AmericasLauncher"
+            al_dir.mkdir(parents=True)
+            custom_root = td_p / "custom_runners"
+            darner_dir = custom_root / "Darner"
+            (darner_dir / "scripts").mkdir(parents=True)
+            (darner_dir / "vise_core.dll").write_bytes(b"MZ")
+            vc_dir = xdg_data / "vodka-continued"
+            (vc_dir / "scripts" / ".data").mkdir(parents=True)
+            (vc_dir / "vise_core.dll").write_bytes(b"MZ")
+            (vc_dir / "scripts" / "discord_rpc.luau").write_text("-- old vc\n", encoding="utf-8")
+            vc_json = vc_dir / "scripts" / ".data" / "discord_rpc.json"
+            vc_json.write_text('{"live":{"online":true}}', encoding="utf-8")
+
+            larp_dir = td_p / "Larp" / "bin"
+            (larp_dir / "scripts" / ".data").mkdir(parents=True)
+            (larp_dir / "vise_core.dll").write_bytes(b"MZ")
+            (larp_dir / "scripts" / "discord_rpc.luau").write_text("-- old larp\n", encoding="utf-8")
+            larp_json = larp_dir / "scripts" / ".data" / "discord_rpc.json"
+            larp_json.write_text('{"live":{"online":false}}', encoding="utf-8")
+
+            al_cfg = {
+                "CustomRunnersDir": str(custom_root),
+                "VodkaContinuedDir": str(vc_dir),
+                "DiscordRpcEnabled": True,
+                "SelectedRunnerId": "vodka_continued",
+                "LinkedRunners": {"extra": {"path": str(larp_dir)}},
+            }
+            (al_dir / "config.json").write_text(json.dumps(al_cfg), encoding="utf-8")
+
+            fake_home = td_p / "home"
+            fake_home.mkdir(parents=True)
+            env_patch = {
+                "HOME": str(fake_home),
+                "USERPROFILE": str(fake_home),
+                "XDG_DATA_HOME": str(xdg_data),
+                "XDG_CONFIG_HOME": str(xdg_cfg),
+            }
+            inst_dir = td_p / "installed_bridge"
+            (inst_dir / "scripts" / "lib").mkdir(parents=True)
+            (inst_dir / "scripts" / "discord_rpc.luau").write_text("-- fresh v2.1\n", encoding="utf-8")
+            (inst_dir / "scripts" / "lib" / "discord_rpc_data.luau").write_text("return {v=2}\n", encoding="utf-8")
+            (inst_dir / "scripts" / "lib" / "discord_rpc_web_prefs.luau").write_text("return {show_phone_app=true}\n", encoding="utf-8")
+            with mock.patch.dict(os.environ, env_patch, clear=False), mock.patch.object(rpc, "SCRIPT_DIR", inst_dir):
+                rpc._JSON_FILE_CACHE.clear()
+                al_dirs, al_rpc_on, sel_id = rpc._read_americas_launcher_config()
+                self.assertTrue(al_rpc_on)
+                self.assertEqual(sel_id, "vodka_continued")
+                al_resolved = {p.resolve() for p in al_dirs if p.exists()}
+                self.assertIn(darner_dir.resolve(), al_resolved)
+                self.assertIn(vc_dir.resolve(), al_resolved)
+                self.assertIn(larp_dir.resolve(), al_resolved)
+
+                # Build-hopping: explicit config points to Larp, but live running runner is vodka-continued -> must switch!
+                picked = rpc.detect_vise_json(str(larp_json), runner_dirs=[vc_dir])
+                self.assertEqual(picked.resolve(), vc_json.resolve())
+                # When idle (no runner_dirs), explicit config path is still honored
+                idle_picked = rpc.detect_vise_json(str(larp_json), runner_dirs=None)
+                self.assertEqual(idle_picked.resolve(), larp_json.resolve())
+
+                # Diagnostics & hints report Americas Launcher RPC conflict
+                diag = rpc._build_safe_diagnostics_line(
+                    discord_connected=True,
+                    game_running=True,
+                    vise_online=True,
+                    vise_live={"in_vehicle": False},
+                    americas_conflict=True,
+                )
+                self.assertIn("al_rpc=1", diag)
+                hints = rpc._build_dashboard_hints(
+                    discord_connected=True,
+                    vise_installed=True,
+                    tequila_conflict=False,
+                    coroq_conflict=False,
+                    americas_conflict=True,
+                )
+                self.assertTrue(any("Americas Launcher" in h["title"] for h in hints))
+
+                # Sync All Runners copies mod bundle to all detected VISE runners while preserving web_prefs
+                cfg_p = inst_dir / "config.json"
+                cfg = rpc.load_config(cfg_p)
+                cfg["paths"]["vise_json"] = str(larp_json)
+                rpc.save_config(cfg_p, cfg)
+
+                # Pre-create user custom web_prefs in vodka-continued so we prove sync preserves it
+                (vc_dir / "scripts" / "lib").mkdir(parents=True, exist_ok=True)
+                (vc_dir / "scripts" / "lib" / "discord_rpc_web_prefs.luau").write_text("return {show_phone_app=false}\n", encoding="utf-8")
+
+                ok_sa, msg_sa, cnt_sa, _ = rpc._sync_mod_to_all_runners(cfg_p, cfg)
+                self.assertTrue(ok_sa, msg_sa)
+                self.assertGreaterEqual(cnt_sa, 3)
+                self.assertEqual((darner_dir / "scripts" / "discord_rpc.luau").read_text(encoding="utf-8"), "-- fresh v2.1\n")
+                self.assertEqual((vc_dir / "scripts" / "discord_rpc.luau").read_text(encoding="utf-8"), "-- fresh v2.1\n")
+                self.assertEqual((larp_dir / "scripts" / "discord_rpc.luau").read_text(encoding="utf-8"), "-- fresh v2.1\n")
+                self.assertIn("show_phone_app=false", (vc_dir / "scripts" / "lib" / "discord_rpc_web_prefs.luau").read_text(encoding="utf-8"))
+
+                # Self-updater: checksum parsing, archive safety, and full verified update preserving config/wallpaper
+                parsed_sums = rpc._parse_sha256sums(
+                    f"{'a' * 64}  gta6-discord-rpc-linux.tar.gz\n{'B' * 64} *./gta6-discord-rpc-windows-x64.zip\ninvalid  bad.zip\n"
+                )
+                self.assertEqual(parsed_sums["gta6-discord-rpc-linux.tar.gz"], "a" * 64)
+                self.assertEqual(parsed_sums["gta6-discord-rpc-windows-x64.zip"], "b" * 64)
+                self.assertNotIn("bad.zip", parsed_sums)
+
+                # Reject Zip-Slip & bad SHA-256
+                slip_zip = td_p / "slip.zip"
+                with zipfile.ZipFile(slip_zip, "w") as zf:
+                    zf.writestr("../escape.txt", "pwn")
+                slip_sha = hashlib.sha256(slip_zip.read_bytes()).hexdigest()
+                with self.assertRaises(ValueError):
+                    rpc._verify_and_extract_release_archive(slip_zip, "0" * 64, td_p / "out_bad_sha")
+                with self.assertRaises(ValueError):
+                    rpc._verify_and_extract_release_archive(slip_zip, slip_sha, td_p / "out_slip")
+
+                # Reject tar symlink
+                sym_tar = td_p / "sym.tar.gz"
+                with tarfile.open(sym_tar, "w:gz") as tf:
+                    ti = tarfile.TarInfo("evil_link")
+                    ti.type = tarfile.SYMTYPE
+                    ti.linkname = "/etc/passwd"
+                    tf.addfile(ti)
+                sym_sha = hashlib.sha256(sym_tar.read_bytes()).hexdigest()
+                with self.assertRaises(ValueError):
+                    rpc._verify_and_extract_release_archive(sym_tar, sym_sha, td_p / "out_sym")
+
+                # Build valid OS-matching release archive and run perform_self_update end-to-end
+                want_asset = "gta6-discord-rpc-windows-x64.zip" if sys.platform == "win32" else "gta6-discord-rpc-linux.tar.gz"
+                stage = td_p / "rel_stage"
+                (stage / "scripts" / "lib").mkdir(parents=True)
+                (stage / "gta6_rpc.py").write_text("# updated bridge v9.9.9\n", encoding="utf-8")
+                (stage / "custom_studio.html").write_text("<html>v9.9.9</html>", encoding="utf-8")
+                (stage / "config.json").write_text('{"application_id":"OVERWRITE_BAD"}', encoding="utf-8")
+                (stage / "scripts" / "discord_rpc.luau").write_text("-- updated luau v9.9.9\n", encoding="utf-8")
+                (stage / "scripts" / "lib" / "discord_rpc_data.luau").write_text("return {v=9}\n", encoding="utf-8")
+                (stage / "scripts" / "lib" / "discord_rpc_web_prefs.luau").write_text("return {show_phone_app=true}\n", encoding="utf-8")
+
+                archive_src = td_p / want_asset
+                if want_asset.endswith(".zip"):
+                    with zipfile.ZipFile(archive_src, "w") as zf:
+                        for f in stage.rglob("*"):
+                            if f.is_file():
+                                zf.write(f, f.relative_to(stage).as_posix())
+                else:
+                    with tarfile.open(archive_src, "w:gz") as tf:
+                        for f in stage.rglob("*"):
+                            if f.is_file():
+                                tf.add(f, arcname=f.relative_to(stage).as_posix())
+                good_sha = hashlib.sha256(archive_src.read_bytes()).hexdigest()
+                sums_txt = f"{good_sha}  {want_asset}\n"
+
+                # Preserve user custom wallpaper & config.json across update
+                (inst_dir / "custom_wallpaper.png").write_bytes(b"\x89PNGKEEPME")
+                orig_cfg_text = cfg_p.read_text(encoding="utf-8")
+                rel_meta = {
+                    "tag_name": "v9.9.9",
+                    "html_url": "https://github.com/michaelpopi1/GTA-VI-Rich-Presence/releases/tag/v9.9.9",
+                    "assets": [
+                        {
+                            "name": want_asset,
+                            "browser_download_url": f"https://github.com/michaelpopi1/GTA-VI-Rich-Presence/releases/download/v9.9.9/{want_asset}",
+                        },
+                        {
+                            "name": "SHA256SUMS.txt",
+                            "browser_download_url": "https://github.com/michaelpopi1/GTA-VI-Rich-Presence/releases/download/v9.9.9/SHA256SUMS.txt",
+                        },
+                    ],
+                }
+
+                def _fake_dl(url: str, dest: pathlib.Path, *, max_bytes: int, timeout: float = 30.0) -> None:
+                    if url.endswith("SHA256SUMS.txt"):
+                        dest.write_text(sums_txt, encoding="utf-8")
+                    else:
+                        dest.write_bytes(archive_src.read_bytes())
+
+                with mock.patch.object(rpc, "UPDATE_STATE_PATH", inst_dir / ".update_state.json"):
+                    ok_u, msg_u, meta_u = rpc.perform_self_update(
+                        cfg_p,
+                        cfg,
+                        schedule_restart=False,
+                        target_dir=inst_dir,
+                        release_data=rel_meta,
+                        downloader=_fake_dl,
+                    )
+                self.assertTrue(ok_u, msg_u)
+                self.assertTrue(meta_u.get("updated"))
+                self.assertEqual(meta_u.get("version"), "9.9.9")
+                self.assertEqual((inst_dir / "gta6_rpc.py").read_text(encoding="utf-8"), "# updated bridge v9.9.9\n")
+                self.assertEqual((inst_dir / "custom_studio.html").read_text(encoding="utf-8"), "<html>v9.9.9</html>")
+                self.assertEqual(cfg_p.read_text(encoding="utf-8"), orig_cfg_text)
+                self.assertEqual((inst_dir / "custom_wallpaper.png").read_bytes(), b"\x89PNGKEEPME")
+                self.assertEqual((vc_dir / "scripts" / "discord_rpc.luau").read_text(encoding="utf-8"), "-- updated luau v9.9.9\n")
+                self.assertIn("show_phone_app=false", (vc_dir / "scripts" / "lib" / "discord_rpc_web_prefs.luau").read_text(encoding="utf-8"))
+
+                # Refuse untrusted download URL
+                bad_rel = dict(rel_meta)
+                bad_rel["assets"] = [
+                    {"name": want_asset, "browser_download_url": f"https://evil.example.com/{want_asset}"},
+                    {"name": "SHA256SUMS.txt", "browser_download_url": "https://evil.example.com/SHA256SUMS.txt"},
+                ]
+                ok_bad, msg_bad, _ = rpc.perform_self_update(
+                    cfg_p, cfg, schedule_restart=False, target_dir=inst_dir, release_data=bad_rel, downloader=_fake_dl
+                )
+                self.assertFalse(ok_bad)
+                self.assertIn("untrusted", msg_bad.lower())
+
+                # One-time restart token handoff
+                rpc._write_restart_token_handoff(cfg_p, "test_handoff_token_123456")
+                self.assertEqual(rpc._consume_restart_token_handoff(cfg_p), "test_handoff_token_123456")
+                self.assertIsNone(rpc._consume_restart_token_handoff(cfg_p))
+
 
 if __name__ == "__main__":
     unittest.main()

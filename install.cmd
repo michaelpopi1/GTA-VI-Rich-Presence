@@ -44,8 +44,17 @@ if "%USE_EMBED%"=="1" (
 )
 
 set "SCRIPTS_DIR="
+set "INSTALL_ALL_CANDS=0"
+set "CAND_COUNT=0"
 set "DETECTED="
-if exist "%INSTALL_DIR%\config.json" (
+for /f "usebackq delims=" %%D in (`call "%BRIDGE_SRC%" --list-vise-dirs 2^>nul`) do (
+    if exist "%%~fD" (
+        set /a CAND_COUNT+=1
+        set "CAND_!CAND_COUNT!=%%~fD"
+        if not defined DETECTED set "DETECTED=%%~fD"
+    )
+)
+if not defined DETECTED if exist "%INSTALL_DIR%\config.json" (
     for /f "usebackq delims=" %%D in (`call "%BRIDGE_SRC%" --get-vise-dir 2^>nul`) do set "DETECTED=%%D"
 )
 if not defined DETECTED (
@@ -95,9 +104,41 @@ if not defined DETECTED if exist "%LOCALAPPDATA%\warp-hustler\program\scripts" (
 )
 :PROMPT_SCRIPTS
 set "SCRIPTS_DIR="
-if defined DETECTED (
+set "INSTALL_ALL_CANDS=0"
+if !CAND_COUNT! GTR 1 (
+    echo Detected !CAND_COUNT! VISE runner folders:
+    for /l %%I in (1,1,!CAND_COUNT!) do (
+        echo   [%%I] !CAND_%%I!
+    )
+    set "ANS="
+    set /p "ANS=Install to ALL detected runners [A] (recommended), pick [1-!CAND_COUNT!], drag-and-drop a folder, or 'none': "
+    if not defined ANS (
+        set "INSTALL_ALL_CANDS=1"
+    ) else if /i "!ANS!"=="a" (
+        set "INSTALL_ALL_CANDS=1"
+    ) else if /i "!ANS!"=="all" (
+        set "INSTALL_ALL_CANDS=1"
+    ) else if /i "!ANS!"=="y" (
+        set "INSTALL_ALL_CANDS=1"
+    ) else if /i "!ANS!"=="yes" (
+        set "INSTALL_ALL_CANDS=1"
+    ) else if /i "!ANS!"=="none" (
+        set "SCRIPTS_DIR="
+    ) else (
+        set "PICKED="
+        for /l %%I in (1,1,!CAND_COUNT!) do (
+            if "!ANS!"=="%%I" set "PICKED=!CAND_%%I!"
+        )
+        if defined PICKED (
+            set "SCRIPTS_DIR=!PICKED!"
+        ) else (
+            set "SCRIPTS_DIR=!ANS!"
+        )
+    )
+) else if defined DETECTED (
     echo Detected VISE scripts folder:
     echo   !DETECTED!
+    set "ANS="
     set /p "ANS=Use this folder? [Y/n] (or drag-and-drop another folder, or type 'none' for no-VISE mode): "
     if /i "!ANS!"=="" (
         set "SCRIPTS_DIR=!DETECTED!"
@@ -295,8 +336,13 @@ if exist "%SRC_DIR%\scripts\discord_rpc.luau" (
     for %%F in (discord_rpc.luau discord_rpc_logo.png discord_rpc_logo_clean.png discord_rpc_bg_rain.png discord_rpc_bg_rain_blur.png discord_rpc_preview.png) do (
         if exist "%SRC_DIR%\scripts\%%F" copy /y "%SRC_DIR%\scripts\%%F" "%INSTALL_DIR%\scripts\%%F" >nul
     )
-    if exist "%SRC_DIR%\scripts\lib\discord_rpc_data.luau" copy /y "%SRC_DIR%\scripts\lib\discord_rpc_data.luau" "%INSTALL_DIR%\scripts\lib\discord_rpc_data.luau" >nul
-    if exist "%SRC_DIR%\scripts\lib\discord_rpc_web_prefs.luau" copy /y "%SRC_DIR%\scripts\lib\discord_rpc_web_prefs.luau" "%INSTALL_DIR%\scripts\lib\discord_rpc_web_prefs.luau" >nul
+    for %%L in ("%SRC_DIR%\scripts\lib\*.luau") do (
+        if /i "%%~nxL"=="discord_rpc_web_prefs.luau" (
+            if not exist "%INSTALL_DIR%\scripts\lib\%%~nxL" copy /y "%%~fL" "%INSTALL_DIR%\scripts\lib\%%~nxL" >nul
+        ) else (
+            copy /y "%%~fL" "%INSTALL_DIR%\scripts\lib\%%~nxL" >nul
+        )
+    )
     if exist "%SRC_DIR%\scripts\discord_rpc_sfx\*.wav" copy /y "%SRC_DIR%\scripts\discord_rpc_sfx\*.wav" "%INSTALL_DIR%\scripts\discord_rpc_sfx\" >nul
 )
 if not exist "%INSTALL_DIR%\config.json" (
@@ -306,50 +352,13 @@ if not exist "%INSTALL_DIR%\config.json" (
 )
 
 set "VISE_JSON=auto"
-if defined SCRIPTS_DIR (
-    if not exist "!SCRIPTS_DIR!" mkdir "!SCRIPTS_DIR!"
-    if exist "%SRC_DIR%\scripts\discord_rpc.luau" (
-        copy /y "%SRC_DIR%\scripts\discord_rpc.luau" "!SCRIPTS_DIR!\discord_rpc.luau" >nul
-        echo [ok] Installed VISE script -^> !SCRIPTS_DIR!\discord_rpc.luau
+if "!INSTALL_ALL_CANDS!"=="1" (
+    for /l %%I in (1,1,!CAND_COUNT!) do (
+        call :INSTALL_ONE_SCRIPTS "!CAND_%%I!"
     )
-    if exist "%SRC_DIR%\scripts\discord_rpc_logo.png" (
-        copy /y "%SRC_DIR%\scripts\discord_rpc_logo.png" "!SCRIPTS_DIR!\discord_rpc_logo.png" >nul
-    )
-    if exist "%SRC_DIR%\scripts\discord_rpc_logo_clean.png" (
-        copy /y "%SRC_DIR%\scripts\discord_rpc_logo_clean.png" "!SCRIPTS_DIR!\discord_rpc_logo_clean.png" >nul
-    )
-    if exist "%SRC_DIR%\scripts\discord_rpc_bg_rain.png" (
-        copy /y "%SRC_DIR%\scripts\discord_rpc_bg_rain.png" "!SCRIPTS_DIR!\discord_rpc_bg_rain.png" >nul
-    )
-    if exist "%SRC_DIR%\scripts\discord_rpc_bg_rain_blur.png" (
-        copy /y "%SRC_DIR%\scripts\discord_rpc_bg_rain_blur.png" "!SCRIPTS_DIR!\discord_rpc_bg_rain_blur.png" >nul
-    )
-    if exist "%SRC_DIR%\scripts\discord_rpc_preview.png" (
-        copy /y "%SRC_DIR%\scripts\discord_rpc_preview.png" "!SCRIPTS_DIR!\discord_rpc_preview.png" >nul
-    )
-    if exist "%SRC_DIR%\scripts\lib\discord_rpc_data.luau" (
-        if not exist "!SCRIPTS_DIR!\lib" mkdir "!SCRIPTS_DIR!\lib"
-        copy /y "%SRC_DIR%\scripts\lib\discord_rpc_data.luau" "!SCRIPTS_DIR!\lib\discord_rpc_data.luau" >nul
-    )
-    if exist "%SRC_DIR%\scripts\lib\discord_rpc_web_prefs.luau" if not exist "!SCRIPTS_DIR!\lib\discord_rpc_web_prefs.luau" (
-        if not exist "!SCRIPTS_DIR!\lib" mkdir "!SCRIPTS_DIR!\lib"
-        copy /y "%SRC_DIR%\scripts\lib\discord_rpc_web_prefs.luau" "!SCRIPTS_DIR!\lib\discord_rpc_web_prefs.luau" >nul
-    )
-    if exist "%SRC_DIR%\scripts\discord_rpc_sfx\*.wav" (
-        if not exist "!SCRIPTS_DIR!\discord_rpc_sfx" mkdir "!SCRIPTS_DIR!\discord_rpc_sfx"
-        copy /y "%SRC_DIR%\scripts\discord_rpc_sfx\*.wav" "!SCRIPTS_DIR!\discord_rpc_sfx\" >nul
-    )
-    for %%P in ("!SCRIPTS_DIR!\..") do set "VISE_BIN_DIR=%%~fP"
-    if not exist "!VISE_BIN_DIR!\vise_core.dll" if not exist "!VISE_BIN_DIR!\vise_kelvaroq_hook.dll" (
-        echo [note] vise_core.dll was not found in !VISE_BIN_DIR!
-        echo        Make sure VISE is extracted directly into !VISE_BIN_DIR! ^(right next to larp.exe / clancy.exe^),
-        echo        NOT inside the scripts\ subfolder, mods\, or next to Clancy Launcher.exe / Anachronic.exe.
-        echo        For Coroq / Kelvaroq: use your VISE-Hook folder and register vise_kelvaroq_hook.dll in Coroq's Mods tab.
-    ) else if exist "!VISE_BIN_DIR!\.vodka-quit-game" if not exist "!VISE_BIN_DIR!\plugins\vise-luau.asi" (
-        echo [warn] Detected Vodka Continued's stripped VISE 0.9.10 ^(installed by "Quit Game in pause menu"^).
-        echo        That stripped bundle does NOT include vise-luau.asi or the 3D Phone App!
-        echo        Install full VISE v1.2.0+ into !VISE_BIN_DIR! so the mod and Phone App load.
-    )
+    set "VISE_JSON=auto"
+) else if defined SCRIPTS_DIR (
+    call :INSTALL_ONE_SCRIPTS "!SCRIPTS_DIR!"
     set "VISE_JSON=!SCRIPTS_DIR!\.data\discord_rpc.json"
 )
 
@@ -389,3 +398,42 @@ if /i "!OPEN_DASH!"=="Y" (
 )
 echo.
 pause
+goto :eof
+
+:INSTALL_ONE_SCRIPTS
+set "TARGET_SD=%~1"
+if not defined TARGET_SD goto :eof
+if not exist "!TARGET_SD!" mkdir "!TARGET_SD!"
+if exist "%SRC_DIR%\scripts\discord_rpc.luau" (
+    copy /y "%SRC_DIR%\scripts\discord_rpc.luau" "!TARGET_SD!\discord_rpc.luau" >nul
+    echo [ok] Installed VISE script -^> !TARGET_SD!\discord_rpc.luau
+)
+for %%F in (discord_rpc_logo.png discord_rpc_logo_clean.png discord_rpc_bg_rain.png discord_rpc_bg_rain_blur.png discord_rpc_preview.png) do (
+    if exist "%SRC_DIR%\scripts\%%F" copy /y "%SRC_DIR%\scripts\%%F" "!TARGET_SD!\%%F" >nul
+)
+if exist "%SRC_DIR%\scripts\lib\*.luau" (
+    if not exist "!TARGET_SD!\lib" mkdir "!TARGET_SD!\lib"
+    for %%L in ("%SRC_DIR%\scripts\lib\*.luau") do (
+        if /i "%%~nxL"=="discord_rpc_web_prefs.luau" (
+            if not exist "!TARGET_SD!\lib\%%~nxL" copy /y "%%~fL" "!TARGET_SD!\lib\%%~nxL" >nul
+        ) else (
+            copy /y "%%~fL" "!TARGET_SD!\lib\%%~nxL" >nul
+        )
+    )
+)
+if exist "%SRC_DIR%\scripts\discord_rpc_sfx\*.wav" (
+    if not exist "!TARGET_SD!\discord_rpc_sfx" mkdir "!TARGET_SD!\discord_rpc_sfx"
+    copy /y "%SRC_DIR%\scripts\discord_rpc_sfx\*.wav" "!TARGET_SD!\discord_rpc_sfx\" >nul
+)
+for %%P in ("!TARGET_SD!\..") do set "VISE_BIN_DIR=%%~fP"
+if not exist "!VISE_BIN_DIR!\vise_core.dll" if not exist "!VISE_BIN_DIR!\vise_kelvaroq_hook.dll" (
+    echo [note] vise_core.dll was not found in !VISE_BIN_DIR!
+    echo        Make sure VISE is extracted directly into !VISE_BIN_DIR! ^(right next to larp.exe / clancy.exe^),
+    echo        NOT inside the scripts\ subfolder, mods\, or next to Clancy Launcher.exe / Anachronic.exe.
+    echo        For Coroq / Kelvaroq: use your VISE-Hook folder and register vise_kelvaroq_hook.dll in Coroq's Mods tab.
+) else if exist "!VISE_BIN_DIR!\.vodka-quit-game" if not exist "!VISE_BIN_DIR!\plugins\vise-luau.asi" (
+    echo [warn] Detected Vodka Continued's stripped VISE 0.9.10 ^(installed by "Quit Game in pause menu"^).
+    echo        That stripped bundle does NOT include vise-luau.asi or the 3D Phone App!
+    echo        Install full VISE v1.2.0+ into !VISE_BIN_DIR! so the mod and Phone App load.
+)
+goto :eof

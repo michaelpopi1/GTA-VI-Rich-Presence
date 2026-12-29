@@ -64,9 +64,28 @@ elif [[ -f "$SRC_DIR/../bin/scripts/discord_rpc.luau" ]]; then
   LUAU_SRC="$SRC_DIR/../bin/scripts/discord_rpc.luau"
 fi
 
-# Auto-detect VISE scripts/ folder if not specified (check existing config.json first for seamless upgrades)
+# Auto-detect VISE scripts/ folders if not specified (supports Americas Launcher, Vodka Continued, Darner, Coroq, Larp, PengVIn, etc.)
+TARGET_SCRIPTS_DIRS=()
 if [[ "$NO_VISE" -eq 0 && -z "$SCRIPTS_DIR" ]]; then
   CANDIDATES=()
+  add_candidate() {
+    local dir="$1"
+    [[ -n "$dir" && -d "$dir" ]] || return 0
+    local resolved
+    resolved="$(cd "$dir" && pwd -P)" || return 0
+    local existing
+    for existing in ${CANDIDATES[@]+"${CANDIDATES[@]}"}; do
+      [[ "$existing" == "$resolved" ]] && return 0
+    done
+    CANDIDATES+=("$resolved")
+  }
+
+  if [[ -f "$SRC_DIR/gta6_rpc.py" ]]; then
+    while IFS= read -r det_line; do
+      add_candidate "$det_line"
+    done < <(python3 "$SRC_DIR/gta6_rpc.py" --list-vise-dirs --config-file "$INSTALL_DIR/config.json" 2>/dev/null || true)
+  fi
+
   if [[ -f "$INSTALL_DIR/config.json" ]]; then
     PREV_SCRIPTS="$(python3 - "$INSTALL_DIR/config.json" <<'PY' || true
 import json, pathlib, sys
@@ -81,12 +100,13 @@ except Exception:
     pass
 PY
 )"
-    if [[ -n "$PREV_SCRIPTS" && -d "$PREV_SCRIPTS" ]]; then
-      CANDIDATES+=("$PREV_SCRIPTS")
-    fi
+    add_candidate "$PREV_SCRIPTS"
   fi
   for p in \
     "$SRC_DIR/../bin/scripts" \
+    "${XDG_DATA_HOME:-$HOME/.local/share}/vodka-continued/scripts" \
+    "${XDG_DATA_HOME:-$HOME/.local/share}/vodka/scripts" \
+    "${XDG_DATA_HOME:-$HOME/.local/share}/darner/scripts" \
     "${XDG_DATA_HOME:-$HOME/.local/share}/PengVIn/mods"/*/scripts \
     "${XDG_DATA_HOME:-$HOME/.local/share}/PengVIn/scripts" \
     "${XDG_DATA_HOME:-$HOME/.local/share}/warp-hustler/program/scripts" \
@@ -121,17 +141,46 @@ PY
     "$HOME/Games"/*/xmem/scripts \
     "$HOME/Games"/*/bin/scripts; do
     if [[ -d "$p" && ( -f "$p/../vise_core.dll" || -f "$p/../vise_kelvaroq_hook.dll" || -f "$p/../libvise_core.so" || -f "$p/../libvise.so" || -d "$p/lib" ) ]]; then
-      CANDIDATES+=("$(cd "$p" && pwd -P)")
+      add_candidate "$p"
     fi
   done
 
-  if [[ "${#CANDIDATES[@]}" -gt 0 ]]; then
+  if [[ "${#CANDIDATES[@]}" -gt 1 ]]; then
+    printf 'Detected %d VISE runner folders:\n' "${#CANDIDATES[@]}"
+    for i in "${!CANDIDATES[@]}"; do
+      printf '  [%d] %s\n' "$((i + 1))" "${CANDIDATES[$i]}"
+    done
+    read -r -p "Install to ALL detected runners [A] (recommended), pick a number [1-${#CANDIDATES[@]}], paste a path, or \"none\": " ans || ans=""
+    case "${ans,,}" in
+      ""|a|all|y|yes)
+        TARGET_SCRIPTS_DIRS=("${CANDIDATES[@]}")
+        ;;
+      none|no-vise)
+        NO_VISE=1
+        ;;
+      *)
+        if [[ "$ans" =~ ^[0-9]+$ ]] && (( ans >= 1 && ans <= ${#CANDIDATES[@]} )); then
+          TARGET_SCRIPTS_DIRS=("${CANDIDATES[$((ans - 1))]}")
+        else
+          ans="${ans%\"}"
+          ans="${ans#\"}"
+          ans="${ans%\'}"
+          ans="${ans#\'}"
+          if [[ -n "$ans" ]]; then
+            TARGET_SCRIPTS_DIRS=("$ans")
+          else
+            NO_VISE=1
+          fi
+        fi
+        ;;
+    esac
+  elif [[ "${#CANDIDATES[@]}" -eq 1 ]]; then
     DETECTED="${CANDIDATES[0]}"
     printf 'Detected VISE scripts folder:\n  %s\n' "$DETECTED"
     read -r -p 'Use this folder? [Y/n] (or type another path, or "none" for no-VISE mode): ' ans || ans=""
     case "${ans,,}" in
       ""|y|yes)
-        SCRIPTS_DIR="$DETECTED"
+        TARGET_SCRIPTS_DIRS=("$DETECTED")
         ;;
       none|no-vise)
         NO_VISE=1
@@ -143,7 +192,7 @@ PY
         custom="${custom%\'}"
         custom="${custom#\'}"
         if [[ -n "$custom" ]]; then
-          SCRIPTS_DIR="$custom"
+          TARGET_SCRIPTS_DIRS=("$custom")
         else
           NO_VISE=1
         fi
@@ -153,7 +202,7 @@ PY
         ans="${ans#\"}"
         ans="${ans%\'}"
         ans="${ans#\'}"
-        SCRIPTS_DIR="$ans"
+        TARGET_SCRIPTS_DIRS=("$ans")
         ;;
     esac
   else
@@ -164,11 +213,13 @@ PY
     custom="${custom%\'}"
     custom="${custom#\'}"
     if [[ -n "$custom" ]]; then
-      SCRIPTS_DIR="$custom"
+      TARGET_SCRIPTS_DIRS=("$custom")
     else
       NO_VISE=1
     fi
   fi
+elif [[ "$NO_VISE" -eq 0 && -n "$SCRIPTS_DIR" ]]; then
+  TARGET_SCRIPTS_DIRS=("$SCRIPTS_DIR")
 fi
 
 # Install bridge files into persistent user data dir so deleting Downloads won't break autostart
@@ -208,8 +259,14 @@ if [[ -d "$SRC_DIR/scripts" ]]; then
   for f in discord_rpc.luau discord_rpc_logo.png discord_rpc_logo_clean.png discord_rpc_bg_rain.png discord_rpc_bg_rain_blur.png discord_rpc_preview.png; do
     [[ -f "$SRC_DIR/scripts/$f" ]] && cp "$SRC_DIR/scripts/$f" "$INSTALL_DIR/scripts/$f"
   done
-  [[ -f "$SRC_DIR/scripts/lib/discord_rpc_data.luau" ]] && cp "$SRC_DIR/scripts/lib/discord_rpc_data.luau" "$INSTALL_DIR/scripts/lib/discord_rpc_data.luau"
-  [[ -f "$SRC_DIR/scripts/lib/discord_rpc_web_prefs.luau" ]] && cp "$SRC_DIR/scripts/lib/discord_rpc_web_prefs.luau" "$INSTALL_DIR/scripts/lib/discord_rpc_web_prefs.luau"
+  for modf in "$SRC_DIR/scripts/lib/"*.luau; do
+    [[ -f "$modf" ]] || continue
+    modb="$(basename "$modf")"
+    if [[ "$modb" == "discord_rpc_web_prefs.luau" && -f "$INSTALL_DIR/scripts/lib/$modb" ]]; then
+      continue
+    fi
+    cp "$modf" "$INSTALL_DIR/scripts/lib/$modb"
+  done
   cp "$SRC_DIR/scripts/discord_rpc_sfx/"*.wav "$INSTALL_DIR/scripts/discord_rpc_sfx/" 2>/dev/null || true
 fi
 if [[ ! -f "$INSTALL_DIR/config.json" ]]; then
@@ -218,82 +275,85 @@ else
   printf 'Keeping existing %s/config.json\n' "$INSTALL_DIR"
 fi
 
-# Install Luau script if VISE is used
-VISE_JSON_PATH="auto"
-if [[ "$NO_VISE" -eq 0 && -n "$SCRIPTS_DIR" ]]; then
-  SCRIPTS_DIR="${SCRIPTS_DIR%/}"
-  if [[ -d "$SCRIPTS_DIR/VISE-Hook/scripts" || -f "$SCRIPTS_DIR/VISE-Hook/vise_kelvaroq_hook.dll" ]]; then
-    SCRIPTS_DIR="$SCRIPTS_DIR/VISE-Hook/scripts"
-  elif [[ -f "$SCRIPTS_DIR/vise_kelvaroq_hook.dll" || -f "$SCRIPTS_DIR/vise_core.dll" ]]; then
-    SCRIPTS_DIR="$SCRIPTS_DIR/scripts"
-  elif [[ -d "$SCRIPTS_DIR/bin/scripts" ]]; then
-    SCRIPTS_DIR="$SCRIPTS_DIR/bin/scripts"
-  elif [[ -d "$SCRIPTS_DIR/bin/native/scripts" ]]; then
-    SCRIPTS_DIR="$SCRIPTS_DIR/bin/native/scripts"
-  elif [[ -f "$SCRIPTS_DIR/Coroq.exe" || -f "$SCRIPTS_DIR/native/coroq-engine.exe" || -f "$SCRIPTS_DIR/native/coroq-engine-znver4.exe" || -f "$SCRIPTS_DIR/native/coroq-engine-znver5.exe" ]]; then
-    SCRIPTS_DIR="$SCRIPTS_DIR/VISE-Hook/scripts"
-  elif [[ -f "$SCRIPTS_DIR/coroq-engine.exe" || -f "$SCRIPTS_DIR/coroq-engine-znver4.exe" || -f "$SCRIPTS_DIR/coroq-engine-znver5.exe" ]]; then
-    SCRIPTS_DIR="$SCRIPTS_DIR/../VISE-Hook/scripts"
-  elif [[ -f "$SCRIPTS_DIR/Nerr.exe" || -f "$SCRIPTS_DIR/runtime/bin/hustler_game.dll" ]]; then
-    SCRIPTS_DIR="$SCRIPTS_DIR/runtime/bin/scripts"
-  elif [[ -f "$SCRIPTS_DIR/HustlerAMD.exe" || -f "$SCRIPTS_DIR/amd/hustler_game.dll" ]]; then
-    SCRIPTS_DIR="$SCRIPTS_DIR/amd/scripts"
-  elif [[ -f "$SCRIPTS_DIR/Anachronic.exe" || -f "$SCRIPTS_DIR/LarpSandwich.exe" || -f "$SCRIPTS_DIR/Polka.exe" || -f "$SCRIPTS_DIR/bin/clancy.exe" || -f "$SCRIPTS_DIR/bin/larp.exe" || -f "$SCRIPTS_DIR/bin/larp-znver5.exe" || -f "$SCRIPTS_DIR/bin/hustler_game.dll" || -f "$SCRIPTS_DIR/bin/polka_native.dll" || -f "$SCRIPTS_DIR/bin/darner_native.dll" || -f "$SCRIPTS_DIR/bin/vise_core.dll" ]]; then
-    SCRIPTS_DIR="$SCRIPTS_DIR/bin/scripts"
-  elif [[ -f "$SCRIPTS_DIR/bin/native/kelvaroq-engine.exe" || -f "$SCRIPTS_DIR/bin/native/vise_core.dll" ]]; then
-    SCRIPTS_DIR="$SCRIPTS_DIR/bin/native/scripts"
-  elif [[ -f "$SCRIPTS_DIR/darner.exe" && ( -f "$SCRIPTS_DIR/native/darner_native.dll" || -d "$SCRIPTS_DIR/native/scripts" ) ]]; then
-    SCRIPTS_DIR="$SCRIPTS_DIR/native/scripts"
-  elif [[ -f "$SCRIPTS_DIR/vodka-continued.exe" || -f "$SCRIPTS_DIR/vodka-continued-launcher.exe" || -f "$SCRIPTS_DIR/vodka.exe" || -f "$SCRIPTS_DIR/tequila.exe" || -f "$SCRIPTS_DIR/darner.exe" ]]; then
-    SCRIPTS_DIR="$SCRIPTS_DIR/scripts"
-  elif [[ -d "$SCRIPTS_DIR/scripts" && "${SCRIPTS_DIR##*/}" != "scripts" ]]; then
-    SCRIPTS_DIR="$SCRIPTS_DIR/scripts"
+# Install Luau script into one or all selected VISE runner folders
+install_to_scripts_dir() {
+  local sdir="${1%/}"
+  if [[ -d "$sdir/VISE-Hook/scripts" || -f "$sdir/VISE-Hook/vise_kelvaroq_hook.dll" ]]; then
+    sdir="$sdir/VISE-Hook/scripts"
+  elif [[ -f "$sdir/vise_kelvaroq_hook.dll" || -f "$sdir/vise_core.dll" ]]; then
+    sdir="$sdir/scripts"
+  elif [[ -d "$sdir/bin/scripts" ]]; then
+    sdir="$sdir/bin/scripts"
+  elif [[ -d "$sdir/bin/native/scripts" ]]; then
+    sdir="$sdir/bin/native/scripts"
+  elif [[ -f "$sdir/Coroq.exe" || -f "$sdir/native/coroq-engine.exe" || -f "$sdir/native/coroq-engine-znver4.exe" || -f "$sdir/native/coroq-engine-znver5.exe" ]]; then
+    sdir="$sdir/VISE-Hook/scripts"
+  elif [[ -f "$sdir/coroq-engine.exe" || -f "$sdir/coroq-engine-znver4.exe" || -f "$sdir/coroq-engine-znver5.exe" ]]; then
+    sdir="$sdir/../VISE-Hook/scripts"
+  elif [[ -f "$sdir/Nerr.exe" || -f "$sdir/runtime/bin/hustler_game.dll" ]]; then
+    sdir="$sdir/runtime/bin/scripts"
+  elif [[ -f "$sdir/HustlerAMD.exe" || -f "$sdir/amd/hustler_game.dll" ]]; then
+    sdir="$sdir/amd/scripts"
+  elif [[ -f "$sdir/Anachronic.exe" || -f "$sdir/LarpSandwich.exe" || -f "$sdir/Polka.exe" || -f "$sdir/bin/clancy.exe" || -f "$sdir/bin/larp.exe" || -f "$sdir/bin/larp-znver5.exe" || -f "$sdir/bin/hustler_game.dll" || -f "$sdir/bin/polka_native.dll" || -f "$sdir/bin/darner_native.dll" || -f "$sdir/bin/vise_core.dll" ]]; then
+    sdir="$sdir/bin/scripts"
+  elif [[ -f "$sdir/bin/native/kelvaroq-engine.exe" || -f "$sdir/bin/native/vise_core.dll" ]]; then
+    sdir="$sdir/bin/native/scripts"
+  elif [[ -f "$sdir/darner.exe" && ( -f "$sdir/native/darner_native.dll" || -d "$sdir/native/scripts" ) ]]; then
+    sdir="$sdir/native/scripts"
+  elif [[ -f "$sdir/vodka-continued.exe" || -f "$sdir/vodka-continued-launcher.exe" || -f "$sdir/vodka.exe" || -f "$sdir/tequila.exe" || -f "$sdir/darner.exe" ]]; then
+    sdir="$sdir/scripts"
+  elif [[ -d "$sdir/scripts" && "${sdir##*/}" != "scripts" ]]; then
+    sdir="$sdir/scripts"
   fi
-  if [[ ! -d "$SCRIPTS_DIR" ]]; then
-    mkdir -p "$SCRIPTS_DIR"
-  fi
-  SCRIPTS_ABS="$(cd "$SCRIPTS_DIR" && pwd -P)"
+  mkdir -p "$sdir"
+  local sabs
+  sabs="$(cd "$sdir" && pwd -P)"
   if [[ -n "$LUAU_SRC" ]]; then
-    cp "$LUAU_SRC" "$SCRIPTS_ABS/discord_rpc.luau"
-    printf '[ok] Installed VISE script -> %s/discord_rpc.luau\n' "$SCRIPTS_ABS"
+    cp "$LUAU_SRC" "$sabs/discord_rpc.luau"
+    printf '[ok] Installed VISE script -> %s/discord_rpc.luau\n' "$sabs"
   fi
-  if [[ -f "$SRC_DIR/scripts/discord_rpc_logo.png" ]]; then
-    cp "$SRC_DIR/scripts/discord_rpc_logo.png" "$SCRIPTS_ABS/discord_rpc_logo.png"
-  fi
-  if [[ -f "$SRC_DIR/scripts/discord_rpc_logo_clean.png" ]]; then
-    cp "$SRC_DIR/scripts/discord_rpc_logo_clean.png" "$SCRIPTS_ABS/discord_rpc_logo_clean.png"
-  fi
-  if [[ -f "$SRC_DIR/scripts/discord_rpc_bg_rain.png" ]]; then
-    cp "$SRC_DIR/scripts/discord_rpc_bg_rain.png" "$SCRIPTS_ABS/discord_rpc_bg_rain.png"
-  fi
-  if [[ -f "$SRC_DIR/scripts/discord_rpc_bg_rain_blur.png" ]]; then
-    cp "$SRC_DIR/scripts/discord_rpc_bg_rain_blur.png" "$SCRIPTS_ABS/discord_rpc_bg_rain_blur.png"
-  fi
-  if [[ -f "$SRC_DIR/scripts/discord_rpc_preview.png" ]]; then
-    cp "$SRC_DIR/scripts/discord_rpc_preview.png" "$SCRIPTS_ABS/discord_rpc_preview.png"
-  fi
-  if [[ -f "$SRC_DIR/scripts/lib/discord_rpc_data.luau" ]]; then
-    mkdir -p "$SCRIPTS_ABS/lib"
-    cp "$SRC_DIR/scripts/lib/discord_rpc_data.luau" "$SCRIPTS_ABS/lib/discord_rpc_data.luau"
-  fi
-  if [[ -f "$SRC_DIR/scripts/lib/discord_rpc_web_prefs.luau" && ! -f "$SCRIPTS_ABS/lib/discord_rpc_web_prefs.luau" ]]; then
-    mkdir -p "$SCRIPTS_ABS/lib"
-    cp "$SRC_DIR/scripts/lib/discord_rpc_web_prefs.luau" "$SCRIPTS_ABS/lib/discord_rpc_web_prefs.luau"
+  for f in discord_rpc_logo.png discord_rpc_logo_clean.png discord_rpc_bg_rain.png discord_rpc_bg_rain_blur.png discord_rpc_preview.png; do
+    [[ -f "$SRC_DIR/scripts/$f" ]] && cp "$SRC_DIR/scripts/$f" "$sabs/$f"
+  done
+  if [[ -d "$SRC_DIR/scripts/lib" ]]; then
+    mkdir -p "$sabs/lib"
+    for modf in "$SRC_DIR/scripts/lib/"*.luau; do
+      [[ -f "$modf" ]] || continue
+      local modb
+      modb="$(basename "$modf")"
+      if [[ "$modb" == "discord_rpc_web_prefs.luau" && -f "$sabs/lib/$modb" ]]; then
+        continue
+      fi
+      cp "$modf" "$sabs/lib/$modb"
+    done
   fi
   if [[ -d "$SRC_DIR/scripts/discord_rpc_sfx" ]]; then
-    mkdir -p "$SCRIPTS_ABS/discord_rpc_sfx"
-    cp "$SRC_DIR/scripts/discord_rpc_sfx/"*.wav "$SCRIPTS_ABS/discord_rpc_sfx/" 2>/dev/null || true
+    mkdir -p "$sabs/discord_rpc_sfx"
+    cp "$SRC_DIR/scripts/discord_rpc_sfx/"*.wav "$sabs/discord_rpc_sfx/" 2>/dev/null || true
   fi
-  if [[ ! -f "$SCRIPTS_ABS/../vise_core.dll" && ! -f "$SCRIPTS_ABS/../vise_kelvaroq_hook.dll" && ! -f "$SCRIPTS_ABS/../libvise_core.so" && ! -f "$SCRIPTS_ABS/../libvise.so" ]]; then
-    printf '[note] vise_core.dll / libvise_core.so was not found in %s/..\n' "$SCRIPTS_ABS"
+  if [[ ! -f "$sabs/../vise_core.dll" && ! -f "$sabs/../vise_kelvaroq_hook.dll" && ! -f "$sabs/../libvise_core.so" && ! -f "$sabs/../libvise.so" ]]; then
+    printf '[note] vise_core.dll / libvise_core.so was not found in %s/..\n' "$sabs"
     printf '       Make sure VISE is extracted next to your runner exe (e.g. Clancy/bin/ or Larp/bin/), not next to the launcher.\n'
     printf '       For Coroq / Kelvaroq: use your VISE-Hook folder and register vise_kelvaroq_hook.dll in Coroq'\''s Mods tab.\n'
-  elif [[ -f "$SCRIPTS_ABS/../.vodka-quit-game" && ! -f "$SCRIPTS_ABS/../plugins/vise-luau.asi" ]]; then
+  elif [[ -f "$sabs/../.vodka-quit-game" && ! -f "$sabs/../plugins/vise-luau.asi" ]]; then
     printf '[warn] Detected Vodka Continued'\''s stripped VISE 0.9.10 (installed by "Quit Game in pause menu").\n'
     printf '       That stripped bundle does NOT include vise-luau.asi or the 3D Phone App!\n'
-    printf '       Install full VISE v1.2.0+ into %s/.. so the mod and Phone App load.\n' "$SCRIPTS_ABS"
+    printf '       Install full VISE v1.2.0+ into %s/.. so the mod and Phone App load.\n' "$sabs"
   fi
-  VISE_JSON_PATH="$SCRIPTS_ABS/.data/discord_rpc.json"
+  LAST_SCRIPTS_ABS="$sabs"
+}
+
+VISE_JSON_PATH="auto"
+LAST_SCRIPTS_ABS=""
+if [[ "$NO_VISE" -eq 0 && "${#TARGET_SCRIPTS_DIRS[@]}" -gt 0 ]]; then
+  for tdir in "${TARGET_SCRIPTS_DIRS[@]}"; do
+    install_to_scripts_dir "$tdir"
+  done
+  if [[ "${#TARGET_SCRIPTS_DIRS[@]}" -eq 1 && -n "$LAST_SCRIPTS_ABS" ]]; then
+    VISE_JSON_PATH="$LAST_SCRIPTS_ABS/.data/discord_rpc.json"
+  else
+    VISE_JSON_PATH="auto"
+  fi
 fi
 
 # Persist resolved vise_json path into installed config.json

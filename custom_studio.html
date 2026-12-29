@@ -1720,7 +1720,41 @@
       flex-direction: column;
       gap: 8px;
     }
-    .hints-box[hidden], #runnerCustomRow[hidden], #rescanRunnersBtn[hidden] { display: none; }
+    .hints-box[hidden], #runnerCustomRow[hidden], #rescanRunnersBtn[hidden], #syncAllRunnersBtn[hidden], .update-banner[hidden] { display: none; }
+    .update-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      flex-wrap: wrap;
+      padding: 13px 16px;
+      border-radius: 14px;
+      border: 1px solid rgba(255, 110, 199, 0.36);
+      background: linear-gradient(135deg, rgba(255, 110, 199, 0.12), rgba(167, 139, 250, 0.10));
+    }
+    .update-banner-txt {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-width: 0;
+      flex: 1 1 240px;
+    }
+    .update-banner-txt strong {
+      font-size: 0.9rem;
+      font-weight: 740;
+      color: var(--text);
+    }
+    .update-banner-txt span {
+      font-size: 0.78rem;
+      color: var(--muted);
+      line-height: 1.4;
+    }
+    .update-banner-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
     .hint-item {
       display: flex;
       align-items: flex-start;
@@ -2565,6 +2599,16 @@
           </div>
         </div>
 
+        <div class="update-banner" id="studioUpdateBanner" role="status" hidden>
+          <div class="update-banner-txt">
+            <strong id="studioUpdateTitle">New update available</strong>
+            <span id="studioUpdateDesc">Downloads the official GitHub release, verifies its SHA-256 checksum, updates your runners, and keeps all your settings.</span>
+          </div>
+          <div class="update-banner-actions">
+            <button type="button" class="btn btn-primary" id="installUpdateNowBtn">Install Update Now</button>
+          </div>
+        </div>
+
         <div class="health-grid" id="healthGrid"></div>
         <div class="hints-box" id="hintsBox" hidden></div>
         <div id="statusActionMsg" class="slot-msg" style="margin:0;"></div>
@@ -2578,10 +2622,11 @@
             </span>
             <div class="settings-card-titles">
               <h2 class="settings-card-title">Switch or Install to Another Runner</h2>
-              <p class="settings-card-desc">Switched from Larp to Darner, Coroq, or Tequila? Copy the mod and 3D Phone App into another runner in 1 click.</p>
+              <p class="settings-card-desc">Hopping between Larp, Darner, Vodka Continued, Coroq, or Americas Launcher? Install or sync the mod &amp; 3D Phone App across your runners in 1 click.</p>
             </div>
           </div>
           <div class="status-shell-actions">
+            <button type="button" class="btn btn-primary" id="syncAllRunnersBtn" hidden>Sync All Runners</button>
             <button type="button" class="btn" id="rescanRunnersBtn">Rescan Runners</button>
           </div>
         </div>
@@ -4482,7 +4527,7 @@
           { lbl: "VISE & Phone App", val: "VISE Ready", badge: "Supported", kind: "ok", sub: "Works with VISE v1.2.0+, live in-game tracking, and the 3D phone app." },
           { lbl: "Real Car Logos", val: "Auto-Detected", badge: "Supported", kind: "ok", sub: "Shows real car brands automatically if you have the mod installed." },
           { lbl: "GTA6 Custom Radio", val: "Auto-Detected", badge: "Supported", kind: "ok", sub: "Shows custom radio stations, live song progress, and album art." },
-          { lbl: "Updates & Conflicts", val: "Auto-Checked", badge: "Active", kind: "ok", sub: "Checks for updates and warns if Tequila or Coroq's built-in RPC conflicts." },
+          { lbl: "Updates & Conflicts", val: "Auto-Checked", badge: "Active", kind: "ok", sub: "Checks for updates and warns if Tequila, Coroq, or Americas Launcher RPC conflicts." },
         ] : (!hasStatus ? [
           { lbl: "Discord App", val: "Checking...", badge: "Syncing", kind: "", sub: "Checking Discord, Equibop, and Vesktop connection..." },
           { lbl: "GTA VI & Runner", val: "Checking...", badge: "Syncing", kind: "", sub: "Scanning for running GTA VI and PC runners..." },
@@ -4496,8 +4541,17 @@
           { lbl: "VISE & Phone App", val: st.vise_installed ? ("VISE " + (st.vise_version || "Installed")) : "Basic Mode", badge: st.vise_online ? "Live" : (st.vise_installed ? "Ready" : "Fallback"), kind: st.vise_online ? "ok" : (st.vise_installed ? "" : "warn"), sub: st.vise_online ? "Live in-game tracking & 3D Phone App active." : "Install VISE v1.2.0+ for live location, radio & the 3D Phone App." },
           { lbl: "Real Car Logos", val: st.real_car_logos ? "Detected" : "Not Installed", badge: st.real_car_logos ? "Active" : "Optional", kind: st.real_car_logos ? "ok" : "", sub: "Real car names: " + ({1:"Auto",2:"Always On",3:"Off"}[state.display.real_car_names] || "Auto") },
           { lbl: "GTA6 Custom Radio", val: st.custom_radio ? "Detected" : "Not Installed", badge: st.custom_radio ? "Active" : "Optional", kind: st.custom_radio ? "ok" : "", sub: st.radio_station ? (st.radio_station + (st.radio_song ? " · " + st.radio_song : "")) : "Automatically shows custom stations & songs when installed." },
-          { lbl: "Updates & Conflicts", val: (st.tequila_conflict || st.coroq_conflict) ? "RPC Conflict Found" : (st.update_available ? ("Update v" + st.update_latest + " Ready") : ("All Good (v" + verStr + ")")), badge: (st.tequila_conflict || st.coroq_conflict) ? "Action" : (st.update_available ? "Update" : "OK"), kind: (st.tequila_conflict || st.coroq_conflict) ? "warn" : (st.update_available ? "warn" : "ok"), sub: st.tequila_conflict ? "Turn off Discord RPC in Tequila → Settings → Game & Paths." : (st.coroq_conflict ? "Turn off Coroq's built-in Discord status in Coroq Settings." : "Up to date with zero launcher conflicts.") },
+          { lbl: "Updates & Conflicts", val: (st.tequila_conflict || st.coroq_conflict || st.americas_conflict) ? "RPC Conflict Found" : (st.update_available ? ("Update v" + st.update_latest + " Ready") : ("All Good (v" + verStr + ")")), badge: (st.tequila_conflict || st.coroq_conflict || st.americas_conflict) ? "Action" : (st.update_available ? "Update" : "OK"), kind: (st.tequila_conflict || st.coroq_conflict || st.americas_conflict) ? "warn" : (st.update_available ? "warn" : "ok"), sub: st.tequila_conflict ? "Turn off Discord RPC in Tequila → Settings → Game & Paths." : (st.coroq_conflict ? "Turn off Coroq's built-in Discord status in Coroq Settings." : (st.americas_conflict ? "Turn off Discord Rich Presence in Americas Launcher Settings." : (st.update_available ? "Click Install Update Now above to auto-update." : "Up to date with zero launcher conflicts."))) },
         ]);
+        const updBanner = document.getElementById("studioUpdateBanner");
+        const updTitle = document.getElementById("studioUpdateTitle");
+        if (updBanner) {
+          const showUpd = Boolean(isLocalConnected && hasStatus && st.update_available && st.update_latest);
+          updBanner.hidden = !showUpd;
+          if (showUpd && updTitle) {
+            updTitle.textContent = "Update v" + st.update_latest + " is ready (you have v" + verStr + ")";
+          }
+        }
         healthGrid.innerHTML = "";
         cards.forEach(function (c) {
           const el = document.createElement("article");
@@ -4583,6 +4637,7 @@
       const runnerCustomRowEl = document.getElementById("runnerCustomRow");
       const runnerPathInputEl = document.getElementById("runnerPathInput");
       const installRunnerPathBtnEl = document.getElementById("installRunnerPathBtn");
+      const syncAllRunnersBtnEl = document.getElementById("syncAllRunnersBtn");
       const rescanRunnersBtnEl = document.getElementById("rescanRunnersBtn");
       const runnerSwitchMsgEl = document.getElementById("runnerSwitchMsg");
 
@@ -4602,10 +4657,12 @@
           runnerListEl.appendChild(note);
           if (runnerCustomRowEl) runnerCustomRowEl.hidden = true;
           if (rescanRunnersBtnEl) rescanRunnersBtnEl.hidden = true;
+          if (syncAllRunnersBtnEl) syncAllRunnersBtnEl.hidden = true;
           return;
         }
         if (runnerCustomRowEl) runnerCustomRowEl.hidden = false;
         if (rescanRunnersBtnEl) rescanRunnersBtnEl.hidden = false;
+        if (syncAllRunnersBtnEl) syncAllRunnersBtnEl.hidden = !(Array.isArray(runners) && runners.length >= 2);
         if (!Array.isArray(runners) || !runners.length) {
           const empty = document.createElement("div");
           empty.className = "runner-empty";
@@ -4695,6 +4752,32 @@
         }
       }
 
+      if (syncAllRunnersBtnEl) {
+        syncAllRunnersBtnEl.addEventListener("click", async function () {
+          if (!isLocalConnected) return;
+          syncAllRunnersBtnEl.disabled = true;
+          setRunnerSwitchMsg("Syncing mod & 3D Phone App across all detected runners...", "");
+          try {
+            const resp = await fetch("/api/action", {
+              method: "POST",
+              headers: { "Content-Type": "application/json", "X-Studio-Token": token },
+              body: JSON.stringify({ action: "sync_all_runners" }),
+            });
+            const data = await resp.json();
+            if (data && data.ok) {
+              setRunnerSwitchMsg(data.message || "Synced mod to all detected runners!", "ok");
+              if (Array.isArray(data.runners)) renderRunnerList(data.runners);
+              pollLocalState(false);
+            } else {
+              setRunnerSwitchMsg((data && data.message) || "Could not sync runners.", "err");
+            }
+          } catch (_) {
+            setRunnerSwitchMsg("Lost connection to gta6_rpc.py.", "err");
+          } finally {
+            syncAllRunnersBtnEl.disabled = false;
+          }
+        });
+      }
       if (rescanRunnersBtnEl) {
         rescanRunnersBtnEl.addEventListener("click", function () { loadRunnerList(true); });
       }
@@ -4716,6 +4799,66 @@
         setStatusActionMsg("Refreshing status...", "");
         pollLocalState(true, true);
       });
+
+      const installUpdateNowBtnEl = document.getElementById("installUpdateNowBtn");
+      if (installUpdateNowBtnEl) {
+        installUpdateNowBtnEl.addEventListener("click", async function () {
+          if (!isLocalConnected) return;
+          const prevLabel = installUpdateNowBtnEl.textContent;
+          installUpdateNowBtnEl.disabled = true;
+          installUpdateNowBtnEl.textContent = "Downloading & Verifying...";
+          setStatusActionMsg("Downloading latest official release and verifying SHA-256 checksum...", "");
+          try {
+            const resp = await fetch("/api/action", {
+              method: "POST",
+              headers: { "Content-Type": "application/json", "X-Studio-Token": token },
+              body: JSON.stringify({ action: "self_update" }),
+            });
+            const data = await resp.json();
+            if (data && data.ok) {
+              setStatusActionMsg(data.message || "Update installed!", "ok");
+              if (data.restarting) {
+                installUpdateNowBtnEl.textContent = "Restarting Bridge...";
+                let tries = 0;
+                const waitReconnect = function () {
+                  tries += 1;
+                  fetch("/api/state", { cache: "no-store", headers: { "X-Studio-Token": token } })
+                    .then(function (r) { return r.ok ? r.json() : null; })
+                    .then(function (stData) {
+                      if (stData && stData.ok && (!data.version || stData.app_version === data.version || tries >= 4)) {
+                        window.location.reload();
+                      } else if (tries < 20) {
+                        setTimeout(waitReconnect, 1200);
+                      } else {
+                        setStatusActionMsg("Update applied! Refresh this tab in a moment if it doesn't reload automatically.", "ok");
+                        installUpdateNowBtnEl.disabled = false;
+                        installUpdateNowBtnEl.textContent = prevLabel;
+                      }
+                    })
+                    .catch(function () {
+                      if (tries < 20) {
+                        setTimeout(waitReconnect, 1200);
+                      } else {
+                        setStatusActionMsg("Update applied! Refresh this tab in a moment once the bridge restarts.", "ok");
+                        installUpdateNowBtnEl.disabled = false;
+                        installUpdateNowBtnEl.textContent = prevLabel;
+                      }
+                    });
+                };
+                setTimeout(waitReconnect, 2200);
+                return;
+              }
+              pollLocalState(false);
+            } else {
+              setStatusActionMsg((data && data.message) || "Could not install update automatically.", "err");
+            }
+          } catch (_) {
+            setStatusActionMsg("Lost connection while checking update — try refreshing in a few seconds.", "err");
+          }
+          installUpdateNowBtnEl.disabled = false;
+          installUpdateNowBtnEl.textContent = prevLabel;
+        });
+      }
 
       document.getElementById("checkUpdateBtn").addEventListener("click", async function () {
         if (!isLocalConnected) {
@@ -5023,9 +5166,11 @@
             fbSelfCheckBtn.textContent = "Enable RPC";
             fbSelfCheckAction = "enable_rpc";
             fbSelfCheckEl.classList.add("show");
-          } else if (st.tequila_conflict || st.coroq_conflict) {
-            fbSelfCheckTitle.textContent = "Built-in runner RPC conflict detected";
-            fbSelfCheckBody.textContent = "Your runner's built-in Discord presence is enabled and may override this mod. Turn it off in your runner settings.";
+          } else if (st.tequila_conflict || st.coroq_conflict || st.americas_conflict) {
+            fbSelfCheckTitle.textContent = "Built-in launcher/runner RPC conflict detected";
+            fbSelfCheckBody.textContent = st.americas_conflict
+              ? "Americas Launcher's built-in Discord Rich Presence is ON and may override this mod. Turn it off in Americas Launcher Settings."
+              : "Your runner's built-in Discord presence is enabled and may override this mod. Turn it off in your runner settings.";
             fbSelfCheckBtn.textContent = "Test Presence";
             fbSelfCheckAction = "test_rpc";
             fbSelfCheckEl.classList.add("show");
@@ -5052,7 +5197,7 @@
             updateFeedbackHelpers();
             showStudioToast("Discord RPC enabled!", "ok");
           } else if (fbSelfCheckAction === "test_rpc") {
-            const tb = document.getElementById("testRpcBtn");
+            const tb = document.getElementById("sendTestRpcBtn");
             if (tb) tb.click();
           }
         });
