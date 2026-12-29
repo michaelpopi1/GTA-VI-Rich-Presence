@@ -1961,23 +1961,41 @@
       line-height: 1;
       box-sizing: border-box;
     }
-    .wr-shot-bar {
-      display: flex;
+    .wr-shot-btn svg {
+      width: 15px;
+      height: 15px;
+      flex-shrink: 0;
+      color: var(--muted);
+      transition: color 0.16s ease;
+    }
+    .wr-shot-btn:hover svg,
+    .wr-shot-btn.has-file svg { color: var(--accent-1); }
+    .wr-shot-btn.has-file { border-color: var(--border-accent); }
+    .wr-shot-preview {
+      display: none;
       align-items: center;
       justify-content: space-between;
-      gap: 10px;
+      gap: 12px;
       flex-wrap: wrap;
-      padding: 10px 12px;
+      padding: 8px 10px;
       border-radius: 12px;
       background: var(--surface-subtle);
-      border: 1px dashed var(--border);
+      border: 1px solid var(--border-accent);
     }
-    .wr-shot-left { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-    .wr-shot-hint { font-size: 0.77rem; color: var(--muted); }
-    .wr-shot-preview { display: none; align-items: center; gap: 10px; flex-wrap: wrap; }
-    .wr-shot-preview.show { display: inline-flex; }
-    .wr-shot-thumb { height: 52px; max-width: 96px; border-radius: 8px; object-fit: cover; border: 1px solid var(--border); background: #090612; }
-    .wr-shot-meta { font-size: 0.77rem; color: var(--text); font-weight: 600; }
+    .wr-shot-preview.show { display: flex; }
+    .wr-shot-preview-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .wr-shot-thumb { height: 46px; max-width: 86px; border-radius: 8px; object-fit: cover; border: 1px solid var(--border); background: #090612; flex-shrink: 0; }
+    .wr-shot-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+    .wr-shot-title { font-size: 0.79rem; font-weight: 650; color: var(--text); }
+    .wr-shot-meta { font-size: 0.74rem; color: var(--muted); }
+    .wr-foot-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .wr-gh-link {
+      margin-left: auto;
+      font-size: 0.8rem;
+      color: var(--faint);
+      transition: color 0.15s ease;
+    }
+    .wr-gh-link:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
     .wr-track-list { display: flex; flex-direction: column; gap: 8px; }
     .wr-track-item {
       padding: 10px 12px;
@@ -4192,23 +4210,28 @@
             <input id="wrContext" class="wr-input" type="text" placeholder="Place name, vehicle, station, or runner (optional)" maxlength="64" />
           </div>
           <input id="wrHp" type="text" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0;" />
-          <textarea id="wrNote" class="wr-textarea" placeholder="Short details (max 280 chars — e.g. what happened or exact spot on the map, no links or personal info)..." maxlength="280"></textarea>
-          <div class="wr-shot-bar" id="wrShotBar">
-            <div class="wr-shot-left">
-              <input id="wrShotInput" type="file" accept="image/png,image/jpeg,image/webp" hidden />
-              <button type="button" class="btn btn-sm" id="wrShotPickBtn">Attach Screenshot (optional)</button>
-              <span class="wr-shot-hint" id="wrShotHint">PNG / JPG / WebP or Ctrl+V paste • metadata auto-stripped</span>
-            </div>
-            <div class="wr-shot-preview" id="wrShotPreview">
+          <textarea id="wrNote" class="wr-textarea" placeholder="Short details (max 280 chars — press Ctrl+V to paste a screenshot; no links or personal info)..." maxlength="280"></textarea>
+          <div class="wr-shot-preview" id="wrShotPreview">
+            <div class="wr-shot-preview-left">
               <img id="wrShotThumb" class="wr-shot-thumb" alt="Attached screenshot preview" />
-              <span id="wrShotMeta" class="wr-shot-meta"></span>
-              <button type="button" class="btn btn-sm" id="wrShotRemoveBtn">Remove</button>
+              <div class="wr-shot-info">
+                <span class="wr-shot-title">Screenshot attached</span>
+                <span id="wrShotMeta" class="wr-shot-meta"></span>
+              </div>
             </div>
+            <button type="button" class="btn btn-sm" id="wrShotRemoveBtn">Remove</button>
           </div>
           <div class="wr-foot">
-            <button type="button" class="btn btn-primary btn-sm" id="wrSubmitBtn">Send Report</button>
-            <a class="btn btn-sm" href="https://github.com/michaelpopi1/GTA-VI-Rich-Presence/issues/new/choose" target="_blank" rel="noopener noreferrer">Open GitHub Issue Instead</a>
-            <span id="wrMsg" class="wr-msg" aria-live="polite"></span>
+            <div class="wr-foot-actions">
+              <button type="button" class="btn btn-primary btn-sm" id="wrSubmitBtn">Send Report</button>
+              <input id="wrShotInput" type="file" accept="image/png,image/jpeg,image/webp" hidden />
+              <button type="button" class="btn btn-sm wr-shot-btn" id="wrShotPickBtn" title="Attach a PNG, JPG, or WebP screenshot (or press Ctrl+V) — metadata auto-stripped">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+                <span id="wrShotPickLabel">Attach Screenshot</span>
+              </button>
+              <span id="wrMsg" class="wr-msg" aria-live="polite"></span>
+            </div>
+            <a class="wr-gh-link" href="https://github.com/michaelpopi1/GTA-VI-Rich-Presence/issues/new/choose" target="_blank" rel="noopener noreferrer">Prefer GitHub? Open an Issue ↗</a>
           </div>
           <div class="wr-tracker" id="wrTracker">
             <div class="wr-tracker-head">
@@ -5303,7 +5326,7 @@
       var wrTrackRefreshBtn = document.getElementById('wrTrackRefreshBtn');
       var wrShotInput = document.getElementById('wrShotInput');
       var wrShotPickBtn = document.getElementById('wrShotPickBtn');
-      var wrShotHint = document.getElementById('wrShotHint');
+      var wrShotPickLabel = document.getElementById('wrShotPickLabel');
       var wrShotPreview = document.getElementById('wrShotPreview');
       var wrShotThumb = document.getElementById('wrShotThumb');
       var wrShotMeta = document.getElementById('wrShotMeta');
@@ -5317,7 +5340,8 @@
         if (wrShotPreview) wrShotPreview.classList.remove('show');
         if (wrShotThumb) wrShotThumb.removeAttribute('src');
         if (wrShotMeta) wrShotMeta.textContent = '';
-        if (wrShotHint) wrShotHint.hidden = false;
+        if (wrShotPickBtn) wrShotPickBtn.classList.remove('has-file');
+        if (wrShotPickLabel) wrShotPickLabel.textContent = 'Attach Screenshot';
       }
       function attachWrScreenshotFile(file) {
         if (!file || !file.type || !/^image\/(png|jpeg|jpg|webp)$/i.test(file.type)) {
@@ -5354,9 +5378,10 @@
             var kb = Math.max(1, Math.round((b64.length * 3) / 4 / 1024));
             wrScreenshotB64 = b64;
             if (wrShotThumb) wrShotThumb.src = out.dataUrl;
-            if (wrShotMeta) wrShotMeta.textContent = out.w + '×' + out.h + ' • ' + kb + ' KB';
+            if (wrShotMeta) wrShotMeta.textContent = out.w + '×' + out.h + ' • ' + kb + ' KB • EXIF stripped';
             if (wrShotPreview) wrShotPreview.classList.add('show');
-            if (wrShotHint) wrShotHint.hidden = true;
+            if (wrShotPickBtn) wrShotPickBtn.classList.add('has-file');
+            if (wrShotPickLabel) wrShotPickLabel.textContent = 'Change Screenshot';
             if (wrMsg) { wrMsg.textContent = 'Screenshot attached (' + kb + ' KB, metadata stripped).'; wrMsg.className = 'wr-msg ok'; }
           } finally {
             URL.revokeObjectURL(objUrl);

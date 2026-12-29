@@ -1825,6 +1825,7 @@
       flex-wrap: wrap;
     }
     .fb-foot-left { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .fb-foot-left .btn { min-height: 36px; padding: 0 14px; }
     .fb-gh-link {
       font-size: 0.78rem;
       color: var(--faint);
@@ -1910,114 +1911,166 @@
     .fb-selfcheck-txt strong { color: var(--amber); font-size: 0.84rem; }
     .fb-selfcheck-txt span { color: var(--text); font-size: 0.8rem; }
     .fb-diag-bar {
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-      padding: 10px 12px;
       border-radius: 12px;
       background: var(--surface-subtle);
       border: 1px solid var(--border);
-      font-size: 0.8rem;
+      transition: border-color 0.16s ease, background-color 0.16s ease;
     }
-    .fb-diag-top {
+    .fb-diag-bar[hidden] { display: none; }
+    .fb-diag-bar.open { border-color: var(--border-accent); }
+    .fb-diag-head {
+      min-height: 40px;
+      padding: 6px 12px;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 8px;
+      gap: 10px;
       flex-wrap: wrap;
     }
     .fb-diag-toggle {
       display: inline-flex;
       align-items: center;
       gap: 8px;
+      font-size: 0.81rem;
       font-weight: 650;
       color: var(--text);
       cursor: pointer;
-      line-height: 1.25;
+      line-height: 1.2;
       margin: 0;
+    }
+    .fb-diag-toggle.is-preview {
+      color: var(--muted);
+      cursor: default;
     }
     .fb-diag-toggle input[type="checkbox"] {
       margin: 0;
-      width: 16px;
-      height: 16px;
+      width: 15px;
+      height: 15px;
       flex-shrink: 0;
       accent-color: var(--accent-1);
       cursor: pointer;
     }
-    .fb-diag-details {
-      margin-top: 2px;
+    .fb-diag-toggle.is-preview input[type="checkbox"] {
+      cursor: default;
+      opacity: 0.55;
     }
-    .fb-diag-details summary {
+    .fb-diag-tag {
       display: inline-flex;
       align-items: center;
-      gap: 5px;
-      font-size: 0.78rem;
-      font-weight: 650;
-      color: var(--accent-text);
-      cursor: pointer;
-      user-select: none;
-      list-style: none;
-    }
-    .fb-diag-details summary::-webkit-details-marker { display: none; }
-    .fb-diag-details summary::after { content: "▾"; font-size: 0.72rem; transition: transform 0.16s ease; }
-    .fb-diag-details[open] summary::after { transform: rotate(180deg); }
-    .fb-diag-list {
-      margin: 8px 0 0;
-      padding: 10px 12px;
-      border-radius: 10px;
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-size: 0.67rem;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      color: var(--muted);
       background: var(--surface);
       border: 1px solid var(--border);
+    }
+    .fb-diag-tag[hidden] { display: none; }
+    .fb-diag-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 8px;
+      margin: -4px -4px -4px 0;
+      border-radius: 8px;
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-size: 0.78rem;
+      font-weight: 650;
+      cursor: pointer;
+      user-select: none;
+      transition: color 0.16s ease, background-color 0.16s ease;
+    }
+    .fb-diag-btn:hover { color: var(--text); background: var(--surface-hover); }
+    .fb-diag-btn[aria-expanded="true"] { color: var(--text); }
+    .fb-chev {
+      width: 16px;
+      height: 16px;
+      color: var(--muted);
+      flex-shrink: 0;
+      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), color 0.16s ease;
+    }
+    .fb-diag-btn:hover .fb-chev { color: var(--text); }
+    .fb-diag-btn[aria-expanded="true"] .fb-chev { transform: rotate(180deg); color: var(--accent-1); }
+    .fb-diag-drawer {
+      padding: 10px 12px 12px;
+      border-top: 1px solid var(--border);
+    }
+    .fb-diag-drawer[hidden] { display: none; }
+    .fb-diag-list {
       display: flex;
       flex-direction: column;
-      gap: 5px;
-      font-size: 0.77rem;
+      gap: 6px;
+      font-size: 0.78rem;
       color: var(--muted);
     }
-    .fb-diag-row { display: flex; gap: 6px; flex-wrap: wrap; line-height: 1.35; }
+    .fb-diag-row {
+      display: grid;
+      grid-template-columns: 122px minmax(0, 1fr);
+      gap: 8px;
+      align-items: baseline;
+      line-height: 1.4;
+    }
+    @media (max-width: 560px) {
+      .fb-diag-row { grid-template-columns: 1fr; gap: 2px; }
+    }
     .fb-diag-row b { color: var(--text); font-weight: 650; }
+    .fb-diag-row span { color: var(--muted); word-break: break-word; }
     .fb-diag-never {
       margin-top: 4px;
-      padding-top: 6px;
+      padding-top: 8px;
       border-top: 1px solid var(--border);
-      color: var(--green);
-      font-weight: 600;
-    }
-    .fb-shot-bar {
       display: flex;
       align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      flex-wrap: wrap;
-      padding: 10px 12px;
-      border-radius: 12px;
-      background: var(--surface-subtle);
-      border: 1px dashed var(--border);
+      gap: 7px;
+      color: var(--green);
+      font-size: 0.76rem;
+      font-weight: 600;
+      line-height: 1.35;
     }
-    .fb-shot-left { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-    .fb-shot-hint { font-size: 0.76rem; color: var(--muted); }
+    .fb-diag-never svg { width: 14px; height: 14px; flex-shrink: 0; }
+    .fb-shot-btn svg {
+      width: 15px;
+      height: 15px;
+      flex-shrink: 0;
+      color: var(--muted);
+      transition: color 0.16s ease;
+    }
+    .fb-shot-btn:hover svg,
+    .fb-shot-btn.has-file svg { color: var(--accent-1); }
+    .fb-shot-btn.has-file { border-color: var(--border-accent); }
     .fb-shot-preview {
       display: none;
       align-items: center;
-      gap: 10px;
+      justify-content: space-between;
+      gap: 12px;
       flex-wrap: wrap;
+      padding: 8px 10px;
+      border-radius: 12px;
+      background: var(--surface-subtle);
+      border: 1px solid var(--border-accent);
     }
-    .fb-shot-preview.show { display: inline-flex; }
+    .fb-shot-preview.show { display: flex; }
+    .fb-shot-preview-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
     .fb-shot-thumb {
-      height: 52px;
-      max-width: 96px;
+      height: 46px;
+      max-width: 86px;
       border-radius: 8px;
       object-fit: cover;
       border: 1px solid var(--border);
       background: #090612;
+      flex-shrink: 0;
     }
-    .fb-shot-meta { font-size: 0.76rem; color: var(--text); font-weight: 600; }
-    .fb-diag-preview {
-      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
-      font-size: 0.74rem;
-      color: var(--muted);
-      word-break: break-word;
-      line-height: 1.4;
-    }
+    .fb-shot-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+    .fb-shot-title { font-size: 0.79rem; font-weight: 650; color: var(--text); }
+    .fb-shot-meta { font-size: 0.74rem; color: var(--muted); }
     .tab-badge-dot {
       display: none;
       align-items: center;
@@ -2528,36 +2581,42 @@
             <label for="fbNote">Details (optional)</label>
             <span id="fbCharCount" class="btn2-count">0/280</span>
           </div>
-          <textarea id="fbNote" class="text-area" placeholder="Tell me what happened or what's missing (no links or personal info)..." maxlength="280"></textarea>
+          <textarea id="fbNote" class="text-area" placeholder="Tell me what happened or what's missing — press Ctrl+V to paste a screenshot (no links or personal info)..." maxlength="280"></textarea>
         </div>
-        <div id="fbDiagBar" class="fb-diag-bar" hidden>
-          <div class="fb-diag-top">
-            <label class="fb-diag-toggle">
+        <div class="fb-shot-preview" id="fbShotPreview">
+          <div class="fb-shot-preview-left">
+            <img id="fbShotThumb" class="fb-shot-thumb" alt="Attached screenshot preview" />
+            <div class="fb-shot-info">
+              <span class="fb-shot-title">Screenshot attached</span>
+              <span id="fbShotMeta" class="fb-shot-meta"></span>
+            </div>
+          </div>
+          <button type="button" class="btn btn-sm" id="fbShotRemoveBtn">Remove</button>
+        </div>
+        <div id="fbDiagBar" class="fb-diag-bar">
+          <div class="fb-diag-head">
+            <label id="fbDiagToggleLbl" class="fb-diag-toggle">
               <input id="fbIncludeDiag" type="checkbox" checked />
               <span>Attach anonymous game diagnostics</span>
+              <span id="fbDiagLocalTag" class="fb-diag-tag" hidden>Local Dashboard</span>
             </label>
+            <button type="button" class="fb-diag-btn" id="fbDiagDetailsBtn" aria-expanded="false" aria-controls="fbDiagDrawer">
+              <span>What's included</span>
+              <svg class="fb-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+            </button>
           </div>
-          <div id="fbDiagPreview" class="fb-diag-preview"></div>
-          <details class="fb-diag-details">
-            <summary>What's included in anonymous diagnostics?</summary>
+          <div id="fbDiagDrawer" class="fb-diag-drawer" hidden>
             <div id="fbDiagList" class="fb-diag-list"></div>
-          </details>
-        </div>
-        <div class="fb-shot-bar" id="fbShotBar">
-          <div class="fb-shot-left">
-            <input id="fbShotInput" type="file" accept="image/png,image/jpeg,image/webp" hidden />
-            <button type="button" class="btn btn-sm" id="fbShotPickBtn">Attach Screenshot (optional)</button>
-            <span class="fb-shot-hint" id="fbShotHint">PNG / JPG / WebP or Ctrl+V paste • metadata auto-stripped</span>
-          </div>
-          <div class="fb-shot-preview" id="fbShotPreview">
-            <img id="fbShotThumb" class="fb-shot-thumb" alt="Attached screenshot preview" />
-            <span id="fbShotMeta" class="fb-shot-meta"></span>
-            <button type="button" class="btn btn-sm" id="fbShotRemoveBtn">Remove</button>
           </div>
         </div>
         <div class="fb-foot">
           <div class="fb-foot-left">
             <button type="button" class="btn btn-primary" id="sendFeedbackBtn">Send Report</button>
+            <input id="fbShotInput" type="file" accept="image/png,image/jpeg,image/webp" hidden />
+            <button type="button" class="btn fb-shot-btn" id="fbShotPickBtn" title="Attach a PNG, JPG, or WebP screenshot (or press Ctrl+V) — metadata auto-stripped">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+              <span id="fbShotPickLabel">Attach Screenshot</span>
+            </button>
             <span id="fbStatusMsg" class="slot-msg" style="margin:0;"></span>
           </div>
           <a class="fb-gh-link" href="https://github.com/michaelpopi1/GTA-VI-Rich-Presence/issues/new" target="_blank" rel="noopener noreferrer">Prefer GitHub? Open an Issue ↗</a>
@@ -4648,12 +4707,15 @@
       const fbSelfCheckBody = document.getElementById("fbSelfCheckBody");
       const fbSelfCheckBtn = document.getElementById("fbSelfCheckBtn");
       const fbDiagBar = document.getElementById("fbDiagBar");
+      const fbDiagToggleLbl = document.getElementById("fbDiagToggleLbl");
       const fbIncludeDiag = document.getElementById("fbIncludeDiag");
-      const fbDiagPreview = document.getElementById("fbDiagPreview");
+      const fbDiagLocalTag = document.getElementById("fbDiagLocalTag");
+      const fbDiagDetailsBtn = document.getElementById("fbDiagDetailsBtn");
+      const fbDiagDrawer = document.getElementById("fbDiagDrawer");
       const fbDiagList = document.getElementById("fbDiagList");
       const fbShotInput = document.getElementById("fbShotInput");
       const fbShotPickBtn = document.getElementById("fbShotPickBtn");
-      const fbShotHint = document.getElementById("fbShotHint");
+      const fbShotPickLabel = document.getElementById("fbShotPickLabel");
       const fbShotPreview = document.getElementById("fbShotPreview");
       const fbShotThumb = document.getElementById("fbShotThumb");
       const fbShotMeta = document.getElementById("fbShotMeta");
@@ -4663,6 +4725,15 @@
       let fbLastStatusFetchAt = 0;
       let fbSelfCheckAction = "";
       let fbScreenshotB64 = "";
+
+      if (fbDiagDetailsBtn && fbDiagDrawer && fbDiagBar) {
+        fbDiagDetailsBtn.addEventListener("click", function () {
+          const nextOpen = fbDiagDetailsBtn.getAttribute("aria-expanded") !== "true";
+          fbDiagDetailsBtn.setAttribute("aria-expanded", nextOpen ? "true" : "false");
+          fbDiagDrawer.hidden = !nextOpen;
+          fbDiagBar.classList.toggle("open", nextOpen);
+        });
+      }
 
       async function compressReportScreenshot(file) {
         if (!file || !file.type || !/^image\/(png|jpeg|jpg|webp)$/i.test(file.type)) {
@@ -4712,7 +4783,8 @@
         if (fbShotPreview) fbShotPreview.classList.remove("show");
         if (fbShotThumb) fbShotThumb.removeAttribute("src");
         if (fbShotMeta) fbShotMeta.textContent = "";
-        if (fbShotHint) fbShotHint.hidden = false;
+        if (fbShotPickBtn) fbShotPickBtn.classList.remove("has-file");
+        if (fbShotPickLabel) fbShotPickLabel.textContent = "Attach Screenshot";
       }
       async function attachFbScreenshotFile(file) {
         try {
@@ -4720,9 +4792,10 @@
           const res = await compressReportScreenshot(file);
           fbScreenshotB64 = res.b64;
           if (fbShotThumb) fbShotThumb.src = res.dataUrl;
-          if (fbShotMeta) fbShotMeta.textContent = res.w + "×" + res.h + " • " + res.kb + " KB";
+          if (fbShotMeta) fbShotMeta.textContent = res.w + "×" + res.h + " • " + res.kb + " KB • EXIF stripped";
           if (fbShotPreview) fbShotPreview.classList.add("show");
-          if (fbShotHint) fbShotHint.hidden = true;
+          if (fbShotPickBtn) fbShotPickBtn.classList.add("has-file");
+          if (fbShotPickLabel) fbShotPickLabel.textContent = "Change Screenshot";
           setFbMsg("Screenshot attached (" + res.kb + " KB, metadata stripped).", "ok");
         } catch (err) {
           clearFbScreenshot();
@@ -4751,22 +4824,28 @@
         });
       }
 
-      function renderDiagDetailRows(st, inc) {
+      function renderDiagDetailRows(st, inc, isLive) {
         if (!fbDiagList) return;
         fbDiagList.textContent = "";
         const addRow = function (label, val) {
           const row = document.createElement("div");
           row.className = "fb-diag-row";
           const b = document.createElement("b");
-          b.textContent = label + ":";
+          b.textContent = label;
           const s = document.createElement("span");
           s.textContent = val;
           row.appendChild(b);
           row.appendChild(s);
           fbDiagList.appendChild(row);
         };
-        if (!inc) {
-          addRow("Diagnostics", "Disabled — only your selected category, mod version, and note (plus optional screenshot) will be sent.");
+        if (!isLive) {
+          addRow("Preview Mode", "Live game diagnostics only attach when opened from your local GTA VI RPC Dashboard. Web reports only send your category, details, and optional screenshot.");
+          addRow("Mod & Runner", "Mod version, VISE version, and detected PC runner name (e.g. Vodka, Darner, Larp)");
+          addRow("Connection", "Discord, GTA VI, and VISE online/offline status");
+          addRow("Game State", "In-game region, place, coordinates, activity, vehicle, and radio station");
+          addRow("Discord Card", "The two Rich Presence text lines currently shown on Discord");
+        } else if (!inc) {
+          addRow("Diagnostics Off", "Only your selected category, mod version, and note (plus optional screenshot) will be sent.");
         } else {
           addRow("Mod & Runner", [
             "Mod v" + state.app_version,
@@ -4787,40 +4866,33 @@
             st.radio_station || "",
           ].filter(Boolean).join(" • "));
           if (st.rpc_line1 || st.rpc_line2) {
-            addRow("Discord Card Shown", [st.rpc_line1, st.rpc_line2].filter(Boolean).join(" | "));
+            addRow("Discord Card", [st.rpc_line1, st.rpc_line2].filter(Boolean).join(" | "));
           }
           if (st.diag_summary) {
-            addRow("Compact Status Flags", st.diag_summary);
+            addRow("Status Flags", st.diag_summary);
           }
         }
         const never = document.createElement("div");
         never.className = "fb-diag-never";
-        never.textContent = "Never sent: Discord username/ID, Windows/Linux username, local file paths, or IP address.";
+        never.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12 11 14 15 10"/></svg><span>Never sent: Discord username/ID, OS username, local file paths, or IP address.</span>';
         fbDiagList.appendChild(never);
       }
 
       function updateFeedbackHelpers() {
         const st = state.status || {};
-        if (fbDiagBar && fbDiagPreview) {
-          if (isLocalConnected) {
-            fbDiagBar.hidden = false;
-            const inc = !fbIncludeDiag || fbIncludeDiag.checked;
-            if (!inc) {
-              fbDiagPreview.textContent = "Diagnostics OFF — only your category, mod version, and note will be sent.";
+        if (fbDiagBar) {
+          if (fbIncludeDiag) {
+            if (!isLocalConnected) {
+              fbIncludeDiag.checked = false;
+              fbIncludeDiag.disabled = true;
             } else {
-              const summary = st.diag_summary || [
-                "Mod v" + state.app_version,
-                st.vise_version ? "VISE " + st.vise_version : "",
-                st.runner_name || st.detected_runner || "",
-                st.discord_connected ? "Discord: OK" : "Discord: Disconnected",
-                st.region || "",
-              ].filter(Boolean).join(" • ");
-              fbDiagPreview.textContent = "Preview: " + summary;
+              fbIncludeDiag.disabled = false;
             }
-            renderDiagDetailRows(st, inc);
-          } else {
-            fbDiagBar.hidden = true;
           }
+          if (fbDiagToggleLbl) fbDiagToggleLbl.classList.toggle("is-preview", !isLocalConnected);
+          if (fbDiagLocalTag) fbDiagLocalTag.hidden = isLocalConnected;
+          const inc = isLocalConnected && (!fbIncludeDiag || fbIncludeDiag.checked);
+          renderDiagDetailRows(st, inc, isLocalConnected);
         }
         if (fbSelfCheckEl && fbSelfCheckTitle && fbSelfCheckBody && fbSelfCheckBtn) {
           fbSelfCheckAction = "";
@@ -5032,6 +5104,7 @@
         fbTrackRefreshBtn.addEventListener("click", function () { refreshFbTracker(true); });
       }
       refreshFbTracker(true);
+      updateFeedbackHelpers();
 
       document.getElementById("sendFeedbackBtn").addEventListener("click", async function () {
         const category = document.getElementById("fbCategory").value;
