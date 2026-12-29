@@ -130,6 +130,7 @@
     button, input, select, textarea { font: inherit; color: inherit; }
     :focus:not(:focus-visible) { outline: none; }
     :focus-visible { outline: 2px solid var(--accent-1); outline-offset: 2px; border-radius: 6px; }
+    [hidden] { display: none; }
 
     /* Smooth Full-Page Circular Theme Transition (View Transitions API + CSS Fallback) */
     ::view-transition-old(root),
@@ -1501,6 +1502,246 @@
     .sw-btn[aria-pressed="true"] { background: linear-gradient(135deg, var(--accent-1), var(--accent-2)); }
     .sw-btn[aria-pressed="true"]::after { transform: translateX(18px); }
 
+    /* Collapsible Advanced Settings Card (Tab 2) */
+    .adv-card {
+      margin-top: 18px;
+      padding: 0;
+      overflow: hidden;
+    }
+    .adv-toggle {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 18px 20px;
+      border: 0;
+      background: transparent;
+      color: var(--text);
+      text-align: left;
+      cursor: pointer;
+      transition: background-color 0.16s ease;
+    }
+    .adv-toggle:hover { background: var(--surface-subtle); }
+    .adv-toggle-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+    .pg-chev {
+      width: 16px;
+      height: 16px;
+      color: var(--muted);
+      flex-shrink: 0;
+      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), color 0.16s ease;
+    }
+    .adv-toggle:hover .pg-chev { color: var(--text); }
+    .adv-toggle[aria-expanded="true"] .pg-chev { transform: rotate(180deg); color: var(--accent-1); }
+    .adv-body {
+      padding: 6px 20px 20px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .adv-body[hidden],
+    .adv-subpanel[hidden],
+    .adv-note[hidden],
+    .adv-discovered-list[hidden],
+    .adv-preview-hint[hidden] { display: none; }
+    .adv-section {
+      padding-top: 16px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+      transition: opacity 0.18s ease;
+    }
+    .adv-section:first-child {
+      padding-top: 10px;
+      border-top: 0;
+    }
+    .adv-section.is-dimmed .adv-dim-target { opacity: 0.48; }
+    .adv-section.is-dimmed .adv-dim-target:hover,
+    .adv-section.is-dimmed .adv-dim-target:focus-within { opacity: 0.85; }
+    .adv-section-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .adv-section-title {
+      margin: 0 0 2px;
+      font-size: 0.94rem;
+      font-weight: 730;
+      letter-spacing: -0.015em;
+      color: var(--text);
+    }
+    .adv-section-desc {
+      margin: 0;
+      font-size: 0.78rem;
+      color: var(--muted);
+      line-height: 1.4;
+    }
+    .adv-grid {
+      display: grid;
+      gap: 10px 12px;
+      align-items: end;
+    }
+    .adv-grid--2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .adv-grid--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .adv-grid.is-dimmed { opacity: 0.52; }
+    .adv-grid.is-dimmed:hover,
+    .adv-grid.is-dimmed:focus-within { opacity: 0.88; }
+    .adv-field {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      min-width: 0;
+    }
+    .adv-field--span2 { grid-column: span 2; }
+    .adv-lbl {
+      font-size: 0.74rem;
+      font-weight: 680;
+      color: var(--muted);
+    }
+    .adv-field .url-input,
+    .adv-inline .url-input,
+    .adv-poll-num-wrap .url-input {
+      height: 36px;
+      padding: 0 11px;
+    }
+    .adv-select {
+      width: 100%;
+      max-width: none;
+      height: 36px;
+    }
+    .adv-mono { font-family: var(--font-mono); }
+    .adv-pin-input {
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      font-weight: 700;
+      max-width: 132px;
+    }
+    .adv-inline {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .adv-inline--wrap { flex-wrap: wrap; }
+    .adv-inline-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      min-height: 34px;
+    }
+    .adv-subpanel {
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+      padding: 13px 14px;
+      border-radius: 14px;
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+    }
+    .adv-toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-top: 4px;
+    }
+    .adv-discovered-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+    }
+    .adv-discover-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 11px;
+      border-radius: 999px;
+      border: 1px solid var(--border-accent);
+      background: var(--accent-soft);
+      color: var(--accent-text);
+      font-size: 0.77rem;
+      font-weight: 650;
+      cursor: pointer;
+      transition: background-color 0.15s ease, transform 0.15s ease;
+    }
+    .adv-discover-chip:hover {
+      background: var(--surface-hover);
+      transform: translateY(-1px);
+    }
+    .adv-poll-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .adv-range {
+      flex: 1 1 220px;
+      min-width: 140px;
+      accent-color: var(--accent-1);
+      cursor: pointer;
+    }
+    .adv-poll-num-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .adv-num-sm {
+      width: 82px;
+      flex: 0 0 82px;
+      text-align: center;
+    }
+    .adv-unit {
+      font-size: 0.78rem;
+      font-weight: 650;
+      color: var(--muted);
+    }
+    .adv-note {
+      padding: 9px 12px;
+      border-radius: 10px;
+      border: 1px solid rgba(245, 158, 11, 0.32);
+      background: var(--amber-soft);
+      color: var(--text);
+      font-size: 0.78rem;
+      line-height: 1.4;
+    }
+    .adv-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .adv-preview-hint {
+      font-size: 0.76rem;
+      color: var(--faint);
+      line-height: 1.35;
+    }
+    @media (max-width: 820px) {
+      .adv-grid--3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .adv-field--span2 { grid-column: 1 / -1; }
+    }
+    @media (max-width: 560px) {
+      .adv-toggle { padding: 15px; }
+      .adv-body { padding: 4px 15px 16px; }
+      .adv-grid--2,
+      .adv-grid--3 { grid-template-columns: 1fr; }
+      .adv-field--span2 { grid-column: auto; }
+      .adv-pin-input { max-width: none; }
+      .adv-inline { flex-wrap: wrap; }
+      .adv-actions .btn { flex: 1 1 auto; }
+    }
+
     /* Custom 3D Phone Wallpaper Card */
     .wp-card {
       margin-top: 18px;
@@ -2423,7 +2664,7 @@
     .studio-toast.err .studio-toast-dot { background: var(--danger); }
     @media (prefers-reduced-motion: reduce) {
       .tab-pane, .status-pill.connected .status-dot, .theme-btn svg, .dc-mode-btn svg, .theme-ripple, .dc-wave, .discord-card.dc-morph, .dc-small.is-swapping { animation: none !important; }
-      .studio-toast, .char-pills-slider, .studio-tabs-slider { transition: none !important; }
+      .studio-toast, .char-pills-slider, .studio-tabs-slider, .pg-chev { transition: none !important; }
     }
   </style>
 </head>
@@ -2686,6 +2927,207 @@
       </div>
 
       <div id="settingsGrid" class="settings-grid"></div>
+
+      <article class="settings-card settings-card--wide adv-card" id="advCard">
+        <button type="button" class="adv-toggle" id="advToggleBtn" aria-expanded="false" aria-controls="advBody">
+          <span class="adv-toggle-left">
+            <span class="settings-card-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+            </span>
+            <span class="settings-card-titles">
+              <span class="settings-card-title" style="display:block;">Advanced</span>
+              <span class="settings-card-desc" style="display:block;">LAN RPC relay, PS5 bridge, poll interval, custom App ID &amp; mod detection</span>
+            </span>
+          </span>
+          <svg class="pg-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+        </button>
+
+        <div id="advBody" class="adv-body" hidden>
+          <!-- 1) LAN RPC Relay -->
+          <div class="adv-section" id="advRelaySection">
+            <div class="adv-section-head">
+              <div>
+                <h3 class="adv-section-title">LAN RPC Relay</h3>
+                <p class="adv-section-desc">Forward Rich Presence from a headless Linux / Steam Deck / BC-250 PC to another PC running Discord.</p>
+              </div>
+              <span id="advRelayStatusBadge" class="badge">Local only</span>
+            </div>
+            <div class="adv-grid adv-grid--2">
+              <label class="adv-field">
+                <span class="adv-lbl">Relay Mode</span>
+                <select id="advRelayMode" class="setting-select adv-select" aria-label="LAN RPC Relay Mode">
+                  <option value="local">Local (Default)</option>
+                  <option value="receive">Receive from Another PC</option>
+                  <option value="send">Send to Another PC</option>
+                </select>
+              </label>
+            </div>
+
+            <div id="advRelayReceivePanel" class="adv-subpanel" hidden>
+              <div class="adv-grid adv-grid--2">
+                <div class="adv-field">
+                  <label class="adv-lbl" for="advRelayReceivePin">6-Character Pairing PIN</label>
+                  <div class="adv-inline">
+                    <input id="advRelayReceivePin" class="url-input adv-mono adv-pin-input" type="text" maxlength="6" placeholder="A7K9P2" autocomplete="off" spellcheck="false" />
+                    <button id="advRelayNewPinBtn" class="btn btn-sm" type="button">New PIN</button>
+                    <button id="advRelayCopyPinBtn" class="btn btn-sm" type="button">Copy</button>
+                  </div>
+                </div>
+                <div class="adv-field">
+                  <label class="adv-lbl" for="advRelayPort">TCP Listen Port</label>
+                  <input id="advRelayPort" class="url-input adv-mono" type="number" min="1024" max="65535" step="1" value="47620" />
+                </div>
+              </div>
+              <div class="adv-toggle-row">
+                <div class="setting-info">
+                  <span class="setting-name">UDP Auto-Discovery (Port 47621)</span>
+                  <span class="setting-sub">Let sender PCs on your home LAN find this receiver automatically.</span>
+                </div>
+                <button type="button" id="advRelayReceiveAutoDiscover" class="sw-btn" aria-label="Enable UDP auto-discovery on receiver" aria-pressed="true"></button>
+              </div>
+            </div>
+
+            <div id="advRelaySendPanel" class="adv-subpanel" hidden>
+              <div class="adv-inline adv-inline--wrap">
+                <button id="advRelayDiscoverBtn" class="btn btn-sm" type="button">Auto-Discover on LAN</button>
+                <div class="adv-inline-toggle">
+                  <span class="adv-lbl">Auto-Discovery</span>
+                  <button type="button" id="advRelaySendAutoDiscover" class="sw-btn" aria-label="Enable LAN auto-discovery for sender" aria-pressed="true"></button>
+                </div>
+              </div>
+              <div id="advRelayDiscoveredList" class="adv-discovered-list" hidden></div>
+              <div class="adv-grid adv-grid--3">
+                <label class="adv-field">
+                  <span class="adv-lbl">Receiver LAN IP</span>
+                  <input id="advRelayTargetIp" class="url-input adv-mono" type="text" placeholder="192.168.1.50" autocomplete="off" spellcheck="false" />
+                </label>
+                <label class="adv-field">
+                  <span class="adv-lbl">TCP Port</span>
+                  <input id="advRelayTargetPort" class="url-input adv-mono" type="number" min="1024" max="65535" step="1" value="47620" />
+                </label>
+                <label class="adv-field">
+                  <span class="adv-lbl">6-Char Pairing PIN</span>
+                  <input id="advRelaySendPin" class="url-input adv-mono adv-pin-input" type="text" maxlength="6" placeholder="A7K9P2" autocomplete="off" spellcheck="false" />
+                </label>
+              </div>
+              <div class="adv-actions">
+                <button id="advRelayTestBtn" class="btn btn-sm" type="button">Test Relay</button>
+              </div>
+            </div>
+
+            <div class="adv-actions">
+              <button id="advRelaySaveBtn" class="btn btn-primary btn-sm" type="button">Save Relay</button>
+              <span id="advRelayPreviewHint" class="adv-preview-hint" hidden>Preview mode: edits export via Copy Config; live LAN actions require the local Dashboard.</span>
+            </div>
+            <div id="advRelayMsg" class="slot-msg"></div>
+          </div>
+
+          <!-- 2) PS5 Beta LAN Bridge Settings -->
+          <div class="adv-section" id="advPs5Section">
+            <div class="adv-section-head">
+              <div>
+                <h3 class="adv-section-title">PS5 Beta LAN Bridge</h3>
+                <p class="adv-section-desc">Poll a jailbroken PS5 (etaHEN / FTP) over your local network for GTA VI status.</p>
+              </div>
+              <button type="button" id="advPs5Enabled" class="sw-btn" aria-label="Enable PS5 Beta LAN Bridge" aria-pressed="false"></button>
+            </div>
+            <div id="advPs5Fields" class="adv-grid adv-grid--3 is-dimmed">
+              <label class="adv-field">
+                <span class="adv-lbl">PS5 LAN IP</span>
+                <input id="advPs5Ip" class="url-input adv-mono" type="text" placeholder="192.168.1.80" autocomplete="off" spellcheck="false" />
+              </label>
+              <label class="adv-field">
+                <span class="adv-lbl">etaHEN Port</span>
+                <input id="advPs5EtahenPort" class="url-input adv-mono" type="number" min="1" max="65535" step="1" value="8000" />
+              </label>
+              <label class="adv-field">
+                <span class="adv-lbl">FTP Port</span>
+                <input id="advPs5FtpPort" class="url-input adv-mono" type="number" min="1" max="65535" step="1" value="1337" />
+              </label>
+              <label class="adv-field">
+                <span class="adv-lbl">FTP Telemetry Path</span>
+                <input id="advPs5FtpPath" class="url-input adv-mono" type="text" value="auto" placeholder="auto" autocomplete="off" spellcheck="false" />
+              </label>
+              <div class="adv-toggle-row adv-field--span2">
+                <div class="setting-info">
+                  <span class="setting-name">FTP Telemetry</span>
+                  <span class="setting-sub">Read live telemetry snapshots over PS5 FTP.</span>
+                </div>
+                <button type="button" id="advPs5FtpEnabled" class="sw-btn" aria-label="Enable PS5 FTP Telemetry" aria-pressed="true"></button>
+              </div>
+            </div>
+            <div class="adv-actions">
+              <button id="advPs5SaveBtn" class="btn btn-primary btn-sm" type="button">Save PS5 Bridge</button>
+            </div>
+            <div id="advPs5Msg" class="slot-msg"></div>
+          </div>
+
+          <!-- 3) Poll Interval -->
+          <div class="adv-section" id="advPollSection">
+            <div class="adv-section-head">
+              <div>
+                <h3 class="adv-section-title">Poll Interval</h3>
+                <p class="adv-section-desc">How often the bridge reads game telemetry and updates Discord (1.0–10.0 sec).</p>
+              </div>
+            </div>
+            <div class="adv-poll-row">
+              <input id="advPollRange" class="adv-range" type="range" min="1.0" max="10.0" step="0.5" value="2.5" aria-label="Poll interval slider in seconds" />
+              <div class="adv-poll-num-wrap">
+                <input id="advPollInput" class="url-input adv-mono adv-num-sm" type="number" min="1.0" max="10.0" step="0.5" value="2.5" aria-label="Poll interval in seconds" />
+                <span class="adv-unit">sec</span>
+              </div>
+              <button id="advPollSaveBtn" class="btn btn-primary btn-sm" type="button">Apply</button>
+            </div>
+            <div id="advPollMsg" class="slot-msg"></div>
+          </div>
+
+          <!-- 4) Custom Discord App ID -->
+          <div class="adv-section" id="advAppIdSection">
+            <div class="adv-section-head">
+              <div>
+                <h3 class="adv-section-title">Custom Discord App ID</h3>
+                <p class="adv-section-desc">Use your own Discord Developer Application ID (17–22 digits) for custom uploaded assets.</p>
+              </div>
+            </div>
+            <div id="advAppIdOfficialNote" class="adv-note" hidden>
+              Official Discord Game Entry is enabled above, so Discord uses its built-in GTA VI entry instead of a custom App ID.
+            </div>
+            <div class="adv-inline adv-inline--wrap adv-dim-target">
+              <input id="advAppIdInput" class="url-input adv-mono" type="text" inputmode="numeric" maxlength="22" value="1581823566062686361" placeholder="1581823566062686361" autocomplete="off" spellcheck="false" aria-label="Custom Discord Application ID" />
+              <button id="advAppIdSaveBtn" class="btn btn-primary btn-sm" type="button">Apply</button>
+              <button id="advAppIdResetBtn" class="btn btn-sm" type="button">Reset Default</button>
+            </div>
+            <div id="advAppIdMsg" class="slot-msg"></div>
+          </div>
+
+          <!-- 5) Multiplayer & Mod-Detection Toggles -->
+          <div class="adv-section" id="advModsSection">
+            <div class="adv-section-head">
+              <div>
+                <h3 class="adv-section-title">Multiplayer &amp; Mod Detection</h3>
+                <p class="adv-section-desc">Power-user toggles preserved across main Display presets and resets.</p>
+              </div>
+            </div>
+            <div class="setting-list">
+              <div class="setting-row">
+                <div class="setting-info">
+                  <span class="setting-name">Multiplayer &amp; Party Size Detection</span>
+                  <span class="setting-sub">Show party size and server labels from supported multiplayer mods.</span>
+                </div>
+                <button type="button" id="advShowMultiplayerSwitch" data-adv-key="show_multiplayer" class="sw-btn" aria-label="Multiplayer and Party Size Detection" aria-pressed="true"></button>
+              </div>
+              <div class="setting-row">
+                <div class="setting-info">
+                  <span class="setting-name">Co-op &amp; Trainer Mod Detection</span>
+                  <span id="advDetectModsSub" class="setting-sub">Detect 4-Players Co-op, Menyoo-DX12, and Kerosene / ViceHook (read-only).</span>
+                </div>
+                <button type="button" id="advDetectModsSwitch" data-adv-key="detect_mods" class="sw-btn" aria-label="Co-op and Trainer Mod Detection" aria-pressed="true"></button>
+              </div>
+            </div>
+            <div id="advModsMsg" class="slot-msg"></div>
+          </div>
+        </div>
+      </article>
     </section>
 
     <!-- TAB 3: LIVE STATUS & DIAGNOSTICS -->
@@ -3069,6 +3511,17 @@
           show_phone_app: true,
           phone_icon_match: false,
           share_active_player_ping: true,
+          show_multiplayer: true,
+          detect_mods: true,
+        },
+        advanced: {
+          poll_interval_sec: 2.5,
+          application_id: "1581823566062686361",
+          default_application_id: "1581823566062686361",
+          ps5: { enabled: false, ip: "", etahen_port: 8000, ftp_enabled: true, ftp_port: 1337, ftp_path: "auto" },
+          lan_relay: { mode: "local", port: 47620, discovery_port: 47621, pin: "", target_ip: "", target_port: 47620, auto_discover: true },
+          show_multiplayer: true,
+          detect_mods: true,
         },
         status: null,
         previewChar: "jason",
@@ -4260,21 +4713,28 @@
         radio_station_icon: true, show_song_cover_art: false, show_song_button: false, song_button_service: 1,
         show_chapter: true, show_wanted: true, show_money: false, show_weather: false, show_clock: false,
         show_elapsed: true, show_button_1: true, show_button_2: false, show_phone_app: true, phone_icon_match: false,
+        show_multiplayer: true, detect_mods: true,
       };
 
       let displayWriteSeq = 0;
       let inFlightDisplayWrites = 0;
+      let advWriteSeq = 0;
+      let inFlightAdvWrites = 0;
       let pollInFlight = false;
 
       function applyLocalDisplayPayload(payload) {
         if (payload.reset) {
           state.active_preset = "default";
-          state.display = Object.assign({}, DEFAULT_DISPLAY);
+          const keepShowMp = state.display.show_multiplayer !== undefined ? Boolean(state.display.show_multiplayer) : true;
+          const keepDetectMods = state.display.detect_mods !== undefined ? Boolean(state.display.detect_mods) : true;
+          state.display = Object.assign({}, DEFAULT_DISPLAY, { show_multiplayer: keepShowMp, detect_mods: keepDetectMods });
           return;
         }
         if (payload.preset_mode) {
           state.active_preset = payload.preset_mode;
-          state.display = Object.assign({}, DEFAULT_DISPLAY);
+          const keepShowMp = state.display.show_multiplayer !== undefined ? Boolean(state.display.show_multiplayer) : true;
+          const keepDetectMods = state.display.detect_mods !== undefined ? Boolean(state.display.detect_mods) : true;
+          state.display = Object.assign({}, DEFAULT_DISPLAY, { show_multiplayer: keepShowMp, detect_mods: keepDetectMods });
           if (payload.preset_mode === "minimal") Object.assign(state.display, { show_chapter: false, show_wanted: false, show_money: false, show_speed: false, show_fps: false, show_weather: false, show_clock: false, show_character_icon: false, show_button_1: false, show_button_2: false });
           if (payload.preset_mode === "max") Object.assign(state.display, { show_chapter: true, show_wanted: true, show_money: true, show_speed: true, show_fps: true, show_weather: true, show_clock: true, show_character_icon: true, icon_option: 5, show_song_cover_art: true, show_song_button: true });
           if (payload.preset_mode === "streamer") Object.assign(state.display, { show_location: true, show_precise_location: false, show_money: false, show_speed: false, show_fps: false, show_wanted: false, show_chapter: false, show_button_1: true });
@@ -4597,8 +5057,655 @@
         if (btn2CharCount && btn2LabelInput) {
           btn2CharCount.textContent = btn2LabelInput.value.length + "/32";
         }
+        if (typeof syncAdvancedUI === "function") syncAdvancedUI();
       }
       syncSettingsUI();
+
+      // ======================================================
+      // Collapsible Advanced Settings Section (5 Power-User Controls)
+      // ======================================================
+      const advToggleBtn = document.getElementById("advToggleBtn");
+      const advBody = document.getElementById("advBody");
+      const advRelayModeEl = document.getElementById("advRelayMode");
+      const advRelayStatusBadgeEl = document.getElementById("advRelayStatusBadge");
+      const advRelayReceivePanelEl = document.getElementById("advRelayReceivePanel");
+      const advRelaySendPanelEl = document.getElementById("advRelaySendPanel");
+      const advRelayReceivePinEl = document.getElementById("advRelayReceivePin");
+      const advRelayNewPinBtn = document.getElementById("advRelayNewPinBtn");
+      const advRelayCopyPinBtn = document.getElementById("advRelayCopyPinBtn");
+      const advRelayPortEl = document.getElementById("advRelayPort");
+      const advRelayReceiveAutoDiscoverBtn = document.getElementById("advRelayReceiveAutoDiscover");
+      const advRelayDiscoverBtn = document.getElementById("advRelayDiscoverBtn");
+      const advRelaySendAutoDiscoverBtn = document.getElementById("advRelaySendAutoDiscover");
+      const advRelayDiscoveredListEl = document.getElementById("advRelayDiscoveredList");
+      const advRelayTargetIpEl = document.getElementById("advRelayTargetIp");
+      const advRelayTargetPortEl = document.getElementById("advRelayTargetPort");
+      const advRelaySendPinEl = document.getElementById("advRelaySendPin");
+      const advRelayTestBtn = document.getElementById("advRelayTestBtn");
+      const advRelaySaveBtn = document.getElementById("advRelaySaveBtn");
+      const advRelayPreviewHintEl = document.getElementById("advRelayPreviewHint");
+      const advRelayMsgEl = document.getElementById("advRelayMsg");
+
+      const advPs5EnabledBtn = document.getElementById("advPs5Enabled");
+      const advPs5FieldsEl = document.getElementById("advPs5Fields");
+      const advPs5IpEl = document.getElementById("advPs5Ip");
+      const advPs5EtahenPortEl = document.getElementById("advPs5EtahenPort");
+      const advPs5FtpEnabledBtn = document.getElementById("advPs5FtpEnabled");
+      const advPs5FtpPortEl = document.getElementById("advPs5FtpPort");
+      const advPs5FtpPathEl = document.getElementById("advPs5FtpPath");
+      const advPs5SaveBtn = document.getElementById("advPs5SaveBtn");
+      const advPs5MsgEl = document.getElementById("advPs5Msg");
+
+      const advPollRangeEl = document.getElementById("advPollRange");
+      const advPollInputEl = document.getElementById("advPollInput");
+      const advPollSaveBtn = document.getElementById("advPollSaveBtn");
+      const advPollMsgEl = document.getElementById("advPollMsg");
+
+      const advAppIdSectionEl = document.getElementById("advAppIdSection");
+      const advAppIdOfficialNoteEl = document.getElementById("advAppIdOfficialNote");
+      const advAppIdInputEl = document.getElementById("advAppIdInput");
+      const advAppIdSaveBtn = document.getElementById("advAppIdSaveBtn");
+      const advAppIdResetBtn = document.getElementById("advAppIdResetBtn");
+      const advAppIdMsgEl = document.getElementById("advAppIdMsg");
+
+      const advShowMultiplayerSwitch = document.getElementById("advShowMultiplayerSwitch");
+      const advDetectModsSwitch = document.getElementById("advDetectModsSwitch");
+      const advDetectModsSubEl = document.getElementById("advDetectModsSub");
+      const advModsMsgEl = document.getElementById("advModsMsg");
+
+      const advDirty = { relay: false, ps5: false, poll: false, appId: false };
+
+      function setAdvMsg(el, text, kind) {
+        if (!el) return;
+        el.textContent = text || "";
+        el.className = "slot-msg" + (kind ? " " + kind : "");
+      }
+
+      function isAnyAdvFocused(els) {
+        const ae = document.activeElement;
+        return Boolean(ae && els.indexOf(ae) !== -1);
+      }
+
+      function updateRelayPanelsAndBadge() {
+        const relayCfg = state.advanced.lan_relay || {};
+        const mode = (advRelayModeEl && advDirty.relay) ? advRelayModeEl.value : (relayCfg.mode || "local");
+        if (advRelayReceivePanelEl) advRelayReceivePanelEl.hidden = (mode !== "receive");
+        if (advRelaySendPanelEl) advRelaySendPanelEl.hidden = (mode !== "send");
+
+        const stRelay = (state.status && state.status.lan_relay) ? state.status.lan_relay : null;
+        if (advRelayStatusBadgeEl) {
+          let label = "Local only";
+          let cls = "badge";
+          if (mode === "receive") {
+            const p = (advRelayPortEl && advDirty.relay) ? (parseInt(advRelayPortEl.value, 10) || 47620) : (stRelay && stRelay.port ? stRelay.port : (relayCfg.port || 47620));
+            if (isLocalConnected && stRelay && stRelay.last_error) {
+              label = "Error: " + stRelay.last_error;
+              cls = "badge err";
+            } else if (isLocalConnected && stRelay && stRelay.active) {
+              label = "Listening on :" + p;
+              cls = "badge ok";
+            } else {
+              label = "Receive on :" + p;
+              cls = "badge custom";
+            }
+          } else if (mode === "send") {
+            const tip = (advRelayTargetIpEl && advDirty.relay) ? advRelayTargetIpEl.value.trim() : (relayCfg.target_ip || "");
+            const tp = (advRelayTargetPortEl && advDirty.relay) ? (parseInt(advRelayTargetPortEl.value, 10) || 47620) : (stRelay && stRelay.target_port ? stRelay.target_port : (relayCfg.target_port || 47620));
+            const targetDesc = tip ? (tip + ":" + tp) : ((relayCfg.auto_discover !== false) ? "LAN auto-discover" : "no target IP");
+            if (isLocalConnected && stRelay && stRelay.last_error) {
+              label = "Error: " + stRelay.last_error;
+              cls = "badge err";
+            } else if (isLocalConnected && stRelay && stRelay.connected) {
+              label = "Sending to " + targetDesc;
+              cls = "badge ok";
+            } else if (isLocalConnected && stRelay && stRelay.active) {
+              label = "Sending to " + targetDesc;
+              cls = "badge custom";
+            } else {
+              label = "Sending to " + targetDesc;
+              cls = "badge custom";
+            }
+          }
+          advRelayStatusBadgeEl.textContent = label;
+          advRelayStatusBadgeEl.className = cls;
+        }
+      }
+
+      function applyPreviewModeButtonStates() {
+        const liveOnly = [
+          { btn: advRelayNewPinBtn, msg: "Connect locally to generate a secure pairing PIN." },
+          { btn: advRelayDiscoverBtn, msg: "Connect locally to scan your home LAN on UDP 47621." },
+          { btn: advRelayTestBtn, msg: "Connect locally to test the LAN relay connection." },
+        ];
+        liveOnly.forEach(function (item) {
+          if (!item.btn) return;
+          if (!isLocalConnected) {
+            item.btn.disabled = true;
+            item.btn.title = item.msg;
+          } else {
+            item.btn.disabled = false;
+            item.btn.removeAttribute("title");
+          }
+        });
+        if (advRelayPreviewHintEl) advRelayPreviewHintEl.hidden = isLocalConnected;
+      }
+
+      function syncAdvancedUI() {
+        const adv = state.advanced || {};
+        const relay = adv.lan_relay || {};
+        const ps5 = adv.ps5 || {};
+
+        const relayEls = [advRelayModeEl, advRelayReceivePinEl, advRelayPortEl, advRelayTargetIpEl, advRelayTargetPortEl, advRelaySendPinEl];
+        if (!advDirty.relay && !isAnyAdvFocused(relayEls)) {
+          const mode = relay.mode || "local";
+          if (advRelayModeEl) advRelayModeEl.value = mode;
+          if (advRelayReceivePinEl) advRelayReceivePinEl.value = relay.pin || "";
+          if (advRelayPortEl) advRelayPortEl.value = String(relay.port || 47620);
+          if (advRelayTargetIpEl) advRelayTargetIpEl.value = relay.target_ip || "";
+          if (advRelayTargetPortEl) advRelayTargetPortEl.value = String(relay.target_port || 47620);
+          if (advRelaySendPinEl) advRelaySendPinEl.value = relay.pin || "";
+          const ad = relay.auto_discover !== false;
+          if (advRelayReceiveAutoDiscoverBtn) advRelayReceiveAutoDiscoverBtn.setAttribute("aria-pressed", ad ? "true" : "false");
+          if (advRelaySendAutoDiscoverBtn) advRelaySendAutoDiscoverBtn.setAttribute("aria-pressed", ad ? "true" : "false");
+        }
+        updateRelayPanelsAndBadge();
+
+        const ps5Els = [advPs5IpEl, advPs5EtahenPortEl, advPs5FtpPortEl, advPs5FtpPathEl];
+        if (!advDirty.ps5 && !isAnyAdvFocused(ps5Els)) {
+          const ps5On = Boolean(ps5.enabled);
+          if (advPs5EnabledBtn) advPs5EnabledBtn.setAttribute("aria-pressed", ps5On ? "true" : "false");
+          if (advPs5FieldsEl) advPs5FieldsEl.classList.toggle("is-dimmed", !ps5On);
+          if (advPs5IpEl) advPs5IpEl.value = ps5.ip || "";
+          if (advPs5EtahenPortEl) advPs5EtahenPortEl.value = String(ps5.etahen_port || 8000);
+          if (advPs5FtpEnabledBtn) advPs5FtpEnabledBtn.setAttribute("aria-pressed", ps5.ftp_enabled !== false ? "true" : "false");
+          if (advPs5FtpPortEl) advPs5FtpPortEl.value = String(ps5.ftp_port || 1337);
+          if (advPs5FtpPathEl) advPs5FtpPathEl.value = ps5.ftp_path || "auto";
+        } else if (advPs5FieldsEl && advPs5EnabledBtn) {
+          advPs5FieldsEl.classList.toggle("is-dimmed", advPs5EnabledBtn.getAttribute("aria-pressed") !== "true");
+        }
+
+        const pollEls = [advPollRangeEl, advPollInputEl];
+        if (!advDirty.poll && !isAnyAdvFocused(pollEls)) {
+          const iv = typeof adv.poll_interval_sec === "number" ? adv.poll_interval_sec : 2.5;
+          if (advPollRangeEl) advPollRangeEl.value = String(iv);
+          if (advPollInputEl) advPollInputEl.value = String(iv);
+        }
+
+        if (!advDirty.appId && document.activeElement !== advAppIdInputEl) {
+          if (advAppIdInputEl) advAppIdInputEl.value = adv.application_id || adv.default_application_id || "1581823566062686361";
+        }
+        const officialActive = Boolean(state.display && state.display.use_official_app_id);
+        if (advAppIdSectionEl) advAppIdSectionEl.classList.toggle("is-dimmed", officialActive);
+        if (advAppIdOfficialNoteEl) advAppIdOfficialNoteEl.hidden = !officialActive;
+
+        const showMp = state.display.show_multiplayer !== undefined ? Boolean(state.display.show_multiplayer) : (adv.show_multiplayer !== false);
+        const detMods = state.display.detect_mods !== undefined ? Boolean(state.display.detect_mods) : (adv.detect_mods !== false);
+        if (advShowMultiplayerSwitch) advShowMultiplayerSwitch.setAttribute("aria-pressed", showMp ? "true" : "false");
+        if (advDetectModsSwitch) advDetectModsSwitch.setAttribute("aria-pressed", detMods ? "true" : "false");
+
+        if (advDetectModsSubEl) {
+          const stMods = (isLocalConnected && state.status && Array.isArray(state.status.detected_mods)) ? state.status.detected_mods : [];
+          advDetectModsSubEl.textContent = stMods.length
+            ? ("Active: " + stMods.join(", "))
+            : "Detect 4-Players Co-op, Menyoo-DX12, and Kerosene / ViceHook (read-only).";
+        }
+
+        applyPreviewModeButtonStates();
+      }
+
+      function readDraftAdvancedFromInputs() {
+        const mode = advRelayModeEl ? advRelayModeEl.value : "local";
+        const portVal = parseInt(advRelayPortEl ? advRelayPortEl.value : "47620", 10);
+        const targetPortVal = parseInt(advRelayTargetPortEl ? advRelayTargetPortEl.value : "47620", 10);
+        const rawPin = mode === "send"
+          ? (advRelaySendPinEl ? advRelaySendPinEl.value : "")
+          : (advRelayReceivePinEl ? advRelayReceivePinEl.value : "");
+        const autoDisc = mode === "send"
+          ? (advRelaySendAutoDiscoverBtn ? advRelaySendAutoDiscoverBtn.getAttribute("aria-pressed") === "true" : true)
+          : (advRelayReceiveAutoDiscoverBtn ? advRelayReceiveAutoDiscoverBtn.getAttribute("aria-pressed") === "true" : true);
+        const pollVal = parseFloat(advPollInputEl ? advPollInputEl.value : "2.5");
+        const appIdVal = advAppIdInputEl ? advAppIdInputEl.value.trim() : "";
+        return {
+          poll_interval_sec: Number.isFinite(pollVal) ? Math.min(10, Math.max(1, pollVal)) : state.advanced.poll_interval_sec,
+          application_id: /^\d{17,22}$/.test(appIdVal) ? appIdVal : state.advanced.application_id,
+          ps5: {
+            enabled: advPs5EnabledBtn ? advPs5EnabledBtn.getAttribute("aria-pressed") === "true" : false,
+            ip: advPs5IpEl ? advPs5IpEl.value.trim() : "",
+            etahen_port: parseInt(advPs5EtahenPortEl ? advPs5EtahenPortEl.value : "8000", 10) || 8000,
+            ftp_enabled: advPs5FtpEnabledBtn ? advPs5FtpEnabledBtn.getAttribute("aria-pressed") === "true" : true,
+            ftp_port: parseInt(advPs5FtpPortEl ? advPs5FtpPortEl.value : "1337", 10) || 1337,
+            ftp_path: (advPs5FtpPathEl ? advPs5FtpPathEl.value.trim() : "") || "auto",
+          },
+          lan_relay: {
+            mode: mode,
+            port: Number.isFinite(portVal) ? portVal : 47620,
+            discovery_port: (state.advanced.lan_relay && state.advanced.lan_relay.discovery_port != null) ? state.advanced.lan_relay.discovery_port : 47621,
+            pin: String(rawPin || "").trim().toUpperCase(),
+            target_ip: advRelayTargetIpEl ? advRelayTargetIpEl.value.trim() : "",
+            target_port: Number.isFinite(targetPortVal) ? targetPortVal : 47620,
+            auto_discover: autoDisc,
+          },
+          show_multiplayer: advShowMultiplayerSwitch ? advShowMultiplayerSwitch.getAttribute("aria-pressed") === "true" : true,
+          detect_mods: advDetectModsSwitch ? advDetectModsSwitch.getAttribute("aria-pressed") === "true" : true,
+        };
+      }
+
+      async function saveAdvancedPatch(patch, sectionKey, msgEl, okText) {
+        if (!isLocalConnected) {
+          if (patch.poll_interval_sec != null) state.advanced.poll_interval_sec = patch.poll_interval_sec;
+          if (patch.application_id) state.advanced.application_id = patch.application_id;
+          if (patch.ps5) state.advanced.ps5 = Object.assign({}, state.advanced.ps5, patch.ps5);
+          if (patch.lan_relay) state.advanced.lan_relay = Object.assign({}, state.advanced.lan_relay, patch.lan_relay);
+          if (typeof patch.show_multiplayer === "boolean") {
+            state.advanced.show_multiplayer = patch.show_multiplayer;
+            state.display.show_multiplayer = patch.show_multiplayer;
+          }
+          if (typeof patch.detect_mods === "boolean") {
+            state.advanced.detect_mods = patch.detect_mods;
+            state.display.detect_mods = patch.detect_mods;
+          }
+          if (sectionKey && Object.prototype.hasOwnProperty.call(advDirty, sectionKey)) advDirty[sectionKey] = false;
+          syncAdvancedUI();
+          const pMsg = okText || "Preview updated — click Copy Config below to export.";
+          setAdvMsg(msgEl, pMsg, "ok");
+          showStudioToast(pMsg, "ok");
+          return true;
+        }
+        const mySeq = ++advWriteSeq;
+        inFlightAdvWrites++;
+        try {
+          const resp = await fetch("/api/advanced", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "X-Studio-Token": token },
+            body: JSON.stringify(patch),
+          });
+          const data = await resp.json().catch(function () { return {}; });
+          if (!resp.ok || !data.ok) {
+            const errTxt = data.error || data.message || ("Failed to save settings (HTTP " + resp.status + ").");
+            setAdvMsg(msgEl, errTxt, "err");
+            showStudioToast(errTxt, "err");
+            return false;
+          }
+          if (mySeq === advWriteSeq) {
+            if (data.advanced) {
+              state.advanced = Object.assign({}, state.advanced, data.advanced);
+              if (typeof data.advanced.show_multiplayer === "boolean") state.display.show_multiplayer = data.advanced.show_multiplayer;
+              if (typeof data.advanced.detect_mods === "boolean") state.display.detect_mods = data.advanced.detect_mods;
+            }
+            if (data.display) state.display = Object.assign({}, state.display, data.display);
+            if (sectionKey && Object.prototype.hasOwnProperty.call(advDirty, sectionKey)) advDirty[sectionKey] = false;
+            syncAdvancedUI();
+          }
+          const doneTxt = okText || "Advanced settings saved!";
+          setAdvMsg(msgEl, doneTxt, "ok");
+          showStudioToast(doneTxt, "ok");
+          pollLocalState(false, false);
+          return true;
+        } catch (_) {
+          setAdvMsg(msgEl, "Lost connection to gta6_rpc.py.", "err");
+          showStudioToast("Lost connection to gta6_rpc.py.", "err");
+          return false;
+        } finally {
+          inFlightAdvWrites = Math.max(0, inFlightAdvWrites - 1);
+        }
+      }
+
+      if (advToggleBtn && advBody) {
+        advToggleBtn.addEventListener("click", function () {
+          const nextOpen = advToggleBtn.getAttribute("aria-expanded") !== "true";
+          advToggleBtn.setAttribute("aria-expanded", nextOpen ? "true" : "false");
+          advBody.hidden = !nextOpen;
+        });
+      }
+
+      // 1) LAN RPC Relay events
+      if (advRelayModeEl) {
+        advRelayModeEl.addEventListener("change", function () {
+          advDirty.relay = true;
+          updateRelayPanelsAndBadge();
+        });
+      }
+      [advRelayReceivePinEl, advRelaySendPinEl].forEach(function (inp) {
+        if (!inp) return;
+        inp.addEventListener("input", function () {
+          const cleaned = inp.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6);
+          if (inp.value !== cleaned) inp.value = cleaned;
+          advDirty.relay = true;
+        });
+      });
+      [advRelayPortEl, advRelayTargetIpEl, advRelayTargetPortEl].forEach(function (inp) {
+        if (!inp) return;
+        inp.addEventListener("input", function () {
+          advDirty.relay = true;
+          updateRelayPanelsAndBadge();
+        });
+      });
+      function toggleRelayAutoDiscover(btn) {
+        const nextVal = btn.getAttribute("aria-pressed") !== "true";
+        if (advRelayReceiveAutoDiscoverBtn) advRelayReceiveAutoDiscoverBtn.setAttribute("aria-pressed", nextVal ? "true" : "false");
+        if (advRelaySendAutoDiscoverBtn) advRelaySendAutoDiscoverBtn.setAttribute("aria-pressed", nextVal ? "true" : "false");
+        advDirty.relay = true;
+        updateRelayPanelsAndBadge();
+      }
+      if (advRelayReceiveAutoDiscoverBtn) advRelayReceiveAutoDiscoverBtn.addEventListener("click", function () { toggleRelayAutoDiscover(advRelayReceiveAutoDiscoverBtn); });
+      if (advRelaySendAutoDiscoverBtn) advRelaySendAutoDiscoverBtn.addEventListener("click", function () { toggleRelayAutoDiscover(advRelaySendAutoDiscoverBtn); });
+
+      if (advRelayCopyPinBtn) {
+        advRelayCopyPinBtn.addEventListener("click", async function () {
+          const pin = (advRelayReceivePinEl ? advRelayReceivePinEl.value : "").trim().toUpperCase();
+          if (!pin) {
+            setAdvMsg(advRelayMsgEl, "Generate or enter a 6-character PIN first.", "warn");
+            return;
+          }
+          try {
+            await navigator.clipboard.writeText(pin);
+            advRelayCopyPinBtn.textContent = "Copied!";
+            setTimeout(function () { advRelayCopyPinBtn.textContent = "Copy"; }, 1400);
+          } catch (_) {
+            window.prompt("Copy pairing PIN:", pin);
+          }
+        });
+      }
+
+      if (advRelayNewPinBtn) {
+        advRelayNewPinBtn.addEventListener("click", async function () {
+          if (!isLocalConnected) {
+            setAdvMsg(advRelayMsgEl, "Connect locally to generate a secure pairing PIN.", "warn");
+            return;
+          }
+          advRelayNewPinBtn.disabled = true;
+          setAdvMsg(advRelayMsgEl, "Generating new 6-character pairing PIN...", "");
+          const portVal = parseInt(advRelayPortEl ? advRelayPortEl.value : "47620", 10) || 47620;
+          const autoDisc = advRelayReceiveAutoDiscoverBtn ? advRelayReceiveAutoDiscoverBtn.getAttribute("aria-pressed") === "true" : true;
+          await saveAdvancedPatch({
+            lan_relay: {
+              mode: "receive",
+              port: portVal,
+              auto_discover: autoDisc,
+              generate_pin: true,
+            },
+          }, "relay", advRelayMsgEl, "Generated new 6-character pairing PIN!");
+          if (advRelayReceivePinEl && state.advanced.lan_relay && state.advanced.lan_relay.pin) {
+            advRelayReceivePinEl.value = state.advanced.lan_relay.pin;
+          }
+          advRelayNewPinBtn.disabled = !isLocalConnected;
+        });
+      }
+
+      if (advRelayDiscoverBtn) {
+        advRelayDiscoverBtn.addEventListener("click", async function () {
+          if (!isLocalConnected) {
+            setAdvMsg(advRelayMsgEl, "Connect locally to scan your home LAN on UDP 47621.", "warn");
+            return;
+          }
+          advRelayDiscoverBtn.disabled = true;
+          setAdvMsg(advRelayMsgEl, "Scanning home LAN for receivers (UDP 47621)...", "");
+          if (advRelayDiscoveredListEl) {
+            advRelayDiscoveredListEl.innerHTML = "";
+            advRelayDiscoveredListEl.hidden = true;
+          }
+          try {
+            const resp = await fetch("/api/action", {
+              method: "POST",
+              headers: { "Content-Type": "application/json", "X-Studio-Token": token },
+              body: JSON.stringify({ action: "lan_discover" }),
+            });
+            const data = await resp.json().catch(function () { return {}; });
+            const list = (data && data.ok && Array.isArray(data.receivers)) ? data.receivers : [];
+            if (!list.length) {
+              setAdvMsg(advRelayMsgEl, (data && data.message) || "No LAN receivers found on UDP 47621 — enter the Receiver IP manually.", "warn");
+              return;
+            }
+            if (advRelayDiscoveredListEl) {
+              list.forEach(function (rx) {
+                const chip = document.createElement("button");
+                chip.type = "button";
+                chip.className = "adv-discover-chip";
+                chip.textContent = (rx.name || "Receiver") + " • " + rx.ip + ":" + (rx.port || 47620);
+                chip.addEventListener("click", function () {
+                  if (advRelayTargetIpEl) advRelayTargetIpEl.value = rx.ip || "";
+                  if (advRelayTargetPortEl) advRelayTargetPortEl.value = String(rx.port || 47620);
+                  advDirty.relay = true;
+                  updateRelayPanelsAndBadge();
+                  setAdvMsg(advRelayMsgEl, "Selected receiver " + rx.ip + ":" + (rx.port || 47620) + " — enter the 6-char PIN and click Save Relay.", "ok");
+                });
+                advRelayDiscoveredListEl.appendChild(chip);
+              });
+              advRelayDiscoveredListEl.hidden = false;
+            }
+            if (list.length === 1 && advRelayTargetIpEl) {
+              advRelayTargetIpEl.value = list[0].ip || "";
+              if (advRelayTargetPortEl) advRelayTargetPortEl.value = String(list[0].port || 47620);
+              advDirty.relay = true;
+              updateRelayPanelsAndBadge();
+            }
+            setAdvMsg(advRelayMsgEl, "Found " + list.length + " LAN receiver(s)!", "ok");
+          } catch (_) {
+            setAdvMsg(advRelayMsgEl, "Lost connection to gta6_rpc.py.", "err");
+          } finally {
+            advRelayDiscoverBtn.disabled = !isLocalConnected;
+          }
+        });
+      }
+
+      if (advRelayTestBtn) {
+        advRelayTestBtn.addEventListener("click", async function () {
+          if (!isLocalConnected) {
+            setAdvMsg(advRelayMsgEl, "Connect locally to test the LAN relay connection.", "warn");
+            return;
+          }
+          const tip = advRelayTargetIpEl ? advRelayTargetIpEl.value.trim() : "";
+          const tp = parseInt(advRelayTargetPortEl ? advRelayTargetPortEl.value : "47620", 10) || 47620;
+          const pin = (advRelaySendPinEl ? advRelaySendPinEl.value : "").trim().toUpperCase();
+          if (!tip) {
+            setAdvMsg(advRelayMsgEl, "Enter the Receiver LAN IP first (or click Auto-Discover on LAN).", "err");
+            if (advRelayTargetIpEl) advRelayTargetIpEl.focus();
+            return;
+          }
+          if (!/^[A-Z0-9]{6}$/.test(pin)) {
+            setAdvMsg(advRelayMsgEl, "Enter the 6-character Pairing PIN from the Receiver PC.", "err");
+            if (advRelaySendPinEl) advRelaySendPinEl.focus();
+            return;
+          }
+          advRelayTestBtn.disabled = true;
+          setAdvMsg(advRelayMsgEl, "Testing TCP handshake & PIN authentication...", "");
+          try {
+            const resp = await fetch("/api/action", {
+              method: "POST",
+              headers: { "Content-Type": "application/json", "X-Studio-Token": token },
+              body: JSON.stringify({ action: "lan_relay_test", target_ip: tip, target_port: tp, pin: pin }),
+            });
+            const data = await resp.json().catch(function () { return {}; });
+            if (resp.ok && data && data.ok) {
+              setAdvMsg(advRelayMsgEl, data.message || "Relay connection & PIN verified!", "ok");
+              showStudioToast(data.message || "Relay connection & PIN verified!", "ok");
+            } else {
+              setAdvMsg(advRelayMsgEl, (data && (data.message || data.error)) || "Relay test failed.", "err");
+            }
+          } catch (_) {
+            setAdvMsg(advRelayMsgEl, "Lost connection to gta6_rpc.py.", "err");
+          } finally {
+            advRelayTestBtn.disabled = !isLocalConnected;
+          }
+        });
+      }
+
+      if (advRelaySaveBtn) {
+        advRelaySaveBtn.addEventListener("click", function () {
+          const mode = advRelayModeEl ? advRelayModeEl.value : "local";
+          const portVal = parseInt(advRelayPortEl ? advRelayPortEl.value : "47620", 10);
+          const targetPortVal = parseInt(advRelayTargetPortEl ? advRelayTargetPortEl.value : "47620", 10);
+          const tip = advRelayTargetIpEl ? advRelayTargetIpEl.value.trim() : "";
+          const pin = (mode === "send"
+            ? (advRelaySendPinEl ? advRelaySendPinEl.value : "")
+            : (advRelayReceivePinEl ? advRelayReceivePinEl.value : "")).trim().toUpperCase();
+          const autoDisc = mode === "send"
+            ? (advRelaySendAutoDiscoverBtn ? advRelaySendAutoDiscoverBtn.getAttribute("aria-pressed") === "true" : true)
+            : (advRelayReceiveAutoDiscoverBtn ? advRelayReceiveAutoDiscoverBtn.getAttribute("aria-pressed") === "true" : true);
+
+          if ((mode === "receive" && (!Number.isFinite(portVal) || portVal < 1024 || portVal > 65535))
+            || (mode === "send" && (!Number.isFinite(targetPortVal) || targetPortVal < 1024 || targetPortVal > 65535))) {
+            setAdvMsg(advRelayMsgEl, "TCP port must be between 1024 and 65535.", "err");
+            return;
+          }
+          if (mode === "send") {
+            if (tip && tip.indexOf("%") !== -1) {
+              setAdvMsg(advRelayMsgEl, "Enter a literal private/loopback IP without a %zone suffix.", "err");
+              return;
+            }
+            if (!/^[A-Z0-9]{6}$/.test(pin)) {
+              setAdvMsg(advRelayMsgEl, "Sender mode requires the Receiver's 6-character Pairing PIN.", "err");
+              return;
+            }
+          } else if (mode === "receive" && pin && !/^[A-Z0-9]{6}$/.test(pin)) {
+            setAdvMsg(advRelayMsgEl, "Pairing PIN must be 6 letters/numbers (or leave blank to auto-generate).", "err");
+            return;
+          }
+
+          const relayPatch = {
+            mode: mode,
+            port: Number.isFinite(portVal) ? portVal : 47620,
+            discovery_port: (state.advanced.lan_relay && state.advanced.lan_relay.discovery_port != null) ? state.advanced.lan_relay.discovery_port : 47621,
+            target_ip: tip,
+            target_port: Number.isFinite(targetPortVal) ? targetPortVal : 47620,
+            auto_discover: autoDisc,
+          };
+          if (mode === "local") {
+            relayPatch.pin = "";
+          } else if (mode === "receive" && !pin) {
+            relayPatch.generate_pin = true;
+          } else {
+            relayPatch.pin = pin;
+          }
+          saveAdvancedPatch({ lan_relay: relayPatch }, "relay", advRelayMsgEl, isLocalConnected ? "LAN RPC Relay settings saved!" : "Preview updated — click Copy Config below to export.");
+        });
+      }
+
+      // 2) PS5 Beta LAN Bridge events
+      if (advPs5EnabledBtn) {
+        advPs5EnabledBtn.addEventListener("click", function () {
+          const nextVal = advPs5EnabledBtn.getAttribute("aria-pressed") !== "true";
+          advPs5EnabledBtn.setAttribute("aria-pressed", nextVal ? "true" : "false");
+          if (advPs5FieldsEl) advPs5FieldsEl.classList.toggle("is-dimmed", !nextVal);
+          advDirty.ps5 = true;
+        });
+      }
+      if (advPs5FtpEnabledBtn) {
+        advPs5FtpEnabledBtn.addEventListener("click", function () {
+          const nextVal = advPs5FtpEnabledBtn.getAttribute("aria-pressed") !== "true";
+          advPs5FtpEnabledBtn.setAttribute("aria-pressed", nextVal ? "true" : "false");
+          advDirty.ps5 = true;
+        });
+      }
+      [advPs5IpEl, advPs5EtahenPortEl, advPs5FtpPortEl, advPs5FtpPathEl].forEach(function (inp) {
+        if (!inp) return;
+        inp.addEventListener("input", function () { advDirty.ps5 = true; });
+      });
+      if (advPs5SaveBtn) {
+        advPs5SaveBtn.addEventListener("click", function () {
+          const enabled = advPs5EnabledBtn ? advPs5EnabledBtn.getAttribute("aria-pressed") === "true" : false;
+          const ip = advPs5IpEl ? advPs5IpEl.value.trim() : "";
+          const etaPort = parseInt(advPs5EtahenPortEl ? advPs5EtahenPortEl.value : "8000", 10);
+          const ftpEnabled = advPs5FtpEnabledBtn ? advPs5FtpEnabledBtn.getAttribute("aria-pressed") === "true" : true;
+          const ftpPort = parseInt(advPs5FtpPortEl ? advPs5FtpPortEl.value : "1337", 10);
+          const ftpPath = (advPs5FtpPathEl ? advPs5FtpPathEl.value.trim() : "") || "auto";
+          if (!Number.isFinite(etaPort) || etaPort < 1 || etaPort > 65535 || !Number.isFinite(ftpPort) || ftpPort < 1 || ftpPort > 65535) {
+            setAdvMsg(advPs5MsgEl, "PS5 ports must be between 1 and 65535.", "err");
+            return;
+          }
+          if (enabled && !ip) {
+            setAdvMsg(advPs5MsgEl, "Enter your PS5's local LAN IP address to enable the PS5 Bridge.", "err");
+            if (advPs5IpEl) advPs5IpEl.focus();
+            return;
+          }
+          if (ip && ip.indexOf("%") !== -1) {
+            setAdvMsg(advPs5MsgEl, "Enter a literal private/loopback IP without a %zone suffix.", "err");
+            return;
+          }
+          saveAdvancedPatch({
+            ps5: {
+              enabled: enabled,
+              ip: ip,
+              etahen_port: etaPort,
+              ftp_enabled: ftpEnabled,
+              ftp_port: ftpPort,
+              ftp_path: ftpPath,
+            },
+          }, "ps5", advPs5MsgEl, isLocalConnected ? "PS5 Beta LAN Bridge settings saved!" : "Preview updated — click Copy Config below to export.");
+        });
+      }
+
+      // 3) Poll Interval events
+      if (advPollRangeEl && advPollInputEl) {
+        advPollRangeEl.addEventListener("input", function () {
+          advPollInputEl.value = advPollRangeEl.value;
+          advDirty.poll = true;
+        });
+        advPollInputEl.addEventListener("input", function () {
+          const v = parseFloat(advPollInputEl.value);
+          if (Number.isFinite(v)) {
+            advPollRangeEl.value = String(Math.min(10, Math.max(1, v)));
+          }
+          advDirty.poll = true;
+        });
+      }
+      if (advPollSaveBtn) {
+        advPollSaveBtn.addEventListener("click", function () {
+          const v = parseFloat(advPollInputEl ? advPollInputEl.value : "2.5");
+          if (!Number.isFinite(v) || v < 1.0 || v > 10.0) {
+            setAdvMsg(advPollMsgEl, "Poll interval must be between 1.0 and 10.0 seconds.", "err");
+            return;
+          }
+          const rounded = Math.round(v * 2) / 2;
+          if (advPollInputEl) advPollInputEl.value = String(rounded);
+          if (advPollRangeEl) advPollRangeEl.value = String(rounded);
+          saveAdvancedPatch({ poll_interval_sec: rounded }, "poll", advPollMsgEl, isLocalConnected ? ("Poll interval set to " + rounded + "s.") : ("Preview updated (" + rounded + "s)."));
+        });
+      }
+
+      // 4) Custom Discord App ID events
+      if (advAppIdInputEl) {
+        advAppIdInputEl.addEventListener("input", function () { advDirty.appId = true; });
+      }
+      if (advAppIdSaveBtn) {
+        advAppIdSaveBtn.addEventListener("click", function () {
+          const appId = advAppIdInputEl ? advAppIdInputEl.value.trim() : "";
+          if (!/^\d{17,22}$/.test(appId)) {
+            setAdvMsg(advAppIdMsgEl, "Discord Application ID must be 17 to 22 digits.", "err");
+            if (advAppIdInputEl) advAppIdInputEl.focus();
+            return;
+          }
+          saveAdvancedPatch({ application_id: appId }, "appId", advAppIdMsgEl, isLocalConnected ? "Custom Discord App ID saved!" : "Preview updated — click Copy Config below to export.");
+        });
+      }
+      if (advAppIdResetBtn) {
+        advAppIdResetBtn.addEventListener("click", function () {
+          const defId = (state.advanced && state.advanced.default_application_id) || "1581823566062686361";
+          if (advAppIdInputEl) advAppIdInputEl.value = defId;
+          saveAdvancedPatch({ application_id: defId }, "appId", advAppIdMsgEl, "Reset Discord App ID to default (" + defId + ").");
+        });
+      }
+
+      // 5) Multiplayer & Mod-Detection Toggles
+      if (advShowMultiplayerSwitch) {
+        advShowMultiplayerSwitch.addEventListener("click", function () {
+          const nextVal = advShowMultiplayerSwitch.getAttribute("aria-pressed") !== "true";
+          state.display.show_multiplayer = nextVal;
+          state.advanced.show_multiplayer = nextVal;
+          advShowMultiplayerSwitch.setAttribute("aria-pressed", nextVal ? "true" : "false");
+          saveAdvancedPatch({ show_multiplayer: nextVal }, "", advModsMsgEl, "Multiplayer & Party Size Detection: " + (nextVal ? "On" : "Off"));
+        });
+      }
+      if (advDetectModsSwitch) {
+        advDetectModsSwitch.addEventListener("click", function () {
+          const nextVal = advDetectModsSwitch.getAttribute("aria-pressed") !== "true";
+          state.display.detect_mods = nextVal;
+          state.advanced.detect_mods = nextVal;
+          advDetectModsSwitch.setAttribute("aria-pressed", nextVal ? "true" : "false");
+          saveAdvancedPatch({ detect_mods: nextVal }, "", advModsMsgEl, "Co-op & Trainer Mod Detection: " + (nextVal ? "On" : "Off"));
+        });
+      }
+      syncAdvancedUI();
 
       document.querySelectorAll("#presetModeChips [data-pmode]").forEach(function (btn) {
         btn.addEventListener("click", function () {
@@ -4667,7 +5774,7 @@
           { lbl: "Updates & Conflicts", val: "v" + verStr, badge: "Syncing", kind: "", sub: "Checking updates and launcher RPC conflicts..." },
         ] : [
           { lbl: "Discord App", val: st.discord_connected ? "Connected" : "Waiting for Discord", badge: st.discord_connected ? "Online" : "Waiting", kind: st.discord_connected ? "ok" : "warn", sub: st.discord_path ? st.discord_path : "Open Discord, Equibop, or Vesktop so your status can update." },
-          { lbl: "GTA VI & Runner", val: st.game_running ? (st.runner_name || "GTA VI Running") : "Waiting for Game", badge: st.game_running ? "Running" : "Idle", kind: st.game_running ? "ok" : "", sub: st.game_running ? ("Playing for " + fmtElapsed(st.elapsed_s) + (st.region ? " · " + st.region : "")) : "Launch GTA VI with any supported PC runner." },
+          { lbl: "GTA VI & Runner", val: st.game_running ? (st.runner_name || "GTA VI Running") : "Waiting for Game", badge: st.game_running ? "Running" : "Idle", kind: st.game_running ? "ok" : "", sub: (st.game_running ? ("Playing for " + fmtElapsed(st.elapsed_s) + (st.region ? " · " + st.region : "")) : "Launch GTA VI with any supported PC runner.") + (Array.isArray(st.detected_mods) && st.detected_mods.length ? (" · Mods: " + st.detected_mods.join(", ")) : "") },
           { lbl: "VISE & Phone App", val: st.vise_installed ? ("VISE " + (st.vise_version || "Installed")) : "Basic Mode", badge: st.vise_online ? "Live" : (st.vise_installed ? "Ready" : "Fallback"), kind: st.vise_online ? "ok" : (st.vise_installed ? "" : "warn"), sub: st.vise_online ? "Live in-game tracking & 3D Phone App active." : "Install VISE v1.2.0+ for live location, radio & the 3D Phone App." },
           { lbl: "Real Car Logos", val: st.real_car_logos ? "Detected" : "Not Installed", badge: st.real_car_logos ? "Active" : "Optional", kind: st.real_car_logos ? "ok" : "", sub: "Real car names: " + ({1:"Auto",2:"Always On",3:"Off"}[state.display.real_car_names] || "Auto") },
           { lbl: "GTA6 Custom Radio", val: st.custom_radio ? "Detected" : "Not Installed", badge: st.custom_radio ? "Active" : "Optional", kind: st.custom_radio ? "ok" : "", sub: st.radio_station ? (st.radio_station + (st.radio_song ? " · " + st.radio_song : "")) : "Automatically shows custom stations & songs when installed." },
@@ -5389,6 +6496,12 @@
           if (st.diag_summary) {
             addRow("Status Flags", st.diag_summary);
           }
+          if (Array.isArray(st.detected_mods) && st.detected_mods.length) {
+            addRow("Detected Mods", st.detected_mods.join(", "));
+          }
+          if (st.lan_relay && st.lan_relay.mode && st.lan_relay.mode !== "local") {
+            addRow("LAN Relay", st.lan_relay.mode + (st.lan_relay.connected ? " (connected)" : (st.lan_relay.active ? " (active)" : " (idle)")));
+          }
         }
         const never = document.createElement("div");
         never.className = "fb-diag-never";
@@ -5704,10 +6817,21 @@
         }
       });
 
-      // Standalone config snippet copy (includes both display + custom_images!)
+      // Standalone config snippet copy (includes display + custom_images + advanced!)
       const copySnippetBtn = document.getElementById("copySnippetBtn");
       copySnippetBtn.addEventListener("click", async function () {
+        if (!isLocalConnected && typeof readDraftAdvancedFromInputs === "function") {
+          const draft = readDraftAdvancedFromInputs();
+          state.advanced = Object.assign({}, state.advanced, draft);
+          state.display.show_multiplayer = draft.show_multiplayer;
+          state.display.detect_mods = draft.detect_mods;
+        }
+        const adv = state.advanced || {};
         const snippet = JSON.stringify({
+          application_id: adv.application_id || "1581823566062686361",
+          poll_interval_sec: adv.poll_interval_sec || 2.5,
+          ps5: adv.ps5 || {},
+          lan_relay: adv.lan_relay || {},
           display: state.display,
           buttons: state.buttons,
           custom_images: {
@@ -5732,6 +6856,7 @@
         if (pollInFlight && !forceRefresh) return;
         pollInFlight = true;
         const seqAtStart = displayWriteSeq;
+        const advSeqAtStart = advWriteSeq;
         try {
           const r = await fetch(forceRefresh ? "/api/state?refresh=1" : "/api/state", {
             headers: { "X-Studio-Token": token },
@@ -5751,9 +6876,29 @@
           if (typeof data.wallpaper_version === "number") state.wallpaper_version = data.wallpaper_version;
           // Never let an in-flight poll clobber a switch/preset the user just toggled
           if (inFlightDisplayWrites === 0 && displayWriteSeq === seqAtStart) {
+            const keepMp = state.display.show_multiplayer;
+            const keepDm = state.display.detect_mods;
             if (data.active_preset) state.active_preset = data.active_preset;
             if (Array.isArray(data.buttons) && data.buttons.length >= 2) state.buttons = data.buttons;
             if (data.display) state.display = Object.assign({}, state.display, data.display);
+            if (inFlightAdvWrites > 0 || advWriteSeq !== advSeqAtStart) {
+              state.display.show_multiplayer = keepMp;
+              state.display.detect_mods = keepDm;
+            }
+          }
+          if (inFlightAdvWrites === 0 && advWriteSeq === advSeqAtStart && data.advanced && typeof data.advanced === "object") {
+            const incomingAdv = data.advanced;
+            state.advanced = {
+              poll_interval_sec: typeof incomingAdv.poll_interval_sec === "number" ? incomingAdv.poll_interval_sec : state.advanced.poll_interval_sec,
+              application_id: incomingAdv.application_id || state.advanced.application_id,
+              default_application_id: incomingAdv.default_application_id || state.advanced.default_application_id,
+              ps5: incomingAdv.ps5 ? Object.assign({}, state.advanced.ps5, incomingAdv.ps5) : state.advanced.ps5,
+              lan_relay: incomingAdv.lan_relay ? Object.assign({}, state.advanced.lan_relay, incomingAdv.lan_relay) : state.advanced.lan_relay,
+              show_multiplayer: typeof incomingAdv.show_multiplayer === "boolean" ? incomingAdv.show_multiplayer : state.advanced.show_multiplayer,
+              detect_mods: typeof incomingAdv.detect_mods === "boolean" ? incomingAdv.detect_mods : state.advanced.detect_mods,
+            };
+            if (typeof incomingAdv.show_multiplayer === "boolean") state.display.show_multiplayer = incomingAdv.show_multiplayer;
+            if (typeof incomingAdv.detect_mods === "boolean") state.display.detect_mods = incomingAdv.detect_mods;
           }
           if (data.status && typeof data.status === "object") state.status = data.status;
           if (Array.isArray(data.submitted_reports)) {

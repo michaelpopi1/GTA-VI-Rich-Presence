@@ -21,6 +21,7 @@
     "vodka.exe",
     "vodka-continued.exe",
     "vodka-rdna.exe",
+    "vodka-coop.exe",
     "tequila.exe",
     "darner.exe",
     "minixs.exe",
@@ -362,6 +363,15 @@
       "PPSA01547"
     ]
   },
+  "lan_relay": {
+    "mode": "local",
+    "port": 47620,
+    "discovery_port": 47621,
+    "pin": "",
+    "target_ip": "",
+    "target_port": 47620,
+    "auto_discover": true
+  },
   "display": {
     "enabled": true,
     "show_mission": true,
@@ -398,7 +408,9 @@
     "show_elapsed": true,
     "use_mph": true,
     "show_phone_app": true,
-    "phone_icon_match": false
+    "phone_icon_match": false,
+    "show_multiplayer": true,
+    "detect_mods": true
   },
   "prefer_ingame_menu_toggles": true,
   "check_updates": true,

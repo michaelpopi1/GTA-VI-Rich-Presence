@@ -27,6 +27,7 @@ import hmac
 import http.client
 import http.server
 import io
+import ipaddress
 import json
 import os
 import platform
@@ -50,7 +51,7 @@ import urllib.parse
 import urllib.request
 import uuid
 import webbrowser
-from pathlib import Path
+from pathlib import Path, PurePath
 from typing import Any, Optional
 
 APP_VERSION = "2.0.3"
@@ -110,6 +111,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
         "vodka.exe",
         "vodka-continued.exe",
         "vodka-rdna.exe",
+        "vodka-coop.exe",
         "tequila.exe",
         "darner.exe",
         "minixs.exe",
@@ -454,6 +456,15 @@ DEFAULT_CONFIG: dict[str, Any] = {
         "ftp_path": "auto",
         "title_ids": ["PPSA38500", "PPSA01547"],
     },
+    "lan_relay": {
+        "mode": "local",
+        "port": 47620,
+        "discovery_port": 47621,
+        "pin": "",
+        "target_ip": "",
+        "target_port": 47620,
+        "auto_discover": True,
+    },
     "display": {
         "enabled": True,
         "show_mission": True,
@@ -493,6 +504,8 @@ DEFAULT_CONFIG: dict[str, Any] = {
         "show_phone_app": True,
         "phone_icon_match": False,
         "share_active_player_ping": True,
+        "show_multiplayer": True,
+        "detect_mods": True,
     },
     "prefer_ingame_menu_toggles": True,
     "check_updates": True,
@@ -1459,6 +1472,7 @@ RUNNER_BY_PROCESS: dict[str, str] = {
     "vodka.exe": "vodka",
     "vodka-continued.exe": "vodka_continued",
     "vodka-rdna.exe": "vodka_rdna",
+    "vodka-coop.exe": "vodka",
     "tequila.exe": "tequila",
     "warp-game.exe": "warp",
     "suspect-native.exe": "suspect",
@@ -1873,10 +1887,34 @@ def _win_pid_has_gta6_window(pid: int, ps5_title_ids: Optional[list[str]] = None
     return found_match[0]
 
 
+_AUX_PROCESS_NAMES: frozenset[str] = frozenset({
+    "sixm-server.exe",
+    "sixm-server",
+    "vodka-coop.exe",
+})
+_AUX_PROCS_LOCK = threading.Lock()
+_LAST_AUX_PROCS: set[str] = set()
+
+
+def _is_aux_process(proc_name: str) -> bool:
+    return bool(proc_name and (proc_name in _AUX_PROCESS_NAMES or proc_name.startswith("sixm-server")))
+
+
+def get_last_aux_processes() -> set[str]:
+    with _AUX_PROCS_LOCK:
+        return set(_LAST_AUX_PROCS)
+
+
+def _set_last_aux_processes(aux: set[str]) -> None:
+    with _AUX_PROCS_LOCK:
+        _LAST_AUX_PROCS.clear()
+        _LAST_AUX_PROCS.update(aux)
+
+
 def _win_find_running_game(
     target_set: set[str],
     ps5_title_ids: Optional[list[str]] = None,
-) -> tuple[bool, Optional[int], list[Path], set[str]]:
+) -> tuple[bool, Optional[int], list[Path], set[str], set[str]]:
     """
     Zero-subprocess Windows process scan using Kernel32 Toolhelp32Snapshot +
     QueryFullProcessImageNameW with exact basename matching. Avoids spawning tasklist
@@ -1926,12 +1964,15 @@ def _win_find_running_game(
     runner_dirs: list[Path] = []
     seen_dirs: set[str] = set()
     matched_procs: set[str] = set()
+    aux_procs: set[str] = set()
     try:
         pe = PROCESSENTRY32W()
         pe.dwSize = ctypes.sizeof(PROCESSENTRY32W)
         ok = kernel32.Process32FirstW(snap, ctypes.byref(pe))
         while ok:
             exe_name = pe.szExeFile.lower()
+            if _is_aux_process(exe_name):
+                aux_procs.add(exe_name)
             is_match = _matches_game_process(exe_name, target_set)
             if not is_match and exe_name in _KYTY_PROCESS_NAMES:
                 is_match = _win_pid_has_gta6_window(int(pe.th32ProcessID), ps5_title_ids)
@@ -1954,7 +1995,7 @@ def _win_find_running_game(
             ok = kernel32.Process32NextW(snap, ctypes.byref(pe))
     finally:
         kernel32.CloseHandle(snap)
-    return found, None, runner_dirs, matched_procs
+    return found, None, runner_dirs, matched_procs, aux_procs
 
 
 def find_running_game(
@@ -1968,6 +2009,7 @@ def find_running_game(
     target_set = {_extract_basename(n) for n in process_names if n and n.strip()}
     target_set.discard("")
     if not target_set:
+        _set_last_aux_processes(set())
         return False, None, [], None
 
     if sys.platform.startswith("linux"):
@@ -1978,6 +2020,7 @@ def find_running_game(
         runner_dirs: list[Path] = []
         seen_dirs: set[str] = set()
         matched_procs: set[str] = set()
+        aux_procs: set[str] = set()
         try:
             entries = list(proc.iterdir())
         except OSError:
@@ -1997,6 +2040,8 @@ def find_running_game(
                 is_kyty_gta6 = _is_kyty_gta6_cmdline(parts, ps5_title_ids)
                 for arg in parts:
                     base = _extract_basename(arg)
+                    if _is_aux_process(base):
+                        aux_procs.add(base)
                     if base == "pengvin" and not is_pengvin_title:
                         continue
                     arg_matched = _matches_game_process(base, target_set)
@@ -2017,6 +2062,8 @@ def find_running_game(
                                     runner_dirs.append(cand)
                 if not matched:
                     comm = (entry / "comm").read_text(encoding="utf-8", errors="ignore").strip().lower()
+                    if _is_aux_process(comm):
+                        aux_procs.add(comm)
                     if comm == "pengvin" and not is_pengvin_title:
                         comm = ""
                     comm_matched = _matches_game_process(comm, target_set)
@@ -2041,11 +2088,13 @@ def find_running_game(
                         earliest_start = st
             except OSError:
                 continue
+        _set_last_aux_processes(aux_procs)
         return found, earliest_start, runner_dirs, infer_runner_id(matched_procs, runner_dirs)
 
     if sys.platform == "win32":
         try:
-            found, start_ep, rdirs, mprocs = _win_find_running_game(target_set, ps5_title_ids=ps5_title_ids)
+            found, start_ep, rdirs, mprocs, aprocs = _win_find_running_game(target_set, ps5_title_ids=ps5_title_ids)
+            _set_last_aux_processes(aprocs)
             return found, start_ep, rdirs, infer_runner_id(mprocs, rdirs)
         except Exception:
             try:
@@ -2059,11 +2108,15 @@ def find_running_game(
                     creationflags=creationflags,
                 )
                 mprocs_fb: set[str] = set()
+                aprocs_fb: set[str] = set()
                 for row in csv.reader(out.splitlines()):
                     if row:
                         name_l = row[0].strip().lower()
+                        if _is_aux_process(name_l):
+                            aprocs_fb.add(name_l)
                         if _matches_game_process(name_l, target_set):
                             mprocs_fb.add(name_l)
+                _set_last_aux_processes(aprocs_fb)
                 if mprocs_fb:
                     return True, None, [], infer_runner_id(mprocs_fb)
                 return False, None, [], None
@@ -2071,6 +2124,7 @@ def find_running_game(
                 # Transient scan failure: return None so caller does not drop presence/reset timer
                 return None, None, [], None
 
+    _set_last_aux_processes(set())
     return False, None, [], None
 
 
@@ -2731,12 +2785,1077 @@ class PS5Bridge:
             }
 
 
+# ---------------------------------------------------------------------------
+# LAN RPC Relay (pure stdlib TCP HMAC-PIN relay + UDP auto-discovery)
+# ---------------------------------------------------------------------------
+
+LAN_RELAY_DEFAULT_PORT = 47620
+LAN_RELAY_DISCOVERY_PORT = 47621
+LAN_RELAY_MAX_PAYLOAD_BYTES = 320
+LAN_RELAY_MAX_FRAME_BYTES = 1024
+LAN_RELAY_TTL_SEC = 60.0
+LAN_RELAY_HEARTBEAT_SEC = 25.0
+LAN_RELAY_PIN_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+_LAN_RELAY_PIN_RE = re.compile(r"^[A-Z0-9]{6}$")
+_SAFE_RELAY_ASSET_KEY_RE = re.compile(r"^[A-Za-z0-9_]{1,64}$")
+_ALLOWED_PRIVATE_V4_NETS = (
+    ipaddress.IPv4Network("127.0.0.0/8"),
+    ipaddress.IPv4Network("10.0.0.0/8"),
+    ipaddress.IPv4Network("172.16.0.0/12"),
+    ipaddress.IPv4Network("192.168.0.0/16"),
+    ipaddress.IPv4Network("169.254.0.0/16"),
+)
+_ALLOWED_PRIVATE_V6_NETS = (
+    ipaddress.IPv6Network("::1/128"),
+    ipaddress.IPv6Network("fc00::/7"),
+    ipaddress.IPv6Network("fe80::/10"),
+)
+
+
+def normalize_pairing_pin(raw: Any) -> str:
+    """Normalize a 6-character alphanumeric pairing PIN; returns '' if empty or invalid."""
+    if raw is None or isinstance(raw, bool):
+        return ""
+    pin = str(raw).strip().upper()
+    return pin if _LAN_RELAY_PIN_RE.fullmatch(pin) else ""
+
+
+def _generate_pairing_pin() -> str:
+    return "".join(secrets.choice(LAN_RELAY_PIN_ALPHABET) for _ in range(6))
+
+
+def is_private_or_loopback_ip(ip_str: Any) -> bool:
+    """Return True iff ip_str is a literal private, link-local, or loopback IPv4/IPv6 address."""
+    if not isinstance(ip_str, str):
+        return False
+    s = ip_str.strip()
+    if not s:
+        return False
+    if s.startswith("[") and s.endswith("]"):
+        s = s[1:-1].strip()
+    if "%" in s:
+        s = s.split("%", 1)[0].strip()
+    if not s:
+        return False
+    try:
+        addr = ipaddress.ip_address(s)
+    except ValueError:
+        return False
+    if isinstance(addr, ipaddress.IPv6Address) and addr.ipv4_mapped is not None:
+        addr = addr.ipv4_mapped
+    if addr.is_unspecified or addr.is_multicast:
+        return False
+    if isinstance(addr, ipaddress.IPv4Address):
+        return any(addr in net for net in _ALLOWED_PRIVATE_V4_NETS)
+    return any(addr in net for net in _ALLOWED_PRIVATE_V6_NETS)
+
+
+def _is_valid_stored_lan_ip(ip_str: Any) -> bool:
+    """Strict validation for stored config/API target_ip and ps5.ip (rejects %zone suffixes and brackets)."""
+    if not isinstance(ip_str, str):
+        return False
+    s = ip_str.strip()
+    if not s or "%" in s or "[" in s or "]" in s:
+        return False
+    return is_private_or_loopback_ip(s)
+
+
+def _normalize_peer_ip_key(ip_str: str) -> str:
+    s = str(ip_str or "").strip()
+    if s.startswith("[") and s.endswith("]"):
+        s = s[1:-1].strip()
+    if "%" in s:
+        s = s.split("%", 1)[0].strip()
+    try:
+        addr = ipaddress.ip_address(s)
+        if isinstance(addr, ipaddress.IPv6Address) and addr.ipv4_mapped is not None:
+            addr = addr.ipv4_mapped
+        return str(addr)
+    except ValueError:
+        return s.lower()
+
+
+def _sanitize_relay_text(val: Any, max_len: int) -> str:
+    if val is None or isinstance(val, bool) or not isinstance(val, str):
+        return ""
+    cleaned = "".join(ch if (ch.isprintable() and ch not in "\r\n\t") else " " for ch in val)
+    return " ".join(cleaned.split()).strip()[:max_len]
+
+
+def _sanitize_relay_image_ref(val: Any) -> str:
+    if not isinstance(val, str):
+        return ""
+    s = val.strip()
+    if not s:
+        return ""
+    if _SAFE_RELAY_ASSET_KEY_RE.fullmatch(s):
+        return s
+    if len(s) <= 128 and _is_valid_custom_image_url(s):
+        return s
+    return ""
+
+
+def sanitize_relay_payload(
+    activity: Optional[dict[str, Any]],
+    *,
+    use_official_app: bool = False,
+) -> dict[str, Any]:
+    """Build a strictly whitelisted, PII-free LAN relay payload dict from a Discord activity."""
+    if activity is None:
+        return {"v": 1, "op": "clear"}
+    if not isinstance(activity, dict):
+        return {"v": 1, "op": "clear"}
+
+    raw_tp = activity.get("type", 0)
+    tp = raw_tp if (isinstance(raw_tp, int) and not isinstance(raw_tp, bool) and raw_tp in (0, 2)) else 0
+    details = _sanitize_relay_text(activity.get("details"), 80) or "Grand Theft Auto VI"
+    state = _sanitize_relay_text(activity.get("state"), 80)
+
+    out: dict[str, Any] = {
+        "v": 1,
+        "op": "set",
+        "tp": tp,
+        "d": details,
+    }
+    if state:
+        out["s"] = state
+
+    raw_ts = activity.get("timestamps")
+    if isinstance(raw_ts, dict):
+        st_v = raw_ts.get("start")
+        en_v = raw_ts.get("end")
+        if isinstance(st_v, int) and not isinstance(st_v, bool) and st_v >= 0:
+            if en_v is None:
+                out["ts"] = [st_v]
+            elif isinstance(en_v, int) and not isinstance(en_v, bool) and en_v >= st_v:
+                out["ts"] = [st_v, en_v]
+
+    raw_assets = activity.get("assets")
+    if isinstance(raw_assets, dict):
+        li = _sanitize_relay_image_ref(raw_assets.get("large_image"))
+        lt = _sanitize_relay_text(raw_assets.get("large_text"), 48)
+        si = _sanitize_relay_image_ref(raw_assets.get("small_image"))
+        st = _sanitize_relay_text(raw_assets.get("small_text"), 48)
+        if li:
+            out["li"] = li
+        if lt:
+            out["lt"] = lt
+        if si:
+            out["si"] = si
+        if st:
+            out["st"] = st
+
+    if tp != 2:
+        raw_party = activity.get("party")
+        if isinstance(raw_party, dict):
+            sz = raw_party.get("size")
+            if isinstance(sz, (list, tuple)) and len(sz) == 2:
+                cur_p, max_p = sz[0], sz[1]
+                if (
+                    isinstance(cur_p, int)
+                    and not isinstance(cur_p, bool)
+                    and isinstance(max_p, int)
+                    and not isinstance(max_p, bool)
+                    and 1 <= cur_p <= max_p <= 1024
+                ):
+                    out["pt"] = [cur_p, max_p]
+
+    if use_official_app:
+        out["oa"] = 1
+
+    return out
+
+
+def _dump_relay_json(payload: dict[str, Any]) -> bytes:
+    return json.dumps(payload, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+
+
+def _truncate_relay_field_to_fit(p: dict[str, Any], key: str, min_chars: int) -> bool:
+    """Truncate p[key] cleanly with '...' until _dump_relay_json(p) <= 320B or len < min_chars. Returns True if fits."""
+    val = str(p.get(key) or "")
+    if len(_dump_relay_json(p)) <= LAN_RELAY_MAX_PAYLOAD_BYTES:
+        return True
+    if len(val) <= min_chars:
+        return False
+    # Try longest prefix + '...' with total length >= min_chars
+    lo = max(0, min_chars - 3)
+    hi = len(val) - 4
+    best: Optional[str] = None
+    while lo <= hi:
+        mid = (lo + hi) // 2
+        cand = (val[:mid].rstrip() + "...") if mid > 0 else "..."
+        if len(cand) < min_chars:
+            lo = mid + 1
+            continue
+        p[key] = cand
+        if len(_dump_relay_json(p)) <= LAN_RELAY_MAX_PAYLOAD_BYTES:
+            best = cand
+            lo = mid + 1
+        else:
+            hi = mid - 1
+    if best is not None:
+        p[key] = best
+        return True
+    p[key] = val
+    return False
+
+
+def encode_relay_payload(payload: dict[str, Any]) -> bytes:
+    """Encode sanitized relay payload to compact UTF-8 JSON guaranteed <= LAN_RELAY_MAX_PAYLOAD_BYTES (320B)."""
+    p = dict(payload)
+    encoded = _dump_relay_json(p)
+    if len(encoded) <= LAN_RELAY_MAX_PAYLOAD_BYTES:
+        return encoded
+
+    # Step 1: Drop hover texts
+    p.pop("lt", None)
+    p.pop("st", None)
+    encoded = _dump_relay_json(p)
+    if len(encoded) <= LAN_RELAY_MAX_PAYLOAD_BYTES:
+        return encoded
+
+    # Step 2: Drop external https:// image URLs if oversized
+    if isinstance(p.get("li"), str) and p["li"].startswith("https://"):
+        p.pop("li", None)
+        encoded = _dump_relay_json(p)
+        if len(encoded) <= LAN_RELAY_MAX_PAYLOAD_BYTES:
+            return encoded
+    if isinstance(p.get("si"), str) and p["si"].startswith("https://"):
+        p.pop("si", None)
+        encoded = _dump_relay_json(p)
+        if len(encoded) <= LAN_RELAY_MAX_PAYLOAD_BYTES:
+            return encoded
+
+    # Step 3: Truncate "s" cleanly with "..."; omit if it would shrink < 4 chars
+    if isinstance(p.get("s"), str):
+        if _truncate_relay_field_to_fit(p, "s", 4):
+            return _dump_relay_json(p)
+        p.pop("s", None)
+        encoded = _dump_relay_json(p)
+        if len(encoded) <= LAN_RELAY_MAX_PAYLOAD_BYTES:
+            return encoded
+
+    # Step 4: If "d" would shrink < 16 chars, drop "pt", "si", "li" in order before truncating "d"
+    if isinstance(p.get("d"), str):
+        if _truncate_relay_field_to_fit(p, "d", 16):
+            return _dump_relay_json(p)
+        for drop_k in ("pt", "si", "li"):
+            if drop_k in p:
+                p.pop(drop_k, None)
+                encoded = _dump_relay_json(p)
+                if len(encoded) <= LAN_RELAY_MAX_PAYLOAD_BYTES:
+                    return encoded
+                if _truncate_relay_field_to_fit(p, "d", 16):
+                    return _dump_relay_json(p)
+
+        # Final hard guarantee: shrink "d" down to >= 1 char so encoded <= 320B
+        d_val = str(p.get("d") or "GTA VI")
+        for keep in range(len(d_val), 0, -1):
+            cand = (d_val[: max(1, keep - 3)].rstrip() + "...") if keep >= 4 else d_val[:keep]
+            p["d"] = cand or "VI"
+            encoded = _dump_relay_json(p)
+            if len(encoded) <= LAN_RELAY_MAX_PAYLOAD_BYTES:
+                return encoded
+        p["d"] = "VI"
+        return _dump_relay_json(p)
+
+    return encoded
+
+
+def decode_relay_payload_to_activity(
+    payload: dict[str, Any],
+    *,
+    session_token: str = "",
+) -> tuple[bool, Optional[dict[str, Any]], bool]:
+    """Validate and decode a LAN relay payload into (valid, activity_or_None, use_official_app)."""
+    if not isinstance(payload, dict):
+        return False, None, False
+    ver = payload.get("v")
+    if isinstance(ver, bool) or ver != 1:
+        return False, None, False
+    op = payload.get("op")
+    if op == "clear":
+        return True, None, False
+    if op != "set":
+        return False, None, False
+
+    tp = payload.get("tp", 0)
+    if isinstance(tp, bool) or not isinstance(tp, int) or tp not in (0, 2):
+        return False, None, False
+
+    raw_d = payload.get("d")
+    if not isinstance(raw_d, str):
+        return False, None, False
+    clean_d = _sanitize_relay_text(raw_d, 128)
+    if not clean_d:
+        return False, None, False
+
+    raw_oa = payload.get("oa", 0)
+    if isinstance(raw_oa, bool):
+        return False, None, False
+    use_official_app = bool(raw_oa == 1)
+
+    clean_s = ""
+    if "s" in payload and payload["s"] is not None:
+        if not isinstance(payload["s"], str):
+            return False, None, False
+        clean_s = _sanitize_relay_text(payload["s"], 128)
+
+    timestamps: Optional[dict[str, int]] = None
+    if "ts" in payload and payload["ts"] is not None:
+        ts_val = payload["ts"]
+        if not isinstance(ts_val, list) or not (1 <= len(ts_val) <= 2):
+            return False, None, False
+        if any(isinstance(x, bool) or not isinstance(x, int) or x < 0 for x in ts_val):
+            return False, None, False
+        if len(ts_val) == 2 and ts_val[0] > ts_val[1]:
+            return False, None, False
+        timestamps = {"start": ts_val[0]}
+        if len(ts_val) == 2:
+            timestamps["end"] = ts_val[1]
+
+    assets: dict[str, str] = {}
+    for src_k, dst_k in (("li", "large_image"), ("si", "small_image")):
+        if src_k in payload and payload[src_k] is not None:
+            if not isinstance(payload[src_k], str):
+                return False, None, False
+            raw_ref = payload[src_k].strip()
+            if raw_ref:
+                ref = _sanitize_relay_image_ref(raw_ref)
+                if not ref:
+                    return False, None, False
+                assets[dst_k] = ref
+    for src_k, dst_k in (("lt", "large_text"), ("st", "small_text")):
+        if src_k in payload and payload[src_k] is not None:
+            if not isinstance(payload[src_k], str):
+                return False, None, False
+            txt = _sanitize_relay_text(payload[src_k], 128)
+            if txt:
+                assets[dst_k] = txt
+
+    party: Optional[dict[str, Any]] = None
+    if "pt" in payload and payload["pt"] is not None:
+        pt_val = payload["pt"]
+        if not isinstance(pt_val, list) or len(pt_val) != 2:
+            return False, None, False
+        cur_p, max_p = pt_val[0], pt_val[1]
+        if (
+            isinstance(cur_p, bool)
+            or isinstance(max_p, bool)
+            or not isinstance(cur_p, int)
+            or not isinstance(max_p, int)
+            or not (1 <= cur_p <= max_p <= 1024)
+        ):
+            return False, None, False
+        if tp == 0:
+            pid = hashlib.sha256(f"{session_token}:{clean_d}".encode("utf-8")).hexdigest()[:16]
+            party = {"id": pid, "size": [cur_p, max_p]}
+
+    act: dict[str, Any] = {
+        "type": tp,
+        "details": clean_d,
+    }
+    if tp == 2:
+        act["status_display_type"] = 2
+    if clean_s:
+        act["state"] = clean_s
+    if timestamps:
+        act["timestamps"] = timestamps
+    if assets:
+        act["assets"] = assets
+    if party:
+        act["party"] = party
+    return True, act, use_official_app
+
+
+def discover_lan_receivers(
+    discovery_port: int = LAN_RELAY_DISCOVERY_PORT,
+    timeout: float = 1.2,
+    bind_ip: str = "0.0.0.0",
+    broadcast_addr: str = "255.255.255.255",
+) -> list[dict[str, Any]]:
+    """Broadcast a UDP LAN discovery probe and return deduplicated private/loopback receivers."""
+    try:
+        dport = int(discovery_port)
+    except (TypeError, ValueError):
+        return []
+    if dport < 1024 or dport > 65535:
+        return []
+
+    nonce = secrets.token_hex(8)
+    probe = json.dumps({"gta6rpc_discover": 1, "v": 1, "nonce": nonce}, separators=(",", ":")).encode("utf-8")
+    results: list[dict[str, Any]] = []
+    seen: set[tuple[str, int]] = set()
+    sock: Optional[socket.socket] = None
+    try:
+        sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        sock.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
+        sock.bind((bind_ip, 0))
+        sock.sendto(probe, (broadcast_addr, dport))
+        deadline = time.monotonic() + max(0.2, float(timeout))
+        while True:
+            rem = deadline - time.monotonic()
+            if rem <= 0.0:
+                break
+            sock.settimeout(rem)
+            try:
+                data, addr = sock.recvfrom(1024)
+            except socket.timeout:
+                break
+            sender_ip = str(addr[0])
+            if not is_private_or_loopback_ip(sender_ip):
+                continue
+            try:
+                offer = json.loads(data.decode("utf-8", errors="ignore"))
+            except (ValueError, json.JSONDecodeError):
+                continue
+            if not isinstance(offer, dict):
+                continue
+            if offer.get("gta6rpc_offer") != 1 or offer.get("v") != 1:
+                continue
+            if offer.get("nonce") != nonce:
+                continue
+            port = offer.get("port")
+            if isinstance(port, bool) or not isinstance(port, int) or not (1024 <= port <= 65535):
+                continue
+            clean_ip = _normalize_peer_ip_key(sender_ip)
+            key = (clean_ip, port)
+            if key in seen:
+                continue
+            seen.add(key)
+            results.append({
+                "ip": clean_ip,
+                "port": port,
+                "name": _sanitize_relay_text(offer.get("name"), 48) or "GTA VI RPC Receiver",
+            })
+    except OSError:
+        pass
+    finally:
+        if sock is not None:
+            try:
+                sock.close()
+            except OSError:
+                pass
+    return results
+
+
+def _recv_json_line(sock: socket.socket, deadline: float, max_bytes: int = LAN_RELAY_MAX_FRAME_BYTES) -> Optional[dict[str, Any]]:
+    buf = bytearray()
+    while True:
+        rem = deadline - time.monotonic()
+        if rem <= 0.0:
+            return None
+        sock.settimeout(rem)
+        chunk = sock.recv(max_bytes - len(buf) + 1)
+        if not chunk:
+            return None
+        buf.extend(chunk)
+        if b"\n" in buf:
+            break
+        if len(buf) > max_bytes:
+            return None
+    line = bytes(buf).split(b"\n", 1)[0]
+    if len(line) > max_bytes:
+        return None
+    try:
+        obj = json.loads(line.decode("utf-8"))
+        return obj if isinstance(obj, dict) else None
+    except (UnicodeDecodeError, ValueError, json.JSONDecodeError):
+        return None
+
+
+class LanRelayReceiver:
+    """
+    Pure-stdlib dual-stack TCP + UDP discovery receiver for LAN RPC Relay.
+    Enforces strict private/loopback IP allowlisting, 1-RTT HMAC-SHA256 PIN auth,
+    5-failure/30s pre-challenge lockout (max 256 IPs), 8-thread concurrency cap, and 3s deadline.
+    """
+
+    _MAX_TRACKED_IPS = 256
+    _MAX_CONCURRENT_HANDLERS = 8
+
+    def __init__(
+        self,
+        port: int = LAN_RELAY_DEFAULT_PORT,
+        discovery_port: int = LAN_RELAY_DISCOVERY_PORT,
+        pin: str = "",
+        auto_discover: bool = True,
+        bind_host: str = "",
+        verbose: bool = False,
+    ) -> None:
+        self.port = int(port if port is not None else LAN_RELAY_DEFAULT_PORT)
+        self.discovery_port = int(discovery_port if discovery_port is not None else LAN_RELAY_DISCOVERY_PORT)
+        self.pin = normalize_pairing_pin(pin)
+        self.auto_discover = bool(auto_discover)
+        self.bind_host = str(bind_host or "").strip()
+        self.verbose = verbose
+
+        self._lock = threading.Lock()
+        self._stop_evt = threading.Event()
+        self._handler_sem = threading.BoundedSemaphore(self._MAX_CONCURRENT_HANDLERS)
+        self._tcp_sock: Optional[socket.socket] = None
+        self._udp_sock: Optional[socket.socket] = None
+        self._threads: list[threading.Thread] = []
+        self._session_token = secrets.token_hex(8)
+
+        self.bound_port: int = 0
+        self.bound_discovery_port: int = 0
+        self.last_error: str = ""
+        self._active_activity: Optional[dict[str, Any]] = None
+        self._use_official_app: bool = False
+        self._has_payload: bool = False
+        self._last_rx_mono: float = 0.0
+        # ip_key -> [fail_count, first_fail_mono, locked_until_mono]
+        self._auth_failures: dict[str, list[Any]] = {}
+
+    def config_signature(self) -> tuple[Any, ...]:
+        return (self.port, self.discovery_port, self.pin, self.auto_discover, self.bind_host)
+
+    def start(self) -> None:
+        if self._threads:
+            return
+        self._stop_evt.clear()
+        tcp_sock: Optional[socket.socket] = None
+        try:
+            if not self.bind_host:
+                try:
+                    s6 = socket.socket(socket.AF_INET6, socket.SOCK_STREAM)
+                    s6.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+                    s6.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, 0)
+                    s6.bind(("::", self.port))
+                    tcp_sock = s6
+                except OSError:
+                    try:
+                        s6.close()  # type: ignore[possibly-undefined]
+                    except Exception:
+                        pass
+                    tcp_sock = None
+            if tcp_sock is None:
+                fam = socket.AF_INET6 if ":" in self.bind_host else socket.AF_INET
+                host = self.bind_host or "0.0.0.0"
+                s_fb = socket.socket(fam, socket.SOCK_STREAM)
+                s_fb.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+                s_fb.bind((host, self.port))
+                tcp_sock = s_fb
+            tcp_sock.listen(16)
+            tcp_sock.settimeout(0.5)
+            self._tcp_sock = tcp_sock
+            self.bound_port = int(tcp_sock.getsockname()[1])
+        except OSError as exc:
+            self.last_error = f"TCP bind failed on port {self.port}: {exc}"
+            if tcp_sock is not None:
+                try:
+                    tcp_sock.close()
+                except OSError:
+                    pass
+            return
+
+        t_tcp = threading.Thread(target=self._tcp_accept_loop, name="lan-relay-tcp", daemon=True)
+        t_tcp.start()
+        self._threads.append(t_tcp)
+
+        if self.auto_discover and self.discovery_port > 0:
+            udp_sock: Optional[socket.socket] = None
+            try:
+                udp_sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+                udp_sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+                udp_sock.bind(("0.0.0.0", self.discovery_port))
+                udp_sock.settimeout(0.5)
+                self._udp_sock = udp_sock
+                self.bound_discovery_port = int(udp_sock.getsockname()[1])
+                t_udp = threading.Thread(target=self._udp_discovery_loop, name="lan-relay-udp", daemon=True)
+                t_udp.start()
+                self._threads.append(t_udp)
+            except OSError as exc:
+                self.last_error = f"Discovery UDP bind failed on port {self.discovery_port}: {exc}"
+                if udp_sock is not None:
+                    try:
+                        udp_sock.close()
+                    except OSError:
+                        pass
+
+    def stop(self) -> None:
+        self._stop_evt.set()
+        for attr in ("_tcp_sock", "_udp_sock"):
+            s = getattr(self, attr, None)
+            setattr(self, attr, None)
+            if s is not None:
+                try:
+                    s.close()
+                except OSError:
+                    pass
+        for t in list(self._threads):
+            t.join(timeout=1.5)
+        self._threads.clear()
+
+    def _is_ip_locked_out(self, ip_key: str, now_m: float) -> bool:
+        with self._lock:
+            rec = self._auth_failures.get(ip_key)
+            if rec is None:
+                return False
+            _cnt, first_m, locked_until = rec
+            if locked_until > now_m:
+                return True
+            if (now_m - first_m) > 30.0:
+                self._auth_failures.pop(ip_key, None)
+            return False
+
+    def _record_auth_failure(self, ip_key: str, now_m: float) -> None:
+        with self._lock:
+            rec = self._auth_failures.get(ip_key)
+            if rec is not None and (now_m - rec[1]) <= 30.0:
+                rec[0] += 1
+                if rec[0] >= 5:
+                    rec[2] = now_m + 30.0
+                return
+            # Evict expired entries first, then oldest if at cap
+            if len(self._auth_failures) >= self._MAX_TRACKED_IPS:
+                expired = [
+                    k for k, v in self._auth_failures.items()
+                    if v[2] <= now_m and (now_m - v[1]) > 30.0
+                ]
+                for k in expired:
+                    self._auth_failures.pop(k, None)
+                while len(self._auth_failures) >= self._MAX_TRACKED_IPS:
+                    oldest_k = min(self._auth_failures, key=lambda k: self._auth_failures[k][1])
+                    self._auth_failures.pop(oldest_k, None)
+            self._auth_failures[ip_key] = [1, now_m, 0.0]
+
+    def _clear_auth_failures(self, ip_key: str) -> None:
+        with self._lock:
+            self._auth_failures.pop(ip_key, None)
+
+    def _tcp_accept_loop(self) -> None:
+        while not self._stop_evt.is_set():
+            srv = self._tcp_sock
+            if srv is None:
+                break
+            try:
+                conn, addr = srv.accept()
+            except socket.timeout:
+                continue
+            except OSError:
+                break
+            peer_ip = str(addr[0]) if addr else ""
+            if not is_private_or_loopback_ip(peer_ip):
+                try:
+                    conn.close()
+                except OSError:
+                    pass
+                continue
+            if not self._handler_sem.acquire(blocking=False):
+                try:
+                    conn.close()
+                except OSError:
+                    pass
+                continue
+
+            def _runner(c: socket.socket = conn, pip: str = peer_ip) -> None:
+                try:
+                    self._handle_tcp_client(c, pip)
+                finally:
+                    try:
+                        c.close()
+                    except OSError:
+                        pass
+                    self._handler_sem.release()
+
+            threading.Thread(target=_runner, name="lan-relay-conn", daemon=True).start()
+
+    def _handle_tcp_client(self, conn: socket.socket, peer_ip: str) -> None:
+        ip_key = _normalize_peer_ip_key(peer_ip)
+        now_m = time.monotonic()
+        if self._is_ip_locked_out(ip_key, now_m):
+            return
+        if not self.pin:
+            try:
+                conn.settimeout(1.0)
+                conn.sendall(b'{"ok":false,"err":"pin_not_configured"}\n')
+            except OSError:
+                pass
+            return
+
+        deadline = now_m + 3.0
+        chal = secrets.token_hex(16)
+        try:
+            rem = deadline - time.monotonic()
+            if rem <= 0.0:
+                return
+            conn.settimeout(rem)
+            conn.sendall(json.dumps({"v": 1, "chal": chal}, separators=(",", ":")).encode("utf-8") + b"\n")
+
+            msg = _recv_json_line(conn, deadline, LAN_RELAY_MAX_FRAME_BYTES)
+            if not isinstance(msg, dict):
+                self._record_auth_failure(ip_key, time.monotonic())
+                conn.settimeout(max(0.1, deadline - time.monotonic()))
+                conn.sendall(b'{"ok":false,"err":"auth_failed"}\n')
+                return
+
+            msg_v = msg.get("v")
+            got_chal = msg.get("chal")
+            got_mac = msg.get("mac")
+            payload = msg.get("p")
+            if (
+                isinstance(msg_v, bool)
+                or msg_v != 1
+                or not isinstance(got_chal, str)
+                or not isinstance(got_mac, str)
+                or len(got_mac) != 64
+                or not isinstance(payload, dict)
+            ):
+                self._record_auth_failure(ip_key, time.monotonic())
+                conn.settimeout(max(0.1, deadline - time.monotonic()))
+                conn.sendall(b'{"ok":false,"err":"auth_failed"}\n')
+                return
+
+            if not hmac.compare_digest(got_chal, chal):
+                self._record_auth_failure(ip_key, time.monotonic())
+                conn.settimeout(max(0.1, deadline - time.monotonic()))
+                conn.sendall(b'{"ok":false,"err":"auth_failed"}\n')
+                return
+
+            p_wire = _dump_relay_json(payload)
+            if len(p_wire) > LAN_RELAY_MAX_PAYLOAD_BYTES:
+                self._record_auth_failure(ip_key, time.monotonic())
+                conn.settimeout(max(0.1, deadline - time.monotonic()))
+                conn.sendall(b'{"ok":false,"err":"payload_too_large"}\n')
+                return
+
+            p_canon = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+            expected_mac = hmac.new(
+                self.pin.encode("utf-8"),
+                f"{chal}:{p_canon}".encode("utf-8"),
+                hashlib.sha256,
+            ).hexdigest()
+            if not hmac.compare_digest(got_mac.lower(), expected_mac):
+                self._record_auth_failure(ip_key, time.monotonic())
+                conn.settimeout(max(0.1, deadline - time.monotonic()))
+                conn.sendall(b'{"ok":false,"err":"auth_failed"}\n')
+                return
+
+            self._clear_auth_failures(ip_key)
+            ok_dec, activity, use_oa = decode_relay_payload_to_activity(payload, session_token=self._session_token)
+            if not ok_dec:
+                conn.settimeout(max(0.1, deadline - time.monotonic()))
+                conn.sendall(b'{"ok":false,"err":"invalid_payload"}\n')
+                return
+
+            with self._lock:
+                if activity is None:
+                    self._active_activity = None
+                    self._use_official_app = False
+                    self._has_payload = False
+                    self._last_rx_mono = time.monotonic()
+                else:
+                    self._active_activity = activity
+                    self._use_official_app = use_oa
+                    self._has_payload = True
+                    self._last_rx_mono = time.monotonic()
+                self.last_error = ""
+
+            conn.settimeout(max(0.1, deadline - time.monotonic()))
+            conn.sendall(b'{"ok":true}\n')
+        except OSError:
+            pass
+
+    def _udp_discovery_loop(self) -> None:
+        while not self._stop_evt.is_set():
+            usock = self._udp_sock
+            if usock is None:
+                break
+            try:
+                data, addr = usock.recvfrom(512)
+            except socket.timeout:
+                continue
+            except OSError:
+                break
+            if not self.auto_discover:
+                continue
+            peer_ip = str(addr[0]) if addr else ""
+            if not is_private_or_loopback_ip(peer_ip):
+                continue
+            try:
+                req = json.loads(data.decode("utf-8", errors="ignore"))
+            except (ValueError, json.JSONDecodeError):
+                continue
+            if not isinstance(req, dict):
+                continue
+            if req.get("gta6rpc_discover") != 1 or req.get("v") != 1:
+                continue
+            nonce = req.get("nonce")
+            if not isinstance(nonce, str) or not (8 <= len(nonce) <= 64) or not nonce.isalnum():
+                continue
+            offer = json.dumps(
+                {
+                    "gta6rpc_offer": 1,
+                    "v": 1,
+                    "nonce": nonce,
+                    "port": self.bound_port or self.port,
+                    "name": "GTA VI RPC Receiver",
+                },
+                separators=(",", ":"),
+            ).encode("utf-8")
+            try:
+                usock.sendto(offer, addr)
+            except OSError:
+                pass
+
+    def get_state(self, ttl_sec: float = LAN_RELAY_TTL_SEC) -> tuple[bool, Optional[dict[str, Any]], bool]:
+        """Return (active, activity_or_None, use_official_app), expiring after ttl_sec."""
+        now_m = time.monotonic()
+        with self._lock:
+            if not self._has_payload or self._active_activity is None:
+                return False, None, False
+            if (now_m - self._last_rx_mono) > ttl_sec:
+                self._active_activity = None
+                self._use_official_app = False
+                self._has_payload = False
+                return False, None, False
+            return True, json.loads(json.dumps(self._active_activity)), self._use_official_app
+
+    def status_summary(self) -> dict[str, Any]:
+        now_m = time.monotonic()
+        with self._lock:
+            conn = bool(self._has_payload and (now_m - self._last_rx_mono) <= LAN_RELAY_TTL_SEC)
+            return {
+                "mode": "receive",
+                "active": self._tcp_sock is not None,
+                "port": self.bound_port or self.port,
+                "target_port": self.bound_port or self.port,
+                "has_pin": bool(self.pin),
+                "has_target": False,
+                "connected": conn,
+                "last_error": self.last_error,
+            }
+
+
+class LanRelaySender:
+    """
+    Pure-stdlib TCP HMAC-PIN sender + background non-blocking dispatcher for LAN RPC Relay.
+    Refuses empty/invalid PINs and non-private/loopback target IPs before opening sockets.
+    """
+
+    def __init__(
+        self,
+        target_ip: str = "",
+        target_port: int = LAN_RELAY_DEFAULT_PORT,
+        pin: str = "",
+        discovery_port: int = LAN_RELAY_DISCOVERY_PORT,
+        auto_discover: bool = True,
+        verbose: bool = False,
+    ) -> None:
+        self.target_ip = str(target_ip or "").strip()
+        self.target_port = int(target_port if target_port is not None else LAN_RELAY_DEFAULT_PORT)
+        self.pin = normalize_pairing_pin(pin)
+        self.discovery_port = int(discovery_port if discovery_port is not None else LAN_RELAY_DISCOVERY_PORT)
+        self.auto_discover = bool(auto_discover)
+        self.verbose = verbose
+
+        self._lock = threading.Lock()
+        self._cond = threading.Condition(self._lock)
+        self._stop_evt = threading.Event()
+        self._thread: Optional[threading.Thread] = None
+        self._pending: Optional[tuple[Optional[dict[str, Any]], bool]] = None
+        self._has_pending: bool = False
+
+        self._discovered_ip: str = ""
+        self._discovered_port: int = 0
+        self._discovered_at: float = 0.0
+        self.connected: bool = False
+        self.last_error: str = ""
+
+    def config_signature(self) -> tuple[Any, ...]:
+        return (self.target_ip, self.target_port, self.pin, self.discovery_port, self.auto_discover)
+
+    def start(self) -> None:
+        if self._thread is not None:
+            return
+        self._stop_evt.clear()
+        self._thread = threading.Thread(target=self._worker_loop, name="lan-relay-tx", daemon=True)
+        self._thread.start()
+
+    def stop(self) -> None:
+        self._stop_evt.set()
+        with self._cond:
+            self._has_pending = False
+            self._pending = None
+            self._cond.notify_all()
+        if self._thread is not None:
+            self._thread.join(timeout=1.5)
+            self._thread = None
+
+    def _worker_loop(self) -> None:
+        while not self._stop_evt.is_set():
+            with self._cond:
+                while not self._has_pending and not self._stop_evt.is_set():
+                    self._cond.wait(timeout=1.0)
+                if self._stop_evt.is_set():
+                    break
+                item = self._pending
+                self._pending = None
+                self._has_pending = False
+            if item is not None:
+                act, use_oa = item
+                self.send_activity(act, use_official_app=use_oa, timeout=3.0)
+
+    def send_activity_async(self, activity: Optional[dict[str, Any]], *, use_official_app: bool = False) -> None:
+        act_copy = json.loads(json.dumps(activity)) if activity is not None else None
+        if self._thread is None:
+            self.start()
+        with self._cond:
+            self._pending = (act_copy, bool(use_official_app))
+            self._has_pending = True
+            self._cond.notify_all()
+
+    def _resolve_target(self) -> tuple[str, int, str]:
+        if self.target_ip:
+            if not _is_valid_stored_lan_ip(self.target_ip):
+                return "", 0, "Target IP must be a private or loopback IPv4/IPv6 address (no hostnames or %zone)."
+            if not (1024 <= self.target_port <= 65535):
+                return "", 0, "Target port must be between 1024 and 65535."
+            return self.target_ip, self.target_port, ""
+        if not self.auto_discover:
+            return "", 0, "No target IP configured and auto-discovery is disabled."
+        now_m = time.monotonic()
+        with self._lock:
+            if self._discovered_ip and (now_m - self._discovered_at) <= 30.0:
+                return self._discovered_ip, self._discovered_port, ""
+        found = discover_lan_receivers(discovery_port=self.discovery_port, timeout=1.0)
+        if not found:
+            return "", 0, "No GTA VI RPC Receiver discovered on LAN."
+        first = found[0]
+        ip_f = str(first["ip"])
+        port_f = int(first["port"])
+        with self._lock:
+            self._discovered_ip = ip_f
+            self._discovered_port = port_f
+            self._discovered_at = time.monotonic()
+        return ip_f, port_f, ""
+
+    def send_activity(
+        self,
+        activity: Optional[dict[str, Any]],
+        *,
+        use_official_app: bool = False,
+        timeout: float = 3.0,
+    ) -> tuple[bool, str]:
+        pin = normalize_pairing_pin(self.pin)
+        if not pin:
+            err = "Pairing PIN must be 6 alphanumeric characters."
+            with self._lock:
+                self.connected = False
+                self.last_error = err
+            return False, err
+
+        ip_use, port_use, r_err = self._resolve_target()
+        if r_err or not ip_use or not is_private_or_loopback_ip(ip_use):
+            err = r_err or "Target IP must be private or loopback."
+            with self._lock:
+                self.connected = False
+                self.last_error = err
+            return False, err
+
+        payload_raw = sanitize_relay_payload(activity, use_official_app=use_official_app)
+        encoded_p = encode_relay_payload(payload_raw)
+        payload = json.loads(encoded_p.decode("utf-8"))
+        p_canon = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+
+        deadline = time.monotonic() + max(0.5, float(timeout))
+        sock: Optional[socket.socket] = None
+        try:
+            sock = socket.create_connection((ip_use, port_use), timeout=max(0.5, float(timeout)))
+            chal_msg = _recv_json_line(sock, deadline, LAN_RELAY_MAX_FRAME_BYTES)
+            if not isinstance(chal_msg, dict):
+                raise OSError("Receiver closed connection without challenge.")
+            if chal_msg.get("ok") is False:
+                err = str(chal_msg.get("err") or "Receiver rejected connection.")
+                with self._lock:
+                    self.connected = False
+                    self.last_error = err
+                return False, err
+            chal = chal_msg.get("chal")
+            if chal_msg.get("v") != 1 or not isinstance(chal, str) or not (8 <= len(chal) <= 64):
+                raise OSError("Invalid challenge from receiver.")
+
+            mac = hmac.new(pin.encode("utf-8"), f"{chal}:{p_canon}".encode("utf-8"), hashlib.sha256).hexdigest()
+            frame = json.dumps(
+                {"v": 1, "chal": chal, "mac": mac, "p": payload},
+                separators=(",", ":"),
+                ensure_ascii=False,
+            ).encode("utf-8") + b"\n"
+            rem = deadline - time.monotonic()
+            if rem <= 0.0:
+                raise TimeoutError("Relay send timed out.")
+            sock.settimeout(rem)
+            sock.sendall(frame)
+
+            resp = _recv_json_line(sock, deadline, LAN_RELAY_MAX_FRAME_BYTES)
+            if not isinstance(resp, dict):
+                raise OSError("No response from receiver.")
+            if resp.get("ok") is True:
+                with self._lock:
+                    self.connected = True
+                    self.last_error = ""
+                return True, "ok"
+            err = str(resp.get("err") or "auth_failed")
+            with self._lock:
+                self.connected = False
+                self.last_error = err
+            return False, err
+        except (OSError, TimeoutError) as exc:
+            err = str(exc) or "Connection failed"
+            with self._lock:
+                self.connected = False
+                self.last_error = err
+                if not self.target_ip:
+                    self._discovered_ip = ""
+                    self._discovered_at = 0.0
+            return False, err
+        finally:
+            if sock is not None:
+                try:
+                    sock.close()
+                except OSError:
+                    pass
+
+    def test_connection(self, timeout: float = 3.0) -> tuple[bool, str]:
+        return self.send_activity(None, timeout=timeout)
+
+    def status_summary(self) -> dict[str, Any]:
+        with self._lock:
+            has_tgt = bool(self.target_ip or self._discovered_ip)
+            return {
+                "mode": "send",
+                "active": True,
+                "port": self.target_port,
+                "target_port": self._discovered_port or self.target_port,
+                "has_pin": bool(self.pin),
+                "has_target": has_tgt,
+                "connected": self.connected,
+                "last_error": self.last_error,
+            }
+
+
+def _ensure_receive_pin(config_path: Path, cfg: dict[str, Any]) -> str:
+    """Auto-generate and persist a 6-character pairing PIN if receive mode has an empty/invalid PIN."""
+    lr = cfg.setdefault("lan_relay", dict(DEFAULT_CONFIG["lan_relay"]))
+    pin = normalize_pairing_pin(lr.get("pin"))
+    if not pin:
+        pin = _generate_pairing_pin()
+        lr["pin"] = pin
+        try:
+            save_config(config_path, cfg)
+        except OSError:
+            pass
+    return pin
+
+
 def read_latest_save_info(data_dirs: Optional[Any]) -> dict[str, Any]:
     """Reads the newest ASAV save header strictly read-only across one or more runner data dirs."""
     if not data_dirs:
         return {}
-    dirs: list[Path] = [data_dirs] if isinstance(data_dirs, Path) else list(data_dirs)
-    dirs = [d for d in dirs if isinstance(d, Path) and d.is_dir()]
+    dirs: list[Path] = [data_dirs] if isinstance(data_dirs, PurePath) else list(data_dirs)
+    dirs = [d for d in dirs if isinstance(d, PurePath) and d.is_dir()]
     if not dirs:
         return {}
 
@@ -3417,6 +4536,140 @@ def detect_custom_radio_dir(
                 _MOD_DETECT_CACHE.clear()
             _MOD_DETECT_CACHE[cache_key] = (now_m, found)
     return found
+
+
+_DETECTED_MODS_CACHE: dict[str, tuple[float, tuple[str, ...]]] = {}
+
+
+def _dir_has_named_entry(directory: Path, lower_names: set[str], *, want_dir: bool = False) -> Optional[Path]:
+    """Return matching child Path if directory exists and contains an entry matching lower_names."""
+    try:
+        if not directory.is_dir():
+            return None
+        for child in directory.iterdir():
+            if child.name.lower() in lower_names:
+                if want_dir and child.is_dir():
+                    return child
+                if not want_dir and child.is_file():
+                    return child
+    except OSError:
+        pass
+    return None
+
+
+def detect_4players_coop_mod(
+    runner_dirs: Optional[list[Path]] = None,
+    vise_path: Optional[Path] = None,
+    matched_procs: Optional[set[str]] = None,
+) -> bool:
+    """Detect confirmed 4-Players Co-op (vyksav/4PlayersCoop) process or file markers."""
+    if matched_procs:
+        for proc in matched_procs:
+            if _extract_basename(str(proc)) == "vodka-coop.exe":
+                return True
+    roots = _candidate_runner_roots(runner_dirs, vise_path)
+    root_markers = {"vodka-coop.exe", "shvi_core.dll", "story_probe.asi", "coop-input.cfg", "play-coop.cmd"}
+    sub_markers = {"shvi_core.dll", "story_probe.asi", "coop-input.cfg"}
+    for root in roots:
+        if _dir_has_named_entry(root, root_markers) is not None:
+            return True
+        for sub in ("bin", "plugins", "mods", "runtime/shvi"):
+            if _dir_has_named_entry(root / sub, sub_markers) is not None:
+                return True
+        if _dir_has_named_entry(root / "bin", {"vodka-coop.exe", "play-coop.cmd"}) is not None:
+            return True
+        # Check runtime/shvi/coop.ini under root or root/bin
+        for base in (root, root / "bin", root / "mods", root / "plugins"):
+            if _dir_has_named_entry(base / "runtime" / "shvi", {"coop.ini"}) is not None:
+                return True
+        if root.name.lower() == "shvi" and root.parent.name.lower() == "runtime":
+            if _dir_has_named_entry(root, {"coop.ini"}) is not None:
+                return True
+    return False
+
+
+def detect_menyoo_dx12_mod(
+    runner_dirs: Optional[list[Path]] = None,
+    vise_path: Optional[Path] = None,
+) -> Optional[Path]:
+    """
+    Detect confirmed Menyoo-DX12 markers (menyooConfig.ini, menyooStuff/menyooConfig.ini,
+    menyooStuff/ directory, Install-Menyoo.cmd). Never triggers on bare dxgi.dll or version.dll.
+    """
+    roots = _candidate_runner_roots(runner_dirs, vise_path)
+    for root in roots:
+        for sub in ("", "bin", "mods", "plugins"):
+            base = root / sub if sub else root
+            if not base.is_dir():
+                continue
+            ms_dir = _dir_has_named_entry(base, {"menyoostuff"}, want_dir=True)
+            if ms_dir is not None:
+                cfg_hit = _dir_has_named_entry(ms_dir, {"menyooconfig.ini"})
+                return cfg_hit if cfg_hit is not None else ms_dir
+            file_hit = _dir_has_named_entry(base, {"menyooconfig.ini", "install-menyoo.cmd"})
+            if file_hit is not None:
+                return file_hit
+    return None
+
+
+def detect_kerosene_mod(
+    runner_dirs: Optional[list[Path]] = None,
+    vise_path: Optional[Path] = None,
+) -> Optional[str]:
+    """Detect confirmed Kerosene ('Kerosene') or standalone ViceHook ('ViceHook') markers."""
+    roots = _candidate_runner_roots(runner_dirs, vise_path)
+    subdirs = ("", "bin", "plugins", "mods", "scripts")
+    found_vicehook = False
+    for root in roots:
+        for sub in subdirs:
+            base = root / sub if sub else root
+            if _dir_has_named_entry(base, {"kerosene.asi"}) is not None:
+                return "Kerosene"
+            if not found_vicehook and _dir_has_named_entry(base, {"vicehook.dll", "vicelua.asi"}) is not None:
+                found_vicehook = True
+    return "ViceHook" if found_vicehook else None
+
+
+def detect_detected_mods(
+    runner_dirs: Optional[list[Path]] = None,
+    vise_path: Optional[Path] = None,
+    matched_procs: Optional[set[str]] = None,
+    *,
+    use_cache: bool = True,
+    display_cfg: Optional[dict[str, Any]] = None,
+) -> list[str]:
+    """Return cached (30s TTL) list of active confirmed mod labels; respects display.detect_mods."""
+    if display_cfg is not None and not bool(display_cfg.get("detect_mods", True)):
+        return []
+    roots = _candidate_runner_roots(runner_dirs, vise_path)
+    procs_key = ",".join(sorted(_extract_basename(str(p)) for p in (matched_procs or ()) if p))
+    cache_key = "mods|" + "|".join(str(r) for r in roots) + "|" + procs_key
+    now_m = time.monotonic()
+    if use_cache:
+        with _MOD_DETECT_CACHE_LOCK:
+            hit = _DETECTED_MODS_CACHE.get(cache_key)
+            if hit is not None and (now_m - hit[0]) < _MOD_DETECT_TTL_SEC:
+                return list(hit[1])
+
+    detected: list[str] = []
+    if detect_4players_coop_mod(runner_dirs, vise_path, matched_procs=matched_procs):
+        detected.append("4-Players Co-op")
+    if detect_menyoo_dx12_mod(runner_dirs, vise_path) is not None:
+        detected.append("Menyoo-DX12")
+    ker = detect_kerosene_mod(runner_dirs, vise_path)
+    if ker:
+        detected.append(ker)
+    if detect_real_car_logos_mod(runner_dirs, vise_path, use_cache=use_cache) is not None:
+        detected.append("Real Car Logos")
+    if detect_custom_radio_dir(runner_dirs, vise_path, use_cache=use_cache) is not None:
+        detected.append("GTA6 Custom Radio")
+
+    if use_cache:
+        with _MOD_DETECT_CACHE_LOCK:
+            if len(_DETECTED_MODS_CACHE) > 32:
+                _DETECTED_MODS_CACHE.clear()
+            _DETECTED_MODS_CACHE[cache_key] = (now_m, tuple(detected))
+    return detected
 
 
 def _combine_game_vehicle_name(make: str, model: str) -> str:
@@ -4916,6 +6169,8 @@ def build_activity(
     custom_images: Optional[dict[str, Any]] = None,
     real_car_logos_installed: bool = False,
     custom_radio: Optional[CustomRadioCompanion] = None,
+    detected_mods: Optional[list[str]] = None,
+    hosting_sixm_server: bool = False,
 ) -> Optional[dict[str, Any]]:
     if not display_cfg.get("enabled", True):
         return None
@@ -4946,6 +6201,8 @@ def build_activity(
     show_speed = bool(display_cfg.get("show_speed", False)) or (is_demo and bool(vise_live and vise_live.get("demo_show_speed")))
     show_elapsed = bool(display_cfg.get("show_elapsed", True))
     use_mph = bool(display_cfg.get("use_mph", True))
+    show_multiplayer = bool(display_cfg.get("show_multiplayer", True))
+    detect_mods = bool(display_cfg.get("detect_mods", True))
 
     online = bool(vise_live and vise_live.get("online"))
     in_mission = bool(vise_live and vise_live.get("in_mission"))
@@ -4970,6 +6227,8 @@ def build_activity(
     mod_song = " ".join(str(vise_live.get("mod_song", "")).split())[:80] if (online and vise_live and not is_demo) else ""
     mod_artist = " ".join(str(vise_live.get("mod_artist", "")).split())[:80] if (online and vise_live and not is_demo) else ""
     mod_station = " ".join(str(vise_live.get("mod_station", "")).split())[:48] if (online and vise_live and not is_demo) else ""
+    raw_srv_name = (vise_live.get("mod_server_name") or vise_live.get("server_name") or "") if (online and vise_live and not is_demo) else ""
+    mod_server_name = " ".join(str(raw_srv_name).split())[:48]
     raw_mod_url = str(vise_live.get("mod_song_url", "") or "").strip() if (online and vise_live and not is_demo) else ""
     mod_song_url = raw_mod_url if (raw_mod_url.startswith("https://") and not any(c.isspace() for c in raw_mod_url)) else ""
     if minigame == "Watching TV" and in_mission:
@@ -5349,6 +6608,25 @@ def build_activity(
     bot_parts: list[str] = []
     if not in_menu_override and show_activity and mod_state:
         bot_parts.append(mod_state)
+    if not in_menu_override and show_multiplayer and mod_server_name:
+        if not mod_state or mod_server_name.lower() not in mod_state.lower():
+            bot_parts.append(mod_server_name)
+    if not in_menu_override and show_multiplayer and (hosting_sixm_server or bool(vise_live and vise_live.get("hosting_sixm_server"))):
+        if not mod_state or "sixm" not in mod_state.lower():
+            bot_parts.append("Hosting SixM Server")
+    if (
+        online
+        and not in_menu_override
+        and show_multiplayer
+        and detect_mods
+        and not mod_details
+        and not mod_state
+        and not mod_server_name
+        and not hosting_sixm_server
+        and detected_mods
+        and "4-Players Co-op" in detected_mods
+    ):
+        bot_parts.append("Co-op")
     if region_moved_to_state and region:
         bot_parts.append(region)
     if char_moved_to_state and char_label:
@@ -5516,6 +6794,24 @@ def build_activity(
             activity["state"] = state[:128]
         if show_elapsed:
             activity["timestamps"] = {"start": session_start}
+
+    if show_multiplayer and online and not in_menu_override and not is_demo and activity.get("type") != 2 and vise_live:
+        raw_ps = vise_live.get("mod_party_size")
+        if raw_ps is None:
+            raw_ps = vise_live.get("party_size")
+        raw_pm = vise_live.get("mod_party_max")
+        if raw_pm is None:
+            raw_pm = vise_live.get("party_max")
+        if (
+            isinstance(raw_ps, int)
+            and not isinstance(raw_ps, bool)
+            and isinstance(raw_pm, int)
+            and not isinstance(raw_pm, bool)
+            and 1 <= raw_ps <= raw_pm <= 1024
+        ):
+            party_seed = f"{session_start}:{mod_server_name or 'mp'}"
+            party_id = hashlib.sha256(party_seed.encode("utf-8")).hexdigest()[:16]
+            activity["party"] = {"id": party_id, "size": [raw_ps, raw_pm]}
 
     show_character_icon = bool(display_cfg.get("show_character_icon", True))
     use_official_app = bool(display_cfg.get("use_official_app_id", False))
@@ -5795,6 +7091,8 @@ def run_config_menu(config_path: Path) -> None:
         ("show_speed", "Show Vehicle Speed"),
         ("use_mph", "Speed Units: MPH (off = KM/H)"),
         ("show_fps", "Show Live FPS (Smoothed GTA VI Frame Rate)"),
+        ("show_multiplayer", "Show Multiplayer Server & Party Size"),
+        ("detect_mods", "Detect Co-op & Trainer Mods (4-Players Co-op / Menyoo / Kerosene)"),
         ("share_active_player_ping", "Count Me in 'Playing Now' on Website (Anonymous, Zero Game Impact)"),
     ]
 
@@ -5824,7 +7122,7 @@ def run_config_menu(config_path: Path) -> None:
         print(f"  [Y] Custom Image Studio      : Open drag-and-drop uploader & cropper in browser ({c_set_cnt}/4 slots set)")
         print(f"  [T] Large Image hover text   : {assets.get('large_text') or '(none)'}")
         print(f"  [J] Jason small icon key/URL : {char_imgs.get('jason') or '(none)'}")
-        print(f"  [L] Lucia small icon key/URL : {char_imgs.get('lucia') or '(none)'}")
+        print(f"  [F] Lucia small icon key/URL : {char_imgs.get('lucia') or '(none)'}")
         print(f"  [B] Both (Together) key/URL  : {char_imgs.get('together') or '(none)'}")
         btns = cfg.setdefault("buttons", [])
         b1 = btns[0] if len(btns) > 0 and isinstance(btns[0], dict) else {"label": "", "url": ""}
@@ -5843,6 +7141,18 @@ def run_config_menu(config_path: Path) -> None:
         ps5_c = cfg.setdefault("ps5", dict(DEFAULT_CONFIG["ps5"]))
         ps5_lbl = f"ON ({ps5_c.get('ip') or 'no IP set'}, FTP:{ps5_c.get('ftp_port', 1337)})" if ps5_c.get("enabled") else "OFF"
         print(f"  [Z] PS5 Beta LAN Bridge      : {ps5_lbl}")
+        lr_c = deep_merge(DEFAULT_CONFIG["lan_relay"], cfg.get("lan_relay") if isinstance(cfg.get("lan_relay"), dict) else {})
+        lr_mode = str(lr_c.get("mode") or "local").lower()
+        if lr_mode == "receive":
+            lr_pin = normalize_pairing_pin(lr_c.get("pin")) or "(auto on start)"
+            lr_lbl = f"RECEIVE (port:{lr_c.get('port', 47620)}, PIN:{lr_pin})"
+        elif lr_mode == "send":
+            lr_tgt = lr_c.get("target_ip") or ("auto-discover" if lr_c.get("auto_discover", True) else "no target")
+            lr_pin_lbl = "set" if normalize_pairing_pin(lr_c.get("pin")) else "NOT SET"
+            lr_lbl = f"SEND (-> {lr_tgt}:{lr_c.get('target_port', 47620)}, PIN:{lr_pin_lbl})"
+        else:
+            lr_lbl = "Local only (default)"
+        print(f"  [L] LAN RPC Relay            : {lr_lbl}")
         cur_preset = str(cfg.get("active_preset", "default"))
         if cur_preset not in ("default", "minimal", "max", "streamer"):
             cur_preset = "default"
@@ -5906,7 +7216,7 @@ def run_config_menu(config_path: Path) -> None:
             assets["large_text"] = input("Enter large image hover text: ").strip()
         elif choice == "j":
             char_imgs["jason"] = input("Enter Jason small icon asset key or https:// URL (blank to clear): ").strip()
-        elif choice == "l":
+        elif choice == "f":
             char_imgs["lucia"] = input("Enter Lucia small icon asset key or https:// URL (blank to clear): ").strip()
         elif choice == "b":
             char_imgs["together"] = input("Enter Jason & Lucia (Together) small icon asset key or https:// URL (blank to clear): ").strip()
@@ -5960,11 +7270,71 @@ def run_config_menu(config_path: Path) -> None:
                 else:
                     ps5_c["enabled"] = False
                     print("No PS5 IP set; bridge remains OFF.")
+        elif choice == "l":
+            lr_c = deep_merge(DEFAULT_CONFIG["lan_relay"], cfg.get("lan_relay") if isinstance(cfg.get("lan_relay"), dict) else {})
+            new_mode = input(f"LAN Relay mode [local / receive / send] (Enter to keep '{lr_c.get('mode', 'local')}'): ").strip().lower()
+            if new_mode in ("local", "receive", "send"):
+                lr_c["mode"] = new_mode
+            elif new_mode:
+                print("Invalid mode (choose local, receive, or send).")
+            eff_mode = str(lr_c.get("mode") or "local").lower()
+            if eff_mode == "receive":
+                p_in = input(f"Receiver TCP port [{lr_c.get('port', 47620)}] (1024-65535, Enter to keep): ").strip()
+                if p_in.isdigit() and 1024 <= int(p_in) <= 65535:
+                    lr_c["port"] = int(p_in)
+                ad_in = input(f"Allow UDP LAN auto-discovery? [y/n] (currently {'y' if lr_c.get('auto_discover', True) else 'n'}): ").strip().lower()
+                if ad_in in ("y", "yes", "1", "true"):
+                    lr_c["auto_discover"] = True
+                elif ad_in in ("n", "no", "0", "false"):
+                    lr_c["auto_discover"] = False
+                cur_pin = normalize_pairing_pin(lr_c.get("pin"))
+                pin_in = input(f"6-char Pairing PIN (current '{cur_pin or 'unset'}', type 'new' to generate, Enter to keep): ").strip()
+                if pin_in.lower() == "new" or (not pin_in and not cur_pin):
+                    lr_c["pin"] = _generate_pairing_pin()
+                    print(f"Generated Pairing PIN: {lr_c['pin']}")
+                elif pin_in:
+                    norm_p = normalize_pairing_pin(pin_in)
+                    if norm_p:
+                        lr_c["pin"] = norm_p
+                    else:
+                        print("Invalid PIN (must be 6 alphanumeric characters) — keeping previous PIN.")
+            elif eff_mode == "send":
+                if lr_c.get("auto_discover", True):
+                    scan_in = input("Scan LAN for Receivers now? [y/N]: ").strip().lower()
+                    if scan_in in ("y", "yes"):
+                        found_rx = discover_lan_receivers(discovery_port=int(lr_c.get("discovery_port", 47621) or 47621), timeout=1.2)
+                        if found_rx:
+                            print(f"Discovered: {found_rx[0]['ip']}:{found_rx[0]['port']} ({found_rx[0]['name']})")
+                            lr_c["target_ip"] = found_rx[0]["ip"]
+                            lr_c["target_port"] = found_rx[0]["port"]
+                        else:
+                            print("No Receivers found via UDP broadcast.")
+                ip_in = input(f"Receiver local IP (blank for auto-discover, 'keep' or Enter to keep '{lr_c.get('target_ip') or ''}'): ").strip()
+                if ip_in.lower() == "auto":
+                    lr_c["target_ip"] = ""
+                elif ip_in and ip_in.lower() != "keep":
+                    if _is_valid_stored_lan_ip(ip_in):
+                        lr_c["target_ip"] = ip_in
+                    else:
+                        print("Rejected IP: must be a literal private or loopback IPv4/IPv6 address (no %zone or hostname).")
+                tp_in = input(f"Receiver TCP port [{lr_c.get('target_port', 47620)}] (1024-65535, Enter to keep): ").strip()
+                if tp_in.isdigit() and 1024 <= int(tp_in) <= 65535:
+                    lr_c["target_port"] = int(tp_in)
+                pin_in = input("6-char Pairing PIN from Receiver PC (Enter to keep current): ").strip()
+                if pin_in:
+                    norm_p = normalize_pairing_pin(pin_in)
+                    if norm_p:
+                        lr_c["pin"] = norm_p
+                    else:
+                        print("Invalid PIN (must be 6 alphanumeric characters).")
+            cfg["lan_relay"] = lr_c
         elif choice == "x":
             p_choice = input("Preset [default / minimal / max / streamer]: ").strip().lower()
             if p_choice in SETTINGS_PRESETS:
                 keep_enabled = cfg["display"].get("enabled", True)
                 keep_official = cfg["display"].get("use_official_app_id", False)
+                keep_multiplayer = cfg["display"].get("show_multiplayer", True)
+                keep_detect_mods = cfg["display"].get("detect_mods", True)
                 if cur_preset == "default" and p_choice != "default":
                     cfg["user_default_display"] = dict(cfg["display"])
                 if p_choice == "default":
@@ -5977,11 +7347,17 @@ def run_config_menu(config_path: Path) -> None:
                     cfg["display"].update(SETTINGS_PRESETS[p_choice])
                 cfg["display"]["enabled"] = keep_enabled
                 cfg["display"]["use_official_app_id"] = keep_official
+                cfg["display"]["show_multiplayer"] = keep_multiplayer
+                cfg["display"]["detect_mods"] = keep_detect_mods
                 cfg["active_preset"] = p_choice
         elif choice == "r" and cur_preset == "default":
             confirm = input("Type 'RESET' to restore factory defaults (anything else cancels): ").strip()
             if confirm == "RESET":
+                keep_multiplayer = cfg["display"].get("show_multiplayer", True)
+                keep_detect_mods = cfg["display"].get("detect_mods", True)
                 cfg["display"].update(SETTINGS_PRESETS["default"])
+                cfg["display"]["show_multiplayer"] = keep_multiplayer
+                cfg["display"]["detect_mods"] = keep_detect_mods
                 cfg["user_default_display"] = dict(cfg["display"])
                 print("Restored Default settings to factory values.")
             else:
@@ -7776,6 +9152,8 @@ _DASHBOARD_BOOL_KEYS: frozenset[str] = frozenset({
     "show_phone_app",
     "phone_icon_match",
     "share_active_player_ping",
+    "show_multiplayer",
+    "detect_mods",
 })
 
 _DASHBOARD_INT_RANGES: dict[str, tuple[int, int]] = {
@@ -7873,6 +9251,8 @@ def _build_safe_diagnostics_line(
     tequila_conflict: bool = False,
     coroq_conflict: bool = False,
     americas_conflict: bool = False,
+    hosting_sixm: bool = False,
+    relay_mode: str = "local",
 ) -> str:
     """Build a compact, strictly zero-PII diagnostics string (<=220 chars) for bug reports."""
     parts = [
@@ -7883,6 +9263,8 @@ def _build_safe_diagnostics_line(
     ]
     if not rpc_enabled:
         parts.append("RPC:Paused")
+    if relay_mode in ("receive", "send"):
+        parts.append(f"Relay:{'rx' if relay_mode == 'receive' else 'tx'}")
     sv = _format_safe_save_tag(save_info)
     if sv != "none":
         parts.append(f"Save:{sv}")
@@ -7906,6 +9288,8 @@ def _build_safe_diagnostics_line(
             flags.append("rcl=1")
         if custom_radio:
             flags.append("cr=1")
+        if hosting_sixm:
+            flags.append("sixm=1")
         if tequila_conflict:
             flags.append("teq_rpc=1")
         if coroq_conflict:
@@ -7913,6 +9297,8 @@ def _build_safe_diagnostics_line(
         if americas_conflict:
             flags.append("al_rpc=1")
         parts.append("Flags:" + " ".join(flags))
+    elif hosting_sixm:
+        parts.append("SixM:Host")
     return " | ".join(parts)[:220]
 
 
@@ -8103,7 +9489,11 @@ def _apply_dashboard_display_updates(
         applied["button_2"] = dict(btns[1])
 
     if reset:
+        keep_multiplayer = bool(disp.get("show_multiplayer", True))
+        keep_detect_mods = bool(disp.get("detect_mods", True))
         fresh = dict(DEFAULT_CONFIG["display"])
+        fresh["show_multiplayer"] = keep_multiplayer
+        fresh["detect_mods"] = keep_detect_mods
         disp.clear()
         disp.update(fresh)
         cfg["active_preset"] = "default"
@@ -8116,6 +9506,8 @@ def _apply_dashboard_display_updates(
     if preset_mode is not None:
         pm = str(preset_mode).strip().lower()
         if pm in ("default", "minimal", "max", "streamer"):
+            keep_multiplayer = bool(disp.get("show_multiplayer", True))
+            keep_detect_mods = bool(disp.get("detect_mods", True))
             cur_pm = str(cfg.get("active_preset", "default")).lower()
             if cur_pm == "default" and pm != "default":
                 cfg["user_default_display"] = dict(disp)
@@ -8125,18 +9517,26 @@ def _apply_dashboard_display_updates(
                 saved_def = cfg.get("user_default_display")
                 if isinstance(saved_def, dict):
                     restored.update(saved_def)
+                restored["show_multiplayer"] = keep_multiplayer
+                restored["detect_mods"] = keep_detect_mods
                 disp.update(restored)
                 applied.update(restored)
             else:
-                p_vals = SETTINGS_PRESETS.get(pm) or {}
+                p_vals = dict(SETTINGS_PRESETS.get(pm) or {})
                 disp.update(p_vals)
+                disp["show_multiplayer"] = keep_multiplayer
+                disp["detect_mods"] = keep_detect_mods
                 applied.update(p_vals)
 
     if isinstance(updates, dict):
         if updates and cfg.get("active_preset", "default") != "default":
             # Unlock editable default preset when user explicitly edits individual toggles
             only_global = all(
-                k in ("enabled", "use_official_app_id", "character_icon_style", "real_car_names", "show_phone_app", "phone_icon_match", "share_active_player_ping")
+                k in (
+                    "enabled", "use_official_app_id", "character_icon_style", "real_car_names",
+                    "show_phone_app", "phone_icon_match", "share_active_player_ping",
+                    "show_multiplayer", "detect_mods",
+                )
                 for k in updates
             )
             if not only_global:
@@ -8752,6 +10152,20 @@ def _safe_stderr_log(msg: str) -> None:
         pass
 
 
+def _lan_relay_status_from_cfg(cfg: dict[str, Any]) -> dict[str, Any]:
+    lr = deep_merge(DEFAULT_CONFIG["lan_relay"], cfg.get("lan_relay") if isinstance(cfg.get("lan_relay"), dict) else {})
+    return {
+        "mode": str(lr.get("mode") or "local"),
+        "active": False,
+        "port": int(lr.get("port", LAN_RELAY_DEFAULT_PORT) or LAN_RELAY_DEFAULT_PORT),
+        "target_port": int(lr.get("target_port", LAN_RELAY_DEFAULT_PORT) or LAN_RELAY_DEFAULT_PORT),
+        "has_pin": bool(normalize_pairing_pin(lr.get("pin"))),
+        "has_target": bool(str(lr.get("target_ip") or "").strip()),
+        "connected": False,
+        "last_error": "",
+    }
+
+
 def collect_dashboard_status(
     config_path: Path,
     cfg: dict[str, Any],
@@ -8776,6 +10190,8 @@ def collect_dashboard_status(
             _, al_rpc_live, _ = _read_americas_launcher_config()
             if al_rpc_live is True:
                 al_c = True
+        live_lr = live_ctx.get("lan_relay")
+        lr_status = dict(live_lr) if isinstance(live_lr, dict) else _lan_relay_status_from_cfg(cfg)
         return {
             "app_version": APP_VERSION,
             "live_daemon": True,
@@ -8791,6 +10207,8 @@ def collect_dashboard_status(
             "sprite_budget": str(live_ctx.get("sprite_budget") or ""),
             "real_car_logos": bool(live_ctx.get("real_car_logos")),
             "custom_radio": bool(live_ctx.get("custom_radio")),
+            "detected_mods": list(live_ctx.get("detected_mods") or []),
+            "lan_relay": lr_status,
             "tequila_conflict": teq_c,
             "coroq_conflict": cor_c,
             "americas_conflict": al_c,
@@ -8826,10 +10244,13 @@ def collect_dashboard_status(
         }
 
     # Standalone probe (when invoked via --dashboard CLI / Start Menu shortcut)
+    _set_last_aux_processes(set())
     game_up, proc_start, runner_dirs, det_runner = find_running_game(
         cfg.get("process_names", DEFAULT_CONFIG["process_names"]),
         ps5_title_ids=(cfg.get("ps5") or {}).get("title_ids"),
     )
+    aux_procs = get_last_aux_processes()
+    hosting_sixm = any(p.startswith("sixm-server") for p in aux_procs)
     vise_path = detect_vise_json(cfg.get("paths", {}).get("vise_json", "auto"), runner_dirs)
     if not game_up and _check_vise_active_fallback(vise_path):
         game_up = True
@@ -8845,6 +10266,11 @@ def collect_dashboard_status(
     rcl_on = bool(detect_real_car_logos_mod(runner_dirs, vise_path))
     cr_dir = detect_custom_radio_dir(runner_dirs, vise_path)
     cr_on = bool(cr_dir)
+    detected_mods = (
+        detect_detected_mods(runner_dirs, vise_path, matched_procs=aux_procs, use_cache=False, display_cfg=eff_disp)
+        if bool(eff_disp.get("detect_mods", True))
+        else []
+    )
 
     ipc_ok, ipc_path, ipc_user = _probe_discord_ipc_once(cfg, eff_disp)
 
@@ -8886,6 +10312,8 @@ def collect_dashboard_status(
                 custom_images=cfg.get("custom_images"),
                 real_car_logos_installed=rcl_on,
                 custom_radio=cr_comp,
+                detected_mods=detected_mods,
+                hosting_sixm_server=hosting_sixm,
             )
             if isinstance(act_s, dict):
                 rpc_mode = "Listening" if act_s.get("type") == 2 else "Playing"
@@ -8923,6 +10351,8 @@ def collect_dashboard_status(
         tequila_conflict=(teq_on is True),
         coroq_conflict=(coroq_on is True),
         americas_conflict=(al_on is True),
+        hosting_sixm=bool(hosting_sixm and eff_disp.get("show_multiplayer", True)),
+        relay_mode=str((cfg.get("lan_relay") or {}).get("mode") or "local"),
     )
 
     return {
@@ -8940,6 +10370,8 @@ def collect_dashboard_status(
         "sprite_budget": sp_str,
         "real_car_logos": rcl_on,
         "custom_radio": cr_on,
+        "detected_mods": detected_mods,
+        "lan_relay": _lan_relay_status_from_cfg(cfg),
         "tequila_conflict": teq_on is True,
         "coroq_conflict": coroq_on is True,
         "americas_conflict": al_on is True,
@@ -9482,6 +10914,42 @@ class CustomImageStudioServer:
                         _safe_stderr_log(f"[dashboard] status_getter failed: {type(exc).__name__}: {exc}")
                         return {}
 
+                def _build_advanced_state(self, cur_cfg: dict[str, Any], disp_out: dict[str, Any]) -> dict[str, Any]:
+                    ps5_c = deep_merge(DEFAULT_CONFIG["ps5"], cur_cfg.get("ps5") if isinstance(cur_cfg.get("ps5"), dict) else {})
+                    lr_c = deep_merge(DEFAULT_CONFIG["lan_relay"], cur_cfg.get("lan_relay") if isinstance(cur_cfg.get("lan_relay"), dict) else {})
+                    try:
+                        poll_v = float(cur_cfg.get("poll_interval_sec", 2.5) or 2.5)
+                    except (TypeError, ValueError):
+                        poll_v = 2.5
+                    return {
+                        "poll_interval_sec": poll_v,
+                        "application_id": str(cur_cfg.get("application_id") or DEFAULT_CONFIG["application_id"]).strip(),
+                        "default_application_id": str(DEFAULT_CONFIG["application_id"]),
+                        "ps5": {
+                            "enabled": bool(ps5_c.get("enabled", False)),
+                            "ip": str(ps5_c.get("ip") or ""),
+                            "etahen_port": int(ps5_c.get("etahen_port", 8000) or 8000),
+                            "ftp_enabled": bool(ps5_c.get("ftp_enabled", True)),
+                            "ftp_port": int(ps5_c.get("ftp_port", 1337) or 1337),
+                            "ftp_path": str(ps5_c.get("ftp_path") or "auto"),
+                        },
+                        "lan_relay": {
+                            "mode": str(lr_c.get("mode") or "local"),
+                            "port": int(lr_c.get("port", LAN_RELAY_DEFAULT_PORT) or LAN_RELAY_DEFAULT_PORT),
+                            "discovery_port": int(
+                                lr_c.get("discovery_port", LAN_RELAY_DISCOVERY_PORT)
+                                if lr_c.get("discovery_port") is not None
+                                else LAN_RELAY_DISCOVERY_PORT
+                            ),
+                            "pin": str(lr_c.get("pin") or ""),
+                            "target_ip": str(lr_c.get("target_ip") or ""),
+                            "target_port": int(lr_c.get("target_port", LAN_RELAY_DEFAULT_PORT) or LAN_RELAY_DEFAULT_PORT),
+                            "auto_discover": bool(lr_c.get("auto_discover", True)),
+                        },
+                        "show_multiplayer": bool(disp_out.get("show_multiplayer", True)),
+                        "detect_mods": bool(disp_out.get("detect_mods", True)),
+                    }
+
                 def _get_vise_overrides(self, cur_cfg: dict[str, Any]) -> tuple[Optional[Path], dict[str, Any]]:
                     active_vp = parent.vise_path_getter() if parent.vise_path_getter is not None else None
                     if active_vp is None:
@@ -9611,8 +11079,18 @@ class CustomImageStudioServer:
                             act_preset = str(cur_cfg.get("active_preset", "default"))
                             cur_btns = _normalize_config_buttons(cur_cfg)
                             wp_ver = int(cur_cfg.get("custom_wallpaper_version", 0) or 0)
+                            adv_out = self._build_advanced_state(cur_cfg, disp_out)
+                            cfg_snap_for_status = json.loads(json.dumps(cur_cfg))
                         canon_wp, _ = _canonical_wallpaper_paths(parent.config_path)
                         st_obj = self._safe_get_status(force=force_ref)
+                        if not st_obj and parent.status_getter is None:
+                            try:
+                                st_obj = collect_dashboard_status(parent.config_path, cfg_snap_for_status)
+                            except Exception:
+                                st_obj = {}
+                        if isinstance(st_obj, dict):
+                            st_obj.setdefault("detected_mods", [])
+                            st_obj.setdefault("lan_relay", _lan_relay_status_from_cfg(cfg_snap_for_status))
                         l1, l2 = ("", "")
                         if parent.preview_getter is not None:
                             try:
@@ -9640,6 +11118,7 @@ class CustomImageStudioServer:
                             "rpc_line1": l1,
                             "rpc_line2": l2,
                             "status": st_obj,
+                            "advanced": adv_out,
                             "submitted_reports": _load_submitted_reports(parent.config_path),
                         })
                         return
@@ -9766,6 +11245,192 @@ class CustomImageStudioServer:
                             "buttons": cur_btns,
                             "active_preset": act_preset,
                             "applied": applied,
+                        })
+                        return
+                    if parsed.path == "/api/advanced":
+                        if clen <= 0 or clen > 8192:
+                            self._send_json(400, {"ok": False, "error": "Invalid payload size."})
+                            return
+                        try:
+                            body = json.loads(self.rfile.read(clen).decode("utf-8"))
+                        except Exception:
+                            self._send_json(400, {"ok": False, "error": "Malformed JSON."})
+                            return
+                        if not isinstance(body, dict):
+                            self._send_json(400, {"ok": False, "error": "Invalid JSON object."})
+                            return
+
+                        applied_disp: dict[str, Any] = {}
+                        try:
+                            with parent._lock:
+                                cur_cfg = parent.cfg_getter()
+                                _, v_ov = self._get_vise_overrides(cur_cfg)
+
+                                if "poll_interval_sec" in body:
+                                    raw_poll = body["poll_interval_sec"]
+                                    if isinstance(raw_poll, bool):
+                                        self._send_json(400, {"ok": False, "error": "Poll interval must be a number between 1.0 and 10.0 seconds."})
+                                        return
+                                    try:
+                                        poll_val = float(raw_poll)
+                                    except (TypeError, ValueError):
+                                        self._send_json(400, {"ok": False, "error": "Poll interval must be a number between 1.0 and 10.0 seconds."})
+                                        return
+                                    if not (1.0 <= poll_val <= 10.0):
+                                        self._send_json(400, {"ok": False, "error": "Poll interval must be between 1.0 and 10.0 seconds."})
+                                        return
+
+                                if "application_id" in body:
+                                    raw_aid = body["application_id"]
+                                    if isinstance(raw_aid, bool) or not isinstance(raw_aid, str):
+                                        self._send_json(400, {"ok": False, "error": "Discord Application ID must be 17 to 22 digits."})
+                                        return
+                                    aid = raw_aid.strip()
+                                    if not re.fullmatch(r"\d{17,22}", aid):
+                                        self._send_json(400, {"ok": False, "error": "Discord Application ID must be 17 to 22 digits."})
+                                        return
+
+                                clean_ps5_patch: Optional[dict[str, Any]] = None
+                                if "ps5" in body:
+                                    ps5_in = body["ps5"]
+                                    if not isinstance(ps5_in, dict):
+                                        self._send_json(400, {"ok": False, "error": "Invalid ps5 settings object."})
+                                        return
+                                    cur_ps5 = deep_merge(DEFAULT_CONFIG["ps5"], cur_cfg.get("ps5") if isinstance(cur_cfg.get("ps5"), dict) else {})
+                                    clean_ps5_patch = {}
+                                    if "enabled" in ps5_in:
+                                        if not isinstance(ps5_in["enabled"], bool):
+                                            self._send_json(400, {"ok": False, "error": "ps5.enabled must be boolean."})
+                                            return
+                                        clean_ps5_patch["enabled"] = ps5_in["enabled"]
+                                    if "ftp_enabled" in ps5_in:
+                                        if not isinstance(ps5_in["ftp_enabled"], bool):
+                                            self._send_json(400, {"ok": False, "error": "ps5.ftp_enabled must be boolean."})
+                                            return
+                                        clean_ps5_patch["ftp_enabled"] = ps5_in["ftp_enabled"]
+                                    for pk in ("etahen_port", "ftp_port"):
+                                        if pk in ps5_in:
+                                            pv = ps5_in[pk]
+                                            if isinstance(pv, bool) or not isinstance(pv, int) or not (1 <= pv <= 65535):
+                                                self._send_json(400, {"ok": False, "error": f"ps5.{pk} must be between 1 and 65535."})
+                                                return
+                                            clean_ps5_patch[pk] = pv
+                                    if "ftp_path" in ps5_in:
+                                        fp = str(ps5_in["ftp_path"] or "auto").strip()
+                                        if len(fp) > 256 or any(ch in fp for ch in ("\x00", "\r", "\n")):
+                                            self._send_json(400, {"ok": False, "error": "Invalid ps5.ftp_path."})
+                                            return
+                                        clean_ps5_patch["ftp_path"] = fp or "auto"
+                                    if "ip" in ps5_in:
+                                        pip = str(ps5_in["ip"] or "").strip()
+                                        if pip and not _is_valid_stored_lan_ip(pip):
+                                            self._send_json(400, {"ok": False, "error": "PS5 IP must be a literal private or loopback IPv4/IPv6 address (no %zone or hostname)."})
+                                            return
+                                        clean_ps5_patch["ip"] = pip
+                                    eff_ps5_en = clean_ps5_patch.get("enabled", bool(cur_ps5.get("enabled", False)))
+                                    eff_ps5_ip = clean_ps5_patch.get("ip", str(cur_ps5.get("ip") or "").strip())
+                                    if eff_ps5_en and not _is_valid_stored_lan_ip(eff_ps5_ip):
+                                        self._send_json(400, {"ok": False, "error": "Enter a valid private or loopback PS5 IP address when PS5 Bridge is enabled."})
+                                        return
+
+                                new_lr: Optional[dict[str, Any]] = None
+                                if "lan_relay" in body:
+                                    lr_in = body["lan_relay"]
+                                    if not isinstance(lr_in, dict):
+                                        self._send_json(400, {"ok": False, "error": "Invalid lan_relay settings object."})
+                                        return
+                                    new_lr = deep_merge(DEFAULT_CONFIG["lan_relay"], cur_cfg.get("lan_relay") if isinstance(cur_cfg.get("lan_relay"), dict) else {})
+                                    if "mode" in lr_in:
+                                        m_val = str(lr_in["mode"] or "").strip().lower()
+                                        if m_val not in ("local", "receive", "send"):
+                                            self._send_json(400, {"ok": False, "error": "lan_relay.mode must be 'local', 'receive', or 'send'."})
+                                            return
+                                        new_lr["mode"] = m_val
+                                    for pk in ("port", "target_port"):
+                                        if pk in lr_in:
+                                            pv = lr_in[pk]
+                                            if isinstance(pv, bool) or not isinstance(pv, int) or not (1024 <= pv <= 65535):
+                                                self._send_json(400, {"ok": False, "error": f"lan_relay.{pk} must be between 1024 and 65535."})
+                                                return
+                                            new_lr[pk] = pv
+                                    if "discovery_port" in lr_in:
+                                        dv = lr_in["discovery_port"]
+                                        if isinstance(dv, bool) or not isinstance(dv, int) or not (dv == 0 or 1024 <= dv <= 65535):
+                                            self._send_json(400, {"ok": False, "error": "lan_relay.discovery_port must be 0 or 1024..65535."})
+                                            return
+                                        new_lr["discovery_port"] = dv
+                                    if "auto_discover" in lr_in:
+                                        if not isinstance(lr_in["auto_discover"], bool):
+                                            self._send_json(400, {"ok": False, "error": "lan_relay.auto_discover must be boolean."})
+                                            return
+                                        new_lr["auto_discover"] = lr_in["auto_discover"]
+                                    if "target_ip" in lr_in:
+                                        tip = str(lr_in["target_ip"] or "").strip()
+                                        if tip and not _is_valid_stored_lan_ip(tip):
+                                            self._send_json(400, {"ok": False, "error": "Relay target IP must be a literal private or loopback IPv4/IPv6 address (no %zone or hostname)."})
+                                            return
+                                        new_lr["target_ip"] = tip
+                                    eff_mode = str(new_lr.get("mode") or "local").lower()
+                                    if bool(lr_in.get("generate_pin")):
+                                        new_lr["pin"] = _generate_pairing_pin()
+                                    elif "pin" in lr_in:
+                                        raw_p = lr_in["pin"]
+                                        if isinstance(raw_p, bool):
+                                            self._send_json(400, {"ok": False, "error": "Pairing PIN must be 6 alphanumeric characters."})
+                                            return
+                                        s_p = str(raw_p or "").strip()
+                                        if s_p == "":
+                                            new_lr["pin"] = _generate_pairing_pin() if eff_mode == "receive" else ""
+                                        else:
+                                            norm_p = normalize_pairing_pin(s_p)
+                                            if not norm_p:
+                                                self._send_json(400, {"ok": False, "error": "Pairing PIN must be exactly 6 alphanumeric characters (A-Z, 0-9)."})
+                                                return
+                                            new_lr["pin"] = norm_p
+                                    elif eff_mode == "receive" and not normalize_pairing_pin(new_lr.get("pin")):
+                                        new_lr["pin"] = _generate_pairing_pin()
+
+                                # All validations succeeded — apply mutations atomically under parent._lock
+                                if "poll_interval_sec" in body:
+                                    cur_cfg["poll_interval_sec"] = round(float(body["poll_interval_sec"]), 2)
+                                if "application_id" in body:
+                                    cur_cfg["application_id"] = str(body["application_id"]).strip()
+                                if clean_ps5_patch is not None:
+                                    base_ps5 = cur_cfg.get("ps5") if isinstance(cur_cfg.get("ps5"), dict) else dict(DEFAULT_CONFIG["ps5"])
+                                    cur_cfg["ps5"] = deep_merge(base_ps5, clean_ps5_patch)
+                                if new_lr is not None:
+                                    cur_cfg["lan_relay"] = new_lr
+
+                                disp = cur_cfg.setdefault("display", dict(DEFAULT_CONFIG["display"]))
+                                for dk in ("show_multiplayer", "detect_mods"):
+                                    if dk in body:
+                                        bval = bool(body[dk])
+                                        disp[dk] = bval
+                                        applied_disp[dk] = bval
+                                if applied_disp:
+                                    if cur_cfg.get("active_preset", "default") == "default":
+                                        cur_cfg.setdefault("user_default_display", dict(disp)).update(applied_disp)
+                                    _record_web_overrides(cur_cfg, applied_disp, vise_overrides=v_ov)
+
+                                save_config(parent.config_path, cur_cfg)
+                                new_disp, _ = _resolve_effective_display(cur_cfg, v_ov, mutate_cfg=False)
+                                adv_out = self._build_advanced_state(cur_cfg, new_disp)
+                        except OSError as exc:
+                            _safe_stderr_log(f"[dashboard] Failed to save config.json: {exc}")
+                            self._send_json(500, {"ok": False, "error": "Could not save config.json (check file permissions)."})
+                            return
+
+                        if parent.on_display_changed is not None and applied_disp:
+                            parent.on_display_changed(applied_disp)
+                        if parent.action_handler is not None:
+                            try:
+                                parent.action_handler("advanced_updated", {"advanced": adv_out})
+                            except Exception:
+                                pass
+                        self._send_json(200, {
+                            "ok": True,
+                            "advanced": adv_out,
+                            "display": new_disp,
                         })
                         return
                     if parsed.path == "/api/action":
@@ -9931,6 +11596,60 @@ class CustomImageStudioServer:
                             resp_obj = {"ok": ok_su, "message": msg_su}
                             resp_obj.update(meta_su)
                             self._send_json(200 if ok_su else 400, resp_obj)
+                            return
+                        if act == "lan_discover":
+                            lr_cfg = cur_cfg.get("lan_relay") if isinstance(cur_cfg.get("lan_relay"), dict) else {}
+                            raw_dp = body.get("discovery_port") if body.get("discovery_port") is not None else lr_cfg.get("discovery_port", LAN_RELAY_DISCOVERY_PORT)
+                            if isinstance(raw_dp, bool):
+                                self._send_json(400, {"ok": False, "error": "Invalid discovery_port."})
+                                return
+                            try:
+                                dport = int(raw_dp)
+                            except (TypeError, ValueError):
+                                self._send_json(400, {"ok": False, "error": "Invalid discovery_port."})
+                                return
+                            if dport == 0:
+                                dport = LAN_RELAY_DISCOVERY_PORT
+                            if not (1024 <= dport <= 65535):
+                                self._send_json(400, {"ok": False, "error": "discovery_port must be 1024..65535."})
+                                return
+                            receivers = discover_lan_receivers(discovery_port=dport, timeout=1.2)
+                            self._send_json(200, {"ok": True, "receivers": receivers})
+                            return
+                        if act == "lan_relay_test":
+                            lr_cfg = cur_cfg.get("lan_relay") if isinstance(cur_cfg.get("lan_relay"), dict) else {}
+                            raw_tip = body.get("target_ip") if body.get("target_ip") is not None else lr_cfg.get("target_ip", "")
+                            raw_tport = body.get("target_port") if body.get("target_port") is not None else lr_cfg.get("target_port", LAN_RELAY_DEFAULT_PORT)
+                            raw_pin = body.get("pin") if body.get("pin") is not None else lr_cfg.get("pin", "")
+                            tip = str(raw_tip or "").strip()
+                            if not _is_valid_stored_lan_ip(tip):
+                                self._send_json(400, {"ok": False, "message": "Enter a valid private or loopback IPv4/IPv6 address (no %zone or hostname)."})
+                                return
+                            if isinstance(raw_tport, bool):
+                                self._send_json(400, {"ok": False, "message": "Target port must be between 1024 and 65535."})
+                                return
+                            try:
+                                tport = int(raw_tport)
+                            except (TypeError, ValueError):
+                                self._send_json(400, {"ok": False, "message": "Target port must be between 1024 and 65535."})
+                                return
+                            if not (1024 <= tport <= 65535):
+                                self._send_json(400, {"ok": False, "message": "Target port must be between 1024 and 65535."})
+                                return
+                            pin = normalize_pairing_pin(raw_pin)
+                            if not pin:
+                                self._send_json(400, {"ok": False, "message": "Enter a valid 6-character alphanumeric Pairing PIN first."})
+                                return
+                            ok_rt, msg_rt = LanRelaySender(
+                                target_ip=tip,
+                                target_port=tport,
+                                pin=pin,
+                                auto_discover=False,
+                            ).test_connection(timeout=3.0)
+                            if ok_rt:
+                                self._send_json(200, {"ok": True, "message": "Relay connection & PIN verified!"})
+                            else:
+                                self._send_json(400, {"ok": False, "message": msg_rt or "Relay connection failed."})
                             return
                         self._send_json(400, {"ok": False, "error": "Unknown action."})
                         return
@@ -11209,7 +12928,11 @@ class SingleInstanceLock:
         self._handle = None
 
 
-def run_status_diagnostics(config_path: Path, ps5_override: Optional[dict[str, Any]] = None) -> int:
+def run_status_diagnostics(
+    config_path: Path,
+    ps5_override: Optional[dict[str, Any]] = None,
+    relay_override: Optional[dict[str, Any]] = None,
+) -> int:
     print(f"=== GTA VI Discord Rich Presence v{APP_VERSION} Diagnostics ===")
     print(f"Platform    : {platform.platform()}")
     print(f"Config path : {config_path} (exists={config_path.is_file()})")
@@ -11224,10 +12947,15 @@ def run_status_diagnostics(config_path: Path, ps5_override: Optional[dict[str, A
     cfg = load_config(config_path)
     if ps5_override:
         cfg["ps5"] = deep_merge(cfg.get("ps5", DEFAULT_CONFIG["ps5"]), ps5_override)
+    if relay_override:
+        cfg["lan_relay"] = deep_merge(cfg.get("lan_relay", DEFAULT_CONFIG["lan_relay"]), relay_override)
+    _set_last_aux_processes(set())
     game_up, proc_start, runner_dirs, detected_runner = find_running_game(
         cfg.get("process_names", DEFAULT_CONFIG["process_names"]),
         ps5_title_ids=(cfg.get("ps5") or {}).get("title_ids"),
     )
+    aux_procs = get_last_aux_processes()
+    hosting_sixm = any(p.startswith("sixm-server") for p in aux_procs)
     vise_path = detect_vise_json(cfg["paths"].get("vise_json", "auto"), runner_dirs)
     vise_fallback_up = False
     if not game_up and _check_vise_active_fallback(vise_path):
@@ -11339,6 +13067,22 @@ def run_status_diagnostics(config_path: Path, ps5_override: Optional[dict[str, A
     display_cfg = dict(cfg["display"])
     if cfg.get("prefer_ingame_menu_toggles", True) and vise_overrides:
         display_cfg.update(vise_overrides)
+    detected_mods = (
+        detect_detected_mods(runner_dirs, vise_path, matched_procs=aux_procs, use_cache=False, display_cfg=display_cfg)
+        if bool(display_cfg.get("detect_mods", True))
+        else []
+    )
+    if not bool(display_cfg.get("detect_mods", True)):
+        print("Mods        : disabled (display.detect_mods=false)")
+    else:
+        print(f"Mods        : {', '.join(detected_mods) if detected_mods else 'None'}")
+    if hosting_sixm:
+        print("SixM Server : DETECTED (dedicated server process active)")
+    lr_st = _lan_relay_status_from_cfg(cfg)
+    print(
+        f"LAN Relay   : mode={lr_st['mode']} (port={lr_st['port']}, target_port={lr_st['target_port']}, "
+        f"pin={'set' if lr_st['has_pin'] else 'unset'}, target={'set' if lr_st['has_target'] else 'auto/unset'})"
+    )
     app_id = OFFICIAL_GTA6_APP_ID if display_cfg.get("use_official_app_id") else str(cfg.get("application_id", "")).strip()
     mode_tag = "official GTA VI entry" if display_cfg.get("use_official_app_id") else "custom app"
     ipc = DiscordIPC(app_id, cfg["paths"].get("ipc_socket", "auto"))
@@ -11372,6 +13116,8 @@ def run_status_diagnostics(config_path: Path, ps5_override: Optional[dict[str, A
         custom_images=cfg.get("custom_images"),
         real_car_logos_installed=bool(rcl_dll),
         custom_radio=status_cr,
+        detected_mods=detected_mods,
+        hosting_sixm_server=hosting_sixm,
     )
     print(f"Preview RPC : {json.dumps(act)}")
     return 0
@@ -11614,6 +13360,10 @@ def main() -> int:
     parser.add_argument("--ps5", default=None, metavar="IP", help="Enable PS5 Beta LAN Bridge targeting this PS5 IP (etaHEN + Leonida Menu)")
     parser.add_argument("--ps5-ftp-port", type=int, default=None, help="Override PS5 etaHEN FTP port (default: 1337, auto-falls back to 2121)")
     parser.add_argument("--ps5-ftp-path", default=None, help="Override remote FTP path to Leonida SDK storage file (default: auto)")
+    parser.add_argument("--relay-mode", choices=["local", "receive", "send"], default=None, help="Override LAN RPC Relay mode (local, receive, or send)")
+    parser.add_argument("--relay-pin", default=None, metavar="PIN", help="Override 6-character LAN RPC Relay pairing PIN")
+    parser.add_argument("--relay-target", default=None, metavar="IP[:PORT]", help="Target Receiver IP[:PORT] for LAN RPC Relay send mode")
+    parser.add_argument("--relay-port", type=int, default=None, help="Override LAN RPC Relay TCP port (default: 47620)")
     args = parser.parse_args()
 
     ps5_cli_override: dict[str, Any] = {}
@@ -11625,6 +13375,57 @@ def main() -> int:
     if args.ps5_ftp_path is not None:
         ps5_cli_override["ftp_path"] = args.ps5_ftp_path.strip()
 
+    relay_cli_override: dict[str, Any] = {}
+    if args.relay_mode is not None:
+        relay_cli_override["mode"] = args.relay_mode
+    if args.relay_pin is not None:
+        norm_cli_pin = normalize_pairing_pin(args.relay_pin)
+        if not norm_cli_pin:
+            print("[error] --relay-pin must be a 6-character alphanumeric PIN (A-Z, 0-9).", file=sys.stderr)
+            return 1
+        relay_cli_override["pin"] = norm_cli_pin
+    if args.relay_target is not None:
+        raw_tgt = args.relay_target.strip()
+        tgt_ip = ""
+        tgt_port: Optional[int] = None
+        if raw_tgt.startswith("["):
+            end_br = raw_tgt.find("]")
+            if end_br <= 1:
+                print("[error] Invalid IPv6 --relay-target format.", file=sys.stderr)
+                return 1
+            tgt_ip = raw_tgt[1:end_br].strip()
+            rest = raw_tgt[end_br + 1 :].strip()
+            if rest:
+                if not rest.startswith(":") or not rest[1:].isdigit():
+                    print("[error] Invalid port in --relay-target.", file=sys.stderr)
+                    return 1
+                tgt_port = int(rest[1:])
+        elif raw_tgt.count(":") == 1:
+            tgt_ip, p_str = raw_tgt.split(":", 1)
+            tgt_ip = tgt_ip.strip()
+            if not p_str.strip().isdigit():
+                print("[error] Invalid port in --relay-target.", file=sys.stderr)
+                return 1
+            tgt_port = int(p_str.strip())
+        else:
+            tgt_ip = raw_tgt
+        if not _is_valid_stored_lan_ip(tgt_ip):
+            print("[error] --relay-target IP must be a literal private or loopback IPv4/IPv6 address.", file=sys.stderr)
+            return 1
+        relay_cli_override["target_ip"] = tgt_ip
+        if tgt_port is not None:
+            if not (1024 <= tgt_port <= 65535):
+                print("[error] --relay-target port must be between 1024 and 65535.", file=sys.stderr)
+                return 1
+            relay_cli_override["target_port"] = tgt_port
+    if args.relay_port is not None:
+        if not (1024 <= args.relay_port <= 65535):
+            print("[error] --relay-port must be between 1024 and 65535.", file=sys.stderr)
+            return 1
+        relay_cli_override["port"] = args.relay_port
+        if "target_port" not in relay_cli_override and (args.relay_mode == "send" or args.relay_target is not None):
+            relay_cli_override["target_port"] = args.relay_port
+
     if args.version:
         print(f"GTA VI Discord Rich Presence v{APP_VERSION}")
         return 0
@@ -11635,7 +13436,11 @@ def main() -> int:
     if args.sync_hotfix:
         return run_hotfix_sync_cli()
     if args.status:
-        return run_status_diagnostics(args.config_file, ps5_override=ps5_cli_override or None)
+        return run_status_diagnostics(
+            args.config_file,
+            ps5_override=ps5_cli_override or None,
+            relay_override=relay_cli_override or None,
+        )
     if args.config:
         run_config_menu(args.config_file)
         return 0
@@ -11688,8 +13493,11 @@ def main() -> int:
     cfg = load_config(args.config_file)
     if ps5_cli_override:
         cfg["ps5"] = deep_merge(cfg.get("ps5", DEFAULT_CONFIG["ps5"]), ps5_cli_override)
+    if relay_cli_override:
+        cfg["lan_relay"] = deep_merge(cfg.get("lan_relay", DEFAULT_CONFIG["lan_relay"]), relay_cli_override)
+    init_relay_mode = str((cfg.get("lan_relay") or {}).get("mode") or "local").lower()
     app_id = OFFICIAL_GTA6_APP_ID if cfg["display"].get("use_official_app_id") else str(cfg.get("application_id", "")).strip()
-    if not app_id:
+    if not app_id and init_relay_mode != "send":
         print(
             f"[error] No Discord application_id set in {args.config_file}.\n"
             f"Run: python3 \"{Path(__file__).name}\" --config\n"
@@ -11698,7 +13506,7 @@ def main() -> int:
         )
         return 1
 
-    ipc = DiscordIPC(app_id, cfg["paths"].get("ipc_socket", "auto"))
+    ipc = DiscordIPC(app_id or str(DEFAULT_CONFIG["application_id"]), cfg["paths"].get("ipc_socket", "auto"))
 
     if args.test:
         if not ipc.connect():
@@ -11851,6 +13659,8 @@ def main() -> int:
             "sprite_budget": "",
             "real_car_logos": False,
             "custom_radio": False,
+            "detected_mods": [],
+            "lan_relay": _lan_relay_status_from_cfg(cfg),
             "tequila_conflict": False,
             "coroq_conflict": False,
             "americas_conflict": False,
@@ -11894,12 +13704,18 @@ def main() -> int:
         with studio_override_lock:
             return str(studio_override_state["last_l1"]), str(studio_override_state["last_l2"])
 
+    force_config_reload = False
+
     def _on_dashboard_action(act_name: str, payload: dict[str, Any]) -> None:
-        nonlocal cached_vise_path, cached_vise_existed, cached_vise_at, running
+        nonlocal cached_vise_path, cached_vise_existed, cached_vise_at, running, force_config_reload
         if act_name == "runner_switched" and isinstance(payload.get("vise_path"), Path):
             cached_vise_path = payload["vise_path"]
             cached_vise_existed = bool(cached_vise_path.is_file())
             cached_vise_at = time.monotonic()
+        elif act_name == "advanced_updated":
+            with studio_override_lock:
+                force_config_reload = True
+                studio_override_state["force_refresh"] = True
         elif act_name == "self_update_restart":
             running = False
             shutdown_evt.set()
@@ -11976,6 +13792,164 @@ def main() -> int:
         return None
 
     ps5_bridge = _make_ps5_bridge(cfg)
+    relay_receiver: Optional[LanRelayReceiver] = None
+    relay_sender: Optional[LanRelaySender] = None
+    last_relay_rx_active: bool = False
+    last_relay_tx_payload_json: Optional[str] = None
+    last_relay_tx_at: float = 0.0
+
+    def _current_relay_status(c: dict[str, Any]) -> dict[str, Any]:
+        if relay_receiver is not None:
+            return relay_receiver.status_summary()
+        if relay_sender is not None:
+            return relay_sender.status_summary()
+        return _lan_relay_status_from_cfg(c)
+
+    def _push_ipc_activity(target_act: Optional[dict[str, Any]], eff_id: str) -> None:
+        nonlocal last_payload_json, last_activity_type, last_sent_at, cooldown_until
+        if eff_id and eff_id != ipc.client_id:
+            if ipc.connected:
+                ipc.set_activity(None)
+            ipc.close()
+            ipc.client_id = eff_id
+            last_payload_json = None
+            last_activity_type = None
+            last_sent_at = 0.0
+            cooldown_until = 0.0
+            if args.verbose:
+                print(f"[info] Switched Discord Application ID -> {eff_id}")
+
+        if ipc.connected and not ipc.check_connection():
+            last_payload_json = None
+            last_activity_type = None
+            if args.verbose:
+                print("[info] Equibop/Discord disconnected; waiting to reconnect (preserving session timer)")
+
+        if target_act is None:
+            if ipc.connected and last_payload_json != "null":
+                ipc.set_activity(None)
+                last_payload_json = "null"
+                last_activity_type = None
+                last_sent_at = 0.0
+                cooldown_until = 0.0
+                if args.verbose:
+                    print("[info] RPC paused via config/in-game toggle")
+            return
+
+        payload_json = json.dumps(target_act, sort_keys=True)
+        if not ipc.connected:
+            if ipc.connect():
+                last_payload_json = None
+                last_activity_type = None
+                last_sent_at = 0.0
+                cooldown_until = 0.0
+                if args.verbose:
+                    print(f"[info] Connected to IPC: {ipc.connected_path}")
+        now_ipc = time.monotonic()
+        heartbeat_sec = 45.0 if sys.platform == "win32" else 60.0
+        changed = payload_json != last_payload_json
+        can_send_now = last_sent_at == 0.0 or now_ipc >= cooldown_until
+        need_heartbeat = (not changed) and last_sent_at > 0.0 and (now_ipc - last_sent_at) >= heartbeat_sec
+        if ipc.connected and ((changed and can_send_now) or need_heartbeat):
+            new_type = int(target_act.get("type", 0))
+            if last_activity_type is not None and new_type != last_activity_type:
+                ipc.set_activity(None)
+                time.sleep(0.2)
+            if ipc.set_activity(target_act):
+                last_payload_json = payload_json
+                last_activity_type = new_type
+                last_sent_at = now_ipc
+                cooldown_until = now_ipc + 15.0
+                if args.verbose:
+                    print(f"[rpc] {target_act.get('details')} | {target_act.get('state')}")
+            else:
+                last_payload_json = None
+                last_activity_type = None
+                last_sent_at = 0.0
+                cooldown_until = 0.0
+                if args.verbose:
+                    print("[info] IPC send failed; will reconnect automatically (preserving session timer)")
+
+    def _reconcile_relay_workers(c: dict[str, Any]) -> None:
+        nonlocal relay_receiver, relay_sender, last_relay_rx_active, last_relay_tx_payload_json, last_relay_tx_at, config_mtime
+        nonlocal last_payload_json, last_activity_type, last_sent_at, cooldown_until
+        lr = deep_merge(DEFAULT_CONFIG["lan_relay"], c.get("lan_relay") if isinstance(c.get("lan_relay"), dict) else {})
+        mode = str(lr.get("mode") or "local").lower()
+
+        if mode == "receive":
+            pin = _ensure_receive_pin(args.config_file, c)
+            try:
+                config_mtime = args.config_file.stat().st_mtime
+            except OSError:
+                pass
+            cand_rx = LanRelayReceiver(
+                port=int(lr.get("port", LAN_RELAY_DEFAULT_PORT) or LAN_RELAY_DEFAULT_PORT),
+                discovery_port=int(
+                    lr.get("discovery_port", LAN_RELAY_DISCOVERY_PORT)
+                    if lr.get("discovery_port") is not None
+                    else LAN_RELAY_DISCOVERY_PORT
+                ),
+                pin=pin,
+                auto_discover=bool(lr.get("auto_discover", True)),
+                verbose=args.verbose,
+            )
+            if relay_receiver is None or relay_receiver.config_signature() != cand_rx.config_signature():
+                if relay_receiver is not None:
+                    relay_receiver.stop()
+                if last_relay_rx_active:
+                    if ipc.connected:
+                        ipc.set_activity(None)
+                    last_payload_json = None
+                    last_activity_type = None
+                    last_sent_at = 0.0
+                    cooldown_until = 0.0
+                    last_relay_rx_active = False
+                cand_rx.start()
+                relay_receiver = cand_rx
+        elif relay_receiver is not None:
+            relay_receiver.stop()
+            relay_receiver = None
+            if last_relay_rx_active:
+                if ipc.connected:
+                    ipc.set_activity(None)
+                    ipc.close()
+                last_payload_json = None
+                last_activity_type = None
+                last_sent_at = 0.0
+                cooldown_until = 0.0
+                last_relay_rx_active = False
+
+        if mode == "send":
+            cand_tx = LanRelaySender(
+                target_ip=str(lr.get("target_ip") or ""),
+                target_port=int(lr.get("target_port", LAN_RELAY_DEFAULT_PORT) or LAN_RELAY_DEFAULT_PORT),
+                pin=str(lr.get("pin") or ""),
+                discovery_port=int(
+                    lr.get("discovery_port", LAN_RELAY_DISCOVERY_PORT)
+                    if lr.get("discovery_port") is not None
+                    else LAN_RELAY_DISCOVERY_PORT
+                ),
+                auto_discover=bool(lr.get("auto_discover", True)),
+                verbose=args.verbose,
+            )
+            if relay_sender is None or relay_sender.config_signature() != cand_tx.config_signature():
+                if relay_sender is not None:
+                    if last_relay_tx_payload_json not in (None, "null"):
+                        relay_sender.send_activity(None, timeout=1.0)
+                    relay_sender.stop()
+                cand_tx.start()
+                relay_sender = cand_tx
+                last_relay_tx_payload_json = None
+                last_relay_tx_at = 0.0
+        elif relay_sender is not None:
+            if last_relay_tx_payload_json not in (None, "null"):
+                relay_sender.send_activity(None, timeout=1.0)
+            relay_sender.stop()
+            relay_sender = None
+            last_relay_tx_payload_json = None
+            last_relay_tx_at = 0.0
+
+    _reconcile_relay_workers(cfg)
 
     if args.verbose:
         print(f"[info] Watching for GTA VI processes: {cfg['process_names']}")
@@ -11996,15 +13970,20 @@ def main() -> int:
                 break
             # Hot-reload config.json if edited externally (e.g. standalone --dashboard or --config)
             try:
+                with studio_override_lock:
+                    want_force_reload = force_config_reload
+                    force_config_reload = False
                 mt = args.config_file.stat().st_mtime
-                if mt != config_mtime:
+                if mt != config_mtime or want_force_reload:
                     with studio_server._lock:
                         mt = args.config_file.stat().st_mtime
-                        if mt != config_mtime:
+                        if mt != config_mtime or want_force_reload:
                             config_mtime = mt
                             cfg = load_config(args.config_file)
                             if ps5_cli_override:
                                 cfg["ps5"] = deep_merge(cfg.get("ps5", DEFAULT_CONFIG["ps5"]), ps5_cli_override)
+                            if relay_cli_override:
+                                cfg["lan_relay"] = deep_merge(cfg.get("lan_relay", DEFAULT_CONFIG["lan_relay"]), relay_cli_override)
                             new_ps5_cfg = cfg.get("ps5") or {}
                             want_ps5 = bool(new_ps5_cfg.get("enabled") and str(new_ps5_cfg.get("ip") or "").strip())
                             if want_ps5:
@@ -12016,8 +13995,9 @@ def main() -> int:
                             elif ps5_bridge is not None:
                                 ps5_bridge.stop()
                                 ps5_bridge = None
+                            _reconcile_relay_workers(cfg)
                             new_id = OFFICIAL_GTA6_APP_ID if cfg["display"].get("use_official_app_id") else str(cfg.get("application_id", "")).strip()
-                            if new_id and new_id != ipc.client_id:
+                            if relay_sender is None and new_id and new_id != ipc.client_id:
                                 if ipc.connected:
                                     ipc.set_activity(None)
                                 ipc.close()
@@ -12042,10 +14022,13 @@ def main() -> int:
                     last_payload_json = None
 
             poll_sec = max(1.0, float(cfg.get("poll_interval_sec", 2.5)))
+            _set_last_aux_processes(set())
             game_up, proc_start, runner_dirs, detected_runner = find_running_game(
                 cfg.get("process_names", DEFAULT_CONFIG["process_names"]),
                 ps5_title_ids=(cfg.get("ps5") or {}).get("title_ids"),
             )
+            aux_procs = get_last_aux_processes()
+            hosting_sixm = any(p.startswith("sixm-server") for p in aux_procs)
 
             if game_up is None:
                 # Transient process scan failure; keep existing presence & timer intact
@@ -12082,6 +14065,10 @@ def main() -> int:
                     if ipc.connected:
                         ipc.set_activity(None)
                         ipc.close()
+                    if relay_sender is not None and last_relay_tx_payload_json not in (None, "null"):
+                        relay_sender.send_activity_async(None)
+                        last_relay_tx_payload_json = "null"
+                        last_relay_tx_at = 0.0
                     session_start = None
                     session_vise_min_mtime = None
                     last_payload_json = None
@@ -12099,11 +14086,40 @@ def main() -> int:
                     active_player_heartbeat.update(game_running=False, enabled=False)
                 else:
                     active_player_heartbeat.update(game_running=False, enabled=False)
+
+                if relay_receiver is not None:
+                    rx_active, rx_act, rx_use_oa = relay_receiver.get_state(ttl_sec=LAN_RELAY_TTL_SEC)
+                    if rx_active and rx_act is not None:
+                        rx_app_id = OFFICIAL_GTA6_APP_ID if rx_use_oa else str(cfg.get("application_id", "")).strip()
+                        _push_ipc_activity(rx_act, rx_app_id)
+                        last_relay_rx_active = True
+                        with studio_override_lock:
+                            studio_override_state["live_ctx"]["game_running"] = False
+                            studio_override_state["live_ctx"]["discord_connected"] = bool(ipc.connected)
+                            studio_override_state["live_ctx"]["discord_path"] = str(ipc.connected_path or "")
+                            studio_override_state["live_ctx"]["discord_user"] = ipc.user
+                            studio_override_state["live_ctx"]["vise_online"] = False
+                            studio_override_state["live_ctx"]["detected_mods"] = []
+                            studio_override_state["live_ctx"]["lan_relay"] = relay_receiver.status_summary()
+                            studio_override_state["live_ctx"]["rpc_mode"] = "Listening" if rx_act.get("type") == 2 else "Playing"
+                            studio_override_state["live_ctx"]["rpc_line1"] = str(rx_act.get("details") or "")
+                            studio_override_state["live_ctx"]["rpc_line2"] = str(rx_act.get("state") or "")
+                        studio_server.check_idle_shutdown()
+                        shutdown_evt.wait(poll_sec)
+                        continue
+                    elif last_relay_rx_active:
+                        _push_ipc_activity(None, ipc.client_id)
+                        if ipc.connected:
+                            ipc.close()
+                        last_relay_rx_active = False
+
                 with studio_override_lock:
                     studio_override_state["live_ctx"]["game_running"] = False
                     studio_override_state["live_ctx"]["discord_connected"] = bool(ipc.connected)
                     studio_override_state["live_ctx"]["discord_user"] = ipc.user
                     studio_override_state["live_ctx"]["vise_online"] = False
+                    studio_override_state["live_ctx"]["detected_mods"] = []
+                    studio_override_state["live_ctx"]["lan_relay"] = _current_relay_status(cfg)
                 studio_server.check_idle_shutdown()
                 if cfg.get("check_updates", True):
                     cached_upd = read_cached_update()
@@ -12122,6 +14138,7 @@ def main() -> int:
 
             idle_since_mono = None
             missed_game_polls = 0
+            last_relay_rx_active = False
             if using_ps5:
                 vise_path = None
                 if session_start is None:
@@ -12231,7 +14248,7 @@ def main() -> int:
             studio_server.check_idle_shutdown()
 
             eff_app_id = OFFICIAL_GTA6_APP_ID if display_cfg.get("use_official_app_id") else str(cfg.get("application_id", "")).strip()
-            if eff_app_id and eff_app_id != ipc.client_id:
+            if relay_sender is None and eff_app_id and eff_app_id != ipc.client_id:
                 if ipc.connected:
                     ipc.set_activity(None)
                 ipc.close()
@@ -12264,6 +14281,11 @@ def main() -> int:
                 log_activity = play_log_tailer.poll(session_start=session_start)
             rcl_installed = False if using_ps5 else bool(detect_real_car_logos_mod(runner_dirs, vise_path))
             custom_radio_companion.set_radio_dir(None if using_ps5 else detect_custom_radio_dir(runner_dirs, vise_path))
+            detected_mods_live = (
+                []
+                if (using_ps5 or not bool(display_cfg.get("detect_mods", True)))
+                else detect_detected_mods(runner_dirs, vise_path, matched_procs=aux_procs, display_cfg=display_cfg)
+            )
             share_ping_on = bool(display_cfg.get("share_active_player_ping", cfg.get("share_active_player_ping", True)))
             active_player_heartbeat.update(game_running=True, enabled=share_ping_on)
             activity = build_activity(
@@ -12286,6 +14308,8 @@ def main() -> int:
                 custom_images=cfg.get("custom_images"),
                 real_car_logos_installed=rcl_installed,
                 custom_radio=custom_radio_companion,
+                detected_mods=detected_mods_live,
+                hosting_sixm_server=hosting_sixm,
             )
             with studio_override_lock:
                 if isinstance(activity, dict):
@@ -12311,6 +14335,7 @@ def main() -> int:
                         live_song_hash = str(lsh_i)
                 except (TypeError, ValueError):
                     pass
+                cur_relay_st = _current_relay_status(cfg)
                 live_diag_str = _build_safe_diagnostics_line(
                     discord_connected=bool(ipc.connected),
                     game_running=True,
@@ -12323,6 +14348,8 @@ def main() -> int:
                     tequila_conflict="tequila" in warned_runner_rpc_conflict,
                     coroq_conflict="coroq" in warned_runner_rpc_conflict,
                     americas_conflict="americas" in warned_runner_rpc_conflict,
+                    hosting_sixm=bool(hosting_sixm and display_cfg.get("show_multiplayer", True)),
+                    relay_mode=str(cur_relay_st.get("mode") or "local"),
                 )
                 studio_override_state["live_ctx"] = {
                     "discord_connected": bool(ipc.connected),
@@ -12336,6 +14363,8 @@ def main() -> int:
                     "sprite_budget": sp_s,
                     "real_car_logos": bool(rcl_installed),
                     "custom_radio": bool(custom_radio_companion.radio_dir),
+                    "detected_mods": detected_mods_live,
+                    "lan_relay": cur_relay_st,
                     "tequila_conflict": "tequila" in warned_runner_rpc_conflict,
                     "coroq_conflict": "coroq" in warned_runner_rpc_conflict,
                     "americas_conflict": "americas" in warned_runner_rpc_conflict,
@@ -12403,63 +14432,29 @@ def main() -> int:
                 elif cur_fbreq < last_feedback_req:
                     last_feedback_req = cur_fbreq
 
-            # Detect crashed/closed Equibop/Discord immediately even when paused/idle
-            if ipc.connected and not ipc.check_connection():
+            if relay_sender is not None:
+                if ipc.connected:
+                    ipc.set_activity(None)
+                    ipc.close()
                 last_payload_json = None
                 last_activity_type = None
-                if args.verbose:
-                    print("[info] Equibop/Discord disconnected; waiting to reconnect (preserving session timer)")
-
-            payload_json = json.dumps(activity, sort_keys=True)
-            if activity is None:
-                if ipc.connected and last_payload_json != "null":
-                    ipc.set_activity(None)
-                    last_payload_json = "null"
-                    last_activity_type = None
-                    last_sent_at = 0.0
-                    cooldown_until = 0.0
-                    if args.verbose:
-                        print("[info] RPC paused via config/in-game toggle")
+                last_sent_at = 0.0
+                cooldown_until = 0.0
+                use_oa_tx = bool(display_cfg.get("use_official_app_id", False))
+                if activity is None:
+                    if last_relay_tx_payload_json != "null":
+                        relay_sender.send_activity_async(None)
+                        last_relay_tx_payload_json = "null"
+                        last_relay_tx_at = 0.0
+                else:
+                    tx_canon = encode_relay_payload(sanitize_relay_payload(activity, use_official_app=use_oa_tx)).decode("utf-8")
+                    now_tx = time.monotonic()
+                    if tx_canon != last_relay_tx_payload_json or (now_tx - last_relay_tx_at) >= LAN_RELAY_HEARTBEAT_SEC:
+                        relay_sender.send_activity_async(activity, use_official_app=use_oa_tx)
+                        last_relay_tx_payload_json = tx_canon
+                        last_relay_tx_at = now_tx
             else:
-                if not ipc.connected:
-                    if ipc.connect():
-                        last_payload_json = None
-                        last_activity_type = None
-                        last_sent_at = 0.0
-                        cooldown_until = 0.0
-                        if args.verbose:
-                            print(f"[info] Connected to IPC: {ipc.connected_path}")
-                # Discord's official SET_ACTIVITY rate limit is 1 update per 15 seconds.
-                # Sending faster causes Discord to drop updates AND causes arRPC/Equibop to
-                # deduplicate identical retries (leaving presence stuck on the previous state).
-                # Send immediately when >= 15s has elapsed since the last send, or hold pending
-                # changes in our local queue until the 15s window opens so every final state lands.
-                now = time.monotonic()
-                heartbeat_sec = 45.0 if sys.platform == "win32" else 60.0
-                changed = payload_json != last_payload_json
-                can_send_now = last_sent_at == 0.0 or now >= cooldown_until
-                need_heartbeat = (not changed) and last_sent_at > 0.0 and (now - last_sent_at) >= heartbeat_sec
-                if ipc.connected and ((changed and can_send_now) or need_heartbeat):
-                    new_type = int(activity.get("type", 0))
-                    if last_activity_type is not None and new_type != last_activity_type:
-                        # Clear before switching between Playing (0) and Listening (2) so
-                        # Discord/Equibop/arRPC never leaves a second stale RPC card open.
-                        ipc.set_activity(None)
-                        time.sleep(0.2)
-                    if ipc.set_activity(activity):
-                        last_payload_json = payload_json
-                        last_activity_type = new_type
-                        last_sent_at = now
-                        cooldown_until = now + 15.0
-                        if args.verbose:
-                            print(f"[rpc] {activity.get('details')} | {activity.get('state')}")
-                    else:
-                        last_payload_json = None
-                        last_activity_type = None
-                        last_sent_at = 0.0
-                        cooldown_until = 0.0
-                        if args.verbose:
-                            print("[info] IPC send failed; will reconnect automatically (preserving session timer)")
+                _push_ipc_activity(activity, eff_app_id)
 
             shutdown_evt.wait(poll_sec)
     finally:
@@ -12468,6 +14463,12 @@ def main() -> int:
         studio_server.stop()
         if ps5_bridge is not None:
             ps5_bridge.stop()
+        if relay_sender is not None:
+            if last_relay_tx_payload_json not in (None, "null"):
+                relay_sender.send_activity(None, timeout=1.0)
+            relay_sender.stop()
+        if relay_receiver is not None:
+            relay_receiver.stop()
         if ipc.connected:
             ipc.set_activity(None)
             ipc.close()

@@ -60,7 +60,7 @@
         "@type": "SoftwareApplication",
         "name": "GTA VI Discord Rich Presence",
         "alternateName": ["GTA VI Rich Presence", "GTA 6 Discord Rich Presence", "GTA 6 RPC Mod", "GTA VI RPC"],
-        "description": "Live, spoiler-free, zero-dependency Discord Rich Presence mod for Grand Theft Auto VI (1.0.2.1) on PC and VISE. Features a 3D in-game smartphone app, Discord Listening radio mode with 25 station logos, GTA6 Custom Radio & Real Car Logos support, Custom Image Studio, 160 Leonida map regions, 2,051 precise places, 323 vehicles, 5 character portrait sets, and 60+ PC runners.",
+        "description": "Live, spoiler-free, zero-dependency Discord Rich Presence mod for Grand Theft Auto VI (1.0.2.1) on PC and VISE. Features a 3D in-game smartphone app, Discord Listening radio mode with 25 station logos, GTA6 Custom Radio & Real Car Logos support, Custom Image Studio with collapsible Advanced settings, LAN RPC Relay (AMD BC-250 / Steam Deck / low-RAM Linux), Co-op/Trainer & Multiplayer compatibility, 160 Leonida map regions, 2,051 precise places, 323 vehicles, 5 character portrait sets, and 60+ PC runners.",
         "url": "https://michaelpopi1.github.io/GTA-VI-Rich-Presence/",
         "downloadUrl": "https://github.com/michaelpopi1/GTA-VI-Rich-Presence/releases/latest",
         "softwareVersion": "2.0.3",
@@ -133,6 +133,22 @@
             "acceptedAnswer": {
               "@type": "Answer",
               "text": "Over 60 GTA VI (1.0.2.1) PC runners are auto-detected, including LarpCity, larp-more-better, Coroq, Kelvaroq, Clancy, Project ReVIve, PengVIn, Tequila, Anachronic, Vodka Continued, Darner, Jaxe, LarpSandwich, CoinTosser, Fidelity, Polka, Warp, Suspect, Beer, xmem, Vesper, KytyPS5, plus an optional PS5 Beta LAN bridge."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "How does LAN RPC Relay work on AMD BC-250, Steam Deck, or low-RAM Linux?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "LAN RPC Relay lets you keep Electron Discord closed on your gaming PC or handheld and send a sanitized ~300-byte display-only status over your home LAN (TCP 47620, optional UDP 47621 auto-discovery) to another PC running Discord. It enforces private/loopback LAN IPs only and authenticates every update with a 6-character Pairing PIN via HMAC-SHA256 challenge-response."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Does it work with 4-Players Co-op, Menyoo-DX12, Kerosene, GTM, and SixM / FasterMP?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Yes. Read-only detection and coexistence support 4-Players Co-op by Vyksav, Menyoo-DX12, Kerosene (with VISE v1.2.1 Kerosene/ViceHook coexistence and No-VISE fallback), Grand Theft Menu (GTM), SixM server hosting (sixm-server.exe), PortWatch VI, aVIary, and multiplayer party counts/server names via the VISE Mod-to-Mod API."
             }
           }
         ]
@@ -226,6 +242,7 @@
     }
 
     *, *::before, *::after { box-sizing: border-box; }
+    [hidden] { display: none; }
     html { scroll-behavior: smooth; }
     body {
       margin: 0;
@@ -4015,7 +4032,7 @@
           <div class="studio-promo-copy">
             <span class="sec-kicker" style="align-self:flex-start;">Built-In Companion App</span>
             <h2>Control Everything Live in Web Studio</h2>
-            <p>Never touch a JSON file or command prompt. Open <strong>Web Studio</strong> straight from your Start Menu or in-game 3D Phone App to customize artwork, flip toggles on a second monitor, switch runners in 1 click, and track bug fixes.</p>
+            <p>Never touch a JSON file or command prompt. Open <strong>Web Studio</strong> straight from your Start Menu or in-game 3D Phone App to customize artwork, flip toggles on a second monitor, switch runners in 1 click, configure <strong>LAN RPC Relay</strong> or <strong>PS5 Bridge</strong> inside the collapsible <strong>Advanced</strong> section, and track bug fixes.</p>
             <div class="studio-promo-list">
               <div class="studio-promo-item">
                 <span class="studio-promo-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg></span>
@@ -4023,7 +4040,7 @@
               </div>
               <div class="studio-promo-item">
                 <span class="studio-promo-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/></svg></span>
-                <div><strong>Instant Live Toggles</strong>Every Discord &amp; phone option syncs live with zero restart.</div>
+                <div><strong>Live Settings + Advanced</strong>Casual toggles stay clean; expand <em>Advanced</em> for LAN Relay, PS5, Poll &amp; App ID.</div>
               </div>
               <div class="studio-promo-item">
                 <span class="studio-promo-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg></span>
@@ -4031,7 +4048,7 @@
               </div>
               <div class="studio-promo-item">
                 <span class="studio-promo-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg></span>
-                <div><strong>Diagnostics &amp; Fix Tracker</strong>Check VISE health, send 15s tests, and track report IDs.</div>
+                <div><strong>Diagnostics &amp; Fix Tracker</strong>Check VISE &amp; detected mods, send 15s tests, and track report IDs.</div>
               </div>
             </div>
             <div class="studio-promo-actions">
@@ -4075,6 +4092,13 @@
                   <div class="studio-mock-sw"><span>Real Car Logos (+179 Brands)</span><span class="studio-mock-knob"></span></div>
                   <div class="studio-mock-sw"><span>Streamer / Spoiler-Free Mode</span><span class="studio-mock-knob off"></span></div>
                 </div>
+              </div>
+              <div class="studio-mock-card" style="grid-column: 1 / -1;">
+                <div class="studio-mock-card-head">
+                  <span>Advanced Settings (Collapsed by Default)</span>
+                  <span class="studio-mock-pill">5 Power Tools</span>
+                </div>
+                <div class="studio-mock-sw"><span>LAN RPC Relay · PS5 Bridge · Poll Interval · Custom App ID · Mod Toggles</span></div>
               </div>
             </div>
           </div>
@@ -4186,13 +4210,64 @@
 
           <article class="int-card">
             <div class="int-top">
-              <h3>VISE 1.2.0+ &amp; Mod-to-Mod API</h3>
+              <h3>VISE 1.2.1+ &amp; Mod-to-Mod Multiplayer API</h3>
               <span class="int-badge">Open Event API</span>
             </div>
-            <p>Supports VISE v1.0+ packages, live sprite-budget diagnostics, and a public <code>discord_rpc:set_activity</code> event bus so other Luau mods can push custom activities or tracks onto Discord with zero setup.</p>
+            <p>Supports <strong>VISE v1.2.1</strong> Kerosene/ViceHook coexistence, live sprite-budget diagnostics, and an extended <code>discord_rpc.set_activity</code> / <code>discord_rpc:set_activity</code> API supporting <code>party_size</code>, <code>party_max</code>, and <code>server_name</code> so multiplayer &amp; roleplay mods can show live slots on Discord.</p>
             <div class="int-foot">
               <a class="int-link" href="https://github.com/letilav0/VISE" target="_blank" rel="noopener noreferrer">VISE Script Extender →</a>
             </div>
+          </article>
+
+          <article class="int-card">
+            <div class="int-top">
+              <h3>4-Players Co-op &amp; Multiplayer Servers</h3>
+              <span class="int-badge">Read-Only + Party API</span>
+            </div>
+            <p>Read-only detection for <strong>4-Players Co-op</strong> (<code>vyksav/4PlayersCoop</code> via <code>vodka-coop.exe</code>, <code>shvi_core.dll</code>, <code>story_probe.asi</code>, <code>runtime/shvi/coop.ini</code>, <code>coop-input.cfg</code>, <code>Play-Coop.cmd</code>) with VODKA coexistence and Co-op status, plus <strong>SixM</strong> host detection (<code>sixm-server.exe</code> → <em>Hosting SixM Server</em>), <strong>aVIary</strong> / <strong>PortWatch VI</strong>, and <strong>FasterMP / SixM</strong> party counts via the Mod-to-Mod API.</p>
+            <div class="int-foot">
+              <a class="int-link" href="https://portwatch-vi.xyz/mods/#gta-vi-rich-presence" target="_blank" rel="noopener noreferrer">PortWatch VI →</a>
+            </div>
+          </article>
+
+          <article class="int-card">
+            <div class="int-top">
+              <h3>Trainers: Menyoo-DX12, Kerosene &amp; GTM</h3>
+              <span class="int-badge">VISE v1.2.1 Coexistence</span>
+            </div>
+            <p>Cleanly detects <strong>Menyoo-DX12</strong> (<code>menyooConfig.ini</code>, <code>menyooStuff/</code>, <code>Install-Menyoo.cmd</code> — never misidentifying shared <code>dxgi.dll</code> or <code>version.dll</code> alone) and <strong>Kerosene</strong> / <strong>ViceHook</strong> (<code>Kerosene.asi</code>, <code>ViceHook.dll</code>, <code>ViceLua.asi</code> with <strong>VISE v1.2.1</strong> coexistence &amp; No-VISE fallback), plus full compatibility with <strong>Grand Theft Menu (GTM / ViceMenu)</strong> across <code>F4</code>/<code>Insert</code> and the 3D Phone App.</p>
+            <div class="int-foot">
+              <a class="int-link" href="https://github.com/joeplenty/menyoo-dx12" target="_blank" rel="noopener noreferrer">Menyoo-DX12 on GitHub →</a>
+            </div>
+          </article>
+        </div>
+
+        <!-- LAN RPC Relay Spotlight -->
+        <div class="sub-head" id="lan-relay">
+          <div>
+            <h3>LAN RPC Relay — AMD BC-250, Steam Deck &amp; Low-RAM Linux</h3>
+            <p>Play GTA VI without Electron Discord open on your gaming rig and relay your live status to another PC on your home network.</p>
+          </div>
+        </div>
+        <div class="grid-2">
+          <article class="card">
+            <span class="card-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+            </span>
+            <h3>Local, Receive (TCP 47620) &amp; Send Modes</h3>
+            <p>Switch between <strong>Local</strong>, <strong>Receive from Another PC</strong> (TCP <code>47620</code>, 6-char Pairing PIN, UDP <code>47621</code> LAN auto-discovery), and <strong>Send to Another PC</strong> (skips local Discord IPC to save RAM on BC-250 / Steam Deck). Set it up with zero commands in <strong>Web Studio → Live Settings → Advanced</strong>, or use <code>--config</code> (<code>[L]</code>) / <code>--relay-*</code> flags on headless machines:</p>
+            <div class="code-row">
+              <code id="relay-cli-cmd">python3 gta6_rpc.py --relay-mode send --relay-target 192.168.1.50:47620 --relay-pin AB3K9Q</code>
+              <button class="copy-btn" type="button" data-copy="relay-cli-cmd">Copy</button>
+            </div>
+          </article>
+
+          <article class="card">
+            <span class="card-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+            </span>
+            <h3>Private-LAN Only &amp; ~300-Byte Privacy</h3>
+            <p>Strictly accepts <strong>private and loopback LAN IPs only</strong> (RFC1918, loopback, ULA, and link-local — public IPs and DNS lookups are blocked). Every update authenticates with a 1-RTT <strong>HMAC-SHA256 Pairing PIN</strong> challenge-response handshake and sends only a sanitized <strong>~300-byte</strong> display payload (zero file paths, usernames, coordinates, or raw public IPs).</p>
           </article>
         </div>
       </div>
@@ -4670,6 +4745,18 @@
                 <summary>How do Real Car Logos &amp; GTA6 Custom Radio work?</summary>
                 <p>Both are detected automatically! With Real Car Logos installed, Discord displays real brand &amp; model names (toggleable via <em>Real Car Names: Auto / Always On / Off</em>). With GTA6 Custom Radio, custom stations and songs stream straight into Listening Mode with a live progress bar.</p>
               </details>
+              <details class="faq">
+                <summary>How does LAN RPC Relay work on AMD BC-250 or Steam Deck?</summary>
+                <p>Set your Discord PC to <strong>Receive from Another PC</strong> (TCP <code>47620</code>, 6-char Pairing PIN, UDP <code>47621</code> discovery) and your gaming machine to <strong>Send to Another PC</strong> in <strong>Web Studio → Live Settings → Advanced</strong> (or <code>--config</code> → <code>[L]</code> / <code>--relay-*</code> flags). Your gaming box skips local Discord IPC completely and relays a sanitized ~300-byte status over private LAN using HMAC-SHA256 PIN auth.</p>
+              </details>
+              <details class="faq">
+                <summary>Does it work with 4-Players Co-op, Menyoo-DX12, Kerosene, GTM, and SixM / FasterMP?</summary>
+                <p>Yes — read-only detection and coexistence support <strong>4-Players Co-op</strong> (<code>vodka-coop.exe</code> / VODKA), <strong>Menyoo-DX12</strong> (<code>menyooStuff/</code> / <code>menyooConfig.ini</code>), <strong>Kerosene / ViceHook</strong> (use <strong>VISE v1.2.1+</strong> for coexistence, or No-VISE fallback), <strong>Grand Theft Menu (GTM)</strong>, <strong>SixM</strong> host detection (<code>sixm-server.exe</code>), <strong>PortWatch VI</strong>, and multiplayer party counts via the Mod-to-Mod API (<code>party_size</code>, <code>party_max</code>, <code>server_name</code>).</p>
+              </details>
+              <details class="faq">
+                <summary>Where are LAN Relay, PS5 Bridge, Poll Interval &amp; Mod Detection toggles?</summary>
+                <p>Open <strong>Web Studio → Live Settings</strong> and expand the collapsible <strong>Advanced</strong> section (collapsed by default so everyday toggles stay tidy). It holds LAN RPC Relay, PS5 Beta LAN Bridge, Poll Interval, Custom Discord App ID, and Multiplayer / Mod-Detection toggles — and casual Display Presets or Resets never overwrite them.</p>
+              </details>
             </div>
           </div>
 
@@ -4679,6 +4766,10 @@
               <details class="faq">
                 <summary>Tequila or Coroq is overriding my Discord status</summary>
                 <p>Both launchers include a built-in basic Discord RPC that competes with this mod. Turn it off in <strong>Tequila → Settings → Game &amp; Paths → Discord Rich Presence</strong> (or in <strong>Coroq Settings</strong>), then restart the game.</p>
+              </details>
+              <details class="faq">
+                <summary>Using Kerosene, Menyoo-DX12, 4-Players Co-op, or GTM alongside VISE</summary>
+                <p>Update to <strong>VISE v1.2.1+</strong> for built-in <strong>Kerosene / ViceHook coexistence</strong> alongside 4-Players Co-op (VODKA), Menyoo-DX12, and Grand Theft Menu (GTM). If you run standalone ViceHook without VISE, the bridge automatically uses No-VISE fallback mode. You can also toggle mod detection off anytime in <strong>Web Studio → Live Settings → Advanced</strong>.</p>
               </details>
               <details class="faq">
                 <summary>Nothing shows up on Discord / Equibop / Vesktop</summary>

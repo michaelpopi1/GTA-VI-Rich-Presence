@@ -3135,5 +3135,816 @@ class TestRunnerAndLuauChecks(unittest.TestCase):
         self.assertIn("live-playing-pill", idx_src)
 
 
+class TestBatch4ModDetectionRelayAndAdvanced(unittest.TestCase):
+    @staticmethod
+    def _find_free_port(family: int = socket.AF_INET, socktype: int = socket.SOCK_STREAM) -> int:
+        host = "::1" if family == socket.AF_INET6 else "127.0.0.1"
+        s = socket.socket(family, socktype)
+        try:
+            s.bind((host, 0))
+            return int(s.getsockname()[1])
+        finally:
+            s.close()
+
+    @staticmethod
+    def _make_relay_receiver(
+        *,
+        port: int,
+        discovery_port: int = 0,
+        pin: str = "AB12CD",
+        auto_discover: bool = True,
+    ):
+        import inspect
+
+        sig = inspect.signature(rpc.LanRelayReceiver.__init__)
+        params = [p for p in sig.parameters if p != "self"]
+        cfg = {
+            "mode": "receive",
+            "port": port,
+            "discovery_port": discovery_port,
+            "pin": pin,
+            "auto_discover": auto_discover,
+        }
+        if params and params[0] in ("relay_cfg", "cfg", "config"):
+            return rpc.LanRelayReceiver(cfg)
+        kw = {}
+        if "port" in sig.parameters:
+            kw["port"] = port
+        if "discovery_port" in sig.parameters:
+            kw["discovery_port"] = discovery_port
+        if "pin" in sig.parameters:
+            kw["pin"] = pin
+        if "auto_discover" in sig.parameters:
+            kw["auto_discover"] = auto_discover
+        return rpc.LanRelayReceiver(**kw)
+
+    @staticmethod
+    def _make_relay_sender(
+        *,
+        target_ip: str,
+        target_port: int,
+        pin: str = "AB12CD",
+        discovery_port: int = 0,
+        auto_discover: bool = False,
+    ):
+        import inspect
+
+        sig = inspect.signature(rpc.LanRelaySender.__init__)
+        params = [p for p in sig.parameters if p != "self"]
+        cfg = {
+            "mode": "send",
+            "target_ip": target_ip,
+            "target_port": target_port,
+            "discovery_port": discovery_port,
+            "pin": pin,
+            "auto_discover": auto_discover,
+        }
+        if params and params[0] in ("relay_cfg", "cfg", "config"):
+            return rpc.LanRelaySender(cfg)
+        kw = {}
+        if "target_ip" in sig.parameters:
+            kw["target_ip"] = target_ip
+        if "target_port" in sig.parameters:
+            kw["target_port"] = target_port
+        if "pin" in sig.parameters:
+            kw["pin"] = pin
+        if "discovery_port" in sig.parameters:
+            kw["discovery_port"] = discovery_port
+        if "auto_discover" in sig.parameters:
+            kw["auto_discover"] = auto_discover
+        return rpc.LanRelaySender(**kw)
+
+    @staticmethod
+    def _relay_send(sender, activity, *, use_official_app: bool = False) -> tuple[bool, str]:
+        import inspect
+
+        sig = inspect.signature(sender.send_activity)
+        if "use_official_app" in sig.parameters:
+            res = sender.send_activity(activity, use_official_app=use_official_app)
+        elif "use_official_app_id" in sig.parameters:
+            res = sender.send_activity(activity, use_official_app_id=use_official_app)
+        else:
+            res = sender.send_activity(activity)
+        if isinstance(res, tuple):
+            return bool(res[0]), str(res[1] if len(res) > 1 else "")
+        return bool(res), ""
+
+    @staticmethod
+    def _relay_state(rx) -> tuple[bool, Optional[dict], bool]:
+        st = rx.get_state()
+        if isinstance(st, tuple):
+            if len(st) >= 3 and isinstance(st[0], bool):
+                return bool(st[0]), st[1], bool(st[2])
+            if len(st) >= 2:
+                return st[0] is not None, st[0], bool(st[1])
+        return False, None, False
+
+    def test_confirmed_mod_and_multiplayer_detection(self) -> None:
+        from unittest import mock
+
+        # 1. Process matching: vodka-coop.exe matches, sixm-server.exe remains excluded
+        target = {rpc._extract_basename(n) for n in rpc.DEFAULT_CONFIG["process_names"]}
+        self.assertIn("vodka-coop.exe", rpc.DEFAULT_CONFIG["process_names"])
+        self.assertTrue(rpc._matches_game_process("vodka-coop.exe", target))
+        self.assertEqual(rpc.infer_runner_id({"vodka-coop.exe"}), "vodka")
+        self.assertFalse(rpc._matches_game_process("sixm-server.exe", target))
+
+        # 2. 4-Players Co-op confirmed process & file markers
+        self.assertTrue(bool(rpc.detect_4players_coop_mod([], None, matched_procs={"vodka-coop.exe"})))
+        for rel_marker in (
+            "shvi_core.dll",
+            "story_probe.asi",
+            "runtime/shvi/coop.ini",
+            "coop-input.cfg",
+            "Play-Coop.cmd",
+            "plugins/shvi_core.dll",
+            "mods/story_probe.asi",
+        ):
+            with tempfile.TemporaryDirectory() as td:
+                rdir = pathlib.Path(td) / "Vodka"
+                mp = rdir / rel_marker
+                mp.parent.mkdir(parents=True, exist_ok=True)
+                mp.write_text("1", encoding="utf-8")
+                self.assertTrue(bool(rpc.detect_4players_coop_mod([rdir], None)), f"Expected 4P Co-op for {rel_marker}")
+                self.assertIn("4-Players Co-op", rpc.detect_detected_mods([rdir], None, use_cache=False))
+
+        with tempfile.TemporaryDirectory() as td:
+            empty_dir = pathlib.Path(td) / "CleanRunner"
+            empty_dir.mkdir()
+            self.assertFalse(bool(rpc.detect_4players_coop_mod([empty_dir], None)))
+
+        # 3. Menyoo-DX12 confirmed markers + negative test for bare dxgi.dll / version.dll
+        for rel_marker, is_dir in (
+            ("menyooConfig.ini", False),
+            ("menyooStuff/menyooConfig.ini", False),
+            ("menyooStuff", True),
+            ("Install-Menyoo.cmd", False),
+            ("bin/menyooConfig.ini", False),
+            ("mods/menyooStuff", True),
+            ("plugins/menyooStuff/menyooConfig.ini", False),
+        ):
+            with tempfile.TemporaryDirectory() as td:
+                rdir = pathlib.Path(td) / "Runner"
+                mp = rdir / rel_marker
+                if is_dir:
+                    mp.mkdir(parents=True, exist_ok=True)
+                else:
+                    mp.parent.mkdir(parents=True, exist_ok=True)
+                    mp.write_text("[menyoo]\n", encoding="utf-8")
+                self.assertTrue(bool(rpc.detect_menyoo_dx12_mod([rdir], None)), f"Expected Menyoo-DX12 for {rel_marker}")
+                self.assertIn("Menyoo-DX12", rpc.detect_detected_mods([rdir], None, use_cache=False))
+
+        for bare_dll in ("dxgi.dll", "version.dll", "bin/dxgi.dll", "plugins/version.dll"):
+            with tempfile.TemporaryDirectory() as td:
+                rdir = pathlib.Path(td) / "BareProxy"
+                bp = rdir / bare_dll
+                bp.parent.mkdir(parents=True, exist_ok=True)
+                bp.write_bytes(b"MZ")
+                self.assertFalse(bool(rpc.detect_menyoo_dx12_mod([rdir], None)), f"Bare {bare_dll} must NOT trigger Menyoo-DX12")
+                self.assertNotIn("Menyoo-DX12", rpc.detect_detected_mods([rdir], None, use_cache=False))
+
+        # 4. Kerosene & ViceHook confirmed markers
+        with tempfile.TemporaryDirectory() as td:
+            rdir = pathlib.Path(td) / "KeroseneRunner"
+            (rdir / "plugins").mkdir(parents=True)
+            (rdir / "plugins" / "Kerosene.asi").write_bytes(b"MZ")
+            self.assertTrue(bool(rpc.detect_kerosene_mod([rdir], None)))
+            self.assertIn("Kerosene", rpc.detect_detected_mods([rdir], None, use_cache=False))
+
+        for vh_marker in ("ViceHook.dll", "ViceLua.asi", "plugins/ViceHook.dll", "scripts/ViceLua.asi"):
+            with tempfile.TemporaryDirectory() as td:
+                rdir = pathlib.Path(td) / "ViceHookRunner"
+                vp = rdir / vh_marker
+                vp.parent.mkdir(parents=True, exist_ok=True)
+                vp.write_bytes(b"MZ")
+                self.assertTrue(bool(rpc.detect_kerosene_mod([rdir], None)), f"Expected ViceHook for {vh_marker}")
+                mods = rpc.detect_detected_mods([rdir], None, use_cache=False)
+                self.assertIn("ViceHook", mods)
+                self.assertNotIn("Kerosene", mods)
+
+        # 5. detect_mods=False skips detection in status & activity
+        with tempfile.TemporaryDirectory() as td:
+            td_p = pathlib.Path(td)
+            cfg_p = td_p / "config.json"
+            cfg = rpc.load_config(cfg_p)
+            cfg["display"]["detect_mods"] = False
+            rpc.save_config(cfg_p, cfg)
+            rdir = td_p / "Runner"
+            (rdir / "Kerosene.asi").parent.mkdir(parents=True)
+            (rdir / "Kerosene.asi").write_bytes(b"MZ")
+            (rdir / "Play-Coop.cmd").write_text("@echo off\n", encoding="utf-8")
+            with mock.patch.object(rpc, "find_running_game", return_value=(True, 1700000000, [rdir], "larp")), \
+                 mock.patch.object(rpc, "_probe_discord_ipc_once", return_value=(False, "", None)):
+                st = rpc.collect_dashboard_status(cfg_p, cfg)
+            self.assertEqual(st.get("detected_mods"), [])
+            self.assertNotIn("Co-op", str(st.get("rpc_line2") or ""))
+
+        # 6. Single-pass SixM auxiliary hosting detection when GTA VI is running (Linux /proc)
+        if sys.platform.startswith("linux"):
+            with tempfile.TemporaryDirectory() as td:
+                td_p = pathlib.Path(td)
+                fake_proc = td_p / "proc"
+                rdir = td_p / "Larp"
+                rdir.mkdir()
+                (rdir / "larp.exe").write_bytes(b"MZ")
+                for pid_s, exe_p, comm_s in (
+                    ("1001", str(rdir / "larp.exe"), "larp.exe"),
+                    ("1002", str(td_p / "sixm-server.exe"), "sixm-server.exe"),
+                ):
+                    pdir = fake_proc / pid_s
+                    pdir.mkdir(parents=True)
+                    (pdir / "cmdline").write_bytes(exe_p.encode("utf-8") + b"\x00")
+                    (pdir / "comm").write_text(comm_s + "\n", encoding="utf-8")
+                    (pdir / "stat").write_text(f"{pid_s} ({comm_s}) S 1 1 1 0 -1 0 0 0 0 0 0 0 0 20 0 1 0 100 0 0 0\n", encoding="utf-8")
+                cfg_p = td_p / "config.json"
+                cfg = rpc.load_config(cfg_p)
+                orig_path = rpc.Path
+
+                def _proc_proxy(arg, *a, **kw):
+                    if arg == "/proc":
+                        return fake_proc
+                    return orig_path(arg, *a, **kw)
+
+                with mock.patch.object(rpc, "Path", side_effect=_proc_proxy), \
+                     mock.patch.object(rpc, "_probe_discord_ipc_once", return_value=(False, "", None)):
+                    cfg["display"]["show_multiplayer"] = True
+                    st_on = rpc.collect_dashboard_status(cfg_p, cfg)
+                    cfg["display"]["show_multiplayer"] = False
+                    st_off = rpc.collect_dashboard_status(cfg_p, cfg)
+                self.assertTrue(st_on["game_running"])
+                self.assertIn("Hosting SixM Server", str(st_on.get("rpc_line2") or "") + " " + str(st_on.get("diag_summary") or ""))
+                self.assertNotIn("Hosting SixM Server", str(st_off.get("rpc_line2") or ""))
+
+        # 7. build_activity() party size/max & server_name vs show_multiplayer & Listening mode
+        base_disp = dict(rpc.DEFAULT_CONFIG["display"], show_multiplayer=True)
+        mp_live = {
+            "online": True,
+            "protagonist": "Jason",
+            "activity": "Driving",
+            "region": "Vice City",
+            "mod_party_size": 4,
+            "mod_party_max": 16,
+            "mod_server_name": "Leonida Freeroam",
+        }
+        act_mp = rpc.build_activity(base_disp, rpc.DEFAULT_CONFIG["assets"], mp_live, {}, None, 1000)
+        self.assertIsNotNone(act_mp)
+        assert act_mp is not None
+        self.assertEqual(act_mp["party"]["size"], [4, 16])
+        self.assertTrue(act_mp["party"]["id"])
+        self.assertIn("Leonida Freeroam", act_mp.get("state", ""))
+
+        # Rejects bool in party_size / party_max
+        bool_live = dict(mp_live, mod_party_size=True, mod_party_max=True)
+        act_bool = rpc.build_activity(base_disp, rpc.DEFAULT_CONFIG["assets"], bool_live, {}, None, 1000)
+        assert act_bool is not None
+        self.assertNotIn("party", act_bool)
+
+        # show_multiplayer=False omits party and server_name
+        act_mp_off = rpc.build_activity(dict(base_disp, show_multiplayer=False), rpc.DEFAULT_CONFIG["assets"], mp_live, {}, None, 1000)
+        assert act_mp_off is not None
+        self.assertNotIn("party", act_mp_off)
+        self.assertNotIn("Leonida Freeroam", act_mp_off.get("state", ""))
+
+        # Listening mode (type == 2) omits party
+        listen_live = dict(
+            mp_live,
+            mod_song="Out of Touch",
+            mod_artist="Hall & Oates",
+            mod_station="Flash FM",
+            mod_song_elapsed=10.0,
+            mod_song_duration=200.0,
+        )
+        act_listen = rpc.build_activity(
+            dict(base_disp, radio_listening_mode=True),
+            rpc.DEFAULT_CONFIG["assets"],
+            listen_live,
+            {},
+            None,
+            1000,
+        )
+        assert act_listen is not None
+        self.assertEqual(act_listen["type"], 2)
+        self.assertNotIn("party", act_listen)
+
+    def test_lan_relay_ip_pin_and_payload_sanitization(self) -> None:
+        # 1. is_private_or_loopback_ip strict IPv4/IPv6 + %zone checks
+        for good_ip in (
+            "10.0.0.1",
+            "10.255.255.254",
+            "172.16.0.1",
+            "172.31.255.254",
+            "192.168.0.1",
+            "192.168.1.5",
+            "127.0.0.1",
+            "127.1.2.3",
+            "169.254.10.20",
+            "::1",
+            "[::1]",
+            "fc00::1",
+            "fd12:3456:789a::1",
+            "fe80::1",
+            "fe80::1%eth0",
+            "[fe80::1%wlan0]",
+            "::ffff:192.168.1.5",
+            "::ffff:127.0.0.1",
+        ):
+            self.assertTrue(rpc.is_private_or_loopback_ip(good_ip), f"Should accept {good_ip}")
+
+        for bad_ip in (
+            "",
+            "8.8.8.8",
+            "1.1.1.1",
+            "172.15.255.255",
+            "172.32.0.1",
+            "192.169.1.1",
+            "2001:4860:4860::8888",
+            "::ffff:8.8.8.8",
+            "0.0.0.0",
+            "::",
+            "100.64.0.1",
+            "100.127.255.254",
+            "224.0.0.1",
+            "ff02::1",
+            "localhost",
+            "desktop-pc.local",
+            "example.com",
+            "not-an-ip",
+        ):
+            self.assertFalse(rpc.is_private_or_loopback_ip(bad_ip), f"Should reject {bad_ip}")
+
+        # 2. normalize_pairing_pin
+        self.assertEqual(rpc.normalize_pairing_pin("ab34cd"), "AB34CD")
+        self.assertEqual(rpc.normalize_pairing_pin("  7k9m2p "), "7K9M2P")
+        for bad_pin in ("", "   ", "AB12", "AB-123", "ABCDEFG", "AB 123", None):
+            self.assertFalse(bool(rpc.normalize_pairing_pin(bad_pin)), f"Should reject PIN {bad_pin!r}")
+
+        # 3. sanitize_relay_payload & encode_relay_payload & decode_relay_payload_to_activity
+        clear_p = rpc.sanitize_relay_payload(None)
+        self.assertEqual(clear_p, {"v": 1, "op": "clear"})
+        ok_c, act_c, oa_c = rpc.decode_relay_payload_to_activity(clear_p)
+        self.assertTrue(ok_c)
+        self.assertIsNone(act_c)
+        self.assertFalse(oa_c)
+
+        dirty_act = {
+            "type": 0,
+            "details": "Driving\n a Banshee in Vice City",
+            "state": "Chapter 2\r\t • Leonida",
+            "timestamps": {"start": 1700000000, "end": 1700000180},
+            "assets": {
+                "large_image": "https://files.catbox.moe/custom123.png",
+                "large_text": "Grand Theft Auto VI",
+                "small_image": "https://127.0.0.1/evil.png",
+                "small_text": "Jason",
+            },
+            "party": {"id": "secret_user_id", "size": [2, 8]},
+            "buttons": [{"label": "Evil", "url": "https://evil.example/leak"}],
+            "path": "/home/alice/secret",
+            "username": "alice",
+            "coords": [10.0, 20.0, 30.0],
+        }
+        clean_p = rpc.sanitize_relay_payload(dirty_act, use_official_app=True)
+        for forbidden in ("buttons", "path", "username", "coords", "secret_user_id"):
+            self.assertNotIn(forbidden, json.dumps(clean_p))
+        self.assertEqual(clean_p["oa"], 1)
+        self.assertEqual(clean_p["li"], "https://files.catbox.moe/custom123.png")
+        self.assertNotIn("si", clean_p)  # loopback URL rejected by _is_valid_custom_image_url
+        self.assertEqual(clean_p["pt"], [2, 8])
+
+        # Reject bools in ts / pt / tp
+        bool_act = {
+            "type": True,
+            "details": "Exploring Vice City",
+            "timestamps": {"start": True, "end": False},
+            "party": {"size": [True, 4]},
+        }
+        bool_p = rpc.sanitize_relay_payload(bool_act)
+        self.assertEqual(bool_p["tp"], 0)
+        self.assertNotIn("ts", bool_p)
+        self.assertNotIn("pt", bool_p)
+
+        # Enforce <= 320 bytes even with max-length strings and URLs while preserving valid non-empty "d"
+        huge_act = {
+            "type": 0,
+            "details": "D" * 120,
+            "state": "S" * 120,
+            "timestamps": {"start": 1700000000, "end": 1700000999},
+            "assets": {
+                "large_image": "https://files.catbox.moe/" + ("a" * 95) + ".png",
+                "large_text": "L" * 64,
+                "small_image": "https://files.catbox.moe/" + ("b" * 95) + ".png",
+                "small_text": "T" * 64,
+            },
+            "party": {"size": [4, 32]},
+        }
+        huge_p = rpc.sanitize_relay_payload(huge_act, use_official_app=True)
+        encoded = rpc.encode_relay_payload(huge_p)
+        self.assertLessEqual(len(encoded), rpc.LAN_RELAY_MAX_PAYLOAD_BYTES)
+        decoded_obj = json.loads(encoded.decode("utf-8"))
+        self.assertTrue(decoded_obj.get("d"))
+        ok_h, act_h, oa_h = rpc.decode_relay_payload_to_activity(decoded_obj, session_token="sess1")
+        self.assertTrue(ok_h)
+        assert act_h is not None
+        self.assertTrue(act_h["details"])
+        self.assertTrue(oa_h)
+
+        # Listening mode payload round-trip omits party and sets status_display_type = 2
+        listen_p = rpc.sanitize_relay_payload(
+            {
+                "type": 2,
+                "details": "Midnight City",
+                "state": "M83",
+                "timestamps": {"start": 1000, "end": 1240},
+                "assets": {"large_image": "radio_flash_fm", "large_text": "Flash FM"},
+                "party": {"size": [2, 4]},
+            }
+        )
+        self.assertNotIn("pt", listen_p)
+        ok_l, act_l, _ = rpc.decode_relay_payload_to_activity(listen_p)
+        self.assertTrue(ok_l)
+        assert act_l is not None
+        self.assertEqual(act_l["type"], 2)
+        self.assertEqual(act_l.get("status_display_type"), 2)
+        self.assertNotIn("party", act_l)
+
+        # Reject invalid decoded payloads
+        for bad_dec in (
+            {"v": True, "op": "set", "tp": 0, "d": "Hi"},
+            {"v": 2, "op": "set", "tp": 0, "d": "Hi"},
+            {"v": 1, "op": "set", "tp": 0, "d": ""},
+            {"v": 1, "op": "set", "tp": True, "d": "Hi"},
+            {"v": 1, "op": "set", "tp": 0, "d": "Hi", "ts": [200, 100]},
+            {"v": 1, "op": "set", "tp": 0, "d": "Hi", "ts": [True]},
+            {"v": 1, "op": "set", "tp": 0, "d": "Hi", "pt": [5, 2]},
+            {"v": 1, "op": "set", "tp": 0, "d": "Hi", "pt": [True, 4]},
+            {"v": 1, "op": "set", "tp": 0, "d": "Hi", "li": "https://127.0.0.1/bad.png"},
+        ):
+            ok_bad, _, _ = rpc.decode_relay_payload_to_activity(bad_dec)
+            self.assertFalse(ok_bad, f"Should reject malformed payload {bad_dec!r}")
+
+    def test_lan_relay_live_loopback_auth_lockout_discovery_and_cli(self) -> None:
+        import hmac
+        import hashlib
+        import subprocess
+        from unittest import mock
+
+        # 1. Receiver with empty/invalid PIN refuses auth with pin_not_configured
+        bad_port = self._find_free_port()
+        rx_bad = self._make_relay_receiver(port=bad_port, discovery_port=0, pin="")
+        try:
+            rx_bad.start()
+            time.sleep(0.08)
+            with socket.create_connection(("127.0.0.1", bad_port), timeout=2.5) as cs:
+                line = cs.recv(1024).decode("utf-8", errors="ignore").strip()
+            resp = json.loads(line)
+            self.assertFalse(resp.get("ok"))
+            self.assertEqual(resp.get("err"), "pin_not_configured")
+        finally:
+            rx_bad.stop()
+
+        # 2. Sender refuses empty/invalid PIN and refuses public IP before connecting
+        s_nopin = self._make_relay_sender(target_ip="127.0.0.1", target_port=bad_port, pin="")
+        ok_np, _ = self._relay_send(s_nopin, {"type": 0, "details": "Test"})
+        self.assertFalse(ok_np)
+
+        s_pub = self._make_relay_sender(target_ip="8.8.8.8", target_port=bad_port, pin="AB12CD")
+        ok_pub, _ = self._relay_send(s_pub, {"type": 0, "details": "Test"})
+        self.assertFalse(ok_pub)
+
+        # 3. Live loopback IPv4 transfer, "oa" round-trip, "clear", and UDP discovery
+        tcp_port = self._find_free_port(socket.AF_INET, socket.SOCK_STREAM)
+        udp_port = self._find_free_port(socket.AF_INET, socket.SOCK_DGRAM)
+        rx = self._make_relay_receiver(port=tcp_port, discovery_port=udp_port, pin="ab12cd", auto_discover=True)
+        try:
+            rx.start()
+            time.sleep(0.08)
+            tx = self._make_relay_sender(target_ip="127.0.0.1", target_port=tcp_port, pin="AB12CD")
+
+            act1 = {"type": 0, "details": "Driving a Banshee in Vice City", "state": "Chapter 2"}
+            ok1, err1 = self._relay_send(tx, act1, use_official_app=True)
+            self.assertTrue(ok1, err1)
+            active1, rx_act1, oa1 = self._relay_state(rx)
+            self.assertTrue(active1)
+            assert rx_act1 is not None
+            self.assertEqual(rx_act1["details"], "Driving a Banshee in Vice City")
+            self.assertTrue(oa1)
+
+            ok2, err2 = self._relay_send(tx, {"type": 0, "details": "Exploring Bayside"}, use_official_app=False)
+            self.assertTrue(ok2, err2)
+            active2, rx_act2, oa2 = self._relay_state(rx)
+            self.assertTrue(active2)
+            assert rx_act2 is not None
+            self.assertEqual(rx_act2["details"], "Exploring Bayside")
+            self.assertFalse(oa2)
+
+            # Clear operation
+            ok_clr, err_clr = self._relay_send(tx, None)
+            self.assertTrue(ok_clr, err_clr)
+            active_clr, rx_act_clr, _ = self._relay_state(rx)
+            self.assertFalse(active_clr)
+            self.assertIsNone(rx_act_clr)
+
+            # UDP discovery on loopback
+            found = rpc.discover_lan_receivers(discovery_port=udp_port, timeout=0.6, broadcast_addr="127.0.0.1")
+            self.assertTrue(any(int(r.get("port", 0)) == tcp_port for r in found), f"Discovery failed: {found}")
+
+            # IPv6 ::1 dual-stack transfer (skip IPv6 check only if host socket cannot connect to ::1)
+            ipv6_supported = False
+            try:
+                probe6 = socket.socket(socket.AF_INET6, socket.SOCK_STREAM)
+                probe6.settimeout(0.5)
+                probe6.connect(("::1", tcp_port))
+                probe6.close()
+                ipv6_supported = True
+            except OSError:
+                ipv6_supported = False
+            if ipv6_supported:
+                tx6 = self._make_relay_sender(target_ip="::1", target_port=tcp_port, pin="AB12CD")
+                ok6, err6 = self._relay_send(tx6, {"type": 0, "details": "IPv6 Loopback Relay"}, use_official_app=True)
+                self.assertTrue(ok6, err6)
+                active6, rx_act6, oa6 = self._relay_state(rx)
+                self.assertTrue(active6)
+                assert rx_act6 is not None
+                self.assertEqual(rx_act6["details"], "IPv6 Loopback Relay")
+                self.assertTrue(oa6)
+
+            # 4. Wrong-PIN rejection + 5-failure pre-challenge lockout
+            for attempt in range(5):
+                with socket.create_connection(("127.0.0.1", tcp_port), timeout=2.5) as cs:
+                    chal_line = cs.recv(1024).decode("utf-8").strip()
+                    chal = json.loads(chal_line)["chal"]
+                    p_obj = {"v": 1, "op": "set", "tp": 0, "d": "Bad PIN"}
+                    p_canon = json.dumps(p_obj, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+                    bad_mac = hmac.new(b"ZZZZZZ", f"{chal}:{p_canon}".encode("utf-8"), hashlib.sha256).hexdigest()
+                    cs.sendall((json.dumps({"v": 1, "chal": chal, "mac": bad_mac, "p": p_obj}) + "\n").encode("utf-8"))
+                    res_line = cs.recv(1024).decode("utf-8").strip()
+                    res_obj = json.loads(res_line)
+                    self.assertFalse(res_obj.get("ok"), f"Attempt {attempt} should fail")
+                    self.assertEqual(res_obj.get("err"), "auth_failed")
+
+            # 6th attempt within 30s must be closed immediately BEFORE sending a challenge
+            with socket.create_connection(("127.0.0.1", tcp_port), timeout=2.5) as cs:
+                locked_data = cs.recv(1024)
+                self.assertEqual(locked_data, b"")
+            self.assertNotIn("AB12CD", str(getattr(rx, "last_error", "")))
+        finally:
+            rx.stop()
+
+        # 5. CLI flag parsing (--relay-mode / --relay-pin / --relay-target / --relay-port)
+        help_res = subprocess.run(
+            [sys.executable, str(REPO_ROOT / "gta6_rpc.py"), "--help"],
+            capture_output=True,
+            text=True,
+            timeout=10,
+        )
+        self.assertEqual(help_res.returncode, 0)
+        for flag in ("--relay-mode", "--relay-pin", "--relay-target", "--relay-port"):
+            self.assertIn(flag, help_res.stdout)
+
+        bad_cli = subprocess.run(
+            [sys.executable, str(REPO_ROOT / "gta6_rpc.py"), "--relay-mode", "invalid_mode"],
+            capture_output=True,
+            text=True,
+            timeout=10,
+        )
+        self.assertNotEqual(bad_cli.returncode, 0)
+
+        with tempfile.TemporaryDirectory() as td:
+            cfg_p = pathlib.Path(td) / "config.json"
+            rpc.save_config(cfg_p, json.loads(json.dumps(rpc.DEFAULT_CONFIG)))
+            with mock.patch.object(
+                sys,
+                "argv",
+                [
+                    "gta6_rpc.py",
+                    "--config-file",
+                    str(cfg_p),
+                    "--relay-mode",
+                    "send",
+                    "--relay-pin",
+                    "ab12cd",
+                    "--relay-target",
+                    "192.168.1.50:47625",
+                    "--relay-port",
+                    "47622",
+                    "--status",
+                ],
+            ), mock.patch.object(rpc, "_probe_discord_ipc_once", return_value=(False, "", None)):
+                rc = rpc.main()
+            self.assertEqual(rc, 0)
+
+    def test_web_studio_advanced_api_html_and_luau_invariants(self) -> None:
+        import urllib.error
+        import urllib.request
+
+        # 1. Live Studio server: /api/state, /api/advanced validation, preset/reset preservation, /api/action
+        rx_port = self._find_free_port()
+        rx = self._make_relay_receiver(port=rx_port, discovery_port=0, pin="ZX78QP", auto_discover=False)
+        try:
+            rx.start()
+            time.sleep(0.08)
+            with tempfile.TemporaryDirectory() as td:
+                cfg_path = pathlib.Path(td) / "config.json"
+                local_cfg = rpc.load_config(cfg_path)
+                local_cfg["ps5"]["title_ids"] = ["PPSA38500", "PPSA01547", "PPSA99999"]
+                rpc.save_config(cfg_path, local_cfg)
+                studio = rpc.CustomImageStudioServer(cfg_path, lambda: local_cfg)
+                try:
+                    studio.ensure_started()
+                    headers = {"X-Studio-Token": studio.token, "Content-Type": "application/json"}
+
+                    # GET /api/state exposes advanced + status.lan_relay + status.detected_mods
+                    req_st = urllib.request.Request(
+                        f"http://127.0.0.1:{studio.port}/api/state",
+                        headers={"X-Studio-Token": studio.token},
+                    )
+                    with urllib.request.urlopen(req_st, timeout=3) as resp:
+                        st = json.loads(resp.read().decode("utf-8"))
+                    self.assertTrue(st["ok"])
+                    self.assertIn("advanced", st)
+                    for k in ("poll_interval_sec", "application_id", "default_application_id", "ps5", "lan_relay", "show_multiplayer", "detect_mods"):
+                        self.assertIn(k, st["advanced"])
+                    self.assertIsInstance(st["status"].get("detected_mods"), list)
+                    self.assertIsInstance(st["status"].get("lan_relay"), dict)
+
+                    # Unauthorized POST /api/advanced -> 403
+                    req_unauth = urllib.request.Request(
+                        f"http://127.0.0.1:{studio.port}/api/advanced",
+                        data=b'{"poll_interval_sec":3.0}',
+                        headers={"Content-Type": "application/json"},
+                        method="POST",
+                    )
+                    with self.assertRaises(urllib.error.HTTPError) as cm_unauth:
+                        urllib.request.urlopen(req_unauth, timeout=3)
+                    self.assertEqual(cm_unauth.exception.code, 403)
+                    cm_unauth.exception.close()
+
+                    # Reject public IPs, %zone IPs, hostnames, and out-of-range values with 400
+                    for bad_adv in (
+                        {"lan_relay": {"mode": "send", "target_ip": "8.8.8.8", "pin": "AB12CD"}},
+                        {"lan_relay": {"mode": "send", "target_ip": "fe80::1%eth0", "pin": "AB12CD"}},
+                        {"lan_relay": {"mode": "send", "target_ip": "my-pc.local", "pin": "AB12CD"}},
+                        {"ps5": {"enabled": True, "ip": "1.1.1.1"}},
+                        {"ps5": {"enabled": True, "ip": "fe80::1%eth0"}},
+                        {"poll_interval_sec": 0.2},
+                        {"application_id": "bad_app_id"},
+                        {"lan_relay": {"port": 80}},
+                        {"lan_relay": {"pin": "12"}},
+                    ):
+                        req_bad = urllib.request.Request(
+                            f"http://127.0.0.1:{studio.port}/api/advanced",
+                            data=json.dumps(bad_adv).encode("utf-8"),
+                            headers=headers,
+                            method="POST",
+                        )
+                        with self.assertRaises(urllib.error.HTTPError, msg=f"Expected 400 for {bad_adv}") as cm_bad:
+                            urllib.request.urlopen(req_bad, timeout=3)
+                        self.assertEqual(cm_bad.exception.code, 400)
+                        cm_bad.exception.close()
+
+                    # Valid POST /api/advanced preserves ps5.title_ids, generates PIN, updates toggles
+                    valid_adv = {
+                        "poll_interval_sec": 3.5,
+                        "application_id": "123456789012345678",
+                        "ps5": {"enabled": True, "ip": "192.168.1.77", "etahen_port": 8000, "ftp_enabled": True, "ftp_port": 1337, "ftp_path": "auto"},
+                        "lan_relay": {"mode": "receive", "port": 47620, "discovery_port": 47621, "generate_pin": True, "auto_discover": True},
+                        "show_multiplayer": False,
+                        "detect_mods": False,
+                    }
+                    req_ok = urllib.request.Request(
+                        f"http://127.0.0.1:{studio.port}/api/advanced",
+                        data=json.dumps(valid_adv).encode("utf-8"),
+                        headers=headers,
+                        method="POST",
+                    )
+                    with urllib.request.urlopen(req_ok, timeout=3) as resp:
+                        adv_res = json.loads(resp.read().decode("utf-8"))
+                    self.assertTrue(adv_res["ok"])
+                    gen_pin = adv_res["advanced"]["lan_relay"]["pin"]
+                    self.assertRegex(gen_pin, r"^[A-Z0-9]{6}$")
+                    self.assertFalse(adv_res["advanced"]["show_multiplayer"])
+                    self.assertFalse(adv_res["advanced"]["detect_mods"])
+
+                    saved_cfg = json.loads(cfg_path.read_text(encoding="utf-8"))
+                    self.assertEqual(saved_cfg["ps5"]["title_ids"], ["PPSA38500", "PPSA01547", "PPSA99999"])
+                    self.assertEqual(saved_cfg["poll_interval_sec"], 3.5)
+
+                    # Diagnostics never leak raw PIN or private IPs
+                    with urllib.request.urlopen(req_st, timeout=3) as resp:
+                        st_after = json.loads(resp.read().decode("utf-8"))
+                    diag_s = str(st_after["status"].get("diag_summary") or "")
+                    self.assertNotIn(gen_pin, diag_s)
+                    self.assertNotIn("192.168.1.77", diag_s)
+
+                    # Presets and reset=True preserve show_multiplayer & detect_mods
+                    for disp_body in (
+                        {"preset_mode": "minimal"},
+                        {"preset_mode": "max"},
+                        {"preset_mode": "streamer"},
+                        {"reset": True},
+                    ):
+                        req_disp = urllib.request.Request(
+                            f"http://127.0.0.1:{studio.port}/api/display",
+                            data=json.dumps(disp_body).encode("utf-8"),
+                            headers=headers,
+                            method="POST",
+                        )
+                        with urllib.request.urlopen(req_disp, timeout=3) as resp:
+                            d_res = json.loads(resp.read().decode("utf-8"))
+                        self.assertTrue(d_res["ok"])
+                        self.assertFalse(d_res["display"]["show_multiplayer"], f"Preset/reset altered show_multiplayer: {disp_body}")
+                        self.assertFalse(d_res["display"]["detect_mods"], f"Preset/reset altered detect_mods: {disp_body}")
+
+                    # POST /api/action lan_discover & lan_relay_test
+                    req_disc = urllib.request.Request(
+                        f"http://127.0.0.1:{studio.port}/api/action",
+                        data=b'{"action":"lan_discover"}',
+                        headers=headers,
+                        method="POST",
+                    )
+                    with urllib.request.urlopen(req_disc, timeout=5) as resp:
+                        disc_res = json.loads(resp.read().decode("utf-8"))
+                    self.assertTrue(disc_res["ok"])
+                    self.assertIsInstance(disc_res.get("receivers"), list)
+
+                    req_test_ok = urllib.request.Request(
+                        f"http://127.0.0.1:{studio.port}/api/action",
+                        data=json.dumps({"action": "lan_relay_test", "target_ip": "127.0.0.1", "target_port": rx_port, "pin": "ZX78QP"}).encode("utf-8"),
+                        headers=headers,
+                        method="POST",
+                    )
+                    with urllib.request.urlopen(req_test_ok, timeout=4) as resp:
+                        t_ok = json.loads(resp.read().decode("utf-8"))
+                    self.assertTrue(t_ok["ok"])
+
+                    for bad_test in (
+                        {"action": "lan_relay_test", "target_ip": "8.8.8.8", "target_port": rx_port, "pin": "ZX78QP"},
+                        {"action": "lan_relay_test", "target_ip": "127.0.0.1", "target_port": rx_port, "pin": ""},
+                        {"action": "lan_relay_test", "target_ip": "127.0.0.1", "target_port": rx_port, "pin": "WRONG1"},
+                    ):
+                        req_test_bad = urllib.request.Request(
+                            f"http://127.0.0.1:{studio.port}/api/action",
+                            data=json.dumps(bad_test).encode("utf-8"),
+                            headers=headers,
+                            method="POST",
+                        )
+                        with self.assertRaises(urllib.error.HTTPError) as cm_tb:
+                            urllib.request.urlopen(req_test_bad, timeout=4)
+                        self.assertEqual(cm_tb.exception.code, 400)
+                        cm_tb.exception.close()
+                finally:
+                    studio.stop()
+        finally:
+            rx.stop()
+
+        # 2. Web Studio HTML parity, collapsed-by-default Advanced section, [hidden] CSS, and exact 5 controls
+        studio_bytes = (REPO_ROOT / "custom_studio.html").read_bytes()
+        docs_bytes = (REPO_ROOT / "docs" / "custom.html").read_bytes()
+        self.assertEqual(studio_bytes, docs_bytes, "custom_studio.html and docs/custom.html must be byte-identical")
+        html = studio_bytes.decode("utf-8")
+        self.assertIn("[hidden] { display: none; }", html)
+        self.assertIn("pg-chev", html)
+        pane_m = re.search(r'<section id="pane-settings".*?</section>', html, re.S)
+        self.assertIsNotNone(pane_m)
+        assert pane_m is not None
+        pane_html = pane_m.group(0)
+        self.assertLess(pane_html.index('id="settingsGrid"'), pane_html.index('id="advToggleBtn"'))
+        btn_m = re.search(r'<button[^>]*id="advToggleBtn"[^>]*>', pane_html)
+        self.assertIsNotNone(btn_m)
+        assert btn_m is not None
+        self.assertIn('aria-expanded="false"', btn_m.group(0))
+        self.assertIn('aria-controls="advBody"', btn_m.group(0))
+        body_m = re.search(r'<div[^>]*id="advBody"[^>]*>(.*?)</div>\s*</article>', pane_html, re.S)
+        self.assertIsNotNone(body_m)
+        assert body_m is not None
+        body_open = pane_html[body_m.start():pane_html.find(">", body_m.start()) + 1]
+        self.assertRegex(body_open, r"\bhidden\b")
+        adv_inner = body_m.group(1)
+        self.assertEqual(len(re.findall(r"<h3\b[^>]*>", adv_inner)), 5, "Expected exact 5 subsections inside #advBody")
+        for expected_tok in (
+            "LAN RPC Relay",
+            "PS5 Beta",
+            "Poll Interval",
+            "Custom Discord App ID",
+            "Multiplayer &amp; Party Size Detection",
+            "Co-op &amp; Trainer Mod Detection",
+            "advShowMultiplayerSwitch",
+            "advDetectModsSwitch",
+        ):
+            self.assertIn(expected_tok, adv_inner, f"Missing expected Advanced control marker: {expected_tok}")
+        self.assertIn("show_multiplayer", html)
+        self.assertIn("detect_mods", html)
+        for forbidden_tok in ("use_official_app_id", "show_fps", "show_money", "show_radio", "runnerPathInput"):
+            self.assertNotIn(forbidden_tok, adv_inner, f"Unexpected extra control inside #advBody: {forbidden_tok}")
+
+        # 3. Luau byte cap (< 250 KB), top-level locals (< 185), sig guard, and Mod-to-Mod MP API
+        for rel in ("scripts/discord_rpc.luau", "scripts/lib/discord_rpc_data.luau", "scripts/lib/discord_rpc_web_prefs.luau"):
+            p = REPO_ROOT / rel
+            self.assertLess(len(p.read_bytes()), 250_000, f"{rel} exceeds 250,000 B cap")
+        luau_src = (REPO_ROOT / "scripts/discord_rpc.luau").read_text(encoding="utf-8")
+        for tok in ("party_size", "party_max", "server_name", "mod_party_size", "mod_party_max", "mod_server_name"):
+            self.assertIn(tok, luau_src, f"Missing Luau multiplayer API token: {tok}")
+
+
 if __name__ == "__main__":
     unittest.main()

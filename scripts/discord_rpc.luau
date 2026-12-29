@@ -473,6 +473,9 @@ local live = {
     mod_song_elapsed = 0.0,
     mod_song_duration = 0.0,
     mod_song_url = "",
+    mod_party_size = 0,
+    mod_party_max = 0,
+    mod_server_name = "",
     weather_hash = 0,
     weather_next_hash = 0,
     weather_blend = -1.0,
@@ -884,6 +887,9 @@ type ModActivityEntry = {
     song_duration: number,
     song_started_at: number,
     song_url: string,
+    party_size: number,
+    party_max: number,
+    server_name: string,
     priority: number,
     expires_at: number,
 }
@@ -933,7 +939,13 @@ local function set_mod_activity(opts: any): boolean
     local artist_txt = sanitize_mod_text(opts.artist, 80)
     local station_txt = sanitize_mod_text(opts.station, 48)
     local url_txt = sanitize_mod_url(opts.url)
-    if details_txt == "" and state_txt == "" and act_txt == "" and song_txt == "" and station_txt == "" then
+    local srv_txt = sanitize_mod_text(opts.server_name, 48)
+    local p_size = if type(opts.party_size) == "number" and opts.party_size >= 1.0 then math.min(1024, math.floor(opts.party_size)) else 0
+    local p_max = if type(opts.party_max) == "number" and opts.party_max >= 1.0 then math.min(1024, math.floor(opts.party_max)) else 0
+    if p_size > 0 and p_max < p_size then
+        p_max = p_size
+    end
+    if details_txt == "" and state_txt == "" and act_txt == "" and song_txt == "" and station_txt == "" and srv_txt == "" and p_size == 0 and p_max == 0 then
         mod_activities[src] = nil
         mod_activity_dirty = true
         return true
@@ -959,6 +971,9 @@ local function set_mod_activity(opts: any): boolean
         song_duration = dur,
         song_started_at = uptime_s,
         song_url = url_txt,
+        party_size = p_size,
+        party_max = p_max,
+        server_name = srv_txt,
         priority = prio,
         expires_at = uptime_s + ttl,
     }
@@ -982,7 +997,7 @@ local function clear_mod_activity(source_or_opts: any): boolean
     return true
 end
 
-local function resolve_active_mod_activity(): (string, string, string, string, string, string, string, number, number, string)
+local function resolve_active_mod_activity(): (string, string, string, string, string, string, string, number, number, string, number, number, string)
     local best: ModActivityEntry? = nil
     for k, entry in pairs(mod_activities) do
         if entry.expires_at <= uptime_s then
@@ -996,9 +1011,9 @@ local function resolve_active_mod_activity(): (string, string, string, string, s
         if best.song ~= "" and best.song_duration > 0.0 then
             live_elap = math.min(best.song_duration, best.song_elapsed + math.max(0.0, uptime_s - best.song_started_at))
         end
-        return best.source, best.details, best.state, best.activity, best.song, best.artist, best.station, live_elap, best.song_duration, best.song_url
+        return best.source, best.details, best.state, best.activity, best.song, best.artist, best.station, live_elap, best.song_duration, best.song_url, best.party_size, best.party_max, best.server_name
     end
-    return "", "", "", "", "", "", "", 0.0, 0.0, ""
+    return "", "", "", "", "", "", "", 0.0, 0.0, "", 0, 0, ""
 end
 
 local function get_rpc_public_state(): { [string]: any }
@@ -1079,6 +1094,11 @@ do
                             if s_dur > 0.0 then
                                 s_elap = math.min(s_dur, s_elap + math.max(0.0, saved_up - s_start))
                             end
+                            local p_sz = if type(entry.party_size) == "number" and entry.party_size >= 1.0 then math.min(1024, math.floor(entry.party_size)) else 0
+                            local p_mx = if type(entry.party_max) == "number" and entry.party_max >= 1.0 then math.min(1024, math.floor(entry.party_max)) else 0
+                            if p_sz > 0 and p_mx < p_sz then
+                                p_mx = p_sz
+                            end
                             mod_activities[k] = {
                                 source = if type(entry.source) == "string" then entry.source else k,
                                 details = if type(entry.details) == "string" then entry.details else "",
@@ -1091,6 +1111,9 @@ do
                                 song_duration = s_dur,
                                 song_started_at = 0.0,
                                 song_url = if type(entry.song_url) == "string" then entry.song_url else "",
+                                party_size = p_sz,
+                                party_max = p_mx,
+                                server_name = sanitize_mod_text(entry.server_name, 48),
                                 priority = if type(entry.priority) == "number" then entry.priority else 0,
                                 expires_at = rem,
                             }
@@ -1292,6 +1315,9 @@ local function write_live_snapshot()
         mod_song_elapsed = math.floor(v.mod_song_elapsed * 10.0 + 0.5) / 10.0,
         mod_song_duration = math.floor(v.mod_song_duration * 10.0 + 0.5) / 10.0,
         mod_song_url = v.mod_song_url,
+        mod_party_size = (v :: any).mod_party_size or 0,
+        mod_party_max = (v :: any).mod_party_max or 0,
+        mod_server_name = (v :: any).mod_server_name or "",
         vise_luau_version = vise_luau_version_str,
         vise_abi = vise_abi_str,
         vise_platform = vise_platform_str,
@@ -2943,7 +2969,7 @@ vise.on_tick(function(dt: number)
     if poll_accum_s >= POLL_INTERVAL_S then
         poll_accum_s = 0.0
         sample_state()
-        local ms, md, mst, ma, msong, mart, mstat, melap, mdur, murl = resolve_active_mod_activity()
+        local ms, md, mst, ma, msong, mart, mstat, melap, mdur, murl, mps, mpm, msrv = resolve_active_mod_activity()
         live.mod_source = ms
         live.mod_details = md
         live.mod_state = mst
@@ -2954,6 +2980,9 @@ vise.on_tick(function(dt: number)
         live.mod_song_elapsed = melap
         live.mod_song_duration = mdur
         live.mod_song_url = murl
+        live.mod_party_size = mps
+        live.mod_party_max = mpm
+        live.mod_server_name = msrv
         if invalidate_phone_preview ~= nil then
             invalidate_phone_preview()
         end
@@ -2970,7 +2999,7 @@ vise.on_tick(function(dt: number)
         local rain_b = if live.rain_level < 0.0 then -1 elseif live.rain_level < 0.05 then 0 elseif live.rain_level < 0.35 then 1 elseif live.rain_level < 0.55 then 2 else 3
         local w_sig = string.format("%u:%u:%d:%d", live.weather_hash, live.weather_next_hash, if live.weather_blend >= 0.5 then 1 else 0, rain_b)
         local sig = string.format(
-            "%s|%s|%s|%s|%s|%s|%d|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%u|%u|%s|%s|%s|%s|%d|%d|%d|%d|%d|%d|%d|%d|%d",
+            "%s|%s|%s|%s|%s|%s|%d|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%d|%d|%s|%s|%s|%s|%s|%s|%s|%u|%u|%s|%s|%s|%s|%d|%d|%d|%d|%d|%d|%d|%d|%d",
             tostring(live.online),
             live.protagonist,
             tostring(live.together),
@@ -3003,6 +3032,9 @@ vise.on_tick(function(dt: number)
             live.mod_song,
             live.mod_artist,
             live.mod_station,
+            live.mod_party_size,
+            live.mod_party_max,
+            live.mod_server_name,
             w_sig,
             if cfg.show_vehicle then live.vehicle_model else "",
             if cfg.show_vehicle then live.vehicle_addon_name else "",

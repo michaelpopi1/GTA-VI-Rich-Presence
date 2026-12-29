@@ -13,6 +13,15 @@ set "STARTUP_DIR=%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup"
 set "STARTUP_LNK=%STARTUP_DIR%\GTA6-Discord-RPC.lnk"
 set "LEGACY_VBS=%STARTUP_DIR%\GTA6-Discord-RPC.vbs"
 
+if not exist "%SRC_DIR%\gta6_rpc.py" if not exist "%SRC_DIR%\gta6_rpc.exe" (
+    echo [error] Please EXTRACT the entire .zip folder first before running install.cmd!
+    echo         Do not double-click install.cmd directly inside Windows Explorer, WinRAR, or 7-Zip.
+    echo         Right-click the downloaded .zip -^> "Extract All..." -^> open the extracted folder -^> run install.cmd.
+    echo.
+    pause
+    exit /b 1
+)
+
 set "USE_EMBED=0"
 set "USE_EXE=0"
 set "PY_CMD="
