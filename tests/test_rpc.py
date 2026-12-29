@@ -2587,6 +2587,85 @@ class TestRunnerAndLuauChecks(unittest.TestCase):
         self.assertNotIn("Result on desktop.", luau_src)
         self.assertNotIn("Confirmation on desktop.", luau_src)
 
+    def test_aircraft_flying_verbs_hotfix_and_native_classification(self) -> None:
+        # 1. Built-in vehicles.json has fixed aircraft & watercraft entries
+        vehs = rpc.load_vehicles(REPO_ROOT / "vehicles.json")
+        self.assertEqual(vehs["0X6C0088BE0B1440A1"][:2], ("P-996 LAZER", "Flying"))
+        self.assertEqual(vehs["0X36D5B35F2DB4DECF"][:2], ("Airmule", "Flying"))
+        self.assertEqual(vehs["0X1D2791CEE56C976B"][:2], ("Annihilator", "Flying"))
+        self.assertEqual(vehs["0XE056CAF6ED883052"][:2], ("Hydra", "Flying"))
+        self.assertEqual(vehs["0X71C465A140565342"][:2], ("Jetmax", "Boating"))
+        self.assertEqual(vehs["0X2D3AD15FD56BCBC0"][:2], ("Voyager", "Boating"))
+        self.assertEqual(vehs["0X785D0AEFE4DFABBB"][:2], ("Crake", "Boating"))
+        self.assertEqual(vehs["0X82626DC593D0A997"][:2], ("DZY 80", "Driving"))
+        self.assertEqual(vehs["0XA63BAA8E11CBBCFF"][:2], ("DZY 200", "Driving"))
+
+        # 2. hotfix.json rev >= 15 patches old vehicles tables cleanly
+        hf = rpc._sanitize_hotfix(json.loads((REPO_ROOT / "hotfix.json").read_text(encoding="utf-8")))
+        assert hf is not None
+        self.assertGreaterEqual(hf["revision"], 15)
+        stale_vehs = {"0X6C0088BE0B1440A1": ("P-996 LAZER", "Driving", "")}
+        rpc.apply_data_hotfix(hf, rpc.load_config(REPO_ROOT / "config.json"), [], stale_vehs, ([], {}))
+        self.assertEqual(stale_vehs["0X6C0088BE0B1440A1"][:2], ("P-996 LAZER", "Flying"))
+        self.assertEqual(stale_vehs["0XE056CAF6ED883052"][:2], ("Hydra", "Flying"))
+
+        # 3. build_activity formats Flying + "over" for built-in jets, add-on aircraft, and show_vehicle=False
+        disp = dict(rpc.DEFAULT_CONFIG["display"])
+        disp["show_character"] = False
+        act_lazer = rpc.build_activity(
+            disp, rpc.DEFAULT_CONFIG["assets"],
+            {"online": True, "in_vehicle": True, "vehicle_model": "0x6C0088BE0B1440A1", "activity": "Flying", "region": "Vice City"},
+            {}, None, 1000, [], None, vise_installed=True, session_age_s=60.0, vehicles=vehs,
+        )
+        assert act_lazer is not None
+        self.assertEqual(act_lazer["details"], "Flying a P-996 LAZER")
+        self.assertIn("Vice City", act_lazer["state"])
+
+        act_hydra = rpc.build_activity(
+            disp, rpc.DEFAULT_CONFIG["assets"],
+            {"online": True, "in_vehicle": True, "vehicle_model": "0xE056CAF6ED883052", "activity": "Flying", "region": "Bayside"},
+            {}, None, 1000, [], None, vise_installed=True, session_age_s=60.0, vehicles=vehs,
+        )
+        assert act_hydra is not None
+        self.assertEqual(act_hydra["details"], "Flying a Hydra over Bayside")
+
+        # Add-on military jet with non-air category still says Flying because VISE reports activity="Flying"
+        act_addon = rpc.build_activity(
+            disp, rpc.DEFAULT_CONFIG["assets"],
+            {
+                "online": True, "in_vehicle": True, "vehicle_model": "0x1111222233334444",
+                "vehicle_addon_name": "F-22 Raptor", "vehicle_addon_category": "Military",
+                "activity": "Flying", "region": "Vice City",
+            },
+            {}, None, 1000, [], None, vise_installed=True, session_age_s=60.0, vehicles=vehs,
+        )
+        assert act_addon is not None
+        self.assertEqual(act_addon["details"], "Flying an F-22 Raptor")
+
+        # Show Vehicle Name OFF still says "Flying over Vice City"
+        disp_noveh = dict(disp, show_vehicle=False)
+        act_noveh = rpc.build_activity(
+            disp_noveh, rpc.DEFAULT_CONFIG["assets"],
+            {"online": True, "in_vehicle": True, "vehicle_model": "", "activity": "Flying", "region": "Vice City"},
+            {}, None, 1000, [], None, vise_installed=True, session_age_s=60.0, vehicles=vehs,
+        )
+        assert act_noveh is not None
+        self.assertEqual(act_noveh["details"], "Flying over Vice City")
+
+        # 4. Luau script uses native aircraft/watercraft model checks and stays under 250 KB
+        luau_path = REPO_ROOT / "scripts/discord_rpc.luau"
+        luau_src = luau_path.read_text(encoding="utf-8")
+        self.assertLess(len(luau_path.read_bytes()), 250_000)
+        for tok in (
+            "VEHICLE::IS_THIS_MODEL_A_PLANE",
+            "VEHICLE::IS_THIS_MODEL_A_HELI",
+            "VEHICLE::IS_THIS_MODEL_A_BOAT",
+            "VEHICLE::_IS_THIS_MODEL_A_JETSKI",
+            "VEHICLE::IS_THIS_MODEL_A_BICYCLE",
+            "VEHICLE::IS_THIS_MODEL_A_BIKE",
+        ):
+            self.assertIn(tok, luau_src, f"Missing Luau native check: {tok}")
+
 
 if __name__ == "__main__":
     unittest.main()

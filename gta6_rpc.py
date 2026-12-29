@@ -3322,6 +3322,10 @@ def _resolve_vehicle_display(
         if not veh_verb:
             veh_verb = raw_activity if raw_activity in ("Driving", "Boating", "Flying", "Riding", "Cycling") else "Driving"
 
+    # Live native aircraft / watercraft / bicycle classification from VISE always wins over a generic Driving fallback
+    if raw_activity in ("Flying", "Boating", "Cycling") and veh_verb in ("", "Driving"):
+        veh_verb = raw_activity
+
     return chosen, veh_verb
 
 
@@ -5077,12 +5081,13 @@ def build_activity(
             details = f"At {format_precise_place(precise_place, region)}"
             short_place_details = f"At {PLACE_NAME_ALIASES.get(precise_place, precise_place)}"
         elif show_activity and show_vehicle and veh_name and activity_label != "Riding as Passenger":
-            veh_phrase = format_vehicle_phrase(veh_verb or "Driving", veh_name)
-            prep = "over" if veh_verb == "Flying" else "in"
+            eff_verb = "Flying" if (veh_verb == "Flying" or activity_label == "Flying") else (veh_verb or "Driving")
+            veh_phrase = format_vehicle_phrase(eff_verb, veh_name)
+            prep = "over" if eff_verb == "Flying" else "in"
             if show_location and region:
                 # Avoid awkward double-"in" ("Boating in a Jetmax in Capri") by placing region on line 2
                 full_veh = f"{veh_phrase} {prep} {region}"
-                if veh_verb != "Boating" and len(full_veh) <= MAX_COMPACT_LINE:
+                if eff_verb != "Boating" and len(full_veh) <= MAX_COMPACT_LINE:
                     details = full_veh
                     short_place_details = veh_phrase
                 else:

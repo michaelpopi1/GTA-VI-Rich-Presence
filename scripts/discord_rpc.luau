@@ -1685,6 +1685,49 @@ local function lookup_game_vehicle_labels(vmodel: string): (string, string)
     return gname, gmake
 end
 
+local veh_model_act_cache: { [string]: string } = {}
+local function classify_vehicle_model(vmodel: string): string
+    if vmodel == "" then
+        return ""
+    end
+    local cached = veh_model_act_cache[vmodel]
+    if cached ~= nil then
+        return cached
+    end
+    local res = ""
+    local ok_p, is_p = pcall(vise.native.call, "VEHICLE::IS_THIS_MODEL_A_PLANE", "u64->b", vmodel)
+    if ok_p and is_p == true then
+        res = "Flying"
+    else
+        local ok_h, is_h = pcall(vise.native.call, "VEHICLE::IS_THIS_MODEL_A_HELI", "u64->b", vmodel)
+        if ok_h and is_h == true then
+            res = "Flying"
+        else
+            local ok_b, is_b = pcall(vise.native.call, "VEHICLE::IS_THIS_MODEL_A_BOAT", "u64->b", vmodel)
+            if ok_b and is_b == true then
+                res = "Boating"
+            else
+                local ok_j, is_j = pcall(vise.native.call, "VEHICLE::_IS_THIS_MODEL_A_JETSKI", "u64->b", vmodel)
+                if ok_j and is_j == true then
+                    res = "Boating"
+                else
+                    local ok_cy, is_cy = pcall(vise.native.call, "VEHICLE::IS_THIS_MODEL_A_BICYCLE", "u64->b", vmodel)
+                    if ok_cy and is_cy == true then
+                        res = "Cycling"
+                    else
+                        local ok_bk, is_bk = pcall(vise.native.call, "VEHICLE::IS_THIS_MODEL_A_BIKE", "u64->b", vmodel)
+                        if ok_bk and is_bk == true then
+                            res = "Riding"
+                        end
+                    end
+                end
+            end
+        end
+    end
+    veh_model_act_cache[vmodel] = res
+    return res
+end
+
 local function clear_live_veh()
     live.vehicle_model = ""
     live.vehicle_addon_name = ""
@@ -1787,9 +1830,10 @@ local function sample_state()
     if veh ~= nil then
         live.in_vehicle = true
         live.is_passenger = false
+        local ok_vm, vmodel = pcall(vise.native.call, "ENTITY::GET_ENTITY_MODEL", "h->u64", veh)
+        local vmodel_u64 = if ok_vm and type(vmodel) == "string" then string.upper(vmodel) else ""
         if cfg.show_vehicle then
-            local ok_vm, vmodel = pcall(vise.native.call, "ENTITY::GET_ENTITY_MODEL", "h->u64", veh)
-            live.vehicle_model = if ok_vm and type(vmodel) == "string" then string.upper(vmodel) else ""
+            live.vehicle_model = vmodel_u64
             local aname, amaker, acat = lookup_addon_vehicle(live.vehicle_model)
             live.vehicle_addon_name = aname
             live.vehicle_addon_maker = amaker
@@ -1810,22 +1854,25 @@ local function sample_state()
             live.is_passenger = true
             live.activity = "Riding as Passenger"
         else
-            local ok_vc, vclass = pcall(vise.native.call, "VEHICLE::GET_VEHICLE_CLASS", "h->i32", veh)
-            local vc = if ok_vc and type(vclass) == "number" then vclass else -1
-            local ok_bt, in_boat = pcall(vise.native.call, "PED::IS_PED_IN_ANY_BOAT", "h->b", ped)
-            local ok_bk, on_bike = pcall(vise.native.call, "PED::IS_PED_ON_ANY_BIKE", "h->b", ped)
-            if vc == 15 or vc == 16 then
-                live.activity = "Flying"
-            elseif vc == 14 or (ok_bt and in_boat == true) then
-                live.activity = "Boating"
-            elseif vc == 13 then
-                live.activity = "Cycling"
-            elseif vc == 8 or (ok_bk and on_bike == true) then
-                live.activity = "Riding"
-            elseif live.z > 95.0 and live.speed_mph >= 25 then
-                live.activity = "Flying"
+            local model_act = classify_vehicle_model(vmodel_u64)
+            if model_act ~= "" then
+                live.activity = model_act
             else
-                live.activity = "Driving"
+                local ok_vc, vclass = pcall(vise.native.call, "VEHICLE::GET_VEHICLE_CLASS", "h->i32", veh)
+                local vc = if ok_vc and type(vclass) == "number" then vclass else -1
+                local ok_bt, in_boat = pcall(vise.native.call, "PED::IS_PED_IN_ANY_BOAT", "h->b", ped)
+                local ok_bk, on_bike = pcall(vise.native.call, "PED::IS_PED_ON_ANY_BIKE", "h->b", ped)
+                if vc == 15 or vc == 16 then
+                    live.activity = "Flying"
+                elseif vc == 14 or (ok_bt and in_boat == true) then
+                    live.activity = "Boating"
+                elseif vc == 13 then
+                    live.activity = "Cycling"
+                elseif vc == 8 or (ok_bk and on_bike == true) then
+                    live.activity = "Riding"
+                else
+                    live.activity = "Driving"
+                end
             end
         end
     else
