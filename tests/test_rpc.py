@@ -642,7 +642,8 @@ class TestRunnerAndLuauChecks(unittest.TestCase):
             "phone_app_overlay_active or phone_app_block_grace_s > 0.0",
             "0x3B87E6A5",
         ):
-            self.assertIn(token, src, f"Missing expected feature marker: {token}")
+            combined_luau = src + "\n" + (REPO_ROOT / "scripts/lib/discord_rpc_data.luau").read_text(encoding="utf-8")
+            self.assertIn(token, combined_luau, f"Missing expected feature marker: {token}")
         # Phone app must never auto-close when _GET_ENTITY_RENDER_TARGET_ID keeps returning stock RT ID (e.g. cur=35, want=32767)
         self.assertNotIn("phone RT attach unconfirmed", src)
         # Phone app must never stall app_poll behind phone_rt_closing, and must keep live.online updated when RPC is paused
@@ -3032,6 +3033,106 @@ class TestRunnerAndLuauChecks(unittest.TestCase):
                 rpc._write_restart_token_handoff(cfg_p, "test_handoff_token_123456")
                 self.assertEqual(rpc._consume_restart_token_handoff(cfg_p), "test_handoff_token_123456")
                 self.assertIsNone(rpc._consume_restart_token_handoff(cfg_p))
+
+    def test_batch3_gallery_crop_fps_and_playing_heartbeat(self) -> None:
+        import struct
+        import zlib
+        from unittest import mock
+
+        # 1. Pure-stdlib PNG center-square cropper (16x8 RGBA -> 8x8 RGBA preserving center pixels)
+        w, h = 16, 8
+        raw_scanlines = bytearray()
+        for y in range(h):
+            raw_scanlines.append(0)  # filter None
+            for x in range(w):
+                # Left/right margins red, center 8x8 strip green
+                if 4 <= x < 12:
+                    raw_scanlines.extend(bytes((10, 220, 30, 255)))
+                else:
+                    raw_scanlines.extend(bytes((220, 10, 10, 255)))
+        ihdr = struct.pack(">IIBBBBB", w, h, 8, 6, 0, 0, 0)
+        wide_png = (
+            rpc._PNG_MAGIC
+            + rpc._png_chunk(b"IHDR", ihdr)
+            + rpc._png_chunk(b"IDAT", zlib.compress(bytes(raw_scanlines)))
+            + rpc._png_chunk(b"IEND", b"")
+        )
+        sq_png = rpc._center_crop_png_square(wide_png)
+        self.assertEqual(rpc._png_dimensions(sq_png), (8, 8))
+        # Already-square PNG returned untouched
+        self.assertEqual(rpc._center_crop_png_square(sq_png), sq_png)
+
+        # 2. GTA VI In-Game Phone Gallery ASAV PHOTO parser (GA411 wide + GA811 square)
+        with tempfile.TemporaryDirectory() as td:
+            td_p = pathlib.Path(td)
+            storage = td_p / "data" / "7952987A" / "storage"
+            storage.mkdir(parents=True)
+            fake_jpg_wide = b"\xff\xd8\xff\xe0" + b"\x11" * 180 + b"\xff\xd9"
+            fake_jpg_sq = b"\xff\xd8\xff\xe0" + b"\x22" * 150 + b"\xff\xd9"
+            meta_wide = json.dumps({"uid": "99887766", "creat": 1798500123, "width": 960, "height": 536, "size": len(fake_jpg_wide)}).encode("utf-8")
+            meta_sq = json.dumps({"uid": "99887766", "creat": 1798500123, "width": 536, "height": 536, "size": len(fake_jpg_sq)}).encode("utf-8")
+            (storage / "GA411_99887766").write_bytes(b"ASAV" + b"\x00" * 392 + fake_jpg_wide + b"JSON" + meta_wide + b"\x00")
+            (storage / "GA811_99887766").write_bytes(b"ASAV" + b"\x00" * 392 + fake_jpg_sq + b"JSON" + meta_sq + b"\x00")
+
+            cfg = dict(rpc.DEFAULT_CONFIG)
+            cfg["paths"] = dict(rpc.DEFAULT_CONFIG["paths"])
+            cfg["paths"]["larp_data_dir"] = str(td_p / "data")
+            photos = rpc._scan_ingame_phone_gallery(cfg)
+            self.assertEqual(len(photos), 1)
+            self.assertEqual(photos[0]["uid"], "99887766")
+            self.assertTrue(photos[0]["has_wide"])
+            self.assertTrue(photos[0]["has_square"])
+            self.assertEqual(photos[0]["created_at"], 1798500123)
+            self.assertNotIn("path", photos[0])
+            self.assertEqual(rpc._find_gallery_photo_bytes(cfg, "99887766", kind="wide"), fake_jpg_wide)
+            self.assertEqual(rpc._find_gallery_photo_bytes(cfg, "99887766", kind="square"), fake_jpg_sq)
+            self.assertIsNone(rpc._find_gallery_photo_bytes(cfg, "../etc/passwd", kind="square"))
+
+        # 3. Live FPS display toggle (OFF by default, appends "<N> FPS" when ON)
+        base_disp = dict(rpc.DEFAULT_CONFIG["display"])
+        self.assertFalse(base_disp["show_fps"])
+        sample_live = {"online": True, "protagonist": "Jason", "activity": "On Foot", "region": "Vice City", "fps": 72}
+        act_off = rpc.build_activity(base_disp, rpc.DEFAULT_CONFIG["assets"], sample_live, {}, None, 1700000000)
+        self.assertNotIn("72 FPS", str(act_off.get("state") or ""))
+        disp_on = dict(base_disp, show_fps=True)
+        act_on = rpc.build_activity(disp_on, rpc.DEFAULT_CONFIG["assets"], sample_live, {}, None, 1700000000)
+        self.assertIn("72 FPS", str(act_on.get("state") or ""))
+
+        # 4. Transparent Active Player Heartbeat (ephemeral session ID, non-blocking, clean exit)
+        hb = rpc._ActivePlayerHeartbeat()
+        sent: list[tuple[str, bool]] = []
+        with mock.patch.object(hb, "_send_async", side_effect=lambda pid, pl: sent.append((pid, pl))):
+            hb.update(game_running=True, enabled=True)
+            self.assertEqual(len(sent), 1)
+            first_pid, first_pl = sent[0]
+            self.assertTrue(first_pl)
+            self.assertEqual(len(first_pid), 32)
+            # Immediate re-poll does not spam
+            hb.update(game_running=True, enabled=True)
+            self.assertEqual(len(sent), 1)
+            # Turning off or closing game sends clean playing=False with the same ephemeral token
+            hb.update(game_running=True, enabled=False)
+            self.assertEqual(len(sent), 2)
+            self.assertEqual(sent[1], (first_pid, False))
+            # Next session generates a brand-new ephemeral token
+            hb.update(game_running=True, enabled=True)
+            self.assertEqual(len(sent), 3)
+            self.assertNotEqual(sent[2][0], first_pid)
+            self.assertTrue(sent[2][1])
+
+        # 5. Luau headroom, Worker /playing endpoint, and website pill wiring
+        luau_main = REPO_ROOT / "scripts/discord_rpc.luau"
+        luau_data = REPO_ROOT / "scripts/lib/discord_rpc_data.luau"
+        self.assertLess(len(luau_main.read_bytes()), 240_000)
+        self.assertLess(len(luau_data.read_bytes()), 250_000)
+        self.assertIn("snap_countdown_s", luau_main.read_text(encoding="utf-8"))
+        self.assertIn("show_fps", luau_main.read_text(encoding="utf-8"))
+        self.assertIn("prt_draw_page", luau_data.read_text(encoding="utf-8"))
+        worker_src = (REPO_ROOT / "worker/feedback-worker.js").read_text(encoding="utf-8")
+        for tok in ("active_players", "recordPlayer", "handlePlayingRoute", '"/playing"', "playing_now"):
+            self.assertIn(tok, worker_src)
+        idx_src = (REPO_ROOT / "docs/index.html").read_text(encoding="utf-8")
+        self.assertIn("live-playing-pill", idx_src)
 
 
 if __name__ == "__main__":

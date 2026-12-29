@@ -36,6 +36,7 @@ const MAX_VISIT_PINGS_PER_MINUTE = 24;
 const MAX_NEW_VISITS_PER_10MIN = 5;
 const MAX_STORED_REPORTS = 1000;
 const ACTIVE_VISITOR_TTL_MS = 120_000;
+const ACTIVE_PLAYER_TTL_MS = 600_000;
 const SEEN_VISIT_TTL_MS = 86_400_000;
 const PROFILE_CACHE_TTL_SEC = 600;
 const VISITOR_ID_RE = /^[a-f0-9-]{16,40}$/;
@@ -1113,8 +1114,30 @@ export class VisitorCounter extends DurableObject {
           vid TEXT PRIMARY KEY,
           expires_at INTEGER NOT NULL
         );
+        CREATE TABLE IF NOT EXISTS active_players (
+          pid TEXT PRIMARY KEY,
+          expires_at INTEGER NOT NULL
+        );
       `);
     });
+  }
+
+  async recordPlayer(pid, playing) {
+    const now = Date.now();
+    this.ctx.storage.sql.exec("DELETE FROM active_players WHERE expires_at <= ?", now);
+    if (playing) {
+      this.ctx.storage.sql.exec(
+        "INSERT INTO active_players (pid, expires_at) VALUES (?, ?) ON CONFLICT(pid) DO UPDATE SET expires_at = excluded.expires_at",
+        pid,
+        now + ACTIVE_PLAYER_TTL_MS
+      );
+    } else {
+      this.ctx.storage.sql.exec("DELETE FROM active_players WHERE pid = ?", pid);
+    }
+    const row = this.ctx.storage.sql
+      .exec("SELECT COUNT(*) AS c FROM active_players WHERE expires_at > ?", now)
+      .one();
+    return { playing_now: Math.max(0, Number(row.c) || 0) };
   }
 
   async recordVisit(vid, countNewVisit) {
@@ -1147,24 +1170,34 @@ export class VisitorCounter extends DurableObject {
     const totalRow = this.ctx.storage.sql
       .exec("SELECT v FROM meta WHERE k = 'total_visits'")
       .one();
+    this.ctx.storage.sql.exec("DELETE FROM active_players WHERE expires_at <= ?", now);
+    const playRow = this.ctx.storage.sql
+      .exec("SELECT COUNT(*) AS c FROM active_players WHERE expires_at > ?", now)
+      .one();
     return {
       online: Math.max(1, Number(activeRow.c) || 1),
       total: Math.max(1, Number(totalRow.v) || 1),
+      playing_now: Math.max(0, Number(playRow.c) || 0),
     };
   }
 
   async getStats() {
     const now = Date.now();
     this.ctx.storage.sql.exec("DELETE FROM active_sessions WHERE expires_at <= ?", now);
+    this.ctx.storage.sql.exec("DELETE FROM active_players WHERE expires_at <= ?", now);
     const activeRow = this.ctx.storage.sql
       .exec("SELECT COUNT(*) AS c FROM active_sessions WHERE expires_at > ?", now)
       .one();
     const totalRow = this.ctx.storage.sql
       .exec("SELECT v FROM meta WHERE k = 'total_visits'")
       .one();
+    const playRow = this.ctx.storage.sql
+      .exec("SELECT COUNT(*) AS c FROM active_players WHERE expires_at > ?", now)
+      .one();
     return {
       online: Math.max(0, Number(activeRow.c) || 0),
       total: Math.max(0, Number(totalRow.v) || 0),
+      playing_now: Math.max(0, Number(playRow.c) || 0),
     };
   }
 }
@@ -1185,7 +1218,7 @@ async function handleVisitorRoute(request, env, ctx, isPost) {
     const stub = env.VISITOR_COUNTER.getByName("site-visitors");
     if (!isPost) {
       const stats = await stub.getStats();
-      return jsonResponse({ ok: true, configured: true, online: stats.online, total: stats.total }, 200, request);
+      return jsonResponse({ ok: true, configured: true, online: stats.online, total: stats.total, playing_now: stats.playing_now }, 200, request);
     }
 
     const cl = Number(request.headers.get("content-length") || 0);
@@ -1213,9 +1246,54 @@ async function handleVisitorRoute(request, env, ctx, isPost) {
     }
 
     const stats = await stub.recordVisit(vid, rl.allowNewVisit);
-    return jsonResponse({ ok: true, configured: true, online: stats.online, total: stats.total }, 200, request);
+    return jsonResponse({ ok: true, configured: true, online: stats.online, total: stats.total, playing_now: stats.playing_now }, 200, request);
   } catch (err) {
     console.error(JSON.stringify({ message: "visitor_counter_error", error: err instanceof Error ? err.message : String(err) }));
+    return jsonResponse({ ok: false, error: "counter_unavailable" }, 503, request);
+  }
+}
+
+async function handlePlayingRoute(request, env, ctx, isPost) {
+  const reqOrigin = request.headers.get("Origin") || "";
+  if (reqOrigin && !resolveAllowedOrigin(request)) {
+    return jsonResponse({ ok: false, error: "forbidden_origin" }, 403, request);
+  }
+  if (!env.VISITOR_COUNTER) {
+    return jsonResponse({ ok: true, configured: false, playing_now: 0 }, 200, request);
+  }
+  try {
+    const stub = env.VISITOR_COUNTER.getByName("site-visitors");
+    if (!isPost) {
+      const stats = await stub.getStats();
+      return jsonResponse({ ok: true, configured: true, playing_now: stats.playing_now }, 200, request);
+    }
+    const cl = Number(request.headers.get("content-length") || 0);
+    if (cl > MAX_VISIT_BODY_BYTES) {
+      return jsonResponse({ ok: false, error: "payload_too_large" }, 413, request);
+    }
+    const raw = await request.text();
+    if (raw.length > MAX_VISIT_BODY_BYTES) {
+      return jsonResponse({ ok: false, error: "payload_too_large" }, 413, request);
+    }
+    let body = {};
+    try {
+      body = raw ? JSON.parse(raw) : {};
+    } catch {
+      return jsonResponse({ ok: false, error: "invalid_json" }, 400, request);
+    }
+    const pid = typeof body.pid === "string" ? body.pid.trim().toLowerCase() : "";
+    if (!VISITOR_ID_RE.test(pid)) {
+      return jsonResponse({ ok: false, error: "invalid_session_id" }, 400, request);
+    }
+    const rl = await checkVisitorRateLimit(request, env, ctx, false);
+    if (!rl.allowed) {
+      return jsonResponse({ ok: false, error: "rate_limited" }, 429, request);
+    }
+    const playing = body.playing !== false;
+    const res = await stub.recordPlayer(pid, playing);
+    return jsonResponse({ ok: true, configured: true, playing_now: res.playing_now }, 200, request);
+  } catch (err) {
+    console.error(JSON.stringify({ message: "playing_counter_error", error: err instanceof Error ? err.message : String(err) }));
     return jsonResponse({ ok: false, error: "counter_unavailable" }, 503, request);
   }
 }
@@ -1625,6 +1703,14 @@ export default {
 
     if (request.method === "GET" && url.pathname === "/visits") {
       return handleVisitorRoute(request, env, ctx, false);
+    }
+
+    if (request.method === "POST" && url.pathname === "/playing") {
+      return handlePlayingRoute(request, env, ctx, true);
+    }
+
+    if (request.method === "GET" && url.pathname === "/playing") {
+      return handlePlayingRoute(request, env, ctx, false);
     }
 
     if (request.method === "GET" && url.pathname.startsWith("/discord-user/")) {

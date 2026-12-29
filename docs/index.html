@@ -747,6 +747,10 @@
       flex-shrink: 0;
       animation: beaconPulse 2.3s cubic-bezier(0.22, 1, 0.36, 1) infinite;
     }
+    .live-dot--play {
+      background: var(--accent-1);
+      box-shadow: 0 0 7px rgba(255, 110, 199, 0.6);
+    }
     h1 {
       margin: 0 auto 10px;
       max-width: 820px;
@@ -3709,6 +3713,11 @@
           <span class="ht-item ht-item--live" id="live-online-pill" hidden>
             <span class="live-dot" aria-hidden="true"></span>
             <b id="live-online-count">1</b> Online Now
+          </span>
+          <span class="ht-sep" id="sep-playing" hidden aria-hidden="true"></span>
+          <span class="ht-item ht-item--live" id="live-playing-pill" hidden>
+            <span class="live-dot live-dot--play" aria-hidden="true"></span>
+            <b id="live-playing-count">0</b> Playing Now
           </span>
           <span class="ht-sep" id="sep-visits" hidden aria-hidden="true"></span>
           <span class="ht-item" id="live-visits-pill" hidden>
@@ -7002,8 +7011,8 @@
       function syncHeroTelemetryBar() {
         var bar = document.getElementById('heroTelemetry');
         if (!bar) return;
-        var ids = ['live-online-pill', 'live-visits-pill', 'live-downloads-pill', 'live-stars-pill'];
-        var seps = [null, 'sep-visits', 'sep-downloads', 'sep-stars'];
+        var ids = ['live-online-pill', 'live-playing-pill', 'live-visits-pill', 'live-downloads-pill', 'live-stars-pill'];
+        var seps = [null, 'sep-playing', 'sep-visits', 'sep-downloads', 'sep-stars'];
         var seenVisible = false;
         for (var i = 0; i < ids.length; i++) {
           var el = document.getElementById(ids[i]);
@@ -7054,6 +7063,11 @@
                 var oEl = document.getElementById('live-online-count');
                 var oPill = document.getElementById('live-online-pill');
                 if (oEl && oPill) { oEl.textContent = d.online.toLocaleString(); oPill.hidden = false; }
+              }
+              if (typeof d.playing_now === 'number' && d.playing_now > 0) {
+                var pEl = document.getElementById('live-playing-count');
+                var pPill = document.getElementById('live-playing-pill');
+                if (pEl && pPill) { pEl.textContent = d.playing_now.toLocaleString(); pPill.hidden = false; }
               }
               if (typeof d.total === 'number' && d.total > 0) {
                 var vEl = document.getElementById('live-visits-count');

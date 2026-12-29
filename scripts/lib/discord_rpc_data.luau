@@ -1150,7 +1150,7 @@ Data.PRT_GROUP_FIELDS = {
     world = { "show_location", "show_precise_location", "show_activity", "show_vehicle", "show_wanted", "show_weather" },
     radio = { "show_radio", "radio_listening_mode", "radio_station_icon", "show_song_cover_art", "show_song_button" },
     icons = { "show_runner_logo", "show_button_1", "show_button_2" },
-    extra = { "show_clock", "use_12h_clock", "show_money", "show_speed", "use_mph", "show_elapsed" },
+    extra = { "show_clock", "use_12h_clock", "show_money", "show_speed", "use_mph", "show_fps", "show_elapsed" },
 }
 
 Data.SETTINGS_PRESETS = {
@@ -1162,7 +1162,7 @@ Data.SETTINGS_PRESETS = {
         button_2_use_runner = true, show_wanted = true, show_radio = true, radio_listening_mode = true,
         radio_station_icon = true, show_song_cover_art = false, show_song_button = false,
         song_button_service = 1, show_clock = false, use_12h_clock = true, show_weather = false,
-        show_money = false, show_speed = false, show_elapsed = true, use_mph = true,
+        show_money = false, show_speed = false, show_fps = false, show_elapsed = true, use_mph = true,
     },
     minimal = {
         show_mission = false, show_chapter = false, show_progress = false, show_location = true,
@@ -1172,7 +1172,7 @@ Data.SETTINGS_PRESETS = {
         button_2_use_runner = true, show_wanted = false, show_radio = false, radio_listening_mode = false,
         radio_station_icon = false, show_song_cover_art = false, show_song_button = false,
         song_button_service = 1, show_clock = false, use_12h_clock = true, show_weather = false,
-        show_money = false, show_speed = false, show_elapsed = true, use_mph = true,
+        show_money = false, show_speed = false, show_fps = false, show_elapsed = true, use_mph = true,
     },
     max = {
         show_mission = true, show_chapter = true, show_progress = true, show_location = true,
@@ -1182,7 +1182,7 @@ Data.SETTINGS_PRESETS = {
         button_2_use_runner = true, show_wanted = true, show_radio = true, radio_listening_mode = true,
         radio_station_icon = true, show_song_cover_art = true, show_song_button = true,
         song_button_service = 1, show_clock = true, use_12h_clock = true, show_weather = true,
-        show_money = true, show_speed = true, show_elapsed = true, use_mph = true,
+        show_money = true, show_speed = true, show_fps = true, show_elapsed = true, use_mph = true,
     },
     streamer = {
         show_mission = false, show_chapter = false, show_progress = false, show_location = true,
@@ -1192,7 +1192,7 @@ Data.SETTINGS_PRESETS = {
         button_2_use_runner = true, show_wanted = true, show_radio = false, radio_listening_mode = false,
         radio_station_icon = false, show_song_cover_art = false, show_song_button = false,
         song_button_service = 1, show_clock = false, use_12h_clock = true, show_weather = false,
-        show_money = false, show_speed = false, show_elapsed = true, use_mph = true,
+        show_money = false, show_speed = false, show_fps = false, show_elapsed = true, use_mph = true,
     },
 }
 
@@ -1269,7 +1269,7 @@ Data.PRESET_FIELDS = {
     "button_2_use_runner", "show_wanted", "show_radio", "radio_listening_mode",
     "radio_station_icon", "show_song_cover_art", "show_song_button", "song_button_service",
     "show_clock", "use_12h_clock", "show_weather", "show_money", "show_speed",
-    "show_elapsed", "use_mph",
+    "show_fps", "show_elapsed", "use_mph",
 }
 
 Data.PHONE_NAV_PAD_HASHES = {
@@ -1599,6 +1599,9 @@ function Data.format_preview(cfg: { [string]: any }, v: { [string]: any }): (str
     if not is_menu_override and eff_weather and v.weather_hash ~= 0 then
         table.insert(bot_parts, "Weather")
     end
+    if cfg.show_fps and type(v.fps) == "number" and v.fps > 0 then
+        table.insert(bot_parts, tostring(math.floor(v.fps)) .. " FPS")
+    end
     if money_str ~= "" then
         local cand_l2 = if #bot_parts > 0 then (table.concat(bot_parts, " | ") .. " | " .. money_str) else money_str
         local cand_l1 = line1 .. " | " .. money_str
@@ -1647,6 +1650,7 @@ Data.MENU_TOGGLES = {
         { "show_money", "Show Cash / Money", "Show your current cash balance (wallet + bank) on Discord (default off)." },
         { "show_speed", "Show Vehicle Speed", "Show live speed while in a vehicle." },
         { "use_mph", "Speed Units: MPH (off = KM/H)", "Switch displayed vehicle speed between MPH and KM/H." },
+        { "show_fps", "Show Live FPS", "Show smoothed GTA VI frame rate on Discord (default off, zero native calls)." },
     },
 }
 
@@ -1677,6 +1681,7 @@ Data.PRT_TOGGLE_ROWS = {
         { "Cash Balance", "show_money", false, "Show active character wallet cash" },
         { "Vehicle Speed", "show_speed", false, "Show live driving speed on Discord" },
         { "Use MPH", "use_mph", false, "Display speed in MPH instead of KM/H" },
+        { "Live FPS", "show_fps", false, "Show smoothed GTA VI frame rate on Discord (zero overhead)" },
         { "Elapsed Timer", "show_elapsed", false, "Show total session play timer" },
     },
     world_top = {
@@ -1972,6 +1977,388 @@ function Data.prt_draw_footer_card(D: any, T: { [string]: any }, blur_key: strin
     end
 
     prt_text_wrap(D, desc, 54, sy + strip_h + 12, 19, T.muted, 510, 2, false, false)
+end
+
+function Data.resolve_region(x: number, y: number, z: number): (string, string)
+    if y < -7350.0 or (x > -3900.0 and y < -6950.0) then
+        return "Leonida Straits", "Leonida Straits"
+    end
+    local anchors = Data.REGION_ANCHORS
+    local best_dist = math.huge
+    local best_anchor: any = nil
+    for i = 1, #anchors do
+        local a = anchors[i]
+        local dx = x - a.x
+        local dy = y - a.y
+        local dist = math.sqrt(dx * dx + dy * dy)
+        if dist <= a.radius and dist < best_dist then
+            best_dist = dist
+            best_anchor = a
+        end
+    end
+    if best_anchor ~= nil then
+        return best_anchor.region, best_anchor.name
+    end
+    if y < -6900.0 then
+        return "Leonida Straits", "Leonida Straits"
+    elseif y < -4600.0 then
+        return "Vice Keys", "Vice Keys"
+    elseif y > 4200.0 then
+        return "Northern Leonida", "Northern Leonida"
+    elseif x < -4200.0 and y > 1200.0 then
+        return "Port Gellhorn", "Port Gellhorn"
+    elseif x < -3500.0 and y <= 1200.0 then
+        return "Grassrivers", "Grassrivers"
+    elseif x > -1800.0 and y > -2400.0 and y < 2200.0 then
+        return "Vice City", "Vice City"
+    elseif z > 220.0 then
+        return "Skies of Leonida", "Skies of Leonida"
+    end
+    return "Leonida", "Leonida"
+end
+
+function Data.build_demo_view(d: any, active: boolean): { [string]: any }
+    return {
+        active = active, demo = true, online = true,
+        protagonist = d.protagonist, together = d.together,
+        together_in_vehicle = d.together and d.in_vehicle,
+        in_mission = d.in_mission, active_mission = "", last_mission = "",
+        story_chapter = 0, save_write_count = "",
+        in_vehicle = d.in_vehicle, is_passenger = false, in_cutscene = false,
+        vehicle_model = d.vehicle_model or "", vehicle_addon_name = "",
+        vehicle_addon_maker = "", vehicle_addon_category = "",
+        vehicle_game_name = "", vehicle_game_make = "",
+        paused = d.paused, loading = d.loading, initial_loading = false,
+        phone_open = d.phone_open == true, on_call = d.on_call == true,
+        phone_ringing = false, phone_app = "", switching_char = false,
+        wasted = d.wasted == true, busted = d.busted == true,
+        in_shootout = d.in_shootout == true, in_melee = false, in_race = false,
+        in_mod_shop = d.in_mod_shop == true, minigame = d.minigame or "",
+        mod_source = "", mod_details = "", mod_state = "", mod_activity = "",
+        mod_song = "", mod_artist = "", mod_station = "",
+        mod_song_elapsed = 0.0, mod_song_duration = 0.0, mod_song_url = "",
+        weather_hash = d.weather_hash or 0, weather_next_hash = 0,
+        weather_blend = -1.0, rain_level = -1.0,
+        radio_station = d.radio_station or "", radio_is_custom = false,
+        radio_hash = 0, radio_track_hash = d.radio_track_hash or 0,
+        radio_song_text_hash = 0, radio_song_title = "", radio_song_artist = "",
+        radio_track_time = d.radio_track_time or 0.0,
+        radio_track_duration = d.radio_track_duration or 0.0,
+        demo_show_runner_logo = d.show_runner_logo == true,
+        demo_show_button_2 = d.show_button_2 == true,
+        demo_show_character = d.show_character == true,
+        demo_show_progress = d.show_progress == true,
+        demo_show_clock = d.show_clock == true,
+        demo_show_weather = d.show_weather == true,
+        demo_show_speed = d.show_speed == true,
+        demo_show_radio = d.show_radio == true,
+        demo_listening_mode = d.listening_mode == true,
+        activity = d.activity, region = d.region, landmark = d.region,
+        interior_id = 0, x = d.x, y = d.y, z = d.z,
+        wanted_level = d.wanted_level, money = -1,
+        clock_h = d.clock_h or 18, clock_m = d.clock_m or 45,
+        speed_mph = d.speed_mph, speed_kph = d.speed_kph, fps = 60,
+    }
+end
+
+local PREVIEW_CARD_UV = { 43 / 640, 644 / 800, 597 / 640, 712 / 800 }
+local PREVIEW_RING_UV = { 37 / 640, 716 / 800, 603 / 640, 796 / 800 }
+
+local function prt_format_elapsed_data(secs: number): string
+    local s = math.max(0, math.floor(secs))
+    local h = math.floor(s / 3600)
+    local m = math.floor((s % 3600) / 60)
+    local r = s % 60
+    if h > 0 then
+        return string.format("%d:%02d:%02d", h, m, r)
+    end
+    return string.format("%02d:%02d", m, r)
+end
+
+function Data.prt_draw_row(D: any, T: { [string]: any }, blur_key: string?, p_key: string?, sw: number, r: any, y: number, row_h: number, is_sel: boolean, locked: boolean, ctx: any)
+    local is_locked_row = locked and r.unlocked ~= true
+    local is_danger = r.kind == "danger"
+    local cx, cw, rad = 32, 554, 12
+    local fill = if is_danger and not is_locked_row
+        then (if is_sel then T.card_danger_sel else T.card_danger)
+        else (if is_sel then T.card_sel else T.card)
+
+    if is_sel then
+        local border = if is_danger and not is_locked_row then T.danger else T.border
+        if p_key ~= nil then
+            D.image(ctx.tex("preview", p_key, "gta6_discord_rpc_preview"), cx - 6, y - 6, cw + 12, row_h + 12, border, PREVIEW_RING_UV)
+        else
+            D.round_rect(cx - 6, y - 6, cw + 12, row_h + 12, rad + 6, border)
+            D.round_rect(cx - 3.5, y - 3.5, cw + 7, row_h + 7, rad + 3.5, T.gap)
+        end
+    end
+    ctx.draw_card_box(D, T, blur_key, p_key, sw, cx, y, cw, row_h, rad, fill, true)
+
+    local mid_y = y + row_h / 2
+    local label_col = if is_locked_row then T.muted elseif is_danger then T.danger else T.ink
+    local label_max_w = if r.kind == "choice" then 265 else 365
+    ctx.text_mid(D, r.label, cx + 22, mid_y, 24, label_col, label_max_w, false, true)
+
+    local right_x = cx + cw - 22
+    if is_locked_row then
+        D.shape("lock", right_x - 20, mid_y - 10, 20, 20, T.muted)
+        right_x -= 30
+    end
+
+    if r.kind == "toggle" then
+        ctx.pill_switch(D, T, right_x, mid_y, r.toggle_val == true, is_locked_row)
+    elseif r.kind == "choice" then
+        local arrow_col = if is_locked_row then T.muted elseif is_sel then T.border else T.accent
+        local val_col = if is_locked_row then T.muted else T.ink
+        local val_txt = r.value_text or ""
+        D.shape("chevron_right", right_x - 18, mid_y - 9, 18, 18, arrow_col)
+        local tw = D.measure(val_txt, 22, "plain")
+        local tx = right_x - 24
+        ctx.text_mid(D, val_txt, tx, mid_y, 22, val_col, 205, true, is_sel)
+        D.shape("chevron_left", tx - math.min(tw, 205) - 24, mid_y - 9, 18, 18, arrow_col)
+    elseif r.kind == "sub" then
+        local chev_col = if is_sel then T.ink else T.muted
+        D.shape("chevron_right", right_x - 18, mid_y - 9, 18, 18, chev_col)
+        if r.value_text ~= nil and r.value_text ~= "" then
+            ctx.text_mid(D, r.value_text, right_x - 26, mid_y, 21, if is_sel then T.ink else T.muted, 150, true, is_sel)
+        end
+    elseif r.value_text ~= nil and r.value_text ~= "" then
+        local val_col = if is_locked_row then T.muted elseif is_danger then T.danger else T.accent
+        ctx.text_mid(D, r.value_text, right_x, mid_y, 21, val_col, 150, true, true)
+    end
+end
+
+function Data.prt_draw_page(D: any, dt: number, ctx: any)
+    local w = D.width()
+    local cfg = ctx.cfg
+    local T = ctx.active_theme()
+    local blur_key: string? = nil
+    if T.kind == "rain" then
+        local rain_key, b_key = ctx.ensure_rain_bg_keys()
+        blur_key = b_key
+        ctx.set_blur_tname("gta6_discord_rpc_rain_blur")
+        if rain_key ~= nil then
+            D.image(ctx.tex("rain", rain_key, "gta6_discord_rpc_rain"), 0, 0, w, 1080, T.white)
+        else
+            D.rect(0, 0, w, 1080, T.bg)
+            D.shape("fade_down", 0, 0, w, 160, T.top_fade)
+        end
+    elseif T.kind == "photo" then
+        local wp_key, wp_tname = ctx.ensure_custom_wp_keys(false)
+        if wp_key ~= nil then
+            blur_key = nil
+            D.image(ctx.tex("wp", wp_key, wp_tname), 0, 0, w, 1080, T.white)
+            D.rect(0, 0, w, 1080, Data.PRT_UI.photo_scrim)
+            D.shape("fade_down", 0, 0, w, 180, T.top_fade)
+        else
+            local rain_key, b_key = ctx.ensure_rain_bg_keys()
+            blur_key = b_key
+            ctx.set_blur_tname("gta6_discord_rpc_rain_blur")
+            if rain_key ~= nil then
+                D.image(ctx.tex("rain", rain_key, "gta6_discord_rpc_rain"), 0, 0, w, 1080, T.white)
+            else
+                D.rect(0, 0, w, 1080, T.bg)
+            end
+            D.shape("fade_down", 0, 0, w, 175, T.top_fade)
+        end
+    elseif T.kind == "backdrop" then
+        D.backdrop(0, 0, w, 1080)
+        D.rect(0, 0, w, 1080, T.bg)
+        D.shape("fade_down", 0, 0, w, 175, T.top_fade)
+    else
+        D.rect(0, 0, w, 1080, T.bg)
+        D.shape("fade_down", 0, 0, w, 160, T.top_fade)
+    end
+
+    local logo_key, logo_tname = ctx.ensure_rpc_logo_key()
+    local p_key = ctx.ensure_preview_atlas_key()
+    local mode = ctx.mode
+    local sub_txt = ctx.page_subtitle(mode)
+    if mode == "home" then
+        ctx.text(D, "Discord RPC", 32, 30, 34, T.ink, 445, false, true)
+        local st_label = if not cfg.enabled then "Paused"
+            elseif ctx.demo_preset_index > 0 then ("Test Mode (" .. (Data.DEMO_PRESETS[ctx.demo_preset_index].short or "Demo") .. ")")
+            else ("Live (" .. ctx.active_preset_label() .. ")")
+        local st_col = if not cfg.enabled then T.muted elseif ctx.demo_preset_index > 0 then T.coral else T.green
+        D.shape("circle", 34, 75, 10, 10, st_col)
+        ctx.text(D, st_label, 52, 70, 21, st_col, 430, false, false)
+        if logo_key ~= nil then
+            D.image(ctx.tex("logo", logo_key, logo_tname), 518, 24, 68, 68, T.white)
+        end
+    else
+        D.shape("chevron_left", 24, 35, 24, 24, T.accent)
+        ctx.text(D, Data.PHONE_RT_PAGE_TITLES[mode] or "Settings", 56, 30, 32, T.ink, 445, false, true)
+        local sub_col = if ctx.active_preset ~= "default" and mode ~= "app" and mode ~= "phone" and mode ~= "report" then T.coral else T.muted
+        ctx.text(D, sub_txt, 56, 70, 20, sub_col, 445, false, false)
+        if logo_key ~= nil then
+            D.image(ctx.tex("logo", logo_key, logo_tname), 528, 28, 58, 58, T.white)
+        end
+    end
+    D.rect(32, 104, 554, 1, T.sw_off)
+
+    local rows = ctx.get_rows(mode)
+    local count = #rows
+    local sel_row = ctx.row
+    if count > 0 then
+        sel_row = math.clamp(sel_row, 1, count)
+        ctx.set_row(sel_row)
+    end
+    local locked = ctx.active_preset ~= "default"
+
+    if mode == "home" then
+        local prev_l1, prev_l2, prev_large, prev_small, prev_listening, prev_small_slot = ctx.get_preview()
+        local card_btns: { string } = {}
+        if cfg.enabled then
+            if cfg.show_button_1 then
+                table.insert(card_btns, "Get GTA VI RPC Mod")
+            end
+            if prev_listening and cfg.show_song_button then
+                table.insert(card_btns, "Listen on " .. (ctx.song_service_labels[cfg.song_button_service] or "Spotify"))
+            elseif cfg.show_button_2 then
+                table.insert(card_btns, if cfg.button_2_use_runner then "Runner Link" else "VISE Script Extender")
+            end
+        end
+        local btn_extra = if #card_btns > 0 then (6 + #card_btns * 40) else 0
+        local card_h = 132 + btn_extra
+        local max_sy = 84.0 + btn_extra
+        local sel_bot = if sel_row <= 3
+            then (292 + btn_extra + (sel_row - 1) * 78 + 72)
+            else (562 + btn_extra + (sel_row - 4) * 78 + 72)
+        local target_sy = math.clamp(sel_bot - 980.0, 0.0, max_sy)
+        local lerp_k = math.min(1.0, math.max(0.0, dt) * 16.0)
+        local scroll = ctx.home_scroll + (target_sy - ctx.home_scroll) * lerp_k
+        if math.abs(target_sy - scroll) < 0.5 then
+            scroll = target_sy
+        end
+        ctx.set_home_scroll(scroll)
+        local sy = math.floor(scroll + 0.5)
+        D.clip({ 0, 106, w, 932 })
+
+        if 116 + card_h - sy > 106 then
+            ctx.draw_card_box(D, T, blur_key, p_key, w, 32, 116 - sy, 554, card_h, 13, T.panel, false)
+            local card_hdr = if not cfg.enabled then "Paused"
+                elseif prev_listening then "Listening to Grand Theft Auto VI"
+                elseif ctx.demo_preset_index > 0 then "Playing (Test Mode)"
+                else "Playing"
+            ctx.text(D, card_hdr, 48, 128 - sy, 15, if ctx.demo_preset_index > 0 then T.coral else T.muted, 460, false, false)
+            D.shape("circle", 544, 134 - sy, 4, 4, T.muted)
+            D.shape("circle", 553, 134 - sy, 4, 4, T.muted)
+            D.shape("circle", 562, 134 - sy, 4, 4, T.muted)
+
+            local tx, tw = 48, 520
+            if p_key ~= nil then
+                local cl_k: string?, cl_tn = nil, ""
+                if cfg.icon_option == 6 and not cfg.use_official_app_id and not cfg.show_runner_logo and not prev_listening then
+                    cl_k, cl_tn = ctx.ensure_custom_slot_key("large", false)
+                end
+                if cl_k ~= nil then
+                    D.image(ctx.tex("c_large", cl_k, cl_tn), 48, 152 - sy, 82, 82, T.white)
+                else
+                    ctx.draw_preview_tile(D, p_key, prev_large, 48, 152 - sy, 82, T.white)
+                end
+                if prev_small ~= nil then
+                    local cs_k: string?, cs_tn = nil, ""
+                    if cfg.character_icon_style == 6 and prev_small_slot ~= "" then
+                        cs_k, cs_tn = ctx.ensure_custom_slot_key(prev_small_slot, false)
+                    end
+                    D.shape("circle", 101, 203 - sy, 34, 34, T.panel)
+                    if cs_k ~= nil then
+                        D.image(ctx.tex("c_" .. prev_small_slot, cs_k, cs_tn), 103, 205 - sy, 30, 30, T.white)
+                    else
+                        ctx.draw_preview_tile(D, p_key, prev_small, 103, 205 - sy, 30, T.white)
+                    end
+                end
+                tx, tw = 148, 420
+            end
+            ctx.text(D, if cfg.enabled then "Grand Theft Auto VI" else "Discord RPC Paused", tx, 151 - sy, 20, if cfg.enabled then T.ink else T.muted, tw, false, true)
+            ctx.text(D, prev_l1, tx, 176 - sy, 17, if cfg.enabled then T.ink else T.muted, tw, false, false)
+            ctx.text(D, prev_l2, tx, 198 - sy, 16, T.muted, tw, false, false)
+            if cfg.enabled and cfg.show_elapsed then
+                local el_str = prt_format_elapsed_data(ctx.uptime_s)
+                if p_key ~= nil then
+                    ctx.draw_preview_tile(D, p_key, 46, tx, 220 - sy, 17, T.green)
+                    ctx.text_mid(D, el_str, tx + 23, 229 - sy, 15, T.green, tw - 25, false, true)
+                else
+                    D.shape("circle", tx, 225 - sy, 8, 8, T.green)
+                    ctx.text_mid(D, el_str, tx + 14, 229 - sy, 15, T.green, tw - 18, false, true)
+                end
+            end
+            for bi = 1, #card_btns do
+                local by = 248 + (bi - 1) * 40 - sy
+                if by + 32 > 106 and by < 1038 then
+                    if p_key ~= nil then
+                        D.image(ctx.tex("preview", p_key, "gta6_discord_rpc_preview"), 48, by, 522, 32, T.sw_off, PREVIEW_CARD_UV)
+                    else
+                        D.rect(48, by, 522, 32, T.sw_off)
+                    end
+                    ctx.text_center(D, card_btns[bi], 309, by + 8, 16, T.ink, true)
+                end
+            end
+        end
+
+        if 290 + btn_extra - sy > 106 then
+            ctx.text(D, "QUICK CONTROLS", 34, 264 + btn_extra - sy, 17, T.accent, 360, false, true)
+        end
+        for i = 1, math.min(3, count) do
+            local ry = 292 + btn_extra + (i - 1) * 78 - sy
+            if ry + 66 > 106 and ry < 1038 then
+                Data.prt_draw_row(D, T, blur_key, p_key, w, rows[i], ry, 66, i == sel_row, locked, ctx)
+            end
+        end
+
+        if 560 + btn_extra - sy > 106 then
+            ctx.text(D, "SETTINGS", 34, 534 + btn_extra - sy, 17, T.accent, 360, false, true)
+        end
+        for i = 4, count do
+            local ry = 562 + btn_extra + (i - 4) * 78 - sy
+            if ry + 66 > 106 and ry < 1038 then
+                Data.prt_draw_row(D, T, blur_key, p_key, w, rows[i], ry, 66, i == sel_row, locked, ctx)
+            end
+        end
+        D.clip(nil)
+
+        local sb_h = math.floor(900 * (932 / (932 + max_sy)))
+        local sb_frac = if max_sy > 0 then math.clamp(sy / max_sy, 0.0, 1.0) else 0.0
+        D.rect(600, 120 + math.floor(sb_frac * (900 - sb_h)), 4, sb_h, T.sw_off)
+    elseif mode == "app" then
+        ctx.text(D, "GENERAL & UPDATES", 34, 116, 17, T.accent, 360, false, true)
+        for i = 1, math.min(5, count) do
+            Data.prt_draw_row(D, T, blur_key, p_key, w, rows[i], 142 + (i - 1) * 76, 66, i == sel_row, locked, ctx)
+        end
+        if count > 5 then
+            ctx.text(D, "DANGER ZONE", 34, 532, 17, T.danger, 360, false, true)
+            for i = 6, count do
+                Data.prt_draw_row(D, T, blur_key, p_key, w, rows[i], 558 + (i - 6) * 76, 66, i == sel_row, locked, ctx)
+            end
+        end
+    else
+        local list_top = 124
+        if locked and mode ~= "phone" and mode ~= "report" and mode ~= "custom_img" then
+            ctx.draw_card_box(D, T, blur_key, p_key, w, 32, 118, 554, 52, 12, T.panel, true)
+            D.shape("lock", 54, 134, 20, 20, T.coral)
+            ctx.text_mid(D, "Locked by " .. ctx.active_preset_label() .. " \226\128\162 switch Preset to Default", 84, 144, 19, T.coral, 480, false, false)
+            list_top = 186
+        end
+        for i = 1, count do
+            Data.prt_draw_row(D, T, blur_key, p_key, w, rows[i], list_top + (i - 1) * 78, 66, i == sel_row, locked, ctx)
+        end
+    end
+
+    local cur_row = rows[sel_row]
+    if mode ~= "home" and cur_row ~= nil then
+        Data.prt_draw_footer_card(D, T, blur_key, p_key, w, cur_row, ctx)
+    end
+
+    local back_lbl = if mode == "home" then "Close" else "Back"
+    local nav_hint = if cur_row ~= nil and cur_row.kind == "choice" then
+        (if ctx.last_kb then ("Left/Right: Change  \226\128\162  Enter: Next  \226\128\162  Esc: " .. back_lbl) else ("D-Pad: Change  \226\128\162  A: Next  \226\128\162  B: " .. back_lbl))
+    elseif cur_row ~= nil and cur_row.kind == "toggle" then
+        (if ctx.last_kb then ("Enter: Toggle  \226\128\162  Esc: " .. back_lbl) else ("A: Toggle  \226\128\162  B: " .. back_lbl))
+    elseif cur_row ~= nil and cur_row.kind == "sub" then
+        (if ctx.last_kb then ("Enter: Open  \226\128\162  Esc: " .. back_lbl) else ("A: Open  \226\128\162  B: " .. back_lbl))
+    else
+        (if ctx.last_kb then ("Enter: Select  \226\128\162  Esc: " .. back_lbl) else ("A: Select  \226\128\162  B: " .. back_lbl))
+    ctx.text_center(D, nav_hint, w / 2, 1048, 16, T.muted, false)
 end
 
 return Data

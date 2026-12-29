@@ -229,6 +229,7 @@ local cfg = {
     show_weather = load_bool("cfg_show_weather", false),
     show_money = load_bool("cfg_show_money", false),
     show_speed = load_bool("cfg_show_speed", false),
+    show_fps = load_bool("cfg_show_fps", false),
     show_elapsed = load_bool("cfg_show_elapsed", true),
     use_mph = load_bool("cfg_use_mph", true),
     check_updates = load_bool("cfg_check_updates", true),
@@ -391,6 +392,7 @@ local function persist_config()
         show_weather = cfg.show_weather,
         show_money = cfg.show_money,
         show_speed = cfg.show_speed,
+        show_fps = cfg.show_fps,
         show_elapsed = cfg.show_elapsed,
         use_mph = cfg.use_mph,
         check_updates = cfg.check_updates,
@@ -498,6 +500,7 @@ local live = {
     clock_m = 0,
     speed_mph = 0,
     speed_kph = 0,
+    fps = 0,
     seq = 0,
     uptime_s = 0,
     update_check_req = 0,
@@ -512,6 +515,10 @@ local live = {
 local poll_accum_s = POLL_INTERVAL_S - 0.15
 local heartbeat_accum_s = 0.0
 local shoot_check_accum_s = 0.0
+local bag_check_tick = 0
+local env_sample_accum_s = 10.0
+local fps_frames = 0
+local fps_accum_s = 0.0
 local shootout_timer_s = 0.0
 local basketball_timer_s = 0.0
 local workout_timer_s = 0.0
@@ -1186,90 +1193,8 @@ local demo_icon_override: number? = nil
 local demo_radio_icon_override: boolean? = nil
 
 local function current_view()
-    if demo_preset_index >= 1 and demo_preset_index <= #DEMO_PRESETS then
-        local d = DEMO_PRESETS[demo_preset_index]
-        return {
-            active = live.active,
-            demo = true,
-            online = true,
-            protagonist = d.protagonist,
-            together = d.together,
-            together_in_vehicle = d.together and d.in_vehicle,
-            in_mission = d.in_mission,
-            active_mission = "",
-            last_mission = "",
-            story_chapter = 0,
-            save_write_count = "",
-            in_vehicle = d.in_vehicle,
-            is_passenger = false,
-            in_cutscene = false,
-            vehicle_model = d.vehicle_model or "",
-            vehicle_addon_name = "",
-            vehicle_addon_maker = "",
-            vehicle_addon_category = "",
-            vehicle_game_name = "",
-            vehicle_game_make = "",
-            paused = d.paused,
-            loading = d.loading,
-            initial_loading = false,
-            phone_open = d.phone_open == true,
-            on_call = d.on_call == true,
-            phone_ringing = false,
-            phone_app = "",
-            switching_char = false,
-            wasted = d.wasted == true,
-            busted = d.busted == true,
-            in_shootout = d.in_shootout == true,
-            in_melee = false,
-            in_race = false,
-            in_mod_shop = d.in_mod_shop == true,
-            minigame = d.minigame or "",
-            mod_source = "",
-            mod_details = "",
-            mod_state = "",
-            mod_activity = "",
-            mod_song = "",
-            mod_artist = "",
-            mod_station = "",
-            mod_song_elapsed = 0.0,
-            mod_song_duration = 0.0,
-            mod_song_url = "",
-            weather_hash = d.weather_hash or 0,
-            weather_next_hash = 0,
-            weather_blend = -1.0,
-            rain_level = -1.0,
-            radio_station = d.radio_station or "",
-            radio_is_custom = false,
-            radio_hash = 0,
-            radio_track_hash = d.radio_track_hash or 0,
-            radio_song_text_hash = 0,
-            radio_song_title = "",
-            radio_song_artist = "",
-            radio_track_time = d.radio_track_time or 0.0,
-            radio_track_duration = d.radio_track_duration or 0.0,
-            demo_show_runner_logo = d.show_runner_logo == true,
-            demo_show_button_2 = d.show_button_2 == true,
-            demo_show_character = d.show_character == true,
-            demo_show_progress = d.show_progress == true,
-            demo_show_clock = d.show_clock == true,
-            demo_show_weather = d.show_weather == true,
-            demo_show_speed = d.show_speed == true,
-            demo_show_radio = d.show_radio == true,
-            demo_listening_mode = d.listening_mode == true,
-            activity = d.activity,
-            region = d.region,
-            landmark = d.region,
-            interior_id = 0,
-            x = d.x,
-            y = d.y,
-            z = d.z,
-            wanted_level = d.wanted_level,
-            money = -1,
-            clock_h = d.clock_h or 18,
-            clock_m = d.clock_m or 45,
-            speed_mph = d.speed_mph,
-            speed_kph = d.speed_kph,
-        }
+    if demo_preset_index >= 1 and demo_preset_index <= #DEMO_PRESETS and PreviewData ~= nil and type(PreviewData.build_demo_view) == "function" then
+        return PreviewData.build_demo_view(DEMO_PRESETS[demo_preset_index], live.active)
     end
     return live
 end
@@ -1288,43 +1213,8 @@ local function resolve_protagonist(char_hash: number): string
 end
 
 local function resolve_region(x: number, y: number, z: number): (string, string)
-    -- Southern open waters below the Vice Keys island chain
-    if y < -7350.0 or (x > -3900.0 and y < -6950.0) then
-        return "Leonida Straits", "Leonida Straits"
-    end
-
-    local best_dist = math.huge
-    local best_anchor: RegionAnchor? = nil
-    for i = 1, #REGION_ANCHORS do
-        local a = REGION_ANCHORS[i]
-        local dx = x - a.x
-        local dy = y - a.y
-        local dist = math.sqrt(dx * dx + dy * dy)
-        if dist <= a.radius and dist < best_dist then
-            best_dist = dist
-            best_anchor = a
-        end
-    end
-
-    if best_anchor ~= nil then
-        return best_anchor.region, best_anchor.name
-    end
-
-    -- Coarse geographic fallback across Leonida bounds
-    if y < -6900.0 then
-        return "Leonida Straits", "Leonida Straits"
-    elseif y < -4600.0 then
-        return "Vice Keys", "Vice Keys"
-    elseif y > 4200.0 then
-        return "Northern Leonida", "Northern Leonida"
-    elseif x < -4200.0 and y > 1200.0 then
-        return "Port Gellhorn", "Port Gellhorn"
-    elseif x < -3500.0 and y <= 1200.0 then
-        return "Grassrivers", "Grassrivers"
-    elseif x > -1800.0 and y > -2400.0 and y < 2200.0 then
-        return "Vice City", "Vice City"
-    elseif z > 220.0 then
-        return "Skies of Leonida", "Skies of Leonida"
+    if PreviewData ~= nil and type(PreviewData.resolve_region) == "function" then
+        return PreviewData.resolve_region(x, y, z)
     end
     return "Leonida", "Leonida"
 end
@@ -1438,6 +1328,7 @@ local function write_live_snapshot()
         clock_m = v.clock_m,
         speed_mph = v.speed_mph,
         speed_kph = v.speed_kph,
+        fps = (v :: any).fps or 0,
         seq = live.seq,
         uptime_s = live.uptime_s,
         update_check_req = live.update_check_req,
@@ -1945,8 +1836,10 @@ local function sample_state()
         live.wanted_level = 0
     end
 
-    -- In-game clock (always sampled so Web Dashboard toggles & Clear Skies/Night stay accurate)
-    do
+    -- In-game clock & weather: poll every 2s when shown, or every 10s when hidden (saves 5 native calls/poll while keeping Web Dashboard toggles live)
+    local sample_env_now = cfg.show_clock or cfg.show_weather or env_sample_accum_s >= 10.0
+    if sample_env_now then
+        env_sample_accum_s = 0.0
         local ok_clk, ch, cm = ViseHelpers.get_clock()
         if ok_clk then
             live.clock_h = ch
@@ -1987,8 +1880,8 @@ local function sample_state()
         live.money = -1
     end
 
-    -- Live weather telemetry (prev, next, blend & rain level; always sampled for fast zone transitions)
-    do
+    -- Live weather telemetry (prev, next, blend & rain level; throttled to 10s when weather display is off)
+    if sample_env_now then
         local ok_wh, w_hash = pcall(vise.native.call, "MISC::GET_PREV_WEATHER_TYPE_HASH_NAME", "->u32")
         local ok_wn, wn_hash = pcall(vise.native.call, "MISC::GET_NEXT_WEATHER_TYPE_HASH_NAME", "->u32")
         local ok_rl, rl_val = pcall(vise.native.call, "MISC::GET_RAIN_LEVEL", "->f32")
@@ -2825,6 +2718,17 @@ vise.on_tick(function(dt: number)
     uptime_s += safe_dt
     poll_accum_s += safe_dt
     heartbeat_accum_s += safe_dt
+    env_sample_accum_s += safe_dt
+    -- Zero-native-call smoothed FPS counter (1-second rolling window)
+    if dt > 0.0005 and dt < 0.5 then
+        fps_frames += 1
+        fps_accum_s += dt
+        if fps_accum_s >= 1.0 then
+            live.fps = math.clamp(math.floor(fps_frames / fps_accum_s + 0.5), 1, 500)
+            fps_frames = 0
+            fps_accum_s = 0.0
+        end
+    end
     if live.online and not live.loading and not live.initial_loading and not live.paused then
         online_uptime_s += safe_dt
         if not update_toast_checked and online_uptime_s >= 6.0 then
@@ -2851,6 +2755,7 @@ vise.on_tick(function(dt: number)
         if upd_ack.nonce ~= "" then
             if uptime_s > upd_ack.until_s then
                 upd_ack.nonce = ""
+                show_card_notice("PC bridge didn't respond — run install.cmd / install.sh once to connect Discord.", 7.0)
             elseif uptime_s >= upd_ack.next_s then
                 upd_ack.next_s = uptime_s + 0.45
                 local ugui = vise.gameui
@@ -2908,6 +2813,7 @@ vise.on_tick(function(dt: number)
         if fb_ack.nonce ~= "" then
             if uptime_s > fb_ack.until_s then
                 fb_ack.nonce = ""
+                show_card_notice("PC bridge didn't respond — make sure GTA VI RPC bridge is running.", 6.5)
             elseif uptime_s >= fb_ack.next_s then
                 fb_ack.next_s = uptime_s + 0.45
                 local fgui = vise.gameui
@@ -2985,8 +2891,9 @@ vise.on_tick(function(dt: number)
     shoot_check_accum_s += safe_dt
     if shoot_check_accum_s >= 0.25 then
         shoot_check_accum_s = 0.0
-        if cfg.enabled and cfg.show_activity and live.online and not live.paused and not live.loading and not live.wasted and not live.busted and cached_ped ~= nil and vise.native.available() then
-            if not live.in_vehicle and not live.phone_open and not live.on_call and (live.minigame == "" or live.minigame == "Working Out") then
+        bag_check_tick = (bag_check_tick + 1) % 2
+        if cfg.enabled and cfg.show_activity and live.online and not live.paused and not live.loading and not live.in_cutscene and not live.wasted and not live.busted and cached_ped ~= nil and vise.native.available() then
+            if bag_check_tick == 0 and not live.in_vehicle and not live.phone_open and not live.on_call and (live.minigame == "" or live.minigame == "Working Out") then
                 if is_playing_anim_group(cached_ped, PUNCHING_BAG_ANIMS) then
                     workout_timer_s = 20.0
                     basketball_timer_s = 0.0
@@ -3063,7 +2970,7 @@ vise.on_tick(function(dt: number)
         local rain_b = if live.rain_level < 0.0 then -1 elseif live.rain_level < 0.05 then 0 elseif live.rain_level < 0.35 then 1 elseif live.rain_level < 0.55 then 2 else 3
         local w_sig = string.format("%u:%u:%d:%d", live.weather_hash, live.weather_next_hash, if live.weather_blend >= 0.5 then 1 else 0, rain_b)
         local sig = string.format(
-            "%s|%s|%s|%s|%s|%s|%d|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%u|%u|%s|%s|%s|%s|%d|%d|%d|%d|%d|%d|%d|%d",
+            "%s|%s|%s|%s|%s|%s|%d|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%u|%u|%s|%s|%s|%s|%d|%d|%d|%d|%d|%d|%d|%d|%d",
             tostring(live.online),
             live.protagonist,
             tostring(live.together),
@@ -3115,6 +3022,7 @@ vise.on_tick(function(dt: number)
             if cfg.show_money then live.money else -1,
             if cfg.show_clock then live.clock_h * 60 + live.clock_m else 0,
             if cfg.show_speed then live.speed_mph else 0,
+            if cfg.show_fps then math.floor(live.fps / 5) else 0,
             if cfg.enabled then 1 else 0
         )
 
@@ -3777,6 +3685,8 @@ local function arm_web_sync_nonce(action_name: string)
     pending_custom_img_action = action_name .. ":" .. tostring(nonce)
 end
 local pending_rpc_snap_slot = ""
+local snap_countdown_s = 0.0
+local snap_countdown_slot = ""
 local prt_custom_slot_idx = 1
 local preview_atlas_attempts = 0
 local preview_atlas_next_try_s = 0.0
@@ -3970,8 +3880,8 @@ local function capture_custom_rpc_image(slot: string)
             sw, sh = math.floor(dw), math.floor(dh)
         end
     end
-    local sq = math.max(320, math.min(sw, math.floor(sh * 0.78)))
-    local cx = math.max(0, math.min(sw - sq, math.floor((sw - sq) * 0.28)))
+    local sq = math.max(320, math.min(sw, math.floor(sh * 0.85)))
+    local cx = math.max(0, math.floor((sw - sq) * 0.5))
     local cy = math.max(0, math.floor((sh - sq) * 0.5))
     cfg.phone_wp_seq += 1
     local salt = math.floor(uptime_s * 10) % 100000
@@ -4204,7 +4114,7 @@ local function build_phone_rt_rows(mode: string): { PhoneRtRow }
             {
                 kind = "action",
                 label = "Open Web Controls",
-                desc = "Opens the live Web Dashboard in your PC browser for settings, custom images & diagnostics",
+                desc = "Opens Web Dashboard in your PC browser (requires the GTA VI RPC bridge via install.cmd / install.sh)",
                 unlocked = true,
                 value_text = "Open",
                 on_select = function()
@@ -4397,11 +4307,14 @@ local function build_phone_rt_rows(mode: string): { PhoneRtRow }
             {
                 kind = "action",
                 label = "Snap In-Game Photo",
-                desc = "Capture a 512x512 GTA VI screenshot for " .. s_name .. " & upload to Discord (catbox.moe)",
+                desc = "Closes phone for 2s so you can frame a clean centered shot for " .. s_name .. " & upload to Discord",
                 unlocked = true,
                 value_text = "Snap",
                 on_select = function()
-                    pending_rpc_snap_slot = s_id
+                    snap_countdown_slot = s_id
+                    snap_countdown_s = 2.0
+                    close_phone_app(true)
+                    show_card_notice("Framing photo for " .. s_name .. "... Hold still (2s)!", 2.0)
                 end,
             },
             {
@@ -4627,8 +4540,6 @@ local prt_prev_large = 0
 local prt_prev_small: number? = nil
 local prt_prev_small_slot = ""
 local prt_prev_listening = false
-local prt_prev_elapsed_sec = -1
-local prt_prev_elapsed_str = "00:00"
 
 local function get_phone_rt_rows(mode: string): { PhoneRtRow }
     if phone_rt_rows_dirty or phone_rt_rows_mode ~= mode then
@@ -4888,7 +4799,6 @@ end
 -- Pre-baked anti-aliased rounded card mask & hollow spaced focus ring in bottom strip of discord_rpc_preview.png (640x800)
 -- Cuts per-row card + focus ring cost from 21 sprites down to 2 sprites and lets wallpaper show through the focus gap.
 local PREVIEW_CARD_UV = { 43 / 640, 644 / 800, 597 / 640, 712 / 800 }
-local PREVIEW_RING_UV = { 37 / 640, 716 / 800, 603 / 640, 796 / 800 }
 
 local PRT_TEX: { [string]: { key: string, name: string } } = {}
 local function prt_tex(slot: string, key: string, name: string): { key: string, name: string }
@@ -4962,338 +4872,53 @@ local function prt_draw_preview_tile(D: any, key: string, slot: number, x: numbe
     D.image(prt_tex("preview", key, "gta6_discord_rpc_preview"), x, y, sz, sz, tint, uv)
 end
 
-local function prt_format_elapsed(secs: number): string
-    local s = math.max(0, math.floor(secs))
-    local h = math.floor(s / 3600)
-    local m = math.floor((s % 3600) / 60)
-    local r = s % 60
-    if h > 0 then
-        return string.format("%d:%02d:%02d", h, m, r)
-    end
-    return string.format("%02d:%02d", m, r)
-end
-
-local function draw_phone_rt_row(D: any, T: { [string]: any }, blur_key: string?, p_key: string?, sw: number, r: PhoneRtRow, y: number, row_h: number, is_sel: boolean, locked: boolean)
-    local is_locked_row = locked and r.unlocked ~= true
-    local is_danger = r.kind == "danger"
-    local cx, cw, rad = 32, 554, 12
-    local fill = if is_danger and not is_locked_row
-        then (if is_sel then T.card_danger_sel else T.card_danger)
-        else (if is_sel then T.card_sel else T.card)
-
-    -- Spaced-out native GTA VI focus outline (2.5 px hollow ring with transparent 3.5 px gap)
-    if is_sel then
-        local border = if is_danger and not is_locked_row then T.danger else T.border
-        if p_key ~= nil then
-            D.image(prt_tex("preview", p_key, "gta6_discord_rpc_preview"), cx - 6, y - 6, cw + 12, row_h + 12, border, PREVIEW_RING_UV)
-        else
-            D.round_rect(cx - 6, y - 6, cw + 12, row_h + 12, rad + 6, border)
-            D.round_rect(cx - 3.5, y - 3.5, cw + 7, row_h + 7, rad + 3.5, T.gap)
-        end
-    end
-    prt_draw_card_box(D, T, blur_key, p_key, sw, cx, y, cw, row_h, rad, fill, true)
-
-    local mid_y = y + row_h / 2
-    local label_col = if is_locked_row then T.muted
-        elseif is_danger then T.danger
-        else T.ink
-    local label_max_w = if r.kind == "choice" then 265 else 365
-    prt_text_mid(D, r.label, cx + 22, mid_y, 24, label_col, label_max_w, false, true)
-
-    local right_x = cx + cw - 22
-    if is_locked_row then
-        D.shape("lock", right_x - 20, mid_y - 10, 20, 20, T.muted)
-        right_x -= 30
-    end
-
-    if r.kind == "toggle" then
-        prt_pill_switch(D, T, right_x, mid_y, r.toggle_val == true, is_locked_row)
-    elseif r.kind == "choice" then
-        local arrow_col = if is_locked_row then T.muted elseif is_sel then T.border else T.accent
-        local val_col = if is_locked_row then T.muted else T.ink
-        local val_txt = r.value_text or ""
-        D.shape("chevron_right", right_x - 18, mid_y - 9, 18, 18, arrow_col)
-        local tw = D.measure(val_txt, 22, "plain")
-        local tx = right_x - 24
-        prt_text_mid(D, val_txt, tx, mid_y, 22, val_col, 205, true, is_sel)
-        D.shape("chevron_left", tx - math.min(tw, 205) - 24, mid_y - 9, 18, 18, arrow_col)
-    elseif r.kind == "sub" then
-        local chev_col = if is_sel then T.ink else T.muted
-        D.shape("chevron_right", right_x - 18, mid_y - 9, 18, 18, chev_col)
-        if r.value_text ~= nil and r.value_text ~= "" then
-            prt_text_mid(D, r.value_text, right_x - 26, mid_y, 21, if is_sel then T.ink else T.muted, 150, true, is_sel)
-        end
-    elseif r.value_text ~= nil and r.value_text ~= "" then
-        local val_col = if is_locked_row then T.muted elseif is_danger then T.danger else T.accent
-        prt_text_mid(D, r.value_text, right_x, mid_y, 21, val_col, 150, true, true)
-    end
-end
-
-local prt_footer_ctx = {
+local prt_render_ctx = {
     cfg = cfg,
     demo_preset_index = 0,
+    active_preset = active_preset,
+    mode = "home",
+    row = 1,
+    home_scroll = 0.0,
+    uptime_s = 0.0,
+    last_kb = false,
+    song_service_labels = SONG_SERVICE_LABELS,
+    active_theme = active_phone_theme,
+    active_preset_label = active_preset_label,
+    page_subtitle = prt_page_subtitle,
+    get_rows = get_phone_rt_rows,
+    set_row = function(v: number) phone_rt_row = v end,
+    set_home_scroll = function(v: number) phone_rt_home_scroll = v end,
+    set_blur_tname = function(s: string) active_blur_tname = s end,
     text = prt_text,
     text_wrap = prt_text_wrap,
     text_center = prt_text_center,
+    text_mid = prt_text_mid,
+    pill_switch = prt_pill_switch,
     draw_card_box = prt_draw_card_box,
     draw_preview_tile = prt_draw_preview_tile,
     tex = prt_tex,
+    ensure_rpc_logo_key = ensure_rpc_logo_key,
+    ensure_preview_atlas_key = ensure_preview_atlas_key,
     ensure_custom_slot_key = ensure_custom_slot_key,
     ensure_rain_bg_keys = ensure_rain_bg_keys,
     ensure_custom_wp_keys = ensure_custom_wp_keys,
-    get_preview = function(): (string, string, number, number?, boolean)
+    get_preview = function(): (string, string, number, number?, boolean, string)
         prt_ensure_preview_cache()
-        return prt_prev_l1, prt_prev_l2, prt_prev_large, prt_prev_small, prt_prev_listening
+        return prt_prev_l1, prt_prev_l2, prt_prev_large, prt_prev_small, prt_prev_listening, prt_prev_small_slot
     end,
 }
 
-local function prt_draw_footer_card(D: any, T: { [string]: any }, blur_key: string?, p_key: string?, sw: number, cur_row: PhoneRtRow)
-    if PreviewData ~= nil and type(PreviewData.prt_draw_footer_card) == "function" then
-        prt_footer_ctx.demo_preset_index = demo_preset_index
-        PreviewData.prt_draw_footer_card(D, T, blur_key, p_key, sw, cur_row, prt_footer_ctx)
-    end
-end
-
 local function draw_phone_rt_page(D: any, dt: number)
-    local w = D.width()
-    local T = active_phone_theme()
-    local blur_key: string? = nil
-    if T.kind == "rain" then
-        local rain_key, b_key = ensure_rain_bg_keys()
-        blur_key = b_key
-        active_blur_tname = "gta6_discord_rpc_rain_blur"
-        if rain_key ~= nil then
-            D.image(prt_tex("rain", rain_key, "gta6_discord_rpc_rain"), 0, 0, w, 1080, T.white)
-        else
-            D.rect(0, 0, w, 1080, T.bg)
-            D.shape("fade_down", 0, 0, w, 160, T.top_fade)
-        end
-    elseif T.kind == "photo" then
-        local wp_key, wp_tname = ensure_custom_wp_keys(false)
-        if wp_key ~= nil then
-            -- Use crisp single-pass translucent rounded cards over photo wallpapers (no rectangular blur corner artifacts)
-            blur_key = nil
-            D.image(prt_tex("wp", wp_key, wp_tname), 0, 0, w, 1080, T.white)
-            D.rect(0, 0, w, 1080, PRT_UI.photo_scrim)
-            D.shape("fade_down", 0, 0, w, 180, T.top_fade)
-        else
-            local rain_key, b_key = ensure_rain_bg_keys()
-            blur_key = b_key
-            active_blur_tname = "gta6_discord_rpc_rain_blur"
-            if rain_key ~= nil then
-                D.image(prt_tex("rain", rain_key, "gta6_discord_rpc_rain"), 0, 0, w, 1080, T.white)
-            else
-                D.rect(0, 0, w, 1080, T.bg)
-            end
-            D.shape("fade_down", 0, 0, w, 175, T.top_fade)
-        end
-    elseif T.kind == "backdrop" then
-        D.backdrop(0, 0, w, 1080)
-        D.rect(0, 0, w, 1080, T.bg)
-        D.shape("fade_down", 0, 0, w, 175, T.top_fade)
-    else
-        D.rect(0, 0, w, 1080, T.bg)
-        D.shape("fade_down", 0, 0, w, 160, T.top_fade)
+    if PreviewData ~= nil and type(PreviewData.prt_draw_page) == "function" then
+        prt_render_ctx.demo_preset_index = demo_preset_index
+        prt_render_ctx.active_preset = active_preset
+        prt_render_ctx.mode = phone_rt_mode
+        prt_render_ctx.row = phone_rt_row
+        prt_render_ctx.home_scroll = phone_rt_home_scroll
+        prt_render_ctx.uptime_s = uptime_s
+        prt_render_ctx.last_kb = phone_nav_last_kb
+        PreviewData.prt_draw_page(D, dt, prt_render_ctx)
     end
-
-    local logo_key, logo_tname = ensure_rpc_logo_key()
-    local p_key = ensure_preview_atlas_key()
-    local sub_txt = prt_page_subtitle(phone_rt_mode)
-    if phone_rt_mode == "home" then
-        prt_text(D, "Discord RPC", 32, 30, 34, T.ink, 445, false, true)
-        local st_label = if not cfg.enabled then "Paused"
-            elseif demo_preset_index > 0 then ("Test Mode (" .. (DEMO_PRESETS[demo_preset_index].short or "Demo") .. ")")
-            else ("Live (" .. active_preset_label() .. ")")
-        local st_col = if not cfg.enabled then T.muted
-            elseif demo_preset_index > 0 then T.coral
-            else T.green
-        D.shape("circle", 34, 75, 10, 10, st_col)
-        prt_text(D, st_label, 52, 70, 21, st_col, 430, false, false)
-        if logo_key ~= nil then
-            D.image(prt_tex("logo", logo_key, logo_tname), 518, 24, 68, 68, T.white)
-        end
-    else
-        D.shape("chevron_left", 24, 35, 24, 24, T.accent)
-        prt_text(D, PHONE_RT_PAGE_TITLES[phone_rt_mode] or "Settings", 56, 30, 32, T.ink, 445, false, true)
-        local sub_col = if active_preset ~= "default" and phone_rt_mode ~= "app" and phone_rt_mode ~= "phone" and phone_rt_mode ~= "report" then T.coral else T.muted
-        prt_text(D, sub_txt, 56, 70, 20, sub_col, 445, false, false)
-        if logo_key ~= nil then
-            D.image(prt_tex("logo", logo_key, logo_tname), 528, 28, 58, 58, T.white)
-        end
-    end
-    -- Crisp subtle divider separating fixed header from page content
-    D.rect(32, 104, 554, 1, T.sw_off)
-
-    local rows = get_phone_rt_rows(phone_rt_mode)
-    local count = #rows
-    if count > 0 then
-        phone_rt_row = math.clamp(phone_rt_row, 1, count)
-    end
-    local locked = active_preset ~= "default"
-
-    if phone_rt_mode == "home" then
-        -- Refresh cached preview text/slots only when telemetry or config changes
-        prt_ensure_preview_cache()
-
-        local card_btns: { string } = {}
-        if cfg.enabled then
-            if cfg.show_button_1 then
-                table.insert(card_btns, "Get GTA VI RPC Mod")
-            end
-            if prt_prev_listening and cfg.show_song_button then
-                table.insert(card_btns, "Listen on " .. (SONG_SERVICE_LABELS[cfg.song_button_service] or "Spotify"))
-            elseif cfg.show_button_2 then
-                table.insert(card_btns, if cfg.button_2_use_runner then "Runner Link" else "VISE Script Extender")
-            end
-        end
-        local btn_extra = if #card_btns > 0 then (6 + #card_btns * 40) else 0
-        local card_h = 132 + btn_extra
-        local max_sy = 84.0 + btn_extra
-        local sel_bot = if phone_rt_row <= 3
-            then (292 + btn_extra + (phone_rt_row - 1) * 78 + 72)
-            else (562 + btn_extra + (phone_rt_row - 4) * 78 + 72)
-        local target_sy = math.clamp(sel_bot - 980.0, 0.0, max_sy)
-        local lerp_k = math.min(1.0, math.max(0.0, dt) * 16.0)
-        phone_rt_home_scroll += (target_sy - phone_rt_home_scroll) * lerp_k
-        if math.abs(target_sy - phone_rt_home_scroll) < 0.5 then
-            phone_rt_home_scroll = target_sy
-        end
-        local sy = math.floor(phone_rt_home_scroll + 0.5)
-        D.clip({ 0, 106, w, 932 })
-
-        -- Authentic Discord Rich Presence profile card preview (with live enabled buttons)
-        if 116 + card_h - sy > 106 then
-            prt_draw_card_box(D, T, blur_key, p_key, w, 32, 116 - sy, 554, card_h, 13, T.panel, false)
-            local card_hdr = if not cfg.enabled then "Paused"
-                elseif prt_prev_listening then "Listening to Grand Theft Auto VI"
-                elseif demo_preset_index > 0 then "Playing (Test Mode)"
-                else "Playing"
-            prt_text(D, card_hdr, 48, 128 - sy, 15, if demo_preset_index > 0 then T.coral else T.muted, 460, false, false)
-            D.shape("circle", 544, 134 - sy, 4, 4, T.muted)
-            D.shape("circle", 553, 134 - sy, 4, 4, T.muted)
-            D.shape("circle", 562, 134 - sy, 4, 4, T.muted)
-
-            local tx, tw = 48, 520
-            if p_key ~= nil then
-                local cl_k: string?, cl_tn = nil, ""
-                if cfg.icon_option == 6 and not cfg.use_official_app_id and not cfg.show_runner_logo and not prt_prev_listening then
-                    cl_k, cl_tn = ensure_custom_slot_key("large", false)
-                end
-                if cl_k ~= nil then
-                    D.image(prt_tex("c_large", cl_k, cl_tn), 48, 152 - sy, 82, 82, T.white)
-                else
-                    prt_draw_preview_tile(D, p_key, prt_prev_large, 48, 152 - sy, 82, T.white)
-                end
-                if prt_prev_small ~= nil then
-                    local cs_k: string?, cs_tn = nil, ""
-                    if cfg.character_icon_style == 6 and prt_prev_small_slot ~= "" then
-                        cs_k, cs_tn = ensure_custom_slot_key(prt_prev_small_slot, false)
-                    end
-                    D.shape("circle", 101, 203 - sy, 34, 34, T.panel)
-                    if cs_k ~= nil then
-                        D.image(prt_tex("c_" .. prt_prev_small_slot, cs_k, cs_tn), 103, 205 - sy, 30, 30, T.white)
-                    else
-                        prt_draw_preview_tile(D, p_key, prt_prev_small, 103, 205 - sy, 30, T.white)
-                    end
-                end
-                tx, tw = 148, 420
-            end
-            prt_text(D, if cfg.enabled then "Grand Theft Auto VI" else "Discord RPC Paused", tx, 151 - sy, 20, if cfg.enabled then T.ink else T.muted, tw, false, true)
-            prt_text(D, prt_prev_l1, tx, 176 - sy, 17, if cfg.enabled then T.ink else T.muted, tw, false, false)
-            prt_text(D, prt_prev_l2, tx, 198 - sy, 16, T.muted, tw, false, false)
-            if cfg.enabled and cfg.show_elapsed then
-                local cur_sec = math.max(0, math.floor(uptime_s))
-                if cur_sec ~= prt_prev_elapsed_sec then
-                    prt_prev_elapsed_sec = cur_sec
-                    prt_prev_elapsed_str = prt_format_elapsed(cur_sec)
-                end
-                if p_key ~= nil then
-                    prt_draw_preview_tile(D, p_key, 46, tx, 220 - sy, 17, T.green)
-                    prt_text_mid(D, prt_prev_elapsed_str, tx + 23, 229 - sy, 15, T.green, tw - 25, false, true)
-                else
-                    D.shape("circle", tx, 225 - sy, 8, 8, T.green)
-                    prt_text_mid(D, prt_prev_elapsed_str, tx + 14, 229 - sy, 15, T.green, tw - 18, false, true)
-                end
-            end
-            for bi = 1, #card_btns do
-                local by = 248 + (bi - 1) * 40 - sy
-                if by + 32 > 106 and by < 1038 then
-                    if p_key ~= nil then
-                        D.image(prt_tex("preview", p_key, "gta6_discord_rpc_preview"), 48, by, 522, 32, T.sw_off, PREVIEW_CARD_UV)
-                    else
-                        D.rect(48, by, 522, 32, T.sw_off)
-                    end
-                    prt_text_center(D, card_btns[bi], 309, by + 8, 16, T.ink, true)
-                end
-            end
-        end
-
-        -- Section 1: Quick Controls (Rows 1-3; uniform 66 px height)
-        if 290 + btn_extra - sy > 106 then
-            prt_text(D, "QUICK CONTROLS", 34, 264 + btn_extra - sy, 17, T.accent, 360, false, true)
-        end
-        for i = 1, math.min(3, count) do
-            local ry = 292 + btn_extra + (i - 1) * 78 - sy
-            if ry + 66 > 106 and ry < 1038 then
-                draw_phone_rt_row(D, T, blur_key, p_key, w, rows[i], ry, 66, i == phone_rt_row, locked)
-            end
-        end
-
-        -- Section 2: Settings (Rows 4-10; uniform 66 px height)
-        if 560 + btn_extra - sy > 106 then
-            prt_text(D, "SETTINGS", 34, 534 + btn_extra - sy, 17, T.accent, 360, false, true)
-        end
-        for i = 4, count do
-            local ry = 562 + btn_extra + (i - 4) * 78 - sy
-            if ry + 66 > 106 and ry < 1038 then
-                draw_phone_rt_row(D, T, blur_key, p_key, w, rows[i], ry, 66, i == phone_rt_row, locked)
-            end
-        end
-        D.clip(nil)
-
-        local sb_h = math.floor(900 * (932 / (932 + max_sy)))
-        local sb_frac = if max_sy > 0 then math.clamp(sy / max_sy, 0.0, 1.0) else 0.0
-        D.rect(600, 120 + math.floor(sb_frac * (900 - sb_h)), 4, sb_h, T.sw_off)
-    elseif phone_rt_mode == "app" then
-        prt_text(D, "GENERAL & UPDATES", 34, 116, 17, T.accent, 360, false, true)
-        for i = 1, math.min(5, count) do
-            draw_phone_rt_row(D, T, blur_key, p_key, w, rows[i], 142 + (i - 1) * 76, 66, i == phone_rt_row, locked)
-        end
-        if count > 5 then
-            prt_text(D, "DANGER ZONE", 34, 532, 17, T.danger, 360, false, true)
-            for i = 6, count do
-                draw_phone_rt_row(D, T, blur_key, p_key, w, rows[i], 558 + (i - 6) * 76, 66, i == phone_rt_row, locked)
-            end
-        end
-    else
-        local list_top = 124
-        if locked and phone_rt_mode ~= "phone" and phone_rt_mode ~= "report" and phone_rt_mode ~= "custom_img" then
-            prt_draw_card_box(D, T, blur_key, p_key, w, 32, 118, 554, 52, 12, T.panel, true)
-            D.shape("lock", 54, 134, 20, 20, T.coral)
-            prt_text_mid(D, "Locked by " .. active_preset_label() .. " \226\128\162 switch Preset to Default", 84, 144, 19, T.coral, 480, false, false)
-            list_top = 186
-        end
-        for i = 1, count do
-            draw_phone_rt_row(D, T, blur_key, p_key, w, rows[i], list_top + (i - 1) * 78, 66, i == phone_rt_row, locked)
-        end
-    end
-
-    local cur_row = rows[phone_rt_row]
-    if phone_rt_mode ~= "home" and cur_row ~= nil then
-        prt_draw_footer_card(D, T, blur_key, p_key, w, cur_row)
-    end
-
-    -- Subtle adaptive bottom control legend (zero extra sprites; matches controller vs keyboard)
-    local back_lbl = if phone_rt_mode == "home" then "Close" else "Back"
-    local nav_hint = if cur_row ~= nil and cur_row.kind == "choice" then
-        (if phone_nav_last_kb then ("Left/Right: Change  \226\128\162  Enter: Next  \226\128\162  Esc: " .. back_lbl) else ("D-Pad: Change  \226\128\162  A: Next  \226\128\162  B: " .. back_lbl))
-    elseif cur_row ~= nil and cur_row.kind == "toggle" then
-        (if phone_nav_last_kb then ("Enter: Toggle  \226\128\162  Esc: " .. back_lbl) else ("A: Toggle  \226\128\162  B: " .. back_lbl))
-    elseif cur_row ~= nil and cur_row.kind == "sub" then
-        (if phone_nav_last_kb then ("Enter: Open  \226\128\162  Esc: " .. back_lbl) else ("A: Open  \226\128\162  B: " .. back_lbl))
-    else
-        (if phone_nav_last_kb then ("Enter: Select  \226\128\162  Esc: " .. back_lbl) else ("A: Select  \226\128\162  B: " .. back_lbl))
-    prt_text_center(D, nav_hint, w / 2, 1048, 16, T.muted, false)
 end
 
 local function render_phone_rt(dt: number)
@@ -5485,7 +5110,14 @@ end
 
 local function tick_phone_app_rt(safe_dt: number)
     ensure_phone_app_registered()
-    if pending_rpc_snap_slot ~= "" then
+    if snap_countdown_slot ~= "" then
+        snap_countdown_s = math.max(0.0, snap_countdown_s - safe_dt)
+        if snap_countdown_s <= 0.0 and not phone_rt_active then
+            local snap_slot = snap_countdown_slot
+            snap_countdown_slot = ""
+            capture_custom_rpc_image(snap_slot)
+        end
+    elseif pending_rpc_snap_slot ~= "" then
         local snap_slot = pending_rpc_snap_slot
         pending_rpc_snap_slot = ""
         capture_custom_rpc_image(snap_slot)

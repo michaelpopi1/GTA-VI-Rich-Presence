@@ -72,6 +72,8 @@ MAX_RELEASE_ARCHIVE_BYTES = 64 * 1024 * 1024
 MAX_RELEASE_EXTRACTED_BYTES = 128 * 1024 * 1024
 MAX_RELEASE_FILES = 2000
 HOTFIX_URL = f"https://raw.githubusercontent.com/{GITHUB_REPO}/main/hotfix.json"
+PLAYING_HEARTBEAT_URL = "https://gta6-rpc-feedback.michaelpopi1.workers.dev/playing"
+PLAYING_HEARTBEAT_INTERVAL_SEC = 300.0
 UPDATE_CHECK_INTERVAL_SEC = 12 * 3600
 HOTFIX_CHECK_INTERVAL_SEC = 12 * 3600
 HOTFIX_MAX_BYTES = 262144
@@ -485,10 +487,12 @@ DEFAULT_CONFIG: dict[str, Any] = {
         "show_weather": False,
         "show_money": False,
         "show_speed": False,
+        "show_fps": False,
         "show_elapsed": True,
         "use_mph": True,
         "show_phone_app": True,
         "phone_icon_match": False,
+        "share_active_player_ping": True,
     },
     "prefer_ingame_menu_toggles": True,
     "check_updates": True,
@@ -2151,6 +2155,7 @@ def read_vise_state(path: Optional[Path], min_mtime: Optional[float] = None) -> 
             "cfg_show_weather": "show_weather",
             "cfg_show_money": "show_money",
             "cfg_show_speed": "show_speed",
+            "cfg_show_fps": "show_fps",
             "cfg_show_elapsed": "show_elapsed",
             "cfg_use_mph": "use_mph",
             "cfg_check_updates": "check_updates",
@@ -5393,6 +5398,14 @@ def build_activity(
     if not in_menu_override and show_weather and weather_label:
         bot_parts.append(weather_label)
 
+    if bool(display_cfg.get("show_fps", False)) and online and vise_live:
+        try:
+            fps_val = int(vise_live.get("fps") or 0)
+        except (TypeError, ValueError):
+            fps_val = 0
+        if 1 <= fps_val <= 500:
+            bot_parts.append(f"{fps_val} FPS")
+
     # Place live cash LAST: keep it at the end of Line 2 when it fits comfortably (<= 34 chars),
     # or tuck it onto the end of Line 1 if Line 2 would truncate it and Line 1 has room.
     if money_str:
@@ -5716,7 +5729,7 @@ SETTINGS_PRESETS: dict[str, dict[str, Any]] = {
         "show_button_2": False, "button_2_use_runner": True, "show_wanted": True, "show_radio": True,
         "radio_listening_mode": True, "radio_station_icon": True, "show_song_cover_art": False, "show_song_button": False, "song_button_service": 1,
         "show_clock": False, "use_12h_clock": True, "show_weather": False, "show_money": False, "show_speed": False,
-        "show_elapsed": True, "use_mph": True,
+        "show_fps": False, "show_elapsed": True, "use_mph": True,
     },
     "minimal": {
         "show_mission": False, "show_chapter": False, "show_progress": False, "show_location": True, "show_precise_location": False,
@@ -5725,7 +5738,7 @@ SETTINGS_PRESETS: dict[str, dict[str, Any]] = {
         "show_button_2": False, "button_2_use_runner": True, "show_wanted": False, "show_radio": False,
         "radio_listening_mode": False, "radio_station_icon": False, "show_song_cover_art": False, "show_song_button": False, "song_button_service": 1,
         "show_clock": False, "use_12h_clock": True, "show_weather": False, "show_money": False, "show_speed": False,
-        "show_elapsed": True, "use_mph": True,
+        "show_fps": False, "show_elapsed": True, "use_mph": True,
     },
     "max": {
         "show_mission": True, "show_chapter": True, "show_progress": True, "show_location": True, "show_precise_location": True,
@@ -5734,7 +5747,7 @@ SETTINGS_PRESETS: dict[str, dict[str, Any]] = {
         "show_button_2": True, "button_2_use_runner": True, "show_wanted": True, "show_radio": True,
         "radio_listening_mode": True, "radio_station_icon": True, "show_song_cover_art": True, "show_song_button": True, "song_button_service": 1,
         "show_clock": True, "use_12h_clock": True, "show_weather": True, "show_money": True, "show_speed": True,
-        "show_elapsed": True, "use_mph": True,
+        "show_fps": True, "show_elapsed": True, "use_mph": True,
     },
     "streamer": {
         "show_mission": False, "show_chapter": False, "show_progress": False, "show_location": True, "show_precise_location": False,
@@ -5743,7 +5756,7 @@ SETTINGS_PRESETS: dict[str, dict[str, Any]] = {
         "show_button_2": False, "button_2_use_runner": True, "show_wanted": True, "show_radio": False,
         "radio_listening_mode": False, "radio_station_icon": False, "show_song_cover_art": False, "show_song_button": False, "song_button_service": 1,
         "show_clock": False, "use_12h_clock": True, "show_weather": False, "show_money": False, "show_speed": False,
-        "show_elapsed": True, "use_mph": True,
+        "show_fps": False, "show_elapsed": True, "use_mph": True,
     },
 }
 
@@ -5781,6 +5794,8 @@ def run_config_menu(config_path: Path) -> None:
         ("show_money", "Show Cash / Money Balance (Wallet + Bank)"),
         ("show_speed", "Show Vehicle Speed"),
         ("use_mph", "Speed Units: MPH (off = KM/H)"),
+        ("show_fps", "Show Live FPS (Smoothed GTA VI Frame Rate)"),
+        ("share_active_player_ping", "Count Me in 'Playing Now' on Website (Anonymous, Zero Game Impact)"),
     ]
 
     while True:
@@ -7182,6 +7197,329 @@ def _png_dimensions(png_bytes: bytes) -> Optional[tuple[int, int]]:
     return int(w), int(h)
 
 
+def _png_chunk(ctype: bytes, payload: bytes) -> bytes:
+    crc = zlib.crc32(ctype + payload) & 0xFFFFFFFF
+    return struct.pack(">I", len(payload)) + ctype + payload + struct.pack(">I", crc)
+
+
+def _center_crop_png_square(png_bytes: bytes) -> bytes:
+    """Pure-stdlib center 1:1 square crop for standard 8-bit RGB/RGBA PNGs (returns input unchanged if already square)."""
+    if len(png_bytes) < 33 or not png_bytes.startswith(_PNG_MAGIC):
+        return png_bytes
+    pos = 8
+    ihdr: Optional[bytes] = None
+    idat_parts: list[bytes] = []
+    while pos + 12 <= len(png_bytes):
+        clen = struct.unpack(">I", png_bytes[pos : pos + 4])[0]
+        ctype = png_bytes[pos + 4 : pos + 8]
+        data_end = pos + 8 + clen
+        if data_end + 4 > len(png_bytes):
+            return png_bytes
+        cdata = png_bytes[pos + 8 : data_end]
+        pos = data_end + 4
+        if ctype == b"IHDR":
+            ihdr = cdata
+        elif ctype == b"IDAT":
+            idat_parts.append(cdata)
+        elif ctype == b"IEND":
+            break
+    if ihdr is None or len(ihdr) != 13 or not idat_parts:
+        return png_bytes
+    w, h, bit_depth, color_type, comp, filt, interlace = struct.unpack(">IIBBBBB", ihdr)
+    if w == h or w <= 0 or h <= 0 or w > 4096 or h > 4096:
+        return png_bytes
+    if bit_depth != 8 or color_type not in (2, 6) or comp != 0 or filt != 0 or interlace != 0:
+        return png_bytes
+    bpp = 3 if color_type == 2 else 4
+    stride = w * bpp
+    try:
+        raw = zlib.decompress(b"".join(idat_parts))
+    except zlib.error:
+        return png_bytes
+    if len(raw) < h * (stride + 1):
+        return png_bytes
+
+    rows: list[bytearray] = []
+    prev = bytearray(stride)
+    offset = 0
+    for _ in range(h):
+        ftype = raw[offset]
+        offset += 1
+        src_row = raw[offset : offset + stride]
+        offset += stride
+        cur = bytearray(stride)
+        if ftype == 0:
+            cur[:] = src_row
+        elif ftype == 1:
+            for i in range(stride):
+                left = cur[i - bpp] if i >= bpp else 0
+                cur[i] = (src_row[i] + left) & 0xFF
+        elif ftype == 2:
+            for i in range(stride):
+                cur[i] = (src_row[i] + prev[i]) & 0xFF
+        elif ftype == 3:
+            for i in range(stride):
+                left = cur[i - bpp] if i >= bpp else 0
+                cur[i] = (src_row[i] + ((left + prev[i]) >> 1)) & 0xFF
+        elif ftype == 4:
+            for i in range(stride):
+                a = cur[i - bpp] if i >= bpp else 0
+                b = prev[i]
+                c = prev[i - bpp] if i >= bpp else 0
+                p = a + b - c
+                pa, pb, pc = abs(p - a), abs(p - b), abs(p - c)
+                pr = a if (pa <= pb and pa <= pc) else (b if pb <= pc else c)
+                cur[i] = (src_row[i] + pr) & 0xFF
+        else:
+            return png_bytes
+        rows.append(cur)
+        prev = cur
+
+    side = min(w, h)
+    x0 = ((w - side) // 2) * bpp
+    x1 = x0 + side * bpp
+    y0 = (h - side) // 2
+    out_raw = bytearray()
+    for y in range(y0, y0 + side):
+        out_raw.append(0)
+        out_raw.extend(rows[y][x0:x1])
+
+    new_ihdr = struct.pack(">IIBBBBB", side, side, 8, color_type, 0, 0, 0)
+    compressed = zlib.compress(bytes(out_raw), level=6)
+    return _PNG_MAGIC + _png_chunk(b"IHDR", new_ihdr) + _png_chunk(b"IDAT", compressed) + _png_chunk(b"IEND", b"")
+
+
+_GALLERY_UID_RE = re.compile(r"^[A-Za-z0-9_-]{3,48}$")
+_GALLERY_FILE_RE = re.compile(r"^(GA411|GA811)_([A-Za-z0-9_-]{3,48})$")
+_MAX_GALLERY_FILE_BYTES = 4 * 1024 * 1024
+
+
+def _extract_gallery_jpeg(path: Path) -> Optional[tuple[bytes, dict[str, Any]]]:
+    """Extract the embedded JPEG image and metadata from a GTA VI Phone Gallery (ASAV PHOTO) file."""
+    try:
+        if not path.is_file() or path.is_symlink():
+            return None
+        st = path.stat()
+        if st.st_size < 128 or st.st_size > _MAX_GALLERY_FILE_BYTES:
+            return None
+        raw = path.read_bytes()
+    except OSError:
+        return None
+    soi = raw.find(b"\xff\xd8\xff")
+    if soi < 0 or soi > 4096:
+        return None
+
+    meta: dict[str, Any] = {}
+    jidx = raw.rfind(b"JSON{")
+    if jidx > soi:
+        jend = raw.find(b"\x00", jidx)
+        jblob = raw[jidx + 4 : jend if jend > jidx else len(raw)]
+        try:
+            parsed = json.loads(jblob.decode("utf-8", errors="ignore"))
+            if isinstance(parsed, dict):
+                meta = parsed
+        except ValueError:
+            pass
+
+    jpeg: Optional[bytes] = None
+    sz = meta.get("size")
+    if isinstance(sz, int) and 64 <= sz <= len(raw) - soi:
+        cand = raw[soi : soi + sz]
+        if cand.endswith(b"\xff\xd9"):
+            jpeg = cand
+    if jpeg is None:
+        search_end = jidx if jidx > soi else len(raw)
+        eoi = raw.rfind(b"\xff\xd9", soi, search_end)
+        if eoi > soi:
+            jpeg = raw[soi : eoi + 2]
+    if jpeg is None or len(jpeg) < 128:
+        return None
+    return jpeg, meta
+
+
+def _collect_gallery_entries(
+    cfg: dict[str, Any],
+    active_vise_path: Optional[Path] = None,
+) -> dict[str, dict[str, Any]]:
+    """Scan all detected GTA VI runner data directories for in-game Phone Gallery photos (7952987A/storage/GA*)."""
+    data_dirs = detect_larp_data_dirs(
+        str((cfg.get("paths") or {}).get("larp_data_dir") or "auto"),
+        active_vise_path,
+    )
+    entries: dict[str, dict[str, Any]] = {}
+    for ddir in data_dirs:
+        storage_dir = ddir / "7952987A" / "storage"
+        try:
+            if not storage_dir.is_dir() or storage_dir.is_symlink():
+                continue
+            children = list(storage_dir.iterdir())
+        except OSError:
+            continue
+        for fp in children:
+            m = _GALLERY_FILE_RE.match(fp.name)
+            if not m:
+                continue
+            prefix, uid = m.group(1), m.group(2)
+            kind = "square" if prefix == "GA811" else "wide"
+            try:
+                if not fp.is_file() or fp.is_symlink():
+                    continue
+                st = fp.stat()
+                if st.st_size < 128 or st.st_size > _MAX_GALLERY_FILE_BYTES:
+                    continue
+            except OSError:
+                continue
+            rec = entries.get(uid)
+            if rec is None:
+                rec = {
+                    "uid": uid,
+                    "created_at": int(st.st_mtime),
+                    "square_path": None,
+                    "wide_path": None,
+                    "width": 960 if kind == "wide" else 536,
+                    "height": 536,
+                    "title": "",
+                }
+                entries[uid] = rec
+            if kind == "square" and rec["square_path"] is None:
+                rec["square_path"] = fp
+            elif kind == "wide" and rec["wide_path"] is None:
+                rec["wide_path"] = fp
+            if int(st.st_mtime) > int(rec["created_at"]):
+                rec["created_at"] = int(st.st_mtime)
+    return entries
+
+
+def _scan_ingame_phone_gallery(
+    cfg: dict[str, Any],
+    active_vise_path: Optional[Path] = None,
+    max_items: int = 48,
+) -> list[dict[str, Any]]:
+    """Return sorted newest-first metadata for in-game Phone Gallery photos (strictly zero local paths exposed)."""
+    entries = _collect_gallery_entries(cfg, active_vise_path=active_vise_path)
+    out: list[dict[str, Any]] = []
+    for uid, rec in entries.items():
+        probe_p = rec.get("wide_path") or rec.get("square_path")
+        created_at = int(rec.get("created_at") or 0)
+        width = int(rec.get("width") or 960)
+        height = int(rec.get("height") or 536)
+        title = ""
+        if isinstance(probe_p, Path):
+            extracted = _extract_gallery_jpeg(probe_p)
+            if extracted is None:
+                continue
+            _, meta = extracted
+            if isinstance(meta.get("creat"), (int, float)) and int(meta["creat"]) > 1_500_000_000:
+                created_at = int(meta["creat"])
+            if isinstance(meta.get("width"), int) and meta["width"] > 0:
+                width = meta["width"]
+            if isinstance(meta.get("height"), int) and meta["height"] > 0:
+                height = meta["height"]
+            raw_title = str(meta.get("title") or "").strip()
+            if raw_title and raw_title.lower() not in ("", "photo", "snapmatic"):
+                title = raw_title[:48]
+        out.append({
+            "uid": uid,
+            "created_at": created_at,
+            "has_square": rec.get("square_path") is not None,
+            "has_wide": rec.get("wide_path") is not None,
+            "width": width,
+            "height": height,
+            "title": title,
+        })
+    out.sort(key=lambda item: int(item.get("created_at") or 0), reverse=True)
+    return out[: max(1, int(max_items))]
+
+
+def _find_gallery_photo_bytes(
+    cfg: dict[str, Any],
+    uid: str,
+    kind: str = "square",
+    active_vise_path: Optional[Path] = None,
+) -> Optional[bytes]:
+    """Return extracted raw JPEG bytes for a specific in-game Phone Gallery UID ('square' or 'wide')."""
+    clean_uid = str(uid or "").strip()
+    if not _GALLERY_UID_RE.match(clean_uid):
+        return None
+    entries = _collect_gallery_entries(cfg, active_vise_path=active_vise_path)
+    rec = entries.get(clean_uid)
+    if rec is None:
+        return None
+    order = ("wide_path", "square_path") if kind == "wide" else ("square_path", "wide_path")
+    for key in order:
+        fp = rec.get(key)
+        if isinstance(fp, Path):
+            extracted = _extract_gallery_jpeg(fp)
+            if extracted is not None:
+                return extracted[0]
+    return None
+
+
+class _ActivePlayerHeartbeat:
+    """
+    Transparent, zero-PII, non-blocking background heartbeat for the website's 'Playing Now' counter.
+    - Generates a fresh random ephemeral token per GTA VI launch (never saved to disk, zero personal info).
+    - Runs strictly on a short daemon thread in gta6_rpc.py (0.00 ms impact on GTA VI).
+    - Default ON with upfront transparency & 1-click OFF toggle in Web Studio Live Settings.
+    """
+
+    def __init__(self, url: str = PLAYING_HEARTBEAT_URL) -> None:
+        self.url = url
+        self._session_id: str = ""
+        self._last_sent_at: float = 0.0
+        self._active: bool = False
+        self._lock = threading.Lock()
+
+    def _send_async(self, pid: str, playing: bool) -> None:
+        if not pid or not self.url.startswith("https://"):
+            return
+
+        def _worker() -> None:
+            try:
+                body = json.dumps({"pid": pid, "playing": bool(playing)}, separators=(",", ":")).encode("utf-8")
+                req = urllib.request.Request(
+                    self.url,
+                    data=body,
+                    method="POST",
+                    headers={
+                        "Content-Type": "application/json",
+                        "User-Agent": f"GTA-VI-Rich-Presence/{APP_VERSION}",
+                    },
+                )
+                with urllib.request.urlopen(req, timeout=4.0) as resp:
+                    resp.read(256)
+            except Exception:
+                pass
+
+        threading.Thread(target=_worker, name="gta6-rpc-playing-ping", daemon=True).start()
+
+    def update(self, *, game_running: bool, enabled: bool) -> None:
+        now = time.monotonic()
+        send_args: Optional[tuple[str, bool]] = None
+        with self._lock:
+            want_active = bool(game_running and enabled)
+            if want_active:
+                if not self._active or not self._session_id:
+                    self._session_id = secrets.token_hex(16)
+                    self._active = True
+                    self._last_sent_at = now
+                    send_args = (self._session_id, True)
+                elif (now - self._last_sent_at) >= PLAYING_HEARTBEAT_INTERVAL_SEC:
+                    self._last_sent_at = now
+                    send_args = (self._session_id, True)
+            elif self._active and self._session_id:
+                old_pid = self._session_id
+                self._active = False
+                self._session_id = ""
+                self._last_sent_at = 0.0
+                send_args = (old_pid, False)
+        if send_args is not None:
+            self._send_async(send_args[0], send_args[1])
+
+    def stop(self) -> None:
+        self.update(game_running=False, enabled=False)
+
+
 def _save_custom_slot_local_png(
     config_path: Path,
     cfg: dict[str, Any],
@@ -7432,10 +7770,12 @@ _DASHBOARD_BOOL_KEYS: frozenset[str] = frozenset({
     "show_weather",
     "show_money",
     "show_speed",
+    "show_fps",
     "show_elapsed",
     "use_mph",
     "show_phone_app",
     "phone_icon_match",
+    "share_active_player_ping",
 })
 
 _DASHBOARD_INT_RANGES: dict[str, tuple[int, int]] = {
@@ -7631,6 +7971,7 @@ def parse_playground_preset_code(raw: str) -> dict[str, Any]:
         ("wt", "show_wanted"),
         ("mn", "show_money"),
         ("sp", "show_speed"),
+        ("fps", "show_fps"),
         ("bt", "show_button_1"),
         ("solo", "solo_character_icon"),
         ("rl", "radio_listening_mode"),
@@ -7795,7 +8136,7 @@ def _apply_dashboard_display_updates(
         if updates and cfg.get("active_preset", "default") != "default":
             # Unlock editable default preset when user explicitly edits individual toggles
             only_global = all(
-                k in ("enabled", "use_official_app_id", "character_icon_style", "real_car_names", "show_phone_app", "phone_icon_match")
+                k in ("enabled", "use_official_app_id", "character_icon_style", "real_car_names", "show_phone_app", "phone_icon_match", "share_active_player_ping")
                 for k in updates
             )
             if not only_global:
@@ -9227,6 +9568,36 @@ class CustomImageStudioServer:
                         self.end_headers()
                         self.wfile.write(rain_wp)
                         return
+                    if parsed.path == "/api/gallery":
+                        if not self._check_token():
+                            return
+                        cur_cfg = parent.cfg_getter()
+                        active_vp = parent.vise_path_getter() if parent.vise_path_getter is not None else None
+                        photos = _scan_ingame_phone_gallery(cur_cfg, active_vise_path=active_vp)
+                        self._send_json(200, {"ok": True, "photos": photos})
+                        return
+                    if parsed.path == "/api/gallery-img":
+                        if not self._check_token():
+                            return
+                        qs_g = urllib.parse.parse_qs(parsed.query)
+                        uid = str((qs_g.get("uid") or [""])[0]).strip()
+                        kind = str((qs_g.get("kind") or ["square"])[0]).strip().lower()
+                        if kind not in ("square", "wide"):
+                            kind = "square"
+                        cur_cfg = parent.cfg_getter()
+                        active_vp = parent.vise_path_getter() if parent.vise_path_getter is not None else None
+                        jpg_bytes = _find_gallery_photo_bytes(cur_cfg, uid, kind=kind, active_vise_path=active_vp)
+                        if jpg_bytes is None:
+                            self.send_error(404)
+                            return
+                        self.send_response(200)
+                        self.send_header("Content-Type", "image/jpeg")
+                        self.send_header("Cache-Control", "private, max-age=300")
+                        self._send_security_headers()
+                        self.send_header("Content-Length", str(len(jpg_bytes)))
+                        self.end_headers()
+                        self.wfile.write(jpg_bytes)
+                        return
                     if parsed.path == "/api/state":
                         if not self._check_token():
                             return
@@ -9890,12 +10261,15 @@ def start_custom_image_action(
             except OSError as exc:
                 _send_desktop_notice("GTA VI Rich Presence", f"Could not read snapshot: {exc}")
                 return
+            # Ensure captured in-game icon snaps are crisp 1:1 squares even if VISE fell back to full-screen capture
+            raw = _center_crop_png_square(raw)
             url, err = upload_image_to_catbox(raw, filename=fname)
             if not url:
                 print(f"[custom-images] Snapshot upload failed: {err}")
                 _send_desktop_notice("GTA VI Rich Presence", f"Snapshot upload failed: {err}")
                 return
             _save_custom_image_slot(config_path, cfg, slot, url)
+            _save_custom_slot_local_png(config_path, cfg, slot, raw, vise_path=vise_path)
             if on_applied is not None:
                 on_applied(slot, url)
             msg = f"Snapped & applied custom {slot_label} to Discord!"
@@ -11424,6 +11798,8 @@ def main() -> int:
         start_background_hotfix_sync(cfg, on_updated=_on_hotfix_updated, verbose=args.verbose)
     track_clock: dict[str, Any] = {}
     custom_radio_companion = CustomRadioCompanion(enable_os_media=True)
+    active_player_heartbeat = _ActivePlayerHeartbeat()
+    idle_since_mono: Optional[float] = None
     init_vise = detect_vise_json(cfg["paths"].get("vise_json", "auto"))
     _, init_vise_overrides = read_vise_state(init_vise)
     play_log_tailer = PlayLogTailer(detect_play_log(cfg["paths"].get("play_log", "auto"), init_vise))
@@ -11694,10 +12070,12 @@ def main() -> int:
 
             if not game_up:
                 saw_idle_before_launch = True
+                if idle_since_mono is None:
+                    idle_since_mono = time.monotonic()
                 if session_start is not None:
                     missed_game_polls += 1
                     if missed_game_polls < CLOSE_GRACE_POLLS:
-                        time.sleep(poll_sec)
+                        shutdown_evt.wait(poll_sec)
                         continue
                     if args.verbose:
                         print("[info] GTA VI closed; clearing Rich Presence")
@@ -11718,6 +12096,9 @@ def main() -> int:
                     last_feedback_req = None
                     last_custom_img_req = None
                     custom_radio_companion.stop()
+                    active_player_heartbeat.update(game_running=False, enabled=False)
+                else:
+                    active_player_heartbeat.update(game_running=False, enabled=False)
                 with studio_override_lock:
                     studio_override_state["live_ctx"]["game_running"] = False
                     studio_override_state["live_ctx"]["discord_connected"] = bool(ipc.connected)
@@ -11732,9 +12113,14 @@ def main() -> int:
                     if hint_key != last_synced_update_hint:
                         _sync_update_hint_to_vise_json(idle_vise, hint_ver, APP_VERSION)
                         last_synced_update_hint = hint_key
-                shutdown_evt.wait(poll_sec)
+                # Gently back off idle scanning to 5s after 30s idle (halves background CPU/process scans)
+                now_idle = time.monotonic()
+                studio_recently_active = (now_idle - studio_server._last_activity) < 30.0 if studio_server._last_activity > 0 else False
+                idle_wait = min(6.0, poll_sec * 2.0) if (not studio_recently_active and (now_idle - idle_since_mono) >= 30.0) else poll_sec
+                shutdown_evt.wait(idle_wait)
                 continue
 
+            idle_since_mono = None
             missed_game_polls = 0
             if using_ps5:
                 vise_path = None
@@ -11878,6 +12264,8 @@ def main() -> int:
                 log_activity = play_log_tailer.poll(session_start=session_start)
             rcl_installed = False if using_ps5 else bool(detect_real_car_logos_mod(runner_dirs, vise_path))
             custom_radio_companion.set_radio_dir(None if using_ps5 else detect_custom_radio_dir(runner_dirs, vise_path))
+            share_ping_on = bool(display_cfg.get("share_active_player_ping", cfg.get("share_active_player_ping", True)))
+            active_player_heartbeat.update(game_running=True, enabled=share_ping_on)
             activity = build_activity(
                 display_cfg,
                 cfg["assets"],
@@ -12075,6 +12463,7 @@ def main() -> int:
 
             shutdown_evt.wait(poll_sec)
     finally:
+        active_player_heartbeat.stop()
         custom_radio_companion.stop()
         studio_server.stop()
         if ps5_bridge is not None:
