@@ -2665,6 +2665,111 @@
     }
     .copy-btn:hover { background: rgba(255, 255, 255, 0.16); }
 
+    /* How to Update Guide */
+    .install-jump {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 10px;
+      padding: 6px 13px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--muted);
+      font-size: 0.82rem;
+      font-weight: 550;
+      transition: color 0.16s ease, border-color 0.16s ease, background-color 0.16s ease, transform 0.16s ease;
+    }
+    .install-jump strong { color: var(--accent-text); font-weight: 650; }
+    .install-jump:hover {
+      color: var(--text);
+      border-color: var(--border-accent);
+      background: var(--accent-soft);
+      transform: translateY(-1px);
+    }
+    .update-wrap {
+      max-width: 860px;
+      margin: 28px auto 0;
+      border-radius: 18px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow-sm);
+      overflow: hidden;
+      scroll-margin-top: 84px;
+    }
+    .update-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+      padding: 20px 26px 18px;
+      border-bottom: 1px solid var(--border);
+      background: linear-gradient(180deg, var(--surface-subtle), var(--surface));
+    }
+    .update-head h3 {
+      margin: 0;
+      font-size: 1.18rem;
+      letter-spacing: -0.015em;
+      color: var(--text);
+    }
+    .update-head p {
+      margin: 4px 0 0;
+      font-size: 0.87rem;
+      color: var(--muted);
+    }
+    .update-safe-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: rgba(34, 197, 94, 0.12);
+      border: 1px solid rgba(34, 197, 94, 0.34);
+      color: #22c55e;
+      font-size: 0.77rem;
+      font-weight: 700;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    html[data-resolved-theme="light"] .update-safe-pill {
+      background: rgba(22, 163, 74, 0.1);
+      border-color: rgba(22, 163, 74, 0.3);
+      color: #15803d;
+    }
+    .update-safe-pill svg { width: 14px; height: 14px; display: block; flex-shrink: 0; }
+    .update-cli-box {
+      margin-top: 18px;
+      padding-top: 16px;
+      border-top: 1px solid var(--border);
+    }
+    .update-cli-label {
+      display: block;
+      font-size: 0.81rem;
+      font-weight: 600;
+      color: var(--muted);
+      margin-bottom: 2px;
+    }
+    .update-tip-bar {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 14px 26px;
+      border-top: 1px solid var(--border);
+      background: var(--surface-subtle);
+      font-size: 0.84rem;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+    .update-tip-bar strong { color: var(--text); }
+    .update-tip-ico {
+      width: 18px;
+      height: 18px;
+      color: var(--accent-1);
+      flex-shrink: 0;
+      margin-top: 2px;
+    }
+
     /* Live Changelog / Latest Releases */
     .changelog-list {
       display: flex;
@@ -3028,6 +3133,7 @@
       .all-themes-grid { grid-template-columns: repeat(2, 1fr); }
       .hero { padding-top: 36px; }
       .playground-shell, .runner-shell, .phone-showcase { padding: 18px; border-radius: 20px; }
+      .update-head, .tab-panel, .update-tip-bar { padding-left: 18px; padding-right: 18px; }
       .nav-dl-btn { display: none; }
     }
     @media (max-width: 460px) {
@@ -3683,17 +3789,18 @@
       </div>
     </section>
 
-    <!-- QUICK INSTALL -->
+    <!-- QUICK INSTALL & UPDATE -->
     <section id="install" class="reveal">
       <div class="container">
         <div class="sec-head">
           <span class="sec-kicker">Get Started</span>
-          <h2>Quick Install</h2>
+          <h2>Quick Install &amp; Update</h2>
           <p>Zero Python setup required on Windows — ships with official digitally signed Embeddable Python and readable plain-text source.</p>
+          <a class="install-jump" href="#update">Already installed? <strong>Jump to How to Update ↓</strong></a>
         </div>
 
         <div class="install-wrap">
-          <div class="tabs" role="tablist" aria-label="Operating System">
+          <div class="tabs" role="tablist" aria-label="Install Operating System">
             <button class="tab-btn" role="tab" aria-selected="true" aria-controls="panel-win" id="tab-win" type="button">Windows 10 / 11</button>
             <button class="tab-btn" role="tab" aria-selected="false" aria-controls="panel-linux" id="tab-linux" type="button">Linux / SteamOS</button>
             <button class="tab-btn" role="tab" aria-selected="false" aria-controls="panel-vise" id="tab-vise" type="button">VISE Mod Hub</button>
@@ -3754,6 +3861,93 @@
             </ol>
           </div>
         </div>
+
+        <!-- HOW TO UPDATE GUIDE -->
+        <div class="update-wrap" id="update">
+          <div class="update-head">
+            <div>
+              <h3>How to Update</h3>
+              <p>No need to uninstall first — just re-run the new installer. Your settings, custom artwork, wallpaper, and runner path stay intact.</p>
+            </div>
+            <span class="update-safe-pill">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+              Settings Preserved
+            </span>
+          </div>
+
+          <div class="tabs" role="tablist" aria-label="Update Operating System">
+            <button class="tab-btn" role="tab" aria-selected="true" aria-controls="update-panel-win" id="update-tab-win" type="button">Windows 10 / 11</button>
+            <button class="tab-btn" role="tab" aria-selected="false" aria-controls="update-panel-linux" id="update-tab-linux" type="button">Linux / SteamOS</button>
+            <button class="tab-btn" role="tab" aria-selected="false" aria-controls="update-panel-vise" id="update-tab-vise" type="button">VISE Mod Hub</button>
+          </div>
+
+          <div class="tab-panel" role="tabpanel" id="update-panel-win" aria-labelledby="update-tab-win">
+            <div class="dl-panel-bar">
+              <div class="dl-panel-meta">
+                <strong>Update on Windows 10 / 11</strong>
+                <span>Stops the old bridge, updates the VISE script &amp; phone assets, keeps <code>config.json</code>, and restarts automatically</span>
+              </div>
+              <a class="btn btn-primary btn-sm" id="update-win-dl-cta" href="https://github.com/michaelpopi1/GTA-VI-Rich-Presence/releases/latest">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                <span>Latest Windows (.zip)</span>
+              </a>
+            </div>
+            <ol class="steps">
+              <li>Download and extract the latest <a id="update-win-zip-link" href="https://github.com/michaelpopi1/GTA-VI-Rich-Presence/releases/latest"><code>gta6-discord-rpc-windows-x64.zip</code></a>.</li>
+              <li>Double-click <code>install.cmd</code> and press <strong>Enter</strong> — it automatically remembers your saved VISE <code>scripts/</code> folder, stops the previous background bridge, replaces the bridge + Luau script &amp; phone app assets, keeps your <code>config.json</code> &amp; custom images, and restarts silently.</li>
+              <li>If GTA VI is already open, reload scripts in VISE (or restart the game once) so the updated in-game phone app and Luau script take effect.</li>
+            </ol>
+            <div class="update-cli-box">
+              <span class="update-cli-label">Quick terminal check (checks GitHub &amp; opens the latest download in your browser):</span>
+              <div class="code-row">
+                <code id="update-win-cmd">"%LOCALAPPDATA%\GTA6-Discord-RPC\gta6_rpc.cmd" --update</code>
+                <button class="copy-btn" type="button" data-copy="update-win-cmd">Copy</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="tab-panel" role="tabpanel" id="update-panel-linux" aria-labelledby="update-tab-linux" hidden>
+            <div class="dl-panel-bar">
+              <div class="dl-panel-meta">
+                <strong>Update on Linux / SteamOS (Native &amp; Proton / Wine)</strong>
+                <span>Updates the bridge &amp; VISE script, keeps <code>config.json</code>, and restarts <code>gta6-discord-rpc.service</code></span>
+              </div>
+              <a class="btn btn-primary btn-sm" id="update-linux-dl-cta" href="https://github.com/michaelpopi1/GTA-VI-Rich-Presence/releases/latest">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                <span>Latest Linux (.tar.gz)</span>
+              </a>
+            </div>
+            <ol class="steps">
+              <li>Download and extract the latest <a id="update-linux-tar-link" href="https://github.com/michaelpopi1/GTA-VI-Rich-Presence/releases/latest"><code>gta6-discord-rpc-linux.tar.gz</code></a>.</li>
+              <li>Run the installer inside the extracted folder and press <strong>Enter</strong> to reuse your saved VISE <code>scripts/</code> path:
+                <div class="code-row">
+                  <code id="update-linux-install-cmd">chmod +x install.sh &amp;&amp; ./install.sh</code>
+                  <button class="copy-btn" type="button" data-copy="update-linux-install-cmd">Copy</button>
+                </div>
+              </li>
+              <li>It keeps your <code>config.json</code>, custom images, and custom wallpaper intact, updates the VISE Luau script + phone assets, and restarts <code>gta6-discord-rpc.service</code> automatically. Reload scripts in VISE (or restart GTA VI) if the game is open.</li>
+            </ol>
+            <div class="update-cli-box">
+              <span class="update-cli-label">Quick terminal check (checks GitHub &amp; opens the latest download in your browser):</span>
+              <div class="code-row">
+                <code id="update-linux-cmd">python3 ~/.local/share/gta6-discord-rpc/gta6_rpc.py --update</code>
+                <button class="copy-btn" type="button" data-copy="update-linux-cmd">Copy</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="tab-panel" role="tabpanel" id="update-panel-vise" aria-labelledby="update-tab-vise" hidden>
+            <ol class="steps">
+              <li>Open <strong>VISE Manager</strong> and click <strong>Update</strong> on <strong>GTA VI Rich Presence</strong> to pull the latest in-game Luau script and 3D smartphone app assets.</li>
+              <li><strong>Keep the companion bridge updated too:</strong> when a release also updates the Discord bridge or Web Dashboard, download the latest Windows <code>.zip</code> or Linux <code>.tar.gz</code> from the tabs above and re-run <code>install.cmd</code> or <code>./install.sh</code> (your settings in <code>config.json</code> are preserved).</li>
+            </ol>
+          </div>
+
+          <div class="update-tip-bar">
+            <svg class="update-tip-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+            <div><strong>Automatic Update Alerts:</strong> The bridge quietly checks GitHub Releases every 12 hours and shows a native in-game GTA VI card when a new version drops. You can also check manually anytime via <strong>3D Phone App → System → Check for Updates</strong>, or turn auto-checks off in the same menu.</div>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -3787,6 +3981,7 @@
               </ul>
               <div class="rel-actions">
                 <a class="btn btn-primary btn-sm" href="https://github.com/michaelpopi1/GTA-VI-Rich-Presence/releases/latest" target="_blank" rel="noopener noreferrer">Download v2.0.2</a>
+                <a class="btn btn-sm" href="#update">How to Update</a>
                 <a class="btn btn-sm" href="https://github.com/michaelpopi1/GTA-VI-Rich-Presence/releases/tag/v2.0.2" target="_blank" rel="noopener noreferrer">Release Notes ↗</a>
               </div>
             </div>
@@ -3862,6 +4057,10 @@
               <details class="faq">
                 <summary>Is it safe, open-source, and spoiler-free?</summary>
                 <p>100%. The entire project is GPL-3.0 open-source, strictly read-only (zero game files are ever modified), ships zero unsigned <code>.exe</code> files on Windows, and contains zero story mission spoilers.</p>
+              </details>
+              <details class="faq">
+                <summary>How do I update without losing my settings?</summary>
+                <p>You never need to uninstall first — download the latest release archive and re-run <code>install.cmd</code> (Windows) or <code>./install.sh</code> (Linux), then press <strong>Enter</strong>. It preserves your <code>config.json</code>, custom images, custom wallpaper, and saved VISE path. See the <a href="#update" style="color:var(--link);text-decoration:underline;">How to Update guide</a> above.</p>
               </details>
               <details class="faq">
                 <summary>How do Real Car Logos &amp; GTA6 Custom Radio work?</summary>
@@ -5735,33 +5934,34 @@
       }
 
       // ======================================================
-      // 7. OS-Auto-Selected Install Tabs + Copy Command
+      // 7. OS-Auto-Selected Install & Update Tabs + Copy Command
       // ======================================================
-      var tabs = document.querySelectorAll('[role="tab"]');
       function activateTab(tab) {
-        tabs.forEach(function (t) {
+        if (!tab) return;
+        var list = tab.closest ? tab.closest('[role="tablist"]') : null;
+        var groupTabs = list ? list.querySelectorAll('[role="tab"]') : document.querySelectorAll('[role="tab"]');
+        groupTabs.forEach(function (t) {
           var active = t === tab;
           t.setAttribute('aria-selected', active ? 'true' : 'false');
           var panel = document.getElementById(t.getAttribute('aria-controls'));
           if (panel) panel.hidden = !active;
         });
       }
-      tabs.forEach(function (tab) {
+      document.querySelectorAll('[role="tab"]').forEach(function (tab) {
         tab.addEventListener('click', function () { activateTab(tab); });
       });
 
       var ua = (navigator.userAgent || '').toLowerCase();
       var isLinuxUser = ua.indexOf('linux') !== -1 && ua.indexOf('android') === -1;
       if (isLinuxUser) {
-        var linuxTab = document.getElementById('tab-linux');
-        if (linuxTab) activateTab(linuxTab);
+        activateTab(document.getElementById('tab-linux'));
+        activateTab(document.getElementById('update-tab-linux'));
       }
       var jumpLinuxTabLink = document.getElementById('jumpLinuxTabLink');
       if (jumpLinuxTabLink) {
         jumpLinuxTabLink.addEventListener('click', function (e) {
           e.preventDefault();
-          var lt = document.getElementById('tab-linux');
-          if (lt) activateTab(lt);
+          activateTab(document.getElementById('tab-linux'));
         });
       }
 
@@ -5964,10 +6164,18 @@
             var winCta = document.getElementById('win-dl-cta');
             var linuxLink = document.getElementById('linux-tar-link');
             var linuxCta = document.getElementById('linux-dl-cta');
+            var updWinLink = document.getElementById('update-win-zip-link');
+            var updWinCta = document.getElementById('update-win-dl-cta');
+            var updLinuxLink = document.getElementById('update-linux-tar-link');
+            var updLinuxCta = document.getElementById('update-linux-dl-cta');
             if (winAsset && winLink) winLink.href = winAsset;
             if (winAsset && winCta) winCta.href = winAsset;
+            if (winAsset && updWinLink) updWinLink.href = winAsset;
+            if (winAsset && updWinCta) updWinCta.href = winAsset;
             if (linuxAsset && linuxLink) linuxLink.href = linuxAsset;
             if (linuxAsset && linuxCta) linuxCta.href = linuxAsset;
+            if (linuxAsset && updLinuxLink) updLinuxLink.href = linuxAsset;
+            if (linuxAsset && updLinuxCta) updLinuxCta.href = linuxAsset;
 
             var heroLbl = document.getElementById('hero-dl-label');
             if (heroLbl) heroLbl.textContent = 'Download ' + latest.tag_name;
@@ -6107,6 +6315,10 @@
                 dlBtn.target = '_blank';
                 dlBtn.rel = 'noopener noreferrer';
                 dlBtn.textContent = 'Download ' + tag;
+                var updBtn = document.createElement('a');
+                updBtn.className = 'btn btn-sm';
+                updBtn.href = '#update';
+                updBtn.textContent = 'How to Update';
                 var notesBtn = document.createElement('a');
                 notesBtn.className = 'btn btn-sm';
                 notesBtn.href = relUrl;
@@ -6114,6 +6326,7 @@
                 notesBtn.rel = 'noopener noreferrer';
                 notesBtn.textContent = 'Release Notes ↗';
                 acts.appendChild(dlBtn);
+                acts.appendChild(updBtn);
                 acts.appendChild(notesBtn);
                 body.appendChild(acts);
                 card.appendChild(body);
