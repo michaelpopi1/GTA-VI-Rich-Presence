@@ -17,6 +17,14 @@ head_sampling_rate = 0.01
 name = "VISITOR_COUNTER"
 class_name = "VisitorCounter"
 
+[[durable_objects.bindings]]
+name = "REPORT_INBOX"
+class_name = "ReportInbox"
+
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["VisitorCounter"]
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["ReportInbox"]

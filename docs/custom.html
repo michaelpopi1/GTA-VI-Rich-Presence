@@ -1831,6 +1831,50 @@
       transition: color 0.15s ease;
     }
     .fb-gh-link:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
+    .fb-tracker {
+      margin-top: 10px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .fb-tracker-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .fb-tracker-title { font-size: 0.85rem; font-weight: 700; color: var(--text); }
+    .fb-tracker-lookup { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .fb-tracker-lookup .url-input { width: 155px; padding: 6px 10px; font-size: 0.8rem; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; text-transform: uppercase; }
+    .fb-track-list { display: flex; flex-direction: column; gap: 8px; }
+    .fb-track-item {
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .fb-track-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+    .fb-track-meta { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; font-size: 0.82rem; }
+    .fb-track-id { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-weight: 700; font-size: 0.8rem; color: var(--accent-text); }
+    .fb-st-pill {
+      display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 999px;
+      font-size: 0.72rem; font-weight: 700; letter-spacing: 0.02em; text-transform: uppercase;
+      border: 1px solid transparent;
+    }
+    .fb-st-open { background: rgba(251,191,36,0.14); color: var(--amber); border-color: rgba(251,191,36,0.38); }
+    .fb-st-seen { background: rgba(176,117,255,0.16); color: #c084fc; border-color: rgba(176,117,255,0.38); }
+    .fb-st-investigating { background: rgba(60,228,255,0.14); color: #38bdf8; border-color: rgba(60,228,255,0.38); }
+    .fb-st-fixed { background: rgba(52,211,153,0.16); color: var(--green); border-color: rgba(52,211,153,0.42); }
+    .fb-st-wontfix { background: rgba(148,163,184,0.14); color: var(--muted); border-color: rgba(148,163,184,0.32); }
+    .fb-track-reply { font-size: 0.82rem; color: var(--text); padding: 6px 10px; border-radius: 8px; background: var(--accent-soft); border-left: 2px solid var(--accent-1); }
+    .fb-track-dismiss { background: none; border: none; color: var(--muted); cursor: pointer; font-size: 0.9rem; padding: 2px 6px; border-radius: 6px; }
+    .fb-track-dismiss:hover { color: var(--text); background: var(--surface); }
 
     /* Standalone export bar */
     .standalone-bar {
@@ -2327,6 +2371,17 @@
           </div>
           <a class="fb-gh-link" href="https://github.com/michaelpopi1/GTA-VI-Rich-Presence/issues/new" target="_blank" rel="noopener noreferrer">Need to attach a screenshot? Open a GitHub Issue ↗</a>
         </div>
+        <div class="fb-tracker" id="fbTracker">
+          <div class="fb-tracker-head">
+            <span class="fb-tracker-title">Your Reports &amp; Fix Status</span>
+            <div class="fb-tracker-lookup">
+              <input id="fbTrackIdInput" class="url-input" type="text" placeholder="RPC-XXXXX" maxlength="14" aria-label="Track a report ID" />
+              <button type="button" class="btn btn-sm" id="fbTrackAddBtn">Track ID</button>
+              <button type="button" class="btn btn-sm" id="fbTrackRefreshBtn" hidden>Refresh</button>
+            </div>
+          </div>
+          <div id="fbTrackList" class="fb-track-list"></div>
+        </div>
       </article>
     </section>
 
@@ -2395,6 +2450,7 @@
     (function () {
       const SITE_BASE = "https://michaelpopi1.github.io/GTA-VI-Rich-Presence/";
       const FEEDBACK_RELAY_URL = "https://gta6-rpc-feedback.michaelpopi1.workers.dev/report";
+      const REPORT_STATUS_URL = "https://gta6-rpc-feedback.michaelpopi1.workers.dev/report-status";
       const params = new URLSearchParams(window.location.search);
       const isLoopbackHost = (location.hostname === "127.0.0.1" || location.hostname === "localhost" || location.hostname === "[::1]");
       const tokenStorageKey = "gta6_rpc_studio_token_" + (location.port || "0");
@@ -4368,12 +4424,170 @@
         });
       }
 
-      // Structured Feedback Relay (local bridge when connected, direct Cloudflare Worker on GitHub Pages)
+      // Structured Feedback Relay + Anonymous Fix Status Tracker
       const fbMsg = document.getElementById("fbStatusMsg");
+      const fbTrackList = document.getElementById("fbTrackList");
+      const fbTrackInput = document.getElementById("fbTrackIdInput");
+      const fbTrackAddBtn = document.getElementById("fbTrackAddBtn");
+      const fbTrackRefreshBtn = document.getElementById("fbTrackRefreshBtn");
+      const FB_STORAGE_KEY = "gta6_rpc_my_reports_v1";
+      const FB_ID_RE = /^RPC-[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{4,8}$/;
+      const FB_CAT_NAMES = {
+        wrong_location: "Location",
+        missing_vehicle: "Vehicle",
+        missing_song: "Radio Track",
+        wrong_activity: "Activity",
+        bug_report: "Bug Report",
+        suggestion: "Suggestion",
+      };
+      const FB_ST_LABELS = {
+        open: "Received",
+        seen: "Seen",
+        investigating: "Investigating",
+        fixed: "Fixed",
+        wontfix: "Closed",
+      };
+      const fbRemoteStatuses = {};
+      let fbBridgeReports = [];
+      let fbLastStatusFetchAt = 0;
+
       function setFbMsg(t, k) {
         fbMsg.textContent = t || "";
         fbMsg.className = "slot-msg" + (k ? " " + k : "");
       }
+      function loadLocalReportIds() {
+        try {
+          const raw = localStorage.getItem(FB_STORAGE_KEY);
+          const arr = raw ? JSON.parse(raw) : [];
+          if (!Array.isArray(arr)) return [];
+          return arr.filter(function (it) { return it && typeof it.id === "string" && FB_ID_RE.test(it.id); }).slice(0, 20);
+        } catch (_) { return []; }
+      }
+      function saveLocalReportIds(arr) {
+        try { localStorage.setItem(FB_STORAGE_KEY, JSON.stringify(arr.slice(0, 20))); } catch (_) {}
+      }
+      function rememberLocalReportId(id, category) {
+        const norm = String(id || "").trim().toUpperCase();
+        if (!FB_ID_RE.test(norm)) return false;
+        const list = loadLocalReportIds().filter(function (it) { return it.id !== norm; });
+        list.unshift({ id: norm, category: category || "", created_at: Date.now() });
+        saveLocalReportIds(list);
+        return true;
+      }
+      function mergedTrackedReports() {
+        const seen = {};
+        const out = [];
+        const add = function (it) {
+          if (!it || typeof it.id !== "string") return;
+          const norm = it.id.trim().toUpperCase();
+          if (!FB_ID_RE.test(norm) || seen[norm]) return;
+          seen[norm] = true;
+          out.push({ id: norm, category: it.category || "", created_at: it.created_at || 0 });
+        };
+        loadLocalReportIds().forEach(add);
+        fbBridgeReports.forEach(add);
+        return out.slice(0, 25);
+      }
+      function renderFbTracker() {
+        if (!fbTrackList) return;
+        const list = mergedTrackedReports();
+        if (fbTrackRefreshBtn) fbTrackRefreshBtn.hidden = list.length === 0;
+        fbTrackList.textContent = "";
+        if (list.length === 0) {
+          const empty = document.createElement("div");
+          empty.style.fontSize = "0.8rem";
+          empty.style.color = "var(--muted)";
+          empty.textContent = "Reports sent here (or from the 3D Phone App) get an anonymous tracking ID like RPC-7K3M so you can see when the developer marks them Seen or Fixed.";
+          fbTrackList.appendChild(empty);
+          return;
+        }
+        list.forEach(function (item) {
+          const st = fbRemoteStatuses[item.id] || { id: item.id, category: item.category, status: "open", fixed_in: "", reply: "" };
+          const row = document.createElement("div");
+          row.className = "fb-track-item";
+          const top = document.createElement("div");
+          top.className = "fb-track-top";
+          const meta = document.createElement("div");
+          meta.className = "fb-track-meta";
+
+          const idEl = document.createElement("span");
+          idEl.className = "fb-track-id";
+          idEl.textContent = item.id;
+          meta.appendChild(idEl);
+
+          const stKey = FB_ST_LABELS[st.status] ? st.status : "open";
+          const pill = document.createElement("span");
+          pill.className = "fb-st-pill fb-st-" + stKey;
+          pill.textContent = FB_ST_LABELS[stKey] + (st.fixed_in ? " • " + st.fixed_in : "");
+          meta.appendChild(pill);
+
+          const catKey = st.category || item.category || "";
+          if (catKey) {
+            const catEl = document.createElement("span");
+            catEl.style.color = "var(--muted)";
+            catEl.textContent = FB_CAT_NAMES[catKey] || catKey;
+            meta.appendChild(catEl);
+          }
+          top.appendChild(meta);
+
+          const delBtn = document.createElement("button");
+          delBtn.type = "button";
+          delBtn.className = "fb-track-dismiss";
+          delBtn.title = "Remove from this browser";
+          delBtn.textContent = "×";
+          delBtn.addEventListener("click", function () {
+            saveLocalReportIds(loadLocalReportIds().filter(function (x) { return x.id !== item.id; }));
+            fbBridgeReports = fbBridgeReports.filter(function (x) { return x.id !== item.id; });
+            renderFbTracker();
+          });
+          top.appendChild(delBtn);
+          row.appendChild(top);
+
+          if (st.reply) {
+            const repEl = document.createElement("div");
+            repEl.className = "fb-track-reply";
+            repEl.textContent = "Dev update: " + st.reply;
+            row.appendChild(repEl);
+          }
+          fbTrackList.appendChild(row);
+        });
+      }
+      async function refreshFbTracker(force) {
+        const list = mergedTrackedReports();
+        renderFbTracker();
+        if (list.length === 0) return;
+        const nowMs = Date.now();
+        if (!force && nowMs - fbLastStatusFetchAt < 45000) return;
+        fbLastStatusFetchAt = nowMs;
+        try {
+          const idsParam = list.map(function (it) { return it.id; }).join(",");
+          const r = await fetch(REPORT_STATUS_URL + "?ids=" + encodeURIComponent(idsParam), {
+            headers: { "Accept": "application/json" },
+          });
+          const d = await r.json().catch(function () { return {}; });
+          if (d && d.ok && d.reports && typeof d.reports === "object") {
+            Object.keys(d.reports).forEach(function (k) { fbRemoteStatuses[k] = d.reports[k]; });
+            renderFbTracker();
+          }
+        } catch (_) {}
+      }
+      if (fbTrackAddBtn && fbTrackInput) {
+        fbTrackAddBtn.addEventListener("click", function () {
+          const val = fbTrackInput.value.trim().toUpperCase();
+          if (!FB_ID_RE.test(val)) {
+            setFbMsg("Enter a valid tracking ID like RPC-7K3M.", "warn");
+            return;
+          }
+          rememberLocalReportId(val, "");
+          fbTrackInput.value = "";
+          refreshFbTracker(true);
+        });
+      }
+      if (fbTrackRefreshBtn) {
+        fbTrackRefreshBtn.addEventListener("click", function () { refreshFbTracker(true); });
+      }
+      refreshFbTracker(true);
+
       document.getElementById("sendFeedbackBtn").addEventListener("click", async function () {
         const category = document.getElementById("fbCategory").value;
         const ctxVal = document.getElementById("fbContext").value.trim();
@@ -4401,7 +4615,12 @@
               document.getElementById("fbContext").value = "";
               document.getElementById("fbNote").value = "";
               if (fbCharCount) fbCharCount.textContent = "0/280";
-              setFbMsg(data.message || "Report sent — thank you!", "ok");
+              const rid = typeof data.id === "string" ? data.id : "";
+              if (rid && rememberLocalReportId(rid, category)) {
+                fbRemoteStatuses[rid] = { id: rid, category: category, status: "open", fixed_in: "", reply: "" };
+                renderFbTracker();
+              }
+              setFbMsg(data.message || (rid ? "Report sent (ID: " + rid + ") — track status below!" : "Report sent — thank you!"), "ok");
             } else {
               setFbMsg((data && data.message) || "Could not send report.", "err");
             }
@@ -4422,7 +4641,14 @@
             document.getElementById("fbContext").value = "";
             document.getElementById("fbNote").value = "";
             if (fbCharCount) fbCharCount.textContent = "0/280";
-            setFbMsg("Report sent — thank you!", "ok");
+            const rid = typeof data.id === "string" ? data.id : "";
+            if (rid && rememberLocalReportId(rid, category)) {
+              fbRemoteStatuses[rid] = { id: rid, category: category, status: "open", fixed_in: "", reply: "" };
+              renderFbTracker();
+              setFbMsg("Report sent (ID: " + rid + ") — check back below for live fix status!", "ok");
+            } else {
+              setFbMsg("Report sent — thank you!", "ok");
+            }
           } else if (resp.status === 429) {
             setFbMsg("Rate limit reached — please wait a minute before sending another.", "warn");
           } else {
@@ -4485,6 +4711,11 @@
             if (data.display) state.display = Object.assign({}, state.display, data.display);
           }
           if (data.status && typeof data.status === "object") state.status = data.status;
+          if (Array.isArray(data.submitted_reports)) {
+            const prevCount = fbBridgeReports.length;
+            fbBridgeReports = data.submitted_reports;
+            refreshFbTracker(fbBridgeReports.length !== prevCount);
+          }
           state.previewL1 = typeof data.rpc_line1 === "string" ? data.rpc_line1 : "";
           state.previewL2 = typeof data.rpc_line2 === "string" ? data.rpc_line2 : "";
           connPill.classList.add("connected");
