@@ -41,9 +41,17 @@ const REPORT_ID_ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
 const VALID_REPORT_STATUSES = new Set(["open", "seen", "investigating", "fixed", "wontfix"]);
 
 const CATEGORIES = {
+  rpc_not_showing: {
+    title: "RPC Not Showing on Discord",
+    color: 0xf43f5e, // Rose red
+  },
   wrong_location: {
     title: "Wrong / Missing Location",
     color: 0xff6b9d, // Vice pink
+  },
+  wrong_mission: {
+    title: "Wrong Mission / Save Progress",
+    color: 0x60a5fa, // Vice sky blue
   },
   missing_vehicle: {
     title: "Missing / Wrong Vehicle",
@@ -409,11 +417,16 @@ export class ReportInbox extends DurableObject {
           activity TEXT NOT NULL DEFAULT '',
           note TEXT NOT NULL DEFAULT '',
           rpc_line1 TEXT NOT NULL DEFAULT '',
-          rpc_line2 TEXT NOT NULL DEFAULT ''
+          rpc_line2 TEXT NOT NULL DEFAULT '',
+          diag TEXT NOT NULL DEFAULT ''
         );
         CREATE INDEX IF NOT EXISTS idx_reports_created ON reports (created_at DESC);
         CREATE INDEX IF NOT EXISTS idx_reports_status ON reports (status, created_at DESC);
       `);
+      const cols = this.ctx.storage.sql.exec("PRAGMA table_info(reports)").toArray();
+      if (!cols.some((c) => c.name === "diag")) {
+        this.ctx.storage.sql.exec("ALTER TABLE reports ADD COLUMN diag TEXT NOT NULL DEFAULT ''");
+      }
     });
   }
 
@@ -451,6 +464,7 @@ export class ReportInbox extends DurableObject {
       note: row.note || "",
       rpc_line1: row.rpc_line1 || "",
       rpc_line2: row.rpc_line2 || "",
+      diag: row.diag || "",
     };
   }
 
@@ -468,8 +482,8 @@ export class ReportInbox extends DurableObject {
         category, source, mod_version, vise_version, runner,
         region, place, coords, vehicle_model, vehicle_name,
         radio_station, radio_song, radio_song_hash, activity,
-        note, rpc_line1, rpc_line2
-      ) VALUES (?, ?, ?, 'open', '', '', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        note, rpc_line1, rpc_line2, diag
+      ) VALUES (?, ?, ?, 'open', '', '', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       id,
       now,
       now,
@@ -489,7 +503,8 @@ export class ReportInbox extends DurableObject {
       String(entry.activity || ""),
       String(entry.note || ""),
       String(entry.rpc_line1 || ""),
-      String(entry.rpc_line2 || "")
+      String(entry.rpc_line2 || ""),
+      String(entry.diag || "")
     );
     // Keep SQLite storage bounded to the newest MAX_STORED_REPORTS entries
     this.ctx.storage.sql.exec(
@@ -672,6 +687,7 @@ function renderAdminHtml() {
       <p class="sub">Review incoming reports, update status, and send anonymous fix updates back to reporters.</p>
     </div>
     <div id="topActions" class="row hidden">
+      <button id="copyTriageBtn" type="button" class="mint">Copy Triage Bundle</button>
       <button id="refreshBtn" type="button">Refresh</button>
       <button id="logoutBtn" type="button" class="danger">Sign Out</button>
     </div>
@@ -697,7 +713,9 @@ function renderAdminHtml() {
         <div class="row">
           <select id="catFilter">
             <option value="">All Categories</option>
+            <option value="rpc_not_showing">RPC Not Showing on Discord</option>
             <option value="wrong_location">Wrong / Missing Location</option>
+            <option value="wrong_mission">Wrong Mission / Save Progress</option>
             <option value="missing_vehicle">Missing / Wrong Vehicle</option>
             <option value="missing_song">Missing / Wrong Radio Track</option>
             <option value="wrong_activity">Wrong / Stuck Activity</option>
@@ -714,11 +732,21 @@ function renderAdminHtml() {
 </div>
 <script>
 (function(){
-  const CAT_LABELS={wrong_location:"Wrong / Missing Location",missing_vehicle:"Missing / Wrong Vehicle",missing_song:"Missing / Wrong Radio Track",wrong_activity:"Wrong / Stuck Activity",bug_report:"Bug Report",suggestion:"Feature / Mod Suggestion"};
+  const CAT_LABELS={rpc_not_showing:"RPC Not Showing on Discord",wrong_location:"Wrong / Missing Location",wrong_mission:"Wrong Mission / Save Progress",missing_vehicle:"Missing / Wrong Vehicle",missing_song:"Missing / Wrong Radio Track",wrong_activity:"Wrong / Stuck Activity",bug_report:"Bug Report",suggestion:"Feature / Mod Suggestion"};
   const ST_LABELS={open:"Open",seen:"Seen",investigating:"Investigating",fixed:"Fixed",wontfix:"Closed"};
+  const QUICK_REPLIES=[
+    {lbl:"Quick reply preset...",st:"",fx:"",rp:""},
+    {lbl:"Fixed in latest hotfix",st:"fixed",fx:"Hotfix",rp:"Fixed in the latest live hotfix! Click Check for Updates in-game or in Web Dashboard to pull it now."},
+    {lbl:"Fixed for v2.1.0",st:"fixed",fx:"v2.1.0",rp:"Thanks for reporting! This is fixed for the upcoming v2.1.0 release."},
+    {lbl:"Check Discord Activity Privacy / non-admin",st:"seen",fx:"",rp:"Your game & VISE are detected fine! Check Discord Settings -> Activity Privacy -> Share your detected activity, and restart Discord non-admin."},
+    {lbl:"Enable arRPC (Equibop / Vesktop)",st:"seen",fx:"",rp:"On Equibop or Vesktop, enable Rich Presence (arRPC) in Settings and click Test Presence in the Web Dashboard."},
+    {lbl:"Update to latest version",st:"fixed",fx:"Latest",rp:"This was fixed in the latest release — grab the update from GitHub, PortWatch, or VISE!"},
+    {lbl:"Seen — investigating now",st:"investigating",fx:"",rp:"Seen! Looking into this right now."}
+  ];
   let adminToken=sessionStorage.getItem("gta6_rpc_admin_tok")||localStorage.getItem("gta6_rpc_admin_tok")||"";
   let activeStatus="open";
   let allReports=[];
+  let visibleReports=[];
 
   const authCard=document.getElementById("authCard");
   const inboxApp=document.getElementById("inboxApp");
@@ -767,9 +795,10 @@ function renderAdminHtml() {
     const q=searchInput.value.trim().toLowerCase();
     const filtered=allReports.filter(r=>{
       if(!q)return true;
-      const hay=[r.id,r.category,r.runner,r.region,r.place,r.vehicle_name,r.vehicle_model,r.radio_station,r.radio_song,r.activity,r.note,r.rpc_line1,r.rpc_line2,r.reply,r.fixed_in].join(" ").toLowerCase();
+      const hay=[r.id,r.category,r.runner,r.region,r.place,r.vehicle_name,r.vehicle_model,r.radio_station,r.radio_song,r.activity,r.note,r.rpc_line1,r.rpc_line2,r.diag,r.reply,r.fixed_in].join(" ").toLowerCase();
       return hay.includes(q);
     });
+    visibleReports=filtered;
     if(!filtered.length){
       repList.innerHTML='<div class="card meta" style="text-align:center;padding:28px">No reports match this filter.</div>';
       return;
@@ -798,14 +827,20 @@ function renderAdminHtml() {
           (veh?'<div class="kv"><b>Vehicle</b><span>'+esc(veh)+'</span></div>':"")+
           (rad?'<div class="kv"><b>Radio</b><span>'+esc(rad)+'</span></div>':"")+
         '</div>'+
+        (r.diag?'<div class="kv" style="margin:6px 0"><b>Anonymous Diagnostics</b><span style="font-family:ui-monospace,monospace;font-size:.8rem">'+esc(r.diag)+'</span></div>':"")+
         (r.note?'<div class="kv" style="margin:6px 0"><b>User Details</b><span>'+esc(r.note)+'</span></div>':"")+
         (cardTxt?'<pre>'+esc(cardTxt)+'</pre>':"")+
         (hint?'<pre>'+esc(hint)+'</pre>':"")+
+        '<div class="row" style="margin-top:10px">'+
+          '<select class="f-preset" style="max-width:100%">'+
+            QUICK_REPLIES.map((p,idx)=>'<option value="'+idx+'">'+esc(p.lbl)+'</option>').join("")+
+          '</select>'+
+        '</div>'+
         '<div class="triage">'+
           '<select class="f-st">'+
             ["open","seen","investigating","fixed","wontfix"].map(s=>'<option value="'+s+'"'+(r.status===s?" selected":"")+'>'+ST_LABELS[s]+'</option>').join("")+
           '</select>'+
-          '<input class="f-fix" type="text" maxlength="48" placeholder="Fixed in (e.g. v2.0.4)" value="'+esc(r.fixed_in)+'" />'+
+          '<input class="f-fix" type="text" maxlength="48" placeholder="Fixed in (e.g. v2.1.0)" value="'+esc(r.fixed_in)+'" />'+
           '<input class="f-rep" type="text" maxlength="280" placeholder="Public reply shown to reporter..." value="'+esc(r.reply)+'" />'+
           '<div class="row">'+
             '<button type="button" class="mint b-save">Save</button>'+
@@ -817,6 +852,16 @@ function renderAdminHtml() {
 
     repList.querySelectorAll(".rep").forEach(el=>{
       const id=el.dataset.id;
+      const presetSel=el.querySelector(".f-preset");
+      if(presetSel){
+        presetSel.addEventListener("change",()=>{
+          const p=QUICK_REPLIES[Number(presetSel.value)||0];
+          if(!p||!p.st)return;
+          el.querySelector(".f-st").value=p.st;
+          if(p.fx)el.querySelector(".f-fix").value=p.fx;
+          if(p.rp)el.querySelector(".f-rep").value=p.rp;
+        });
+      }
       el.querySelector(".b-save").addEventListener("click",async()=>{
         const st=el.querySelector(".f-st").value;
         const fx=el.querySelector(".f-fix").value.trim();
@@ -885,6 +930,26 @@ function renderAdminHtml() {
     loadReports();
   });
 
+  document.getElementById("copyTriageBtn").addEventListener("click",async()=>{
+    if(!visibleReports.length){listMsg.className="msg err";listMsg.textContent="No visible reports to copy.";return;}
+    const lines=visibleReports.map(r=>{
+      const bits=["["+r.id+"] "+(CAT_LABELS[r.category]||r.category)+" ("+r.status+") | Mod v"+r.mod_version+(r.vise_version?" | VISE "+r.vise_version:"")+(r.runner?" | "+r.runner:"")];
+      if(r.place||r.region)bits.push("  Loc: "+[r.place,r.region].filter(Boolean).join(" / ")+(r.coords?" @ "+r.coords.join(", "):""));
+      if(r.vehicle_name||r.vehicle_model)bits.push("  Veh: "+[r.vehicle_name,r.vehicle_model].filter(Boolean).join(" "));
+      if(r.radio_station||r.radio_song||r.radio_song_hash)bits.push("  Radio: "+[r.radio_station,r.radio_song,r.radio_song_hash].filter(Boolean).join(" | "));
+      if(r.activity)bits.push("  Activity: "+r.activity);
+      if(r.diag)bits.push("  Diag: "+r.diag);
+      if(r.note)bits.push("  Note: "+r.note);
+      if(r.rpc_line1||r.rpc_line2)bits.push("  Card: "+[r.rpc_line1,r.rpc_line2].filter(Boolean).join(" || "));
+      return bits.join("\\n");
+    }).join("\\n\\n");
+    try{
+      await navigator.clipboard.writeText(lines);
+      listMsg.className="msg";listMsg.textContent="Copied "+visibleReports.length+" report(s) to clipboard — paste into chat for triage!";
+    }catch{
+      listMsg.className="msg err";listMsg.textContent="Could not copy automatically (clipboard permission blocked).";
+    }
+  });
   document.getElementById("refreshBtn").addEventListener("click",loadReports);
   document.getElementById("logoutBtn").addEventListener("click",()=>{
     sessionStorage.removeItem("gta6_rpc_admin_tok");
@@ -1242,6 +1307,9 @@ function buildDiscordEmbed(categoryKey, catMeta, data, reportId = "") {
   if (data.note) {
     fields.push({ name: "Details", value: data.note, inline: false });
   }
+  if (data.diag) {
+    fields.push({ name: "Diagnostics", value: `\`${data.diag}\``, inline: false });
+  }
   if (data.rpc_line1 || data.rpc_line2) {
     const lines = [data.rpc_line1, data.rpc_line2].filter(Boolean).join("\n");
     fields.push({ name: "Discord Card Shown", value: `\`\`\`\n${lines}\n\`\`\``, inline: false });
@@ -1487,6 +1555,7 @@ export default {
       note: cleanText(body.note, 280),
       rpc_line1: cleanText(body.rpc_line1, 128),
       rpc_line2: cleanText(body.rpc_line2, 128),
+      diag: cleanText(body.diag, 220),
     };
 
     const reportId = generateReportId();

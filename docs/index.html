@@ -4145,7 +4145,9 @@
           </div>
           <div class="wr-grid">
             <select id="wrCategory" class="wr-select" aria-label="Report category">
-              <option value="wrong_location">Wrong / Missing Leonida Location</option>
+              <option value="rpc_not_showing">RPC Not Showing on Discord</option>
+              <option value="wrong_location" selected>Wrong / Missing Leonida Location</option>
+              <option value="wrong_mission">Wrong Mission / Save Progress</option>
               <option value="missing_vehicle">Missing / Wrong Vehicle Name</option>
               <option value="missing_song">Missing / Wrong Radio Song</option>
               <option value="wrong_activity">Wrong / Stuck Activity</option>
@@ -5256,7 +5258,9 @@
       var WR_STATUS_URL = 'https://gta6-rpc-feedback.michaelpopi1.workers.dev/report-status';
       var WR_ID_RE = /^RPC-[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{4,8}$/;
       var WR_CAT_NAMES = {
+        rpc_not_showing: 'RPC Not Showing',
         wrong_location: 'Location',
+        wrong_mission: 'Mission / Save',
         missing_vehicle: 'Vehicle',
         missing_song: 'Radio Track',
         wrong_activity: 'Activity',
@@ -5317,6 +5321,22 @@
           idEl.className = 'wr-track-id';
           idEl.textContent = item.id;
           meta.appendChild(idEl);
+
+          var cpBtn = document.createElement('button');
+          cpBtn.type = 'button';
+          cpBtn.className = 'wr-track-dismiss';
+          cpBtn.style.fontSize = '0.72rem';
+          cpBtn.title = 'Copy tracking ID';
+          cpBtn.textContent = 'Copy';
+          cpBtn.addEventListener('click', function () {
+            if (navigator.clipboard) {
+              navigator.clipboard.writeText(item.id).then(function () {
+                cpBtn.textContent = 'Copied!';
+                setTimeout(function () { cpBtn.textContent = 'Copy'; }, 1400);
+              }).catch(function () {});
+            }
+          });
+          meta.appendChild(cpBtn);
 
           var stKey = WR_ST_LABELS[st.status] ? st.status : 'open';
           var pill = document.createElement('span');
