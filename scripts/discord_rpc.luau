@@ -500,6 +500,7 @@ local live = {
     seq = 0,
     uptime_s = 0,
     update_check_req = 0,
+    update_check_nonce = "",
     feedback_req = 0,
     feedback_cat = "",
     custom_img_req = 0,
@@ -535,6 +536,7 @@ end)()
 local update_toast_checked = false
 local pending_test_update_popup = false
 local pending_manual_update_check = false
+local upd_ack = { nonce = "", until_s = 0.0, next_s = 0.0 }
 local pending_feedback_cat = ""
 local pending_custom_img_action = ""
 
@@ -1435,6 +1437,7 @@ local function write_live_snapshot()
         seq = live.seq,
         uptime_s = live.uptime_s,
         update_check_req = live.update_check_req,
+        update_check_nonce = live.update_check_nonce,
         feedback_req = live.feedback_req,
         feedback_cat = live.feedback_cat,
         custom_img_req = live.custom_img_req,
@@ -2781,17 +2784,48 @@ vise.on_tick(function(dt: number)
         if pending_manual_update_check then
             pending_manual_update_check = false
             live.update_check_req += 1
+            local u_nonce = tostring(math.floor(uptime_s * 1000.0) % 899999 + 100000)
+            live.update_check_nonce = u_nonce
+            upd_ack.nonce = u_nonce
+            upd_ack.until_s = uptime_s + 14.0
+            upd_ack.next_s = uptime_s + 0.5
             write_live_snapshot()
             heartbeat_accum_s = 0.0
-            if pending_update_ver ~= "" then
-                show_update_notice(pending_update_ver)
-            else
-                show_card_notice("Checking for updates... Result on desktop.", 5.0)
+            show_card_notice("Checking for updates...", 4.5)
+        end
+        if upd_ack.nonce ~= "" then
+            if uptime_s > upd_ack.until_s then
+                upd_ack.nonce = ""
+            elseif uptime_s >= upd_ack.next_s then
+                upd_ack.next_s = uptime_s + 0.45
+                local ugui = vise.gameui
+                if type(ugui) == "table" and type(ugui.picture_load) == "function" then
+                    local u_base = "discord_rpc_upd_ack_" .. upd_ack.nonce .. "_"
+                    for _, u_tag in ipairs({ "new", "ok_hf", "ok", "err" }) do
+                        local ok_u, uk = pcall(ugui.picture_load, u_base .. u_tag .. ".png", "gta6_discord_rpc_upd_ack")
+                        if ok_u and type(uk) == "string" and uk ~= "" then
+                            if type(ugui.picture_release) == "function" then
+                                pcall(ugui.picture_release, uk)
+                            end
+                            upd_ack.nonce = ""
+                            if u_tag == "new" then
+                                show_card_notice("New update available! Grab it on GitHub, PortWatch, or VISE.", 7.5)
+                            elseif u_tag == "ok_hf" then
+                                show_card_notice("Up to date (v2.0.3)! Data hotfixes refreshed.", 5.5)
+                            elseif u_tag == "ok" then
+                                show_card_notice("You're up to date! (v2.0.3)", 5.0)
+                            else
+                                show_card_notice("Couldn't reach GitHub right now. Try again later.", 5.5)
+                            end
+                            break
+                        end
+                    end
+                end
             end
         end
         if pending_test_update_popup then
             pending_test_update_popup = false
-            local demo_ver = if pending_update_ver ~= "" then pending_update_ver else "2.0.2"
+            local demo_ver = if pending_update_ver ~= "" then pending_update_ver else "2.0.3"
             show_update_notice(demo_ver)
         end
         if pending_feedback_cat ~= "" then
@@ -2804,7 +2838,7 @@ vise.on_tick(function(dt: number)
             if cat == "copy_debug" then
                 show_card_notice("Debug snapshot copied & saved locally!", 5.0)
             else
-                show_card_notice("Sending report... Confirmation on desktop.", 5.0)
+                show_card_notice("Sending report...", 5.0)
             end
         end
         if pending_custom_img_action ~= "" then

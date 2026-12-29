@@ -2505,7 +2505,7 @@
         : "https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/discord_rpc_bg_rain.png";
 
       let state = {
-        app_version: "2.0.2",
+        app_version: "2.0.3",
         active_preset: "default",
         custom_images: { large: "", jason: "", lucia: "", together: "" },
         has_custom_wallpaper: false,
@@ -4509,14 +4509,29 @@
         }
       }
 
-      // Handle initial ?tab=..., ?preset=..., and #phone-wallpaper anchor
-      const initialTab = params.get("tab") || (params.get("preset") ? "settings" : "images");
+      // Handle initial ?tab=..., #tab / #phone-wallpaper hash, and ?preset=...
+      function resolveHashTab(hashStr) {
+        const h = (hashStr || "").replace(/^#/, "").toLowerCase();
+        if (h === "images" || h === "settings" || h === "status") return h;
+        if (h === "phone-wallpaper") return "images";
+        return "";
+      }
+      const initialTab = params.get("tab") || resolveHashTab(location.hash) || (params.get("preset") ? "settings" : "images");
       selectStudioTab(initialTab);
       if (location.hash === "#phone-wallpaper" && wpCard) {
         setTimeout(function () {
           try { wpCard.scrollIntoView({ behavior: "smooth", block: "center" }); } catch (_) {}
         }, 120);
       }
+      window.addEventListener("hashchange", function () {
+        const ht = resolveHashTab(location.hash);
+        if (ht) selectStudioTab(ht);
+        if (location.hash === "#phone-wallpaper" && wpCard) {
+          setTimeout(function () {
+            try { wpCard.scrollIntoView({ behavior: "smooth", block: "center" }); } catch (_) {}
+          }, 60);
+        }
+      });
       const initialPreset = params.get("preset");
       if (initialPreset) {
         presetCodeInput.value = "GTA6RPC-v1:" + initialPreset;

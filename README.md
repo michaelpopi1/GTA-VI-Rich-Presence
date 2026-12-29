@@ -10,7 +10,7 @@
 *Live, spoiler-free Discord Rich Presence for Grand Theft Auto VI (`1.0.2.1`) on PC &amp; VISE — works with Discord, Equibop, and Vesktop on Windows, Linux, and SteamOS.*
 
 <p>
-  <b>Latest Release — v2.0.2:</b> Web Dashboard reliability fix (Live Status, instant VISE switch sync &amp; live preview), faster weather transitions with "Clear Skies" / "Clear Night" labels, repaired "Watching TV" activity detection, and aligned Default &amp; Alternate portraits! <i>Testing the PS5 Beta is still greatly appreciated &lt;3</i>
+  <b>Latest Release — v2.0.3:</b> Fixed Windows fullscreen display disruption on Check for Updates (results now appear natively in-game), reliable Windows browser opening from the 3D Phone App, and a unified live Web Dashboard port shared across the Phone App, Start Menu, and CLI! <i>Testing the PS5 Beta is still greatly appreciated &lt;3</i>
 </p>
 
 <p>

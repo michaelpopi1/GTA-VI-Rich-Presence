@@ -3,6 +3,18 @@
 All notable changes to **GTA VI Rich Presence** are documented here.
 GitHub Releases automatically publish the matching version section below as the release description.
 
+## v2.0.3
+
+### Fixed
+- **Windows Fullscreen Freeze & In-Game Update Check Results:**
+  - Removed the legacy Windows PowerShell / `System.Windows.Forms.NotifyIcon` tray balloon that could disrupt fullscreen DX12 displays (requiring `Win + Ctrl + Shift + B`) and get hidden by Windows Focus Assist.
+  - Clicking **Check for Updates Now** inside the 3D Phone App or `F4` menu now delivers the live result directly inside GTA VI as a native GTA VI notice card (zero desktop popups).
+- **Reliable Windows Web Dashboard Opening & Unified Live Port:**
+  - Switched local Web Dashboard URLs from `&tab=...` query parameters to `#settings` / `#images` / `#status` / `#phone-wallpaper` hash fragments (eliminating `&` characters) and added STA COM initialization (`CoInitializeEx`) before Win32 `ShellExecuteW("open", ...)` on a dedicated thread so browsers reliably receive the full URL when launched from the 3D Phone App.
+  - Bound the background daemon's local Web Dashboard listener on a consistent preferred port (`47619`, with automatic fallback) and shared its active session via `.dashboard_session.json` so opening the dashboard from the 3D Phone App, Start Menu, or `gta6_rpc.cmd --dashboard` always opens the exact same live dashboard port and live daemon state.
+
+---
+
 ## v2.0.2
 
 ### Fixed

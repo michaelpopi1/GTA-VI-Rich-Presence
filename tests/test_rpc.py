@@ -2,10 +2,12 @@ import json
 import os
 import pathlib
 import re
+import socket
 import sys
 import tempfile
 import time
 import unittest
+from typing import Optional
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT))
@@ -477,7 +479,7 @@ class TestRunnerAndLuauChecks(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as td:
             out_zip = pathlib.Path(td) / "gta-vi-rich-presence-rpc.zip"
-            entries = mod.build_vise_package_zip(REPO_ROOT, out_zip, "v2.0.2")
+            entries = mod.build_vise_package_zip(REPO_ROOT, out_zip, "v2.0.3")
             self.assertIn("vise.mod.json", entries)
             self.assertIn("scripts/discord_rpc.luau", entries)
             self.assertIn("scripts/lib/discord_rpc_data.luau", entries)
@@ -486,11 +488,11 @@ class TestRunnerAndLuauChecks(unittest.TestCase):
                 self.assertFalse(name.lower().endswith(mod.FORBIDDEN_EXTS), f"Forbidden file in VISE zip: {name}")
             with zipfile.ZipFile(out_zip) as zf:
                 meta = json.loads(zf.read("vise.mod.json").decode("utf-8"))
-                self.assertEqual(meta["version"], "2.0.2")
+                self.assertEqual(meta["version"], "2.0.3")
                 self.assertEqual(meta["id"], "gta6-discord-rpc")
-        cl = mod.extract_vise_changelog(REPO_ROOT / "CHANGELOG.md", "v2.0.2")
-        self.assertIn("GTA VI Rich Presence v2.0.2", cl)
-        self.assertIn("Web Dashboard Switches", cl)
+        cl = mod.extract_vise_changelog(REPO_ROOT / "CHANGELOG.md", "v2.0.3")
+        self.assertIn("GTA VI Rich Presence v2.0.3", cl)
+        self.assertIn("Windows Fullscreen Freeze", cl)
 
     def test_feedback_payload_and_local_copy_debug(self) -> None:
         live = {
@@ -1696,7 +1698,8 @@ class TestRunnerAndLuauChecks(unittest.TestCase):
             )
             try:
                 url = studio.ensure_started(tab="settings")
-                self.assertIn("&tab=settings", url)
+                self.assertIn("#settings", url)
+                self.assertNotIn("&", url)
                 headers = {"X-Studio-Token": studio.token, "Content-Type": "application/json"}
 
                 # Unauthorized POST /api/display -> 403
@@ -2480,6 +2483,109 @@ class TestRunnerAndLuauChecks(unittest.TestCase):
             "0xCF871ED7",
         ):
             self.assertIn(dtok, data_src, f"Missing expected Luau data token: {dtok}")
+
+    def test_v203_windows_notice_unified_dashboard_and_update_ack(self) -> None:
+        # 1. Legacy Windows PowerShell / WinForms NotifyIcon must never return
+        py_src = (REPO_ROOT / "gta6_rpc.py").read_text(encoding="utf-8")
+        self.assertNotIn("System.Windows.Forms", py_src)
+        self.assertNotIn("NotifyIcon", py_src)
+        self.assertNotIn("ShowBalloonTip", py_src)
+        self.assertIn("CoInitializeEx", py_src)
+        self.assertIn("ShellExecuteW", py_src)
+
+        # 2. Local dashboard URLs never contain '&' (uses #tab / #anchor fragments)
+        u_set = rpc._build_dashboard_url(47619, "tok123", tab="settings")
+        u_img = rpc._build_dashboard_url(47619, "tok123", tab="images")
+        u_wp = rpc._build_dashboard_url(47619, "tok123", tab="images", anchor="phone-wallpaper")
+        u_def = rpc._build_dashboard_url(47619, "tok123")
+        self.assertEqual(u_set, "http://127.0.0.1:47619/?token=tok123#settings")
+        self.assertEqual(u_img, "http://127.0.0.1:47619/?token=tok123#images")
+        self.assertEqual(u_wp, "http://127.0.0.1:47619/?token=tok123#phone-wallpaper")
+        self.assertEqual(u_def, "http://127.0.0.1:47619/?token=tok123")
+        for u in (u_set, u_img, u_wp, u_def):
+            self.assertNotIn("&", u)
+
+        # 3. Live daemon dashboard session sharing (same port & token via CLI + fallback when busy)
+        with tempfile.TemporaryDirectory() as td:
+            td_path = pathlib.Path(td)
+            cfg_path = td_path / "config.json"
+            local_cfg = rpc.load_config(cfg_path)
+            sess_file = rpc._dashboard_session_path(cfg_path)
+
+            probe_sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+            probe_sock.bind(("127.0.0.1", 0))
+            free_pref = int(probe_sock.getsockname()[1])
+            probe_sock.close()
+
+            daemon_studio = rpc.CustomImageStudioServer(
+                cfg_path,
+                lambda: local_cfg,
+                preferred_port=free_pref,
+                session_file=sess_file,
+                idle_timeout_sec=0.0,
+            )
+            fallback_studio: Optional[rpc.CustomImageStudioServer] = None
+            try:
+                daemon_studio.ensure_started()
+                self.assertEqual(daemon_studio.port, free_pref)
+                self.assertTrue(sess_file.is_file())
+
+                probed = rpc._probe_live_dashboard_session(cfg_path)
+                self.assertEqual(probed, (free_pref, daemon_studio.token))
+
+                opened_urls: list[str] = []
+                orig_open = rpc._open_url_in_browser
+                rpc._open_url_in_browser = lambda u: (opened_urls.append(u) or True)  # type: ignore[assignment]
+                try:
+                    rc = rpc.run_custom_image_studio_cli(cfg_path, default_tab="settings")
+                finally:
+                    rpc._open_url_in_browser = orig_open  # type: ignore[assignment]
+                self.assertEqual(rc, 0)
+                self.assertEqual(opened_urls, [f"http://127.0.0.1:{free_pref}/?token={daemon_studio.token}#settings"])
+
+                fallback_studio = rpc.CustomImageStudioServer(
+                    cfg_path,
+                    lambda: local_cfg,
+                    preferred_port=free_pref,
+                )
+                fallback_studio.ensure_started()
+                self.assertGreater(fallback_studio.port, 0)
+                self.assertNotEqual(fallback_studio.port, free_pref)
+            finally:
+                if fallback_studio is not None:
+                    fallback_studio.stop()
+                daemon_studio.stop()
+            self.assertFalse(sess_file.exists())
+            self.assertIsNone(rpc._probe_live_dashboard_session(cfg_path))
+
+            # 4. In-game update check ack writes & cleans up 1x1 PNG in scripts/
+            scripts_dir = td_path / "runner" / "scripts"
+            vise_data = scripts_dir / ".data"
+            vise_data.mkdir(parents=True)
+            vise_json = vise_data / "discord_rpc.json"
+            vise_json.write_text("{}", encoding="utf-8")
+            written = rpc._emit_update_check_ack(
+                cfg_path,
+                local_cfg,
+                "654321",
+                "ok",
+                vise_path=vise_json,
+                cleanup_delay_sec=0.15,
+            )
+            expected_ack = scripts_dir.resolve() / "discord_rpc_upd_ack_654321_ok.png"
+            self.assertIn(expected_ack, written)
+            self.assertTrue(expected_ack.is_file())
+            time.sleep(0.35)
+            self.assertFalse(expected_ack.exists())
+
+        # 5. Luau script delivers update check results in-game & stays < 250 KB
+        luau_path = REPO_ROOT / "scripts/discord_rpc.luau"
+        luau_src = luau_path.read_text(encoding="utf-8")
+        self.assertLess(len(luau_path.read_bytes()), 250_000)
+        self.assertIn("update_check_nonce", luau_src)
+        self.assertIn("discord_rpc_upd_ack_", luau_src)
+        self.assertNotIn("Result on desktop.", luau_src)
+        self.assertNotIn("Confirmation on desktop.", luau_src)
 
 
 if __name__ == "__main__":

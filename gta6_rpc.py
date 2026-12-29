@@ -22,6 +22,7 @@ import base64
 import fnmatch
 import ftplib
 import glob
+import http.client
 import http.server
 import io
 import json
@@ -47,8 +48,10 @@ import webbrowser
 from pathlib import Path
 from typing import Any, Optional
 
-APP_VERSION = "2.0.2"
+APP_VERSION = "2.0.3"
 OFFICIAL_GTA6_APP_ID = "1445160676522856458"
+DASHBOARD_PREFERRED_PORT = 47619
+DASHBOARD_SESSION_FILENAME = ".dashboard_session.json"
 GITHUB_REPO = "michaelpopi1/GTA-VI-Rich-Presence"
 WEBSITE_URL = "https://michaelpopi1.github.io/GTA-VI-Rich-Presence/"
 RELEASES_API_URL = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
@@ -6038,19 +6041,55 @@ def _open_url_in_browser(url: str) -> bool:
         except Exception:
             return False
     if sys.platform == "win32":
+        # Initialize STA COM on this thread before ShellExecuteW so Modern/AppX/DDE
+        # default-browser handlers reliably receive the full URL even when called
+        # from a detached background pythonw.exe process while a DX12 game is focused.
+        try:
+            import ctypes
+
+            ole32 = ctypes.windll.ole32
+            shell32 = ctypes.windll.shell32
+            COINIT_APARTMENTTHREADED = 0x2
+            COINIT_DISABLE_OLE1DDE = 0x4
+            hr = int(ole32.CoInitializeEx(None, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE))
+            com_init = hr in (0, 1)  # S_OK or S_FALSE
+            try:
+                shell32.ShellExecuteW.argtypes = [
+                    ctypes.c_void_p,
+                    ctypes.c_wchar_p,
+                    ctypes.c_wchar_p,
+                    ctypes.c_wchar_p,
+                    ctypes.c_wchar_p,
+                    ctypes.c_int,
+                ]
+                shell32.ShellExecuteW.restype = ctypes.c_void_p
+                ret = int(shell32.ShellExecuteW(None, "open", url, None, None, 1) or 0)
+                if ret > 32:
+                    return True
+            finally:
+                if com_init:
+                    ole32.CoUninitialize()
+        except Exception:
+            pass
         try:
             os.startfile(url)  # type: ignore[attr-defined]
             return True
         except Exception:
             pass
     try:
-        return bool(webbrowser.open(url))
+        return bool(webbrowser.open_new_tab(url))
     except Exception:
         return False
 
 
 def _send_desktop_notice(title: str, body: str) -> None:
-    """Send a quiet native desktop notification on Linux/SteamOS or Windows when available."""
+    """Send a quiet native desktop notification on Linux/SteamOS.
+
+    On Windows this is intentionally a no-op: spawning PowerShell/WinForms
+    tray balloons while a fullscreen DX12 game is active can disrupt DWM/MPO
+    (requiring Win+Ctrl+Shift+B) and is suppressed by Focus Assist anyway.
+    In-game feedback is delivered natively inside GTA VI via VISE notice cards.
+    """
     if sys.platform.startswith("linux") and shutil.which("notify-send"):
         try:
             subprocess.Popen(
@@ -6068,30 +6107,6 @@ def _send_desktop_notice(title: str, body: str) -> None:
             )
         except OSError:
             pass
-    elif sys.platform == "win32":
-        ps = shutil.which("powershell.exe") or shutil.which("powershell")
-        if ps:
-            safe_title = title.replace("'", "''").replace("\r", " ").replace("\n", " ")
-            safe_body = body.replace("'", "''").replace("\r", " ").replace("\n", " ")
-            script = (
-                "Add-Type -AssemblyName System.Windows.Forms;"
-                "$n = New-Object System.Windows.Forms.NotifyIcon;"
-                "$n.Icon = [System.Drawing.SystemIcons]::Information;"
-                "$n.Visible = $true;"
-                f"$n.ShowBalloonTip(6000, '{safe_title}', '{safe_body}', [System.Windows.Forms.ToolTipIcon]::Info);"
-                "Start-Sleep -Milliseconds 6500;"
-                "$n.Dispose()"
-            )
-            try:
-                creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
-                subprocess.Popen(
-                    [ps, "-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command", script],
-                    stdout=subprocess.DEVNULL,
-                    stderr=subprocess.DEVNULL,
-                    creationflags=creationflags,
-                )
-            except OSError:
-                pass
 
 
 def _send_desktop_update_notice(latest: str, url: str) -> None:
@@ -7669,8 +7684,164 @@ def _send_dashboard_feedback(cfg: dict[str, Any], payload: dict[str, Any]) -> tu
         return False, "Could not reach feedback server (check internet connection)."
 
 
+def _build_dashboard_url(
+    port: int,
+    token: str,
+    tab: Optional[str] = None,
+    anchor: Optional[str] = None,
+) -> str:
+    """Build a local Web Dashboard URL without '&' query separators.
+
+    Using #settings / #images / #status / #phone-wallpaper fragments instead of
+    &tab=... prevents Windows shell/browser protocol handlers from splitting or
+    dropping query arguments when opening the browser from a background process.
+    """
+    base = f"http://127.0.0.1:{int(port)}/?token={token}"
+    frag = str(anchor or "").strip().lstrip("#")
+    if not frag and tab in ("images", "settings", "status"):
+        frag = str(tab)
+    if frag:
+        return f"{base}#{frag}"
+    return base
+
+
+def _dashboard_session_path(config_path: Path) -> Path:
+    return config_path.parent / DASHBOARD_SESSION_FILENAME
+
+
+def _write_dashboard_session(session_file: Path, port: int, token: str) -> None:
+    try:
+        if session_file.is_symlink():
+            return
+        session_file.parent.mkdir(parents=True, exist_ok=True)
+        payload = json.dumps(
+            {
+                "pid": os.getpid(),
+                "port": int(port),
+                "token": str(token),
+                "started_at": int(time.time()),
+            },
+            separators=(",", ":"),
+        ).encode("utf-8")
+        tmp = session_file.with_name(session_file.name + ".tmp")
+        if tmp.is_symlink():
+            return
+        if os.name == "posix":
+            fd = os.open(str(tmp), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+            try:
+                os.write(fd, payload)
+            finally:
+                os.close(fd)
+        else:
+            tmp.write_bytes(payload)
+        tmp.replace(session_file)
+    except OSError:
+        pass
+
+
+def _clear_dashboard_session(session_file: Optional[Path], expected_token: str = "") -> None:
+    if session_file is None:
+        return
+    try:
+        if not session_file.is_file() or session_file.is_symlink():
+            return
+        if expected_token:
+            try:
+                cur = json.loads(session_file.read_text(encoding="utf-8"))
+                if isinstance(cur, dict) and str(cur.get("token") or "") != expected_token:
+                    return
+            except Exception:
+                pass
+        session_file.unlink(missing_ok=True)
+    except OSError:
+        pass
+
+
+def _probe_live_dashboard_session(
+    config_path: Path,
+    timeout: float = 1.2,
+) -> Optional[tuple[int, str]]:
+    """Return (port, token) if the live background RPC daemon's dashboard server is reachable."""
+    session_file = _dashboard_session_path(config_path)
+    try:
+        if not session_file.is_file() or session_file.is_symlink():
+            return None
+        data = json.loads(session_file.read_text(encoding="utf-8"))
+    except Exception:
+        return None
+    if not isinstance(data, dict):
+        return None
+    raw_port = data.get("port")
+    token = str(data.get("token") or "").strip()
+    if not isinstance(raw_port, int) or not (1024 <= raw_port <= 65535) or len(token) < 12:
+        return None
+    conn: Optional[http.client.HTTPConnection] = None
+    try:
+        # Use direct HTTPConnection so OS/env HTTP_PROXY settings never hijack loopback checks.
+        conn = http.client.HTTPConnection("127.0.0.1", raw_port, timeout=timeout)
+        conn.request(
+            "GET",
+            "/api/state",
+            headers={
+                "Host": f"127.0.0.1:{raw_port}",
+                "X-Studio-Token": token,
+            },
+        )
+        resp = conn.getresponse()
+        body_bytes = resp.read(65536)
+        if resp.status != 200:
+            return None
+        parsed = json.loads(body_bytes.decode("utf-8", errors="replace"))
+        if isinstance(parsed, dict) and parsed.get("ok") is True:
+            return raw_port, token
+    except Exception:
+        return None
+    finally:
+        if conn is not None:
+            try:
+                conn.close()
+            except Exception:
+                pass
+    return None
+
+
+def _emit_update_check_ack(
+    config_path: Path,
+    cfg: dict[str, Any],
+    nonce: str,
+    tag: str,
+    vise_path: Optional[Path] = None,
+    cleanup_delay_sec: float = 15.0,
+) -> list[Path]:
+    """Write a tiny 1x1 PNG ack file so discord_rpc.luau shows the update check result in-game."""
+    cleaned = str(nonce or "").strip()
+    if not (cleaned.isdigit() and 4 <= len(cleaned) <= 12):
+        return []
+    if tag not in ("new", "ok", "ok_hf", "err"):
+        return []
+    target_dirs = _collect_wallpaper_target_dirs(config_path, cfg, vise_path=vise_path)
+    fname = f"discord_rpc_upd_ack_{cleaned}_{tag}.png"
+    written: list[Path] = []
+    for tdir in target_dirs:
+        dst = tdir / fname
+        if _atomic_write_bytes_safe(dst, _TINY_ACK_PNG_BYTES):
+            written.append(dst)
+    if written and cleanup_delay_sec >= 0.0:
+        def _cleanup() -> None:
+            if cleanup_delay_sec > 0.0:
+                time.sleep(cleanup_delay_sec)
+            for p in written:
+                try:
+                    if p.is_file() and not p.is_symlink():
+                        p.unlink()
+                except OSError:
+                    pass
+        threading.Thread(target=_cleanup, name="gta6-rpc-upd-ack-clean", daemon=True).start()
+    return written
+
+
 class CustomImageStudioServer:
-    """Ephemeral 127.0.0.1 HTTP server serving the browser Custom Image Studio & Web Dashboard."""
+    """Loopback 127.0.0.1 HTTP server serving the browser Custom Image Studio & Web Dashboard."""
 
     IDLE_TIMEOUT_SEC = 3600.0
 
@@ -7684,6 +7855,9 @@ class CustomImageStudioServer:
         on_display_changed: Optional[Any] = None,
         action_handler: Optional[Any] = None,
         vise_path_getter: Optional[Any] = None,
+        preferred_port: int = 0,
+        session_file: Optional[Path] = None,
+        idle_timeout_sec: Optional[float] = None,
     ) -> None:
         self.config_path = config_path
         self.cfg_getter = cfg_getter
@@ -7693,6 +7867,9 @@ class CustomImageStudioServer:
         self.on_display_changed = on_display_changed
         self.action_handler = action_handler
         self.vise_path_getter = vise_path_getter
+        self._preferred_port = int(preferred_port or 0)
+        self._session_file = session_file
+        self._idle_timeout_sec = self.IDLE_TIMEOUT_SEC if idle_timeout_sec is None else float(idle_timeout_sec)
         self.token = secrets.token_urlsafe(24)
         self._lock = threading.Lock()
         self._server: Optional[http.server.ThreadingHTTPServer] = None
@@ -7793,12 +7970,7 @@ class CustomImageStudioServer:
         return None
 
     def _build_url(self, tab: Optional[str] = None, anchor: Optional[str] = None) -> str:
-        base = f"http://127.0.0.1:{self.port}/?token={self.token}"
-        if tab in ("images", "settings", "status"):
-            base = f"{base}&tab={tab}"
-        if anchor:
-            base = f"{base}#{anchor}"
-        return base
+        return _build_dashboard_url(self.port, self.token, tab=tab, anchor=anchor)
 
     def ensure_started(self, tab: Optional[str] = None, anchor: Optional[str] = None) -> str:
         with self._lock:
@@ -8302,25 +8474,47 @@ class CustomImageStudioServer:
                 daemon_threads = True
                 allow_reuse_address = True
 
-            srv = _Server(("127.0.0.1", 0), _Handler)
+            srv: Optional[http.server.ThreadingHTTPServer] = None
+            if self._preferred_port > 0:
+                try:
+                    srv = _Server(("127.0.0.1", self._preferred_port), _Handler)
+                except OSError:
+                    srv = None
+            if srv is None:
+                srv = _Server(("127.0.0.1", 0), _Handler)
             self._server = srv
             self.port = int(srv.server_address[1])
             self._thread = threading.Thread(target=srv.serve_forever, name="gta6-rpc-studio", daemon=True)
             self._thread.start()
+            if self._session_file is not None:
+                _write_dashboard_session(self._session_file, self.port, self.token)
             return self._build_url(tab, anchor)
 
-    def open_in_browser(self, tab: Optional[str] = None, anchor: Optional[str] = None) -> str:
+    def open_in_browser(
+        self,
+        tab: Optional[str] = None,
+        anchor: Optional[str] = None,
+        async_open: bool = False,
+    ) -> str:
         url = self.ensure_started(tab=tab, anchor=anchor)
-        if not _open_url_in_browser(url):
+        if async_open:
+            def _launch() -> None:
+                if not _open_url_in_browser(url):
+                    print(f"[dashboard] Open this URL in your browser: {url}")
+            threading.Thread(target=_launch, name="gta6-rpc-open-browser", daemon=True).start()
+        elif not _open_url_in_browser(url):
             print(f"[dashboard] Open this URL in your browser: {url}")
         return url
 
     def check_idle_shutdown(self) -> None:
+        if self._idle_timeout_sec <= 0.0:
+            return
         with self._lock:
-            if self._server is not None and (time.monotonic() - self._last_activity) >= self.IDLE_TIMEOUT_SEC:
+            if self._server is not None and (time.monotonic() - self._last_activity) >= self._idle_timeout_sec:
                 srv = self._server
                 self._server = None
                 self.port = 0
+                _clear_dashboard_session(self._session_file, expected_token=self.token)
                 threading.Thread(target=srv.shutdown, daemon=True).start()
 
     def stop(self) -> None:
@@ -8328,6 +8522,7 @@ class CustomImageStudioServer:
             srv = self._server
             self._server = None
             self.port = 0
+            _clear_dashboard_session(self._session_file, expected_token=self.token)
         if srv is not None:
             try:
                 srv.shutdown()
@@ -8338,6 +8533,20 @@ class CustomImageStudioServer:
 
 def run_custom_image_studio_cli(config_path: Path, default_tab: str = "images") -> int:
     """Open the local Web Dashboard / Custom Image Studio in the browser until closed or idle."""
+    is_tty = bool(sys.stdin is not None and hasattr(sys.stdin, "isatty") and sys.stdin.isatty())
+    title = "Web Dashboard" if default_tab == "settings" else "Custom Image Studio"
+    # If the live background RPC daemon is already running its dashboard server, open that exact
+    # same port & session so Phone App, Start Menu, and CLI all share one live dashboard!
+    live_session = _probe_live_dashboard_session(config_path)
+    if live_session is not None:
+        live_port, live_token = live_session
+        live_url = _build_dashboard_url(live_port, live_token, tab=default_tab)
+        if not _open_url_in_browser(live_url):
+            print(f"[dashboard] Open this URL in your browser: {live_url}")
+        elif is_tty:
+            print(f"\nOpened live GTA VI RPC {title} on port {live_port}:\n  {live_url}")
+        return 0
+
     cfg_state: dict[str, Any] = {
         "cfg": load_config(config_path),
         "mtime": config_path.stat().st_mtime if config_path.exists() else 0.0,
@@ -8392,10 +8601,10 @@ def run_custom_image_studio_cli(config_path: Path, default_tab: str = "images") 
         on_display_changed=_invalidate_status_cache,
         action_handler=_on_action,
         vise_path_getter=_get_vise_path,
+        preferred_port=DASHBOARD_PREFERRED_PORT,
+        session_file=_dashboard_session_path(config_path),
     )
     url = studio.open_in_browser(tab=default_tab)
-    title = "Web Dashboard" if default_tab == "settings" else "Custom Image Studio"
-    is_tty = bool(sys.stdin is not None and hasattr(sys.stdin, "isatty") and sys.stdin.isatty())
     if is_tty:
         print(f"\nGTA VI RPC {title} running at:\n  {url}")
         print("Changes save automatically and hot-reload into the running RPC bridge.")
@@ -8435,25 +8644,22 @@ def start_custom_image_action(
         s_nonce = act.split(":", 1)[1].strip() if ":" in act else ""
         if s_nonce:
             studio.set_wallpaper_ack_nonce(s_nonce)
-        url = studio.open_in_browser(tab="images")
+        url = studio.open_in_browser(tab="images", async_open=True)
         print(f"[custom-images] Opened Studio at {url}")
-        _send_desktop_notice("GTA VI Rich Presence", "Custom Image Studio opened in your browser.")
         return
     if act == "open_dashboard" or act.startswith("open_dashboard:"):
         d_nonce = act.split(":", 1)[1].strip() if ":" in act else ""
         if d_nonce:
             studio.set_wallpaper_ack_nonce(d_nonce)
-        url = studio.open_in_browser(tab="settings")
+        url = studio.open_in_browser(tab="settings", async_open=True)
         print(f"[dashboard] Opened Web Dashboard at {url}")
-        _send_desktop_notice("GTA VI Rich Presence", "Web Dashboard opened in your browser.")
         return
     if act == "open_wallpaper" or act.startswith("open_wallpaper:"):
         wp_nonce = act.split(":", 1)[1].strip() if ":" in act else ""
         if wp_nonce:
             studio.set_wallpaper_ack_nonce(wp_nonce)
-        url = studio.open_in_browser(tab="images", anchor="phone-wallpaper")
+        url = studio.open_in_browser(tab="images", anchor="phone-wallpaper", async_open=True)
         print(f"[wallpaper] Opened Phone Wallpaper uploader at {url}")
-        _send_desktop_notice("GTA VI Rich Presence", "Upload & crop your custom 3D Phone Wallpaper in the browser.")
         return
 
     parts = act.split(":", 2)
@@ -8738,6 +8944,10 @@ def start_feedback_action(
 def start_manual_update_check(
     cfg: dict[str, Any],
     on_hotfix: Optional[Any] = None,
+    *,
+    config_path: Optional[Path] = None,
+    vise_path: Optional[Path] = None,
+    nonce: str = "",
 ) -> None:
     """Run an immediate live GitHub update + hotfix check triggered from in-game UI."""
     def _worker() -> None:
@@ -8755,6 +8965,16 @@ def start_manual_update_check(
                     on_hotfix(new_hf)
         title, body = _format_manual_update_notice(info, hotfix_updated=hf_updated)
         print(f"[update] Manual check: {title} — {body}")
+        if nonce and config_path is not None:
+            if info is None:
+                ack_tag = "err"
+            elif info.get("update_available"):
+                ack_tag = "new"
+            elif hf_updated:
+                ack_tag = "ok_hf"
+            else:
+                ack_tag = "ok"
+            _emit_update_check_ack(config_path, cfg, nonce, ack_tag, vise_path=vise_path)
         _send_desktop_notice(title, body)
 
     threading.Thread(target=_worker, name="gta6-rpc-manual-update", daemon=True).start()
@@ -10069,7 +10289,14 @@ def main() -> int:
         on_display_changed=_on_dashboard_display_changed,
         action_handler=_on_dashboard_action,
         vise_path_getter=lambda: cached_vise_path,
+        preferred_port=DASHBOARD_PREFERRED_PORT,
+        session_file=_dashboard_session_path(args.config_file),
+        idle_timeout_sec=0.0,
     )
+    try:
+        studio_server.ensure_started()
+    except Exception as exc:
+        _safe_stderr_log(f"[dashboard] Could not pre-start local dashboard listener: {type(exc).__name__}: {exc}")
     config_mtime = args.config_file.stat().st_mtime if args.config_file.exists() else 0.0
 
     def _resolve_vise_path(r_dirs: list[Path], force: bool = False) -> Optional[Path]:
@@ -10285,7 +10512,14 @@ def main() -> int:
                         last_update_check_req = cur_ucreq
                     elif cur_ucreq > last_update_check_req:
                         last_update_check_req = cur_ucreq
-                        start_manual_update_check(cfg, on_hotfix=_on_hotfix_updated)
+                        uc_nonce = str(vise_live.get("update_check_nonce") or "").strip()
+                        start_manual_update_check(
+                            cfg,
+                            on_hotfix=_on_hotfix_updated,
+                            config_path=args.config_file,
+                            vise_path=vise_path,
+                            nonce=uc_nonce,
+                        )
                     elif cur_ucreq < last_update_check_req:
                         last_update_check_req = cur_ucreq
 
