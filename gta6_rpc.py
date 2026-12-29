@@ -2622,6 +2622,7 @@ def read_latest_save_info(data_dirs: Optional[Any]) -> dict[str, Any]:
             "mission": mission or None,
             "completion_pct": round(pct, 2) if pct is not None else None,
             "mtime": newest_mtime,
+            "source_tag": _classify_save_source_tag(newest_path),
         }
     except Exception:
         return {}
@@ -6727,13 +6728,131 @@ _DASHBOARD_INT_RANGES: dict[str, tuple[int, int]] = {
 }
 
 _DASHBOARD_FEEDBACK_CATEGORIES: frozenset[str] = frozenset({
+    "rpc_not_showing",
     "wrong_location",
+    "wrong_mission",
     "missing_vehicle",
     "missing_song",
     "wrong_activity",
     "bug_report",
     "suggestion",
 })
+
+
+def _safe_os_label() -> str:
+    if sys.platform == "win32":
+        return "Windows"
+    if sys.platform == "darwin":
+        return "macOS"
+    try:
+        osr = Path("/etc/os-release")
+        if osr.is_file() and "steamos" in osr.read_text(encoding="utf-8", errors="ignore").lower():
+            return "SteamOS"
+    except OSError:
+        pass
+    return "Linux"
+
+
+def _classify_save_source_tag(save_path: Optional[Path]) -> str:
+    """Map a save file path to a generic runner tag only (never includes usernames or local paths)."""
+    if save_path is None:
+        return "none"
+    low = str(save_path).replace("\\", "/").lower()
+    for needle, tag in (
+        ("vodka-continued", "vodka_continued"),
+        ("vodkacontinued", "vodka_continued"),
+        ("suspect", "suspect"),
+        ("tequila", "tequila"),
+        ("coroq", "coroq"),
+        ("kelvaroq", "kelvaroq"),
+        ("darner", "darner"),
+        ("clancy", "clancy"),
+        ("polka", "polka"),
+        ("pengvin", "pengvin"),
+        ("warp-hustler", "warp"),
+        ("hustleramd", "hustler_amd"),
+        ("hustler", "hustler"),
+        ("kytyps5", "kyty_ps5"),
+        ("larp-epoch3", "larp"),
+        ("larp", "larp"),
+        ("vodka", "vodka"),
+    ):
+        if needle in low:
+            return tag
+    return "runner"
+
+
+def _format_safe_save_tag(save_info: Optional[dict[str, Any]], now_ts: Optional[float] = None) -> str:
+    if not isinstance(save_info, dict) or not save_info:
+        return "none"
+    tag = str(save_info.get("source_tag") or "runner").strip().lower()[:20]
+    pct = save_info.get("completion_pct")
+    pct_s = f"{float(pct):.1f}%" if isinstance(pct, (int, float)) else ""
+    age_s = ""
+    mt = save_info.get("mtime")
+    if isinstance(mt, (int, float)) and mt > 0:
+        diff = max(0, int((now_ts if now_ts is not None else time.time()) - float(mt)))
+        if diff < 3600:
+            age_s = f"{max(1, diff // 60)}m"
+        elif diff < 86400:
+            age_s = f"{diff // 3600}h"
+        else:
+            age_s = f"{diff // 86400}d"
+    core = f"{tag}:{pct_s}" if pct_s else tag
+    return f"{core}({age_s})" if age_s else core
+
+
+def _build_safe_diagnostics_line(
+    *,
+    discord_connected: bool,
+    game_running: bool,
+    vise_online: bool,
+    rpc_enabled: bool = True,
+    save_info: Optional[dict[str, Any]] = None,
+    vise_live: Optional[dict[str, Any]] = None,
+    real_car_logos: bool = False,
+    custom_radio: bool = False,
+    tequila_conflict: bool = False,
+    coroq_conflict: bool = False,
+) -> str:
+    """Build a compact, strictly zero-PII diagnostics string (<=220 chars) for bug reports."""
+    parts = [
+        f"OS:{_safe_os_label()}",
+        f"DC:{'OK' if discord_connected else 'Off'}",
+        f"Game:{'Live' if game_running else 'Idle'}",
+        f"VISE:{'Online' if vise_online else 'Off'}",
+    ]
+    if not rpc_enabled:
+        parts.append("RPC:Paused")
+    sv = _format_safe_save_tag(save_info)
+    if sv != "none":
+        parts.append(f"Save:{sv}")
+    vl = vise_live if isinstance(vise_live, dict) else {}
+    if vl:
+        flags = [
+            f"veh={1 if vl.get('in_vehicle') else 0}",
+            f"ph={1 if vl.get('phone_open') else 0}",
+            f"cut={1 if vl.get('in_cutscene') else 0}",
+        ]
+        ch = vl.get("story_chapter")
+        if isinstance(ch, (int, float)) and 1 <= int(ch) <= 5:
+            flags.append(f"ch={int(ch)}")
+        wh = vl.get("weather_hash")
+        if isinstance(wh, (int, float)) and int(wh) != 0:
+            flags.append(f"w=0x{int(wh) & 0xFFFFFFFF:X}")
+        rl = vl.get("rain_level")
+        if isinstance(rl, (int, float)) and float(rl) > 0.0:
+            flags.append(f"r={float(rl):.1f}")
+        if real_car_logos:
+            flags.append("rcl=1")
+        if custom_radio:
+            flags.append("cr=1")
+        if tequila_conflict:
+            flags.append("teq_rpc=1")
+        if coroq_conflict:
+            flags.append("cor_rpc=1")
+        parts.append("Flags:" + " ".join(flags))
+    return " | ".join(parts)[:220]
 
 
 def parse_playground_preset_code(raw: str) -> dict[str, Any]:
@@ -7528,9 +7647,14 @@ def collect_dashboard_status(
             "together": bool(live_ctx.get("together")),
             "region": str(live_ctx.get("region") or ""),
             "place": str(live_ctx.get("place") or ""),
+            "coords": live_ctx.get("coords") if isinstance(live_ctx.get("coords"), list) else None,
             "vehicle": str(live_ctx.get("vehicle") or ""),
+            "vehicle_model": str(live_ctx.get("vehicle_model") or ""),
             "radio_station": str(live_ctx.get("radio_station") or ""),
             "radio_song": str(live_ctx.get("radio_song") or ""),
+            "radio_song_hash": str(live_ctx.get("radio_song_hash") or ""),
+            "activity": str(live_ctx.get("activity") or ""),
+            "diag_summary": str(live_ctx.get("diag_summary") or ""),
             "elapsed_s": int(live_ctx.get("elapsed_s") or 0),
             "hotfix_rev": int(cached_hf.get("revision", 0)) if cached_hf else 0,
             "update_available": bool(cached_upd and cached_upd.get("update_available")),
@@ -7578,6 +7702,7 @@ def collect_dashboard_status(
     rpc_title = "Grand Theft Auto VI"
     rpc_l1 = ""
     rpc_l2 = ""
+    save_info_s: dict[str, Any] = {}
     if game_up:
         try:
             places_s, radio_s, vehicles_s, regions_s = _get_standalone_static_data()
@@ -7617,6 +7742,31 @@ def collect_dashboard_status(
         int(vl.get("uptime_s") or 0) if (game_up and isinstance(vl.get("uptime_s"), (int, float)) and vl["uptime_s"] > 0) else 0
     )
 
+    st_coords: Optional[list[float]] = None
+    if all(isinstance(vl.get(ax), (int, float)) for ax in ("x", "y", "z")):
+        fx_s, fy_s, fz_s = float(vl["x"]), float(vl["y"]), float(vl["z"])
+        if abs(fx_s) > 0.1 or abs(fy_s) > 0.1 or abs(fz_s) > 0.1:
+            st_coords = [round(fx_s, 1), round(fy_s, 1), round(fz_s, 1)]
+    st_song_hash = ""
+    try:
+        sh_i = int(vl.get("radio_track_hash") or vl.get("radio_song_text_hash") or 0) & 0xFFFFFFFF
+        if sh_i:
+            st_song_hash = str(sh_i)
+    except (TypeError, ValueError):
+        pass
+    st_diag = _build_safe_diagnostics_line(
+        discord_connected=ipc_ok,
+        game_running=bool(game_up),
+        vise_online=bool(vl.get("online")),
+        rpc_enabled=bool(eff_disp.get("enabled", True)),
+        save_info=save_info_s,
+        vise_live=vl,
+        real_car_logos=rcl_on,
+        custom_radio=cr_on,
+        tequila_conflict=(teq_on is True),
+        coroq_conflict=(coroq_on is True),
+    )
+
     return {
         "app_version": APP_VERSION,
         "live_daemon": False,
@@ -7641,10 +7791,15 @@ def collect_dashboard_status(
         "protagonist": str(vl.get("protagonist") or "Jason"),
         "together": bool(vl.get("together")),
         "region": str(vl.get("region") or ""),
-        "place": str(vl.get("place") or ""),
-        "vehicle": str(vl.get("vehicle_name") or ""),
-        "radio_station": str(vl.get("radio_station_name") or ""),
+        "place": str(vl.get("landmark") or vl.get("place") or ""),
+        "coords": st_coords,
+        "vehicle": str(vl.get("vehicle_game_name") or vl.get("vehicle_addon_name") or ""),
+        "vehicle_model": str(vl.get("vehicle_model") or "")[:20],
+        "radio_station": str(vl.get("radio_station") or ""),
         "radio_song": str(vl.get("radio_song_title") or ""),
+        "radio_song_hash": st_song_hash,
+        "activity": str(vl.get("activity") or "")[:64],
+        "diag_summary": st_diag,
         "elapsed_s": elapsed_s,
         "hotfix_rev": int(cached_hf.get("revision", 0)) if cached_hf else 0,
         "update_available": bool(cached_upd and cached_upd.get("update_available")),
@@ -7732,13 +7887,16 @@ def _send_dashboard_feedback(
         "runner": str(payload.get("runner") or "")[:32],
         "region": str(payload.get("region") or "")[:64],
         "place": str(payload.get("place") or "")[:64],
+        "vehicle_model": str(payload.get("vehicle_model") or "")[:20],
         "vehicle_name": str(payload.get("vehicle_name") or "")[:64],
         "radio_station": str(payload.get("radio_station") or "")[:64],
+        "radio_song_hash": str(payload.get("radio_song_hash") or "")[:20],
         "radio_song": str(payload.get("radio_song") or "")[:96],
         "activity": str(payload.get("activity") or "")[:64],
         "note": str(payload.get("note") or "")[:280],
         "rpc_line1": str(payload.get("rpc_line1") or "")[:128],
         "rpc_line2": str(payload.get("rpc_line2") or "")[:128],
+        "diag": str(payload.get("diag") or "")[:220],
     }
     if isinstance(payload.get("coords"), list) and len(payload["coords"]) == 3:
         clean_payload["coords"] = payload["coords"]
@@ -8433,20 +8591,36 @@ class CustomImageStudioServer:
                             self._send_json(200, {"ok": True, "text": format_debug_snapshot_text(snap_payload)})
                             return
                         if act == "send_feedback":
-                            st_snap = self._safe_get_status(force=False)
-                            merged_fb = {
-                                "category": body.get("category", "bug_report"),
-                                "vise_version": st_snap.get("vise_version", ""),
-                                "runner": st_snap.get("detected_runner", ""),
-                                "region": body.get("region") or st_snap.get("region", ""),
-                                "place": body.get("place") or st_snap.get("place", ""),
-                                "vehicle_name": body.get("vehicle_name") or st_snap.get("vehicle", ""),
-                                "radio_station": body.get("radio_station") or st_snap.get("radio_station", ""),
-                                "radio_song": body.get("radio_song") or st_snap.get("radio_song", ""),
-                                "note": body.get("note", ""),
-                                "rpc_line1": st_snap.get("rpc_line1", ""),
-                                "rpc_line2": st_snap.get("rpc_line2", ""),
-                            }
+                            include_diag = body.get("include_diag") is not False
+                            st_snap = self._safe_get_status(force=False) if include_diag else {}
+                            if include_diag:
+                                merged_fb: dict[str, Any] = {
+                                    "category": body.get("category", "bug_report"),
+                                    "vise_version": st_snap.get("vise_version", ""),
+                                    "runner": st_snap.get("detected_runner", ""),
+                                    "region": body.get("region") or st_snap.get("region", ""),
+                                    "place": body.get("place") or st_snap.get("place", ""),
+                                    "coords": st_snap.get("coords"),
+                                    "vehicle_model": st_snap.get("vehicle_model", ""),
+                                    "vehicle_name": body.get("vehicle_name") or st_snap.get("vehicle", ""),
+                                    "radio_station": body.get("radio_station") or st_snap.get("radio_station", ""),
+                                    "radio_song": body.get("radio_song") or st_snap.get("radio_song", ""),
+                                    "radio_song_hash": st_snap.get("radio_song_hash", ""),
+                                    "activity": body.get("activity") or st_snap.get("activity", ""),
+                                    "note": body.get("note", ""),
+                                    "rpc_line1": st_snap.get("rpc_line1", ""),
+                                    "rpc_line2": st_snap.get("rpc_line2", ""),
+                                    "diag": st_snap.get("diag_summary", ""),
+                                }
+                            else:
+                                merged_fb = {
+                                    "category": body.get("category", "bug_report"),
+                                    "place": body.get("place", ""),
+                                    "vehicle_name": body.get("vehicle_name", ""),
+                                    "radio_song": body.get("radio_song", ""),
+                                    "activity": body.get("activity", ""),
+                                    "note": body.get("note", ""),
+                                }
                             fb_meta: dict[str, str] = {}
                             ok_fb, msg_fb = _send_dashboard_feedback(
                                 cur_cfg,
@@ -8841,6 +9015,9 @@ def build_feedback_payload(
     radio_tracks: Optional[tuple[list[tuple[str, str, float]], dict[int, int]]],
     detected_runner: Optional[str] = None,
     vise_path: Optional[Path] = None,
+    *,
+    diag: str = "",
+    pre_phone_card: Optional[tuple[str, str]] = None,
 ) -> dict[str, Any]:
     """Build a strictly structured, zero-personal-data feedback payload from live game telemetry."""
     vl = vise_live if isinstance(vise_live, dict) else {}
@@ -8892,6 +9069,12 @@ def build_feedback_payload(
     vise_ver = read_vise_bundle_version(vise_path) or str(vl.get("vise_luau_version") or "").strip()
     rpc_l1 = str((activity or {}).get("details") or "").strip()[:128]
     rpc_l2 = str((activity or {}).get("state") or "").strip()[:128]
+    # When reporting from the 3D Phone App, prefer the pre-phone card/activity so opening the phone to report doesn't mask the real issue
+    if vl.get("phone_open") and pre_phone_card and pre_phone_card[0] and rpc_l1.startswith("On the Phone"):
+        rpc_l1 = str(pre_phone_card[0])[:128]
+        rpc_l2 = str(pre_phone_card[1])[:128]
+    pre_ph_act = str(vl.get("pre_phone_activity") or "").strip()
+    eff_fb_act = pre_ph_act if (vl.get("phone_open") and pre_ph_act) else str(vl.get("activity") or "").strip()
     sprite_budget_str = ""
     sp_cur = vl.get("script_sprites")
     sp_peak = vl.get("script_sprites_peak")
@@ -8914,10 +9097,11 @@ def build_feedback_payload(
         "radio_station": radio_station,
         "radio_song_hash": song_hash,
         "radio_song": radio_song[:96],
-        "activity": str(vl.get("activity") or "").strip()[:64],
+        "activity": eff_fb_act[:64],
         "rpc_line1": rpc_l1,
         "rpc_line2": rpc_l2,
         "sprite_budget": sprite_budget_str[:32],
+        "diag": str(diag or "").strip()[:220],
     }
 
 
@@ -8963,10 +9147,22 @@ def start_feedback_action(
     detected_runner: Optional[str] = None,
     vise_path: Optional[Path] = None,
     out_dir: Optional[Path] = None,
+    *,
+    diag: str = "",
+    pre_phone_card: Optional[tuple[str, str]] = None,
 ) -> None:
     """Handle an explicit player-triggered Report Issue or Copy Debug Info action from the 3D Phone App."""
     payload = build_feedback_payload(
-        category, vise_live, activity, places, vehicles, radio_tracks, detected_runner, vise_path
+        category,
+        vise_live,
+        activity,
+        places,
+        vehicles,
+        radio_tracks,
+        detected_runner,
+        vise_path,
+        diag=diag,
+        pre_phone_card=pre_phone_card,
     )
     debug_text = format_debug_snapshot_text(payload)
     save_path = (out_dir or SCRIPT_DIR) / "last_debug_report.txt"
@@ -10300,6 +10496,7 @@ def main() -> int:
     last_update_check_req: Optional[int] = None
     last_feedback_req: Optional[int] = None
     last_custom_img_req: Optional[int] = None
+    last_non_phone_card: tuple[str, str] = ("", "")
     warned_runner_rpc_conflict: set[str] = set()
     studio_override_lock = threading.Lock()
     studio_override_state: dict[str, Any] = {
@@ -10744,9 +10941,35 @@ def main() -> int:
                     if activity.get("state"):
                         studio_override_state["last_l2"] = str(activity["state"])
                 vl_s = vise_live if isinstance(vise_live, dict) else {}
+                if isinstance(activity, dict) and not vl_s.get("phone_open") and activity.get("details"):
+                    last_non_phone_card = (str(activity.get("details") or ""), str(activity.get("state") or ""))
                 sp_s = ""
                 if isinstance(vl_s.get("script_sprites_peak"), (int, float)) and vl_s["script_sprites_peak"] >= 0:
                     sp_s = f"{int(vl_s.get('script_sprites') or 0)}/{int(vl_s.get('script_sprites_cap') or 400)} (peak {int(vl_s['script_sprites_peak'])})"
+                live_coords: Optional[list[float]] = None
+                if all(isinstance(vl_s.get(ax), (int, float)) for ax in ("x", "y", "z")):
+                    fx_l, fy_l, fz_l = float(vl_s["x"]), float(vl_s["y"]), float(vl_s["z"])
+                    if abs(fx_l) > 0.1 or abs(fy_l) > 0.1 or abs(fz_l) > 0.1:
+                        live_coords = [round(fx_l, 1), round(fy_l, 1), round(fz_l, 1)]
+                live_song_hash = ""
+                try:
+                    lsh_i = int(vl_s.get("radio_track_hash") or vl_s.get("radio_song_text_hash") or 0) & 0xFFFFFFFF
+                    if lsh_i:
+                        live_song_hash = str(lsh_i)
+                except (TypeError, ValueError):
+                    pass
+                live_diag_str = _build_safe_diagnostics_line(
+                    discord_connected=bool(ipc.connected),
+                    game_running=True,
+                    vise_online=bool(vl_s.get("online")),
+                    rpc_enabled=bool(display_cfg.get("enabled", True)),
+                    save_info=save_info,
+                    vise_live=vl_s,
+                    real_car_logos=bool(rcl_installed),
+                    custom_radio=bool(custom_radio_companion.radio_dir),
+                    tequila_conflict="tequila" in warned_runner_rpc_conflict,
+                    coroq_conflict="coroq" in warned_runner_rpc_conflict,
+                )
                 studio_override_state["live_ctx"] = {
                     "discord_connected": bool(ipc.connected),
                     "discord_path": str(ipc.connected_path or ""),
@@ -10768,10 +10991,15 @@ def main() -> int:
                     "protagonist": str(vl_s.get("protagonist") or "Jason"),
                     "together": bool(vl_s.get("together")),
                     "region": str(vl_s.get("region") or ""),
-                    "place": str(vl_s.get("place") or ""),
-                    "vehicle": str(vl_s.get("vehicle_name") or ""),
-                    "radio_station": str(vl_s.get("radio_station_name") or ""),
+                    "place": str(vl_s.get("landmark") or vl_s.get("place") or ""),
+                    "coords": live_coords,
+                    "vehicle": str(vl_s.get("vehicle_game_name") or vl_s.get("vehicle_addon_name") or ""),
+                    "vehicle_model": str(vl_s.get("vehicle_model") or "")[:20],
+                    "radio_station": str(vl_s.get("radio_station") or ""),
                     "radio_song": str(vl_s.get("radio_song_title") or ""),
+                    "radio_song_hash": live_song_hash,
+                    "activity": str(vl_s.get("activity") or "")[:64],
+                    "diag_summary": live_diag_str,
                     "elapsed_s": max(0, int(time.time() - session_start)) if session_start else 0,
                 }
 
@@ -10813,6 +11041,8 @@ def main() -> int:
                             detected_runner=detected_runner,
                             vise_path=vise_path,
                             out_dir=args.config_file.parent,
+                            diag=live_diag_str,
+                            pre_phone_card=last_non_phone_card,
                         )
                 elif cur_fbreq < last_feedback_req:
                     last_feedback_req = cur_fbreq

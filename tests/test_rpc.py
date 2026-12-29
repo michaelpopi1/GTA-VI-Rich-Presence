@@ -2740,6 +2740,57 @@ class TestRunnerAndLuauChecks(unittest.TestCase):
         self.assertLess(len(luau_path.read_bytes()), 250_000)
         self.assertIn("if not ped_phone_checked or ped_phone_active or phone_rt_active then", luau_src)
 
+    def test_zero_pii_report_diagnostics_pre_phone_capture_and_opt_out(self) -> None:
+        # 1. Worker supports new categories, diag SQLite migration, quick replies, and Copy Triage Bundle
+        w_src = (REPO_ROOT / "worker/feedback-worker.js").read_text(encoding="utf-8")
+        for tok in (
+            "rpc_not_showing",
+            "wrong_mission",
+            "ALTER TABLE reports ADD COLUMN diag",
+            "QUICK_REPLIES",
+            "copyTriageBtn",
+        ):
+            self.assertIn(tok, w_src, f"Missing worker reporting token: {tok}")
+
+        # 2. Save-source tag & diagnostics summary NEVER leak usernames or local paths
+        secret_win = pathlib.Path(r"C:\Users\secret_alice\AppData\Local\Suspect\native\saves\u1\c1\SARC0\v1\0")
+        secret_lin = pathlib.Path("/home/secret_bob/.local/share/vodka-continued/data/t1/saves/u1/c1/SARC0/v1/0")
+        self.assertEqual(rpc._classify_save_source_tag(secret_win), "suspect")
+        self.assertEqual(rpc._classify_save_source_tag(secret_lin), "vodka_continued")
+        diag = rpc._build_safe_diagnostics_line(
+            discord_connected=False,
+            game_running=True,
+            vise_online=True,
+            rpc_enabled=True,
+            save_info={"source_tag": "suspect", "completion_pct": 69.0, "mtime": time.time() - 120},
+            vise_live={"in_vehicle": True, "phone_open": False, "in_cutscene": False, "story_chapter": 4, "weather_hash": 0x03B6A39B, "rain_level": 0.0},
+            real_car_logos=True,
+        )
+        self.assertNotIn("secret_alice", diag)
+        self.assertNotIn("secret_bob", diag)
+        self.assertIn("DC:Off", diag)
+        self.assertIn("Save:suspect:69.0%", diag)
+        self.assertIn("ch=4", diag)
+        self.assertIn("rcl=1", diag)
+
+        # 3. Pre-phone activity & card are preserved when reporting from inside the 3D Phone App
+        fb = rpc.build_feedback_payload(
+            "wrong_activity",
+            {"activity": "On Foot", "pre_phone_activity": "Watching TV", "phone_open": True, "region": "Vice City", "x": 100.0, "y": 200.0, "z": 5.0},
+            {"details": "On the Phone in Vice City", "state": "Chapter 3"},
+            [], {}, None, detected_runner="suspect", diag=diag,
+            pre_phone_card=("Exploring Vice City", "Chapter 3"),
+        )
+        self.assertEqual(fb["activity"], "Watching TV")
+        self.assertEqual(fb["rpc_line1"], "Exploring Vice City")
+        self.assertEqual(fb["diag"], diag)
+
+        # 4. Luau snapshots pre_phone_activity before opening the 3D Phone App and stays < 250 KB
+        luau_path = REPO_ROOT / "scripts/discord_rpc.luau"
+        luau_src = luau_path.read_text(encoding="utf-8")
+        self.assertLess(len(luau_path.read_bytes()), 250_000)
+        self.assertIn("pre_phone_activity", luau_src)
+
 
 if __name__ == "__main__":
     unittest.main()

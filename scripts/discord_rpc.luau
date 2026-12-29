@@ -485,6 +485,7 @@ local live = {
     radio_track_time = 0.0,
     radio_track_duration = 0.0,
     activity = "Exploring",
+    pre_phone_activity = "",
     region = "Leonida",
     landmark = "Leonida",
     interior_id = 0,
@@ -1422,6 +1423,7 @@ local function write_live_snapshot()
         radio_track_time = math.floor(v.radio_track_time * 10.0 + 0.5) / 10.0,
         radio_track_duration = math.floor(v.radio_track_duration * 10.0 + 0.5) / 10.0,
         activity = v.activity,
+        pre_phone_activity = (v :: any).pre_phone_activity or "",
         region = v.region,
         landmark = v.landmark,
         interior_id = v.interior_id,
@@ -5519,6 +5521,7 @@ local function tick_phone_app_rt(safe_dt: number)
                 pcall(phone_rt_clean, true)
             end
             vise.log("discord_rpc: phone app open click (tile=" .. tostring(phone_app_tile_id) .. ", handset=" .. tostring(phone_rt_get_handset() ~= nil) .. ")")
+            live.pre_phone_activity = if live.minigame ~= "" then live.minigame else live.activity
             phone_rt_active = true
             if wp_state.reload_on_open then
                 wp_state.reload_on_open = false
