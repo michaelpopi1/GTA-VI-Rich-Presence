@@ -2704,6 +2704,42 @@ class TestRunnerAndLuauChecks(unittest.TestCase):
             finally:
                 studio.stop()
 
+    def test_expanded_runner_save_layouts_and_stale_phone_guard(self) -> None:
+        # 1. Expanded save layouts (e.g. Suspect/native <runner>/saves/<user>/<container>/SARC*/v*/0) beat older saves
+        import struct
+
+        def _make_asav(title: str, pct: float) -> bytes:
+            buf = bytearray(0x164)
+            buf[0:4] = b"ASAV"
+            enc = title.encode("utf-16le")
+            buf[0x28 : 0x28 + len(enc)] = enc
+            struct.pack_into("<f", buf, 0x158, pct)
+            return bytes(buf)
+
+        with tempfile.TemporaryDirectory() as td:
+            root = pathlib.Path(td)
+            old_dir = root / "old_larp" / "data"
+            old_save = old_dir / "title1" / "saves" / "u1" / "c1" / "SARC0" / "v1" / "0"
+            old_save.parent.mkdir(parents=True)
+            old_save.write_bytes(_make_asav("(Autosave) Down to Earth", 14.8))
+            os.utime(old_save, (1700000000, 1700000000))
+
+            new_dir = root / "Suspect" / "native"
+            new_save = new_dir / "saves" / "u1" / "c1" / "SARC1" / "v2" / "0"
+            new_save.parent.mkdir(parents=True)
+            new_save.write_bytes(_make_asav("Company Cars", 69.0))
+            os.utime(new_save, (1750000000, 1750000000))
+
+            info = rpc.read_latest_save_info([old_dir, new_dir])
+            self.assertEqual(info.get("mission"), "Company Cars")
+            self.assertAlmostEqual(float(info.get("completion_pct") or 0.0), 69.0, places=1)
+
+        # 2. Luau guards phone.is_open() against stale VISE state using live ped_phone_active
+        luau_path = REPO_ROOT / "scripts/discord_rpc.luau"
+        luau_src = luau_path.read_text(encoding="utf-8")
+        self.assertLess(len(luau_path.read_bytes()), 250_000)
+        self.assertIn("if not ped_phone_checked or ped_phone_active or phone_rt_active then", luau_src)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1117,25 +1117,37 @@ def detect_larp_data_dirs(
                 candidates.append(bp / "Hustler" / "data")
                 candidates.append(bp / "HustlerAMD" / "data")
                 candidates.append(bp / "HustlerAMD")
+                candidates.append(bp / "Suspect" / "native" / "native" / "data")
                 candidates.append(bp / "Suspect" / "native" / "data")
+                candidates.append(bp / "Suspect" / "native")
                 candidates.append(bp / "Suspect" / "data")
+                candidates.append(bp / "Suspect")
     candidates.append(xdg_data / "larp" / "data")
     candidates.append(xdg_data / "clancy" / "data")
     candidates.append(xdg_data / "Kelvaroq" / "data")
     candidates.append(xdg_data / "PengVIn")
+    candidates.append(xdg_data / "vodka-continued" / "data")
+    candidates.append(xdg_data / "vodka-continued")
     candidates.append(xdg_data / "app.skuza.vodka" / "data")
     candidates.append(xdg_cfg / "app.skuza.vodka" / "data")
     candidates.append(xdg_data / "warp-hustler" / "state" / "data")
     candidates.append(xdg_data / "warp-hustler" / "data")
     candidates.append(xdg_data / "KytyPS5-Native" / "data")
     candidates.append(xdg_data / "KytyPS5-Native" / "package")
+    active_runner_cands: list[Path] = []
     if runner_dirs:
         for rd in runner_dirs:
-            candidates.append(rd / "data")
-            candidates.append(rd.parent / "data")
-            candidates.append(rd.parent.parent / "data")
+            active_runner_cands.append(rd / "data")
+            active_runner_cands.append(rd / "native" / "data")
+            active_runner_cands.append(rd)
+            active_runner_cands.append(rd.parent / "data")
+            active_runner_cands.append(rd.parent)
+            active_runner_cands.append(rd.parent.parent / "data")
     for root in _runner_roots_from_vise(vise_json):
-        candidates.append(root / "data")
+        active_runner_cands.append(root / "data")
+        active_runner_cands.append(root / "native" / "data")
+        active_runner_cands.append(root)
+    candidates = active_runner_cands + candidates
     candidates.append(SCRIPT_DIR.parent / "data")
     existing: list[Path] = []
     seen: set[str] = set()
@@ -2562,12 +2574,18 @@ def read_latest_save_info(data_dirs: Optional[Any]) -> dict[str, Any]:
 
     # Layouts:
     #   Larp/VODKA/Clancy/Kelvaroq: <data_dir>/<title_id>/saves/<user>/<container>/SARC*/v*/0
-    #   PengVIn:                    <data_dir>/saves/SARC*/v*/0  or  <data_dir>/saves/<profile>/SARC*/v*/0
+    #   Suspect/Native/PengVIn:     <data_dir>/saves/<user>/<container>/SARC*/v*/0,
+    #                               <data_dir>/saves/<profile>/SARC*/v*/0,
+    #                               <data_dir>/saves/SARC*/v*/0, or <data_dir>/SARC*/v*/0
     for data_dir in dirs:
         patterns = (
             str(data_dir / "*" / "saves" / "*" / "*" / "SARC*" / "v*" / "0"),
-            str(data_dir / "saves" / "SARC*" / "v*" / "0"),
+            str(data_dir / "*" / "saves" / "*" / "SARC*" / "v*" / "0"),
+            str(data_dir / "saves" / "*" / "*" / "SARC*" / "v*" / "0"),
             str(data_dir / "saves" / "*" / "SARC*" / "v*" / "0"),
+            str(data_dir / "saves" / "SARC*" / "v*" / "0"),
+            str(data_dir / "*" / "SARC*" / "v*" / "0"),
+            str(data_dir / "SARC*" / "v*" / "0"),
         )
         for pattern in patterns:
             for match in glob.glob(pattern):
@@ -7019,7 +7037,8 @@ def _build_dashboard_hints(
         else:
             body = (
                 "Open Discord, Equibop, or Vesktop and make sure 'Share my detected activity' is turned on "
-                "under Discord Settings -> Activity Privacy."
+                "under Discord Settings -> Activity Privacy. If Discord runs as Administrator, restart Discord normally "
+                "so the RPC bridge can connect."
             )
         hints.append({"severity": "warn", "title": "Discord isn't connected yet", "body": body})
     if tequila_conflict:

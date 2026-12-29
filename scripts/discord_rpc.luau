@@ -2260,7 +2260,10 @@ local function sample_state()
         if type(vise.gameui.phone.is_open) == "function" then
             local ok_ph, ph_open = pcall(vise.gameui.phone.is_open)
             if ok_ph and ph_open == true then
-                live.phone_open = true
+                -- Guard against stale VISE phone.is_open() when the ped has already put the phone away
+                if not ped_phone_checked or ped_phone_active or phone_rt_active then
+                    live.phone_open = true
+                end
             end
         end
         if type(vise.gameui.phone.call_state) == "function" then
