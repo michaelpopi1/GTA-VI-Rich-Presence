@@ -21,7 +21,10 @@ import { DurableObject } from "cloudflare:workers";
  * - CORS strictly allowlists the official GitHub Pages site and local Web Dashboard.
  */
 
-const MAX_BODY_BYTES = 2048;
+const MAX_BODY_BYTES = 524_288;
+const MAX_SCREENSHOT_BYTES = 350_000;
+const MAX_SCREENSHOT_B64 = 480_000;
+const MAX_STORED_SCREENSHOTS = 100;
 const MAX_VISIT_BODY_BYTES = 256;
 const MAX_ADMIN_BODY_BYTES = 1024;
 const MAX_REPORTS_PER_HOUR = 5;
@@ -288,6 +291,53 @@ async function checkVisitorRateLimit(request, env, ctx, wantNewVisit) {
   return { allowed: true, allowNewVisit };
 }
 
+function parseValidatedScreenshot(rawVal) {
+  if (typeof rawVal !== "string" || !rawVal.trim()) return { present: false, ok: true, value: null };
+  let b64 = rawVal.trim();
+  const dataUrlMatch = b64.match(/^data:image\/(?:jpeg|jpg|png|webp);base64,([A-Za-z0-9+/=\s]+)$/i);
+  if (dataUrlMatch) {
+    b64 = dataUrlMatch[1];
+  }
+  b64 = b64.replace(/\s+/g, "");
+  if (!b64 || b64.length > MAX_SCREENSHOT_B64 || !/^[A-Za-z0-9+/]+={0,2}$/.test(b64)) {
+    return { present: true, ok: false, value: null };
+  }
+  let binStr;
+  try {
+    binStr = atob(b64);
+  } catch {
+    return { present: true, ok: false, value: null };
+  }
+  if (binStr.length < 16 || binStr.length > MAX_SCREENSHOT_BYTES) {
+    return { present: true, ok: false, value: null };
+  }
+  const bytes = new Uint8Array(binStr.length);
+  for (let i = 0; i < binStr.length; i++) {
+    bytes[i] = binStr.charCodeAt(i);
+  }
+  let mime = "";
+  let ext = "";
+  if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) {
+    mime = "image/jpeg";
+    ext = "jpg";
+  } else if (
+    bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47 &&
+    bytes[4] === 0x0d && bytes[5] === 0x0a && bytes[6] === 0x1a && bytes[7] === 0x0a
+  ) {
+    mime = "image/png";
+    ext = "png";
+  } else if (
+    bytes[0] === 0x52 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x46 &&
+    bytes[8] === 0x57 && bytes[9] === 0x45 && bytes[10] === 0x42 && bytes[11] === 0x50
+  ) {
+    mime = "image/webp";
+    ext = "webp";
+  } else {
+    return { present: true, ok: false, value: null };
+  }
+  return { present: true, ok: true, value: { bytes, b64, mime, ext } };
+}
+
 function generateReportId() {
   const bytes = new Uint8Array(5);
   crypto.getRandomValues(bytes);
@@ -418,7 +468,9 @@ export class ReportInbox extends DurableObject {
           note TEXT NOT NULL DEFAULT '',
           rpc_line1 TEXT NOT NULL DEFAULT '',
           rpc_line2 TEXT NOT NULL DEFAULT '',
-          diag TEXT NOT NULL DEFAULT ''
+          diag TEXT NOT NULL DEFAULT '',
+          screenshot TEXT NOT NULL DEFAULT '',
+          screenshot_mime TEXT NOT NULL DEFAULT ''
         );
         CREATE INDEX IF NOT EXISTS idx_reports_created ON reports (created_at DESC);
         CREATE INDEX IF NOT EXISTS idx_reports_status ON reports (status, created_at DESC);
@@ -426,6 +478,12 @@ export class ReportInbox extends DurableObject {
       const cols = this.ctx.storage.sql.exec("PRAGMA table_info(reports)").toArray();
       if (!cols.some((c) => c.name === "diag")) {
         this.ctx.storage.sql.exec("ALTER TABLE reports ADD COLUMN diag TEXT NOT NULL DEFAULT ''");
+      }
+      if (!cols.some((c) => c.name === "screenshot")) {
+        this.ctx.storage.sql.exec("ALTER TABLE reports ADD COLUMN screenshot TEXT NOT NULL DEFAULT ''");
+      }
+      if (!cols.some((c) => c.name === "screenshot_mime")) {
+        this.ctx.storage.sql.exec("ALTER TABLE reports ADD COLUMN screenshot_mime TEXT NOT NULL DEFAULT ''");
       }
     });
   }
@@ -465,6 +523,7 @@ export class ReportInbox extends DurableObject {
       rpc_line1: row.rpc_line1 || "",
       rpc_line2: row.rpc_line2 || "",
       diag: row.diag || "",
+      has_screenshot: Boolean(Number(row.has_screenshot) || (typeof row.screenshot === "string" && row.screenshot.length > 0)),
     };
   }
 
@@ -482,8 +541,8 @@ export class ReportInbox extends DurableObject {
         category, source, mod_version, vise_version, runner,
         region, place, coords, vehicle_model, vehicle_name,
         radio_station, radio_song, radio_song_hash, activity,
-        note, rpc_line1, rpc_line2, diag
-      ) VALUES (?, ?, ?, 'open', '', '', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        note, rpc_line1, rpc_line2, diag, screenshot, screenshot_mime
+      ) VALUES (?, ?, ?, 'open', '', '', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       id,
       now,
       now,
@@ -504,15 +563,25 @@ export class ReportInbox extends DurableObject {
       String(entry.note || ""),
       String(entry.rpc_line1 || ""),
       String(entry.rpc_line2 || ""),
-      String(entry.diag || "")
+      String(entry.diag || ""),
+      String(entry.screenshot_b64 || ""),
+      String(entry.screenshot_mime || "")
     );
-    // Keep SQLite storage bounded to the newest MAX_STORED_REPORTS entries
+    // Keep SQLite storage bounded to the newest MAX_STORED_REPORTS entries & MAX_STORED_SCREENSHOTS images
     this.ctx.storage.sql.exec(
       `DELETE FROM reports WHERE id IN (
         SELECT id FROM reports ORDER BY created_at DESC LIMIT -1 OFFSET ?
       )`,
       MAX_STORED_REPORTS
     );
+    if (entry.screenshot_b64) {
+      this.ctx.storage.sql.exec(
+        `UPDATE reports SET screenshot = '', screenshot_mime = '' WHERE id IN (
+          SELECT id FROM reports WHERE screenshot != '' ORDER BY created_at DESC LIMIT -1 OFFSET ?
+        )`,
+        MAX_STORED_SCREENSHOTS
+      );
+    }
     return { id, status: "open", created_at: now };
   }
 
@@ -538,7 +607,18 @@ export class ReportInbox extends DurableObject {
     }
     const whereSql = where.length ? `WHERE ${where.join(" AND ")}` : "";
     const rows = this.ctx.storage.sql
-      .exec(`SELECT * FROM reports ${whereSql} ORDER BY created_at DESC LIMIT ? OFFSET ?`, ...params, limit, offset)
+      .exec(
+        `SELECT id, created_at, updated_at, status, fixed_in, reply,
+                category, source, mod_version, vise_version, runner,
+                region, place, coords, vehicle_model, vehicle_name,
+                radio_station, radio_song, radio_song_hash, activity,
+                note, rpc_line1, rpc_line2, diag,
+                CASE WHEN screenshot != '' THEN 1 ELSE 0 END AS has_screenshot
+         FROM reports ${whereSql} ORDER BY created_at DESC LIMIT ? OFFSET ?`,
+        ...params,
+        limit,
+        offset
+      )
       .toArray();
 
     const countRows = this.ctx.storage.sql
@@ -597,6 +677,18 @@ export class ReportInbox extends DurableObject {
     if (existing.length === 0) return false;
     this.ctx.storage.sql.exec("DELETE FROM reports WHERE id = ?", id);
     return true;
+  }
+
+  async getScreenshot(id) {
+    if (typeof id !== "string" || !REPORT_ID_RE.test(id)) return null;
+    const rows = this.ctx.storage.sql
+      .exec("SELECT screenshot, screenshot_mime FROM reports WHERE id = ?", id)
+      .toArray();
+    if (rows.length === 0 || !rows[0].screenshot) return null;
+    return {
+      b64: String(rows[0].screenshot),
+      mime: String(rows[0].screenshot_mime || "image/jpeg"),
+    };
   }
 
   async getPublicStatuses(ids) {
@@ -676,6 +768,10 @@ function renderAdminHtml() {
   @media(max-width:760px){.triage{grid-template-columns:1fr}}
   .msg{font-size:.84rem;color:var(--mint);min-height:1.2em;margin-top:6px}
   .msg.err{color:var(--red)}
+  .shot-box{margin:8px 0;display:flex;flex-direction:column;gap:8px;align-items:flex-start}
+  .shot-img{max-width:100%;max-height:360px;border-radius:10px;border:1px solid var(--line);cursor:zoom-in;background:#090612}
+  .shot-modal{position:fixed;inset:0;background:rgba(6,4,14,.9);display:flex;align-items:center;justify-content:center;padding:20px;z-index:99;cursor:zoom-out}
+  .shot-modal img{max-width:96vw;max-height:92vh;border-radius:12px;border:1px solid var(--line);box-shadow:0 20px 60px rgba(0,0,0,.6)}
   .hidden{display:none!important}
 </style>
 </head>
@@ -829,6 +925,7 @@ function renderAdminHtml() {
         '</div>'+
         (r.diag?'<div class="kv" style="margin:6px 0"><b>Anonymous Diagnostics</b><span style="font-family:ui-monospace,monospace;font-size:.8rem">'+esc(r.diag)+'</span></div>':"")+
         (r.note?'<div class="kv" style="margin:6px 0"><b>User Details</b><span>'+esc(r.note)+'</span></div>':"")+
+        (r.has_screenshot?'<div class="shot-box"><button type="button" class="b-shot">View Attached Screenshot</button><div class="shot-wrap"></div></div>':"")+
         (cardTxt?'<pre>'+esc(cardTxt)+'</pre>':"")+
         (hint?'<pre>'+esc(hint)+'</pre>':"")+
         '<div class="row" style="margin-top:10px">'+
@@ -860,6 +957,33 @@ function renderAdminHtml() {
           el.querySelector(".f-st").value=p.st;
           if(p.fx)el.querySelector(".f-fix").value=p.fx;
           if(p.rp)el.querySelector(".f-rep").value=p.rp;
+        });
+      }
+      const shotBtn=el.querySelector(".b-shot");
+      if(shotBtn){
+        shotBtn.addEventListener("click",async()=>{
+          shotBtn.disabled=true;shotBtn.textContent="Loading screenshot...";
+          try{
+            const r=await fetch("/admin/reports/"+encodeURIComponent(id)+"/screenshot",{headers:{"Authorization":"Bearer "+adminToken}});
+            if(!r.ok){shotBtn.textContent="Screenshot unavailable";return;}
+            const blob=await r.blob();
+            const objUrl=URL.createObjectURL(blob);
+            const wrap=el.querySelector(".shot-wrap");
+            wrap.innerHTML="";
+            const img=document.createElement("img");
+            img.src=objUrl;img.alt="Attached screenshot";img.className="shot-img";
+            img.addEventListener("click",()=>{
+              const m=document.createElement("div");m.className="shot-modal";
+              const big=document.createElement("img");big.src=objUrl;big.alt="Attached screenshot";
+              m.appendChild(big);
+              m.addEventListener("click",()=>m.remove());
+              document.body.appendChild(m);
+            });
+            wrap.appendChild(img);
+            shotBtn.remove();
+          }catch{
+            shotBtn.disabled=false;shotBtn.textContent="Retry Screenshot";
+          }
         });
       }
       el.querySelector(".b-save").addEventListener("click",async()=>{
@@ -1276,7 +1400,7 @@ function buildHotfixHint(category, data) {
   return "";
 }
 
-function buildDiscordEmbed(categoryKey, catMeta, data, reportId = "") {
+function buildDiscordEmbed(categoryKey, catMeta, data, reportId = "", screenshotName = "") {
   const fields = [];
   if (data.region || data.place) {
     const loc = data.place && data.region
@@ -1330,17 +1454,20 @@ function buildDiscordEmbed(categoryKey, catMeta, data, reportId = "") {
   if (data.vise_version) metaBits.push(`VISE ${data.vise_version}`);
   if (data.runner) metaBits.push(`Runner: ${data.runner}`);
 
+  const embed = {
+    title: `${sourceLabel}: ${catMeta.title}`,
+    color: catMeta.color,
+    fields,
+    footer: { text: metaBits.join("  •  ") },
+    timestamp: new Date().toISOString(),
+  };
+  if (screenshotName) {
+    embed.image = { url: `attachment://${screenshotName}` };
+  }
+
   return {
     allowed_mentions: { parse: [] },
-    embeds: [
-      {
-        title: `${sourceLabel}: ${catMeta.title}`,
-        color: catMeta.color,
-        fields,
-        footer: { text: metaBits.join("  •  ") },
-        timestamp: new Date().toISOString(),
-      },
-    ],
+    embeds: [embed],
   };
 }
 
@@ -1376,7 +1503,7 @@ export default {
           "X-Content-Type-Options": "nosniff",
           "X-Frame-Options": "DENY",
           "Referrer-Policy": "no-referrer",
-          "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'",
+          "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; img-src 'self' blob:",
         },
       });
     }
@@ -1434,7 +1561,30 @@ export default {
         });
         return jsonResponse({ ok: true, ...result }, 200);
       }
-      const targetId = decodeURIComponent(url.pathname.slice("/admin/reports/".length)).trim().toUpperCase();
+      const tailPath = url.pathname.slice("/admin/reports/".length);
+      if (request.method === "GET" && tailPath.endsWith("/screenshot")) {
+        const shotId = decodeURIComponent(tailPath.slice(0, -"/screenshot".length)).trim().toUpperCase();
+        if (!REPORT_ID_RE.test(shotId)) {
+          return jsonResponse({ ok: false, error: "invalid_report_id" }, 400);
+        }
+        const shot = await stub.getScreenshot(shotId);
+        if (!shot) {
+          return jsonResponse({ ok: false, error: "not_found" }, 404);
+        }
+        const binStr = atob(shot.b64);
+        const bytes = new Uint8Array(binStr.length);
+        for (let i = 0; i < binStr.length; i++) bytes[i] = binStr.charCodeAt(i);
+        return new Response(bytes, {
+          status: 200,
+          headers: {
+            "Content-Type": shot.mime,
+            "Cache-Control": "private, max-age=300",
+            "X-Content-Type-Options": "nosniff",
+            "Referrer-Policy": "no-referrer",
+          },
+        });
+      }
+      const targetId = decodeURIComponent(tailPath).trim().toUpperCase();
       if (!REPORT_ID_RE.test(targetId)) {
         return jsonResponse({ ok: false, error: "invalid_report_id" }, 400);
       }
@@ -1527,6 +1677,12 @@ export default {
       return jsonResponse({ ok: false, error: "invalid_version" }, 400, request);
     }
 
+    const shotCheck = parseValidatedScreenshot(body.screenshot_b64);
+    if (!shotCheck.ok) {
+      return jsonResponse({ ok: false, error: "invalid_screenshot" }, 400, request);
+    }
+    const shot = shotCheck.value;
+
     const rl = await checkRateLimit(request, env);
     if (!rl.allowed) {
       return jsonResponse({ ok: false, error: "rate_limited", retry_after: rl.retryAfter }, 429, request);
@@ -1562,18 +1718,36 @@ export default {
     if (env.REPORT_INBOX) {
       try {
         const inboxStub = env.REPORT_INBOX.getByName("rpc-reports");
-        await inboxStub.addReport({ id: reportId, category, ...data });
+        await inboxStub.addReport({
+          id: reportId,
+          category,
+          ...data,
+          screenshot_b64: shot ? shot.b64 : "",
+          screenshot_mime: shot ? shot.mime : "",
+        });
       } catch (err) {
         console.error(JSON.stringify({ message: "report_inbox_save_error", error: err instanceof Error ? err.message : String(err) }));
       }
     }
 
-    const discordPayload = buildDiscordEmbed(category, catMeta, data, reportId);
-    const resp = await fetch(env.DISCORD_WEBHOOK_URL, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(discordPayload),
-    });
+    const shotFileName = shot ? `screenshot.${shot.ext}` : "";
+    const discordPayload = buildDiscordEmbed(category, catMeta, data, reportId, shotFileName);
+    let resp;
+    if (shot) {
+      const form = new FormData();
+      form.append("payload_json", JSON.stringify(discordPayload));
+      form.append("files[0]", new Blob([shot.bytes], { type: shot.mime }), shotFileName);
+      resp = await fetch(env.DISCORD_WEBHOOK_URL, {
+        method: "POST",
+        body: form,
+      });
+    } else {
+      resp = await fetch(env.DISCORD_WEBHOOK_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(discordPayload),
+      });
+    }
 
     if (!resp.ok) {
       return jsonResponse({ ok: false, error: "upstream_error" }, 502, request);
