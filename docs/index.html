@@ -1941,8 +1941,43 @@
       flex-wrap: wrap;
     }
     .wr-tracker-title { font-size: 0.86rem; font-weight: 700; color: var(--text); }
-    .wr-tracker-lookup { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-    .wr-tracker-lookup .wr-input { width: 165px; padding: 6px 10px; font-size: 0.8rem; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; text-transform: uppercase; }
+    .wr-tracker-lookup { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .wr-tracker-lookup .wr-input {
+      width: 152px;
+      height: 34px;
+      padding: 0 11px;
+      line-height: 1;
+      font-size: 0.8rem;
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      text-transform: uppercase;
+      box-sizing: border-box;
+    }
+    .wr-tracker-lookup .btn-sm {
+      height: 34px;
+      padding: 0 12px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      line-height: 1;
+      box-sizing: border-box;
+    }
+    .wr-shot-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: var(--surface-subtle);
+      border: 1px dashed var(--border);
+    }
+    .wr-shot-left { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .wr-shot-hint { font-size: 0.77rem; color: var(--muted); }
+    .wr-shot-preview { display: none; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .wr-shot-preview.show { display: inline-flex; }
+    .wr-shot-thumb { height: 52px; max-width: 96px; border-radius: 8px; object-fit: cover; border: 1px solid var(--border); background: #090612; }
+    .wr-shot-meta { font-size: 0.77rem; color: var(--text); font-weight: 600; }
     .wr-track-list { display: flex; flex-direction: column; gap: 8px; }
     .wr-track-item {
       padding: 10px 12px;
@@ -4158,6 +4193,18 @@
           </div>
           <input id="wrHp" type="text" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0;" />
           <textarea id="wrNote" class="wr-textarea" placeholder="Short details (max 280 chars — e.g. what happened or exact spot on the map, no links or personal info)..." maxlength="280"></textarea>
+          <div class="wr-shot-bar" id="wrShotBar">
+            <div class="wr-shot-left">
+              <input id="wrShotInput" type="file" accept="image/png,image/jpeg,image/webp" hidden />
+              <button type="button" class="btn btn-sm" id="wrShotPickBtn">Attach Screenshot (optional)</button>
+              <span class="wr-shot-hint" id="wrShotHint">PNG / JPG / WebP or Ctrl+V paste • metadata auto-stripped</span>
+            </div>
+            <div class="wr-shot-preview" id="wrShotPreview">
+              <img id="wrShotThumb" class="wr-shot-thumb" alt="Attached screenshot preview" />
+              <span id="wrShotMeta" class="wr-shot-meta"></span>
+              <button type="button" class="btn btn-sm" id="wrShotRemoveBtn">Remove</button>
+            </div>
+          </div>
           <div class="wr-foot">
             <button type="button" class="btn btn-primary btn-sm" id="wrSubmitBtn">Send Report</button>
             <a class="btn btn-sm" href="https://github.com/michaelpopi1/GTA-VI-Rich-Presence/issues/new/choose" target="_blank" rel="noopener noreferrer">Open GitHub Issue Instead</a>
@@ -5254,6 +5301,94 @@
       var wrTrackInput = document.getElementById('wrTrackIdInput');
       var wrTrackAddBtn = document.getElementById('wrTrackAddBtn');
       var wrTrackRefreshBtn = document.getElementById('wrTrackRefreshBtn');
+      var wrShotInput = document.getElementById('wrShotInput');
+      var wrShotPickBtn = document.getElementById('wrShotPickBtn');
+      var wrShotHint = document.getElementById('wrShotHint');
+      var wrShotPreview = document.getElementById('wrShotPreview');
+      var wrShotThumb = document.getElementById('wrShotThumb');
+      var wrShotMeta = document.getElementById('wrShotMeta');
+      var wrShotRemoveBtn = document.getElementById('wrShotRemoveBtn');
+      var wrReportFormEl = document.getElementById('report-form');
+      var wrScreenshotB64 = '';
+
+      function clearWrScreenshot() {
+        wrScreenshotB64 = '';
+        if (wrShotInput) wrShotInput.value = '';
+        if (wrShotPreview) wrShotPreview.classList.remove('show');
+        if (wrShotThumb) wrShotThumb.removeAttribute('src');
+        if (wrShotMeta) wrShotMeta.textContent = '';
+        if (wrShotHint) wrShotHint.hidden = false;
+      }
+      function attachWrScreenshotFile(file) {
+        if (!file || !file.type || !/^image\/(png|jpeg|jpg|webp)$/i.test(file.type)) {
+          if (wrMsg) { wrMsg.textContent = 'Please choose a PNG, JPG, or WebP screenshot.'; wrMsg.className = 'wr-msg warn'; }
+          return;
+        }
+        if (wrMsg) { wrMsg.textContent = 'Optimizing screenshot & stripping metadata...'; wrMsg.className = 'wr-msg'; }
+        var objUrl = URL.createObjectURL(file);
+        var img = new Image();
+        img.onload = function () {
+          try {
+            var tryEnc = function (wLim, hLim, q) {
+              var sc = Math.min(1, wLim / Math.max(1, img.naturalWidth), hLim / Math.max(1, img.naturalHeight));
+              var w = Math.max(1, Math.round(img.naturalWidth * sc));
+              var h = Math.max(1, Math.round(img.naturalHeight * sc));
+              var c = document.createElement('canvas');
+              c.width = w; c.height = h;
+              var g = c.getContext('2d');
+              g.fillStyle = '#0b0814'; g.fillRect(0, 0, w, h);
+              g.drawImage(img, 0, 0, w, h);
+              return { dataUrl: c.toDataURL('image/jpeg', q), w: w, h: h };
+            };
+            var out = tryEnc(1280, 720, 0.8);
+            var tries = [[1280, 720, 0.65], [1024, 576, 0.6], [854, 480, 0.52]];
+            for (var i = 0; i < tries.length && out.dataUrl.length > 420000; i++) {
+              out = tryEnc(tries[i][0], tries[i][1], tries[i][2]);
+            }
+            if (out.dataUrl.length > 460000) {
+              clearWrScreenshot();
+              if (wrMsg) { wrMsg.textContent = 'Screenshot is too large — try a smaller crop.'; wrMsg.className = 'wr-msg warn'; }
+              return;
+            }
+            var b64 = out.dataUrl.split(',')[1] || '';
+            var kb = Math.max(1, Math.round((b64.length * 3) / 4 / 1024));
+            wrScreenshotB64 = b64;
+            if (wrShotThumb) wrShotThumb.src = out.dataUrl;
+            if (wrShotMeta) wrShotMeta.textContent = out.w + '×' + out.h + ' • ' + kb + ' KB';
+            if (wrShotPreview) wrShotPreview.classList.add('show');
+            if (wrShotHint) wrShotHint.hidden = true;
+            if (wrMsg) { wrMsg.textContent = 'Screenshot attached (' + kb + ' KB, metadata stripped).'; wrMsg.className = 'wr-msg ok'; }
+          } finally {
+            URL.revokeObjectURL(objUrl);
+          }
+        };
+        img.onerror = function () {
+          URL.revokeObjectURL(objUrl);
+          clearWrScreenshot();
+          if (wrMsg) { wrMsg.textContent = 'Could not read that image.'; wrMsg.className = 'wr-msg err'; }
+        };
+        img.src = objUrl;
+      }
+      if (wrShotPickBtn && wrShotInput) {
+        wrShotPickBtn.addEventListener('click', function () { wrShotInput.click(); });
+        wrShotInput.addEventListener('change', function () {
+          if (wrShotInput.files && wrShotInput.files[0]) attachWrScreenshotFile(wrShotInput.files[0]);
+        });
+      }
+      if (wrShotRemoveBtn) {
+        wrShotRemoveBtn.addEventListener('click', function () { clearWrScreenshot(); if (wrMsg) { wrMsg.textContent = ''; wrMsg.className = 'wr-msg'; } });
+      }
+      if (wrReportFormEl) {
+        wrReportFormEl.addEventListener('paste', function (e) {
+          var items = e.clipboardData && e.clipboardData.items ? e.clipboardData.items : [];
+          for (var i = 0; i < items.length; i++) {
+            if (items[i].type && items[i].type.indexOf('image/') === 0) {
+              var f = items[i].getAsFile();
+              if (f) { attachWrScreenshotFile(f); break; }
+            }
+          }
+        });
+      }
       var WR_STORAGE_KEY = 'gta6_rpc_my_reports_v1';
       var WR_STATUS_URL = 'https://gta6-rpc-feedback.michaelpopi1.workers.dev/report-status';
       var WR_ID_RE = /^RPC-[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{4,8}$/;
@@ -5431,6 +5566,7 @@
           else if (cat === 'missing_vehicle') payload.vehicle_name = ctx;
           else if (cat === 'missing_song') payload.radio_song = ctx;
           else if (ctx) payload.activity = ctx;
+          if (wrScreenshotB64) payload.screenshot_b64 = wrScreenshotB64;
 
           fetch('https://gta6-rpc-feedback.michaelpopi1.workers.dev/report', {
             method: 'POST',
@@ -5442,6 +5578,7 @@
               if (res.ok && res.data && res.data.ok) {
                 document.getElementById('wrContext').value = '';
                 document.getElementById('wrNote').value = '';
+                clearWrScreenshot();
                 var rid = typeof res.data.id === 'string' ? res.data.id : '';
                 if (rid && rememberReportId(rid, cat)) {
                   wrRemoteStatuses[rid] = { id: rid, category: cat, status: 'open', fixed_in: '', reply: '' };
