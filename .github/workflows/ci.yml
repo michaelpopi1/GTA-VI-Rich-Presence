@@ -18,12 +18,11 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Syntax-check Python & shell scripts
-        run: |
-          python3 -m py_compile gta6_rpc.py
-          bash -n install.sh
-          bash -n uninstall.sh
+      - name: Set up Node.js (for embedded HTML JS syntax checks)
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
 
-      - name: Run unit & data integrity tests
+      - name: Run repo parity, size, syntax & unit tests
         run: |
-          python3 -m unittest discover -s tests -v
+          python3 scripts/dev_check.py

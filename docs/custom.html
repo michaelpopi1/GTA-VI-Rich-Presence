@@ -10,7 +10,7 @@
   <meta name="color-scheme" content="light dark" />
   <meta name="theme-color" content="#0c0916" id="meta-theme-color" />
   <link rel="canonical" href="https://michaelpopi1.github.io/GTA-VI-Rich-Presence/custom.html" />
-  <link rel="icon" type="image/png" href="https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/discord_rpc_logo.png" />
+  <link rel="icon" type="image/webp" href="assets/discord_rpc_logo.webp" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
@@ -202,13 +202,36 @@
       height: 34px;
       display: block;
       object-fit: contain;
-      will-change: transform;
-      backface-visibility: hidden;
-      transform: translate3d(0, 0, 0) scale(1);
-      transition: transform 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+      image-rendering: auto;
+      transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1);
     }
-    .brand:hover .brand-logo { transform: translate3d(0, -1.5px, 0) scale(1.06); }
-    .brand:active .brand-logo { transform: translate3d(0, 0, 0) scale(0.97); transition-duration: 0.14s; }
+    .brand:hover .brand-logo { transform: translateY(-1.5px) scale(1.06); }
+    .brand:active .brand-logo { transform: scale(0.97); transition-duration: 0.14s; }
+    .nav-report-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      min-height: 36px;
+      padding: 0 11px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface-subtle);
+      color: var(--muted);
+      font-size: 0.83rem;
+      font-weight: 600;
+      line-height: 1;
+      white-space: nowrap;
+      cursor: pointer;
+      transition: color 0.18s ease, border-color 0.18s ease, background-color 0.18s ease, transform 0.18s ease;
+    }
+    .nav-report-btn svg { width: 15px; height: 15px; flex-shrink: 0; display: block; color: var(--accent-1); }
+    .nav-report-btn:hover {
+      color: var(--text);
+      border-color: var(--border-accent);
+      background: var(--accent-soft);
+      transform: translateY(-1px);
+    }
     .brand-fallback {
       display: inline-flex;
       align-items: center;
@@ -476,15 +499,15 @@
 
     .hero {
       display: grid;
-      grid-template-columns: 1.08fr 0.92fr;
+      grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
       gap: 28px;
       align-items: center;
       margin-bottom: 26px;
     }
     @media (max-width: 820px) {
-      .hero { grid-template-columns: 1fr; gap: 20px; }
+      .hero { grid-template-columns: minmax(0, 1fr); gap: 20px; }
     }
-    .hero-copy { padding-top: 2px; }
+    .hero-copy { padding-top: 2px; min-width: 0; max-width: 100%; }
     .eyebrow {
       display: inline-flex;
       align-items: center;
@@ -532,6 +555,8 @@
 
     /* Authentic Discord Rich Presence Preview Card */
     .preview-wrap {
+      min-width: 0;
+      max-width: 100%;
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: 20px;
@@ -554,6 +579,8 @@
       color: var(--faint);
     }
     .char-pills {
+      position: relative;
+      isolation: isolate;
       display: inline-flex;
       gap: 4px;
       background: var(--surface-subtle);
@@ -561,7 +588,23 @@
       border-radius: 999px;
       border: 1px solid var(--border);
     }
+    .char-pills-slider {
+      position: absolute;
+      top: 3px;
+      left: 0;
+      height: calc(100% - 6px);
+      border-radius: 999px;
+      background: linear-gradient(135deg, var(--accent-1) 0%, var(--accent-2) 100%);
+      box-shadow: 0 3px 10px color-mix(in srgb, var(--accent-1) 36%, transparent);
+      z-index: 0;
+      pointer-events: none;
+      opacity: 0;
+      transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), width 0.3s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.16s ease;
+    }
+    .char-pills-slider.ready { opacity: 1; }
     .char-pill {
+      position: relative;
+      z-index: 1;
       border: 0;
       background: transparent;
       color: var(--muted);
@@ -570,34 +613,18 @@
       padding: 4px 10px;
       border-radius: 999px;
       cursor: pointer;
-      transition: all 0.16s ease;
+      transition: color 0.18s ease, transform 0.16s ease;
     }
     .char-pill:hover { color: var(--text); }
-    .char-pill.active {
-      position: relative;
-      isolation: isolate;
-      background: transparent;
-      color: #fff;
-      box-shadow: none;
+    .char-pill:active { transform: scale(0.95); }
+    .char-pill.active { color: #fff; }
+    .dc-small.is-swapping {
+      animation: dcAvatarPop 0.34s cubic-bezier(0.34, 1.56, 0.64, 1);
     }
-    .char-pill.active::before,
-    .char-pill.active::after {
-      content: "";
-      position: absolute;
-      border-radius: inherit;
-      pointer-events: none;
-    }
-    .char-pill.active::before {
-      inset: 1px 1px -2px 1px;
-      z-index: -2;
-      background: linear-gradient(135deg, var(--accent-1) 0%, var(--accent-2) 100%);
-      filter: blur(7px);
-      opacity: var(--glow-chip-op);
-    }
-    .char-pill.active::after {
-      inset: 0;
-      z-index: -1;
-      background: linear-gradient(135deg, var(--accent-1) 0%, var(--accent-2) 100%);
+    @keyframes dcAvatarPop {
+      0% { transform: scale(0.68) rotate(-8deg); opacity: 0.4; }
+      65% { transform: scale(1.1) rotate(2deg); opacity: 1; }
+      100% { transform: scale(1) rotate(0deg); opacity: 1; }
     }
 
     .preview-controls {
@@ -901,6 +928,8 @@
 
     /* 3-Tab Studio / Dashboard Bar */
     .studio-tabs {
+      position: relative;
+      isolation: isolate;
       display: flex;
       gap: 8px;
       padding: 6px;
@@ -910,8 +939,26 @@
       box-shadow: var(--shadow-sm);
       margin-bottom: 22px;
       overflow-x: auto;
+      scrollbar-width: none;
     }
+    .studio-tabs::-webkit-scrollbar { display: none; }
+    .studio-tabs-slider {
+      position: absolute;
+      top: 6px;
+      left: 0;
+      height: calc(100% - 12px);
+      border-radius: 11px;
+      background: linear-gradient(135deg, var(--accent-1) 0%, var(--accent-2) 100%);
+      box-shadow: 0 6px 18px color-mix(in srgb, var(--accent-1) 34%, transparent);
+      z-index: 0;
+      pointer-events: none;
+      opacity: 0;
+      transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1), width 0.34s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.16s ease;
+    }
+    .studio-tabs-slider.ready { opacity: 1; }
     .studio-tab {
+      position: relative;
+      z-index: 1;
       flex: 1;
       display: inline-flex;
       align-items: center;
@@ -927,43 +974,27 @@
       font-weight: 650;
       cursor: pointer;
       white-space: nowrap;
-      transition: all 0.16s ease;
+      transition: color 0.18s ease, background-color 0.18s ease, transform 0.14s ease;
     }
-    .studio-tab:hover { color: var(--text); background: var(--surface-subtle); }
-    .studio-tab[aria-selected="true"] {
-      position: relative;
-      isolation: isolate;
-      background: transparent;
-      color: #ffffff;
-      box-shadow: none;
-    }
-    .studio-tab[aria-selected="true"]::before,
-    .studio-tab[aria-selected="true"]::after {
-      content: "";
-      position: absolute;
-      border-radius: inherit;
-      pointer-events: none;
-    }
-    .studio-tab[aria-selected="true"]::before {
-      inset: 2px 4px -1px 4px;
-      z-index: -2;
-      background: linear-gradient(135deg, var(--accent-1) 0%, var(--accent-2) 100%);
-      filter: blur(9px);
-      opacity: var(--glow-chip-op);
-    }
-    .studio-tab[aria-selected="true"]::after {
-      inset: 0;
-      z-index: -1;
-      background: linear-gradient(135deg, var(--accent-1) 0%, var(--accent-2) 100%);
-    }
-    .studio-tab[aria-selected="true"]:hover { color: #ffffff; background: transparent; }
+    .studio-tab:hover:not([aria-selected="true"]) { color: var(--text); background: var(--surface-subtle); }
+    .studio-tab[aria-selected="true"] { color: #ffffff; }
     .studio-tab:active { transform: scale(0.985); }
     .studio-tab svg { width: 16px; height: 16px; flex-shrink: 0; }
     .tab-pane { animation: paneIn 0.28s cubic-bezier(0.22, 1, 0.36, 1); }
+    .tab-pane.dir-right { animation: paneInRight 0.28s cubic-bezier(0.22, 1, 0.36, 1); }
+    .tab-pane.dir-left { animation: paneInLeft 0.28s cubic-bezier(0.22, 1, 0.36, 1); }
     .tab-pane[hidden] { display: none; }
     @keyframes paneIn {
       from { opacity: 0; transform: translateY(8px); }
       to { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes paneInRight {
+      from { opacity: 0; transform: translateX(16px); }
+      to { opacity: 1; transform: translateX(0); }
+    }
+    @keyframes paneInLeft {
+      from { opacity: 0; transform: translateX(-16px); }
+      to { opacity: 1; transform: translateX(0); }
     }
 
     /* Uniform 2x2 Slot Grid */
@@ -1429,15 +1460,10 @@
       min-width: 146px;
       max-width: 175px;
       height: 34px;
-      padding: 0 28px 0 10px;
+      padding: 0 10px;
       border-radius: 10px;
       border: 1px solid var(--border);
       background-color: var(--surface-subtle);
-      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%239b93b8' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
-      background-repeat: no-repeat;
-      background-position: right 9px center;
-      -webkit-appearance: none;
-      appearance: none;
       color: var(--text);
       font-size: 0.8rem;
       font-weight: 600;
@@ -1815,7 +1841,7 @@
       color: var(--muted);
     }
     .fb-field .url-input { height: 38px; padding: 0 12px; }
-    .fb-field .setting-select { width: 100%; max-width: none; height: 38px; font-size: 0.84rem; }
+    .fb-field .setting-select { width: 100%; max-width: none; height: 38px; padding: 0 12px; font-size: 0.84rem; }
     .fb-field .text-area { min-height: 82px; padding: 10px 12px; line-height: 1.45; }
     .fb-foot {
       display: flex;
@@ -1930,12 +1956,13 @@
     .fb-diag-toggle {
       display: inline-flex;
       align-items: center;
-      gap: 8px;
+      flex-wrap: wrap;
+      gap: 6px 8px;
       font-size: 0.81rem;
       font-weight: 650;
       color: var(--text);
       cursor: pointer;
-      line-height: 1.2;
+      line-height: 1.25;
       margin: 0;
     }
     .fb-diag-toggle.is-preview {
@@ -1962,6 +1989,7 @@
       font-size: 0.67rem;
       font-weight: 700;
       letter-spacing: 0.02em;
+      white-space: nowrap;
       color: var(--muted);
       background: var(--surface);
       border: 1px solid var(--border);
@@ -2209,11 +2237,29 @@
       .menu-toggle { display: inline-flex; }
     }
     @media (max-width: 680px) {
+      html, body { overflow-x: clip; }
+      .container { padding-left: 16px; padding-right: 16px; }
       .brand-logo { width: 66px; height: 29px; }
-      .nav-source-btn span { display: none; }
-      .nav-source-btn { padding: 0 9px; }
+      .nav-source-btn span, .nav-report-btn span { display: none; }
+      .nav-source-btn, .nav-report-btn { padding: 0 9px; }
+      .nav-right { gap: 6px; }
       .nav-dl-btn { display: none; }
       .status-pill { padding: 0 9px; font-size: 0.74rem; }
+      .studio-tabs { padding: 5px; gap: 4px; }
+      .studio-tab { padding: 0 11px; font-size: 0.81rem; min-height: 38px; gap: 6px; }
+      .studio-tab svg { width: 14px; height: 14px; }
+      .preview-wrap, .card, .wp-card, .settings-hero-card, .status-shell, .runner-switch-card, .feedback-card { padding: 15px; border-radius: 16px; }
+      .status-shell-actions { width: 100%; }
+      .status-shell-actions .btn { flex: 1 1 calc(50% - 6px); }
+      .fb-foot-left { width: 100%; }
+      .fb-foot-left .btn { flex: 1 1 calc(50% - 6px); }
+      .fb-tracker-lookup { width: 100%; }
+      .fb-tracker-lookup .url-input { flex: 1; min-width: 0; }
+      .url-row { flex-wrap: wrap; }
+      .url-row .url-input { min-width: 0; flex: 1 1 100%; }
+      .url-row .btn { flex: 1; }
+      .standalone-bar { flex-direction: column; align-items: stretch; padding: 16px; }
+      .standalone-bar .btn { width: 100%; }
     }
     .studio-toast {
       position: fixed;
@@ -2255,8 +2301,8 @@
     .studio-toast.err { border-color: rgba(248, 113, 113, 0.5); }
     .studio-toast.err .studio-toast-dot { background: var(--danger); }
     @media (prefers-reduced-motion: reduce) {
-      .tab-pane, .status-pill.connected .status-dot, .theme-btn svg, .dc-mode-btn svg, .theme-ripple, .dc-wave, .discord-card.dc-morph { animation: none !important; }
-      .studio-toast { transition: none !important; }
+      .tab-pane, .status-pill.connected .status-dot, .theme-btn svg, .dc-mode-btn svg, .theme-ripple, .dc-wave, .discord-card.dc-morph, .dc-small.is-swapping { animation: none !important; }
+      .studio-toast, .char-pills-slider, .studio-tabs-slider { transition: none !important; }
     }
   </style>
 </head>
@@ -2264,7 +2310,7 @@
   <header class="nav" id="siteNav">
     <div class="container nav-inner">
       <a class="brand" href="index.html" data-site-href="" aria-label="GTA VI Rich Presence Home">
-        <img class="brand-logo" src="https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/logo-navbar-rpc.png" alt="GTA VI Rich Presence" width="77" height="34" onerror="this.style.display='none';this.nextElementSibling.style.display='inline-flex';" />
+        <img class="brand-logo" src="assets/logo-navbar-rpc-154.webp" srcset="assets/logo-navbar-rpc-154.webp 2x, assets/logo-navbar-rpc-231.webp 3x" alt="GTA VI Rich Presence" width="77" height="34" decoding="sync" onerror="this.onerror=null;this.removeAttribute('srcset');this.src='https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/docs/assets/logo-navbar-rpc-154.webp';" />
         <span class="brand-fallback" style="display:none;"><span class="brand-badge">VI</span><span>GTA VI Rich Presence</span></span>
       </a>
       <nav class="nav-links" id="navLinks" aria-label="Primary">
@@ -2291,7 +2337,11 @@
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
           </button>
         </div>
-        <a class="nav-source-btn" href="https://github.com/michaelpopi1/GTA-VI-Rich-Presence" target="_blank" rel="noopener noreferrer" title="View source code on GitHub">
+        <button class="nav-report-btn" id="navReportBtn" type="button" title="Report a bug, wrong location, or suggestion" aria-label="Report a bug or feedback">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></svg>
+          <span>Report</span>
+        </button>
+        <a class="nav-source-btn" href="https://github.com/michaelpopi1/GTA-VI-Rich-Presence" target="_blank" rel="noopener noreferrer" title="View source code on GitHub" aria-label="View source code on GitHub">
           <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5a12 12 0 0 0-3.79 23.39c.6.11.82-.26.82-.58v-2.03c-3.34.73-4.04-1.61-4.04-1.61-.55-1.39-1.33-1.76-1.33-1.76-1.09-.74.08-.73.08-.73 1.2.09 1.84 1.24 1.84 1.24 1.07 1.83 2.81 1.3 3.49 1 .11-.78.42-1.3.76-1.6-2.66-.3-5.47-1.33-5.47-5.93 0-1.31.47-2.38 1.24-3.22-.13-.3-.54-1.52.12-3.18 0 0 1.01-.32 3.3 1.23a11.5 11.5 0 0 1 6 0c2.29-1.55 3.3-1.23 3.3-1.23.66 1.66.25 2.88.12 3.18.77.84 1.24 1.91 1.24 3.22 0 4.61-2.81 5.62-5.48 5.92.43.37.81 1.1.81 2.22v3.29c0 .32.22.7.82.58A12 12 0 0 0 12 .5Z"/></svg>
           <span>Source</span>
         </a>
@@ -2309,6 +2359,7 @@
         <a href="index.html#gallery" data-site-href="#gallery">Screenshots</a>
         <a href="index.html#install" data-site-href="#install">Install</a>
         <a href="index.html#faq" data-site-href="#faq">FAQ &amp; Help</a>
+        <a href="#studioFeedbackCard" id="mobileReportLink">Report a Bug</a>
         <a href="#top">Web Studio</a>
         <a href="https://github.com/michaelpopi1/GTA-VI-Rich-Presence" target="_blank" rel="noopener noreferrer">Source (GitHub)</a>
       </div>
@@ -2342,7 +2393,8 @@
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
               </button>
             </div>
-            <div class="char-pills" role="group" aria-label="Preview character">
+            <div class="char-pills" id="studioCharPills" role="group" aria-label="Preview character">
+              <span class="char-pills-slider" id="charPillsSlider" aria-hidden="true"></span>
               <button type="button" class="char-pill active" data-char="jason">Jason</button>
               <button type="button" class="char-pill" data-char="lucia">Lucia</button>
               <button type="button" class="char-pill" data-char="together">Together</button>
@@ -2390,7 +2442,8 @@
       </div>
     </section>
 
-    <div class="studio-tabs" role="tablist" aria-label="Web Studio sections">
+    <div class="studio-tabs" id="studioTabsBar" role="tablist" aria-label="Web Studio sections">
+      <span class="studio-tabs-slider" id="studioTabsSlider" aria-hidden="true"></span>
       <button type="button" class="studio-tab" role="tab" id="tabBtn-images" aria-selected="true" aria-controls="pane-images" data-tab="images">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
         <span>Custom Images</span>
@@ -2540,7 +2593,7 @@
         <div id="runnerSwitchMsg" class="slot-msg" style="margin:0;"></div>
       </article>
 
-      <article class="feedback-card">
+      <article class="feedback-card" id="studioFeedbackCard">
         <div class="settings-card-head">
           <span class="settings-card-icon" aria-hidden="true">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
@@ -2799,7 +2852,7 @@
         };
         atlasImg.src = isLocalConnected
           ? "/preview-atlas.png"
-          : "https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/discord_rpc_preview_v4.png";
+          : "assets/discord_rpc_preview_v4.webp";
       })();
 
       const DEFAULT_BUTTONS = [
@@ -2808,7 +2861,7 @@
       ];
       const RAIN_WP_DEFAULT_URL = isLocalConnected
         ? "/rain-wallpaper.png"
-        : "https://raw.githubusercontent.com/michaelpopi1/GTA-VI-Rich-Presence/main/assets/discord_rpc_bg_rain.png";
+        : "assets/phone-themes/raindrops.webp";
 
       let state = {
         app_version: "2.0.3",
@@ -3022,26 +3075,68 @@
       }
 
       // ======================================================
-      // 3-Tab Switcher
+      // 3-Tab Switcher with Sliding Pill & Directional Motion
       // ======================================================
       const tabBtns = document.querySelectorAll(".studio-tab");
+      const studioTabsSlider = document.getElementById("studioTabsSlider");
+      const TAB_ORDER = ["images", "settings", "status"];
+      let currentStudioTab = "images";
       const tabPanes = {
         images: document.getElementById("pane-images"),
         settings: document.getElementById("pane-settings"),
         status: document.getElementById("pane-status"),
       };
-      function selectStudioTab(tabName) {
+      function syncStudioTabsSlider() {
+        if (!studioTabsSlider) return;
+        const activeBtn = document.querySelector('.studio-tab[aria-selected="true"]');
+        if (!activeBtn) return;
+        studioTabsSlider.style.width = activeBtn.offsetWidth + "px";
+        studioTabsSlider.style.transform = "translateX(" + activeBtn.offsetLeft + "px)";
+        studioTabsSlider.classList.add("ready");
+      }
+      function selectStudioTab(tabName, animateDir) {
         if (!tabPanes[tabName]) tabName = "images";
+        const prevIdx = TAB_ORDER.indexOf(currentStudioTab);
+        const nextIdx = TAB_ORDER.indexOf(tabName);
+        const dirClass = (animateDir && prevIdx !== -1 && nextIdx !== -1 && prevIdx !== nextIdx)
+          ? (nextIdx > prevIdx ? "dir-right" : "dir-left")
+          : "";
+        currentStudioTab = tabName;
         tabBtns.forEach(function (b) {
           b.setAttribute("aria-selected", b.getAttribute("data-tab") === tabName ? "true" : "false");
         });
         Object.keys(tabPanes).forEach(function (k) {
-          tabPanes[k].hidden = (k !== tabName);
+          const pane = tabPanes[k];
+          pane.hidden = (k !== tabName);
+          if (k === tabName) {
+            pane.classList.remove("dir-left", "dir-right");
+            if (dirClass && !(reduceMotion && reduceMotion.matches)) {
+              void pane.offsetWidth;
+              pane.classList.add(dirClass);
+            }
+          }
         });
+        requestAnimationFrame(syncStudioTabsSlider);
       }
       tabBtns.forEach(function (b) {
-        b.addEventListener("click", function () { selectStudioTab(b.getAttribute("data-tab")); });
+        b.addEventListener("click", function () { selectStudioTab(b.getAttribute("data-tab"), true); });
       });
+      window.addEventListener("resize", syncStudioTabsSlider);
+
+      function jumpToFeedbackCard(e) {
+        if (e) e.preventDefault();
+        selectStudioTab("status", true);
+        const fc = document.getElementById("studioFeedbackCard");
+        if (fc) {
+          setTimeout(function () {
+            try { fc.scrollIntoView({ behavior: "smooth", block: "start" }); } catch (_) {}
+          }, 80);
+        }
+      }
+      const navReportBtn = document.getElementById("navReportBtn");
+      const mobileReportLink = document.getElementById("mobileReportLink");
+      if (navReportBtn) navReportBtn.addEventListener("click", jumpToFeedbackCard);
+      if (mobileReportLink) mobileReportLink.addEventListener("click", jumpToFeedbackCard);
 
       // Connection status badge + cross-page link routing
       const connPill = document.getElementById("connPill");
@@ -3242,14 +3337,36 @@
         }
       }
 
+      const charPillsSlider = document.getElementById("charPillsSlider");
+      function syncCharPillsSlider() {
+        if (!charPillsSlider) return;
+        const activeBtn = document.querySelector("#studioCharPills .char-pill.active");
+        if (!activeBtn) return;
+        charPillsSlider.style.width = activeBtn.offsetWidth + "px";
+        charPillsSlider.style.transform = "translateX(" + activeBtn.offsetLeft + "px)";
+        charPillsSlider.classList.add("ready");
+      }
       document.querySelectorAll(".char-pill").forEach(function (btn) {
         btn.addEventListener("click", function () {
+          const nextChar = btn.getAttribute("data-char") || "jason";
+          const changed = nextChar !== state.previewChar;
           document.querySelectorAll(".char-pill").forEach(function (b) { b.classList.remove("active"); });
           btn.classList.add("active");
-          state.previewChar = btn.getAttribute("data-char") || "jason";
+          state.previewChar = nextChar;
+          syncCharPillsSlider();
           updatePreview();
+          if (changed && !(reduceMotion && reduceMotion.matches)) {
+            const smallEl = document.getElementById("prevSmall");
+            if (smallEl) {
+              smallEl.classList.remove("is-swapping");
+              void smallEl.offsetWidth;
+              smallEl.classList.add("is-swapping");
+            }
+          }
         });
       });
+      requestAnimationFrame(syncCharPillsSlider);
+      window.addEventListener("resize", syncCharPillsSlider);
 
       const studioCardEl = document.getElementById("studioDiscordCard");
       const studioDcModeSwitch = document.getElementById("studioDcModeSwitch");
