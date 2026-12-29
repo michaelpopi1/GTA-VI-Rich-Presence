@@ -569,9 +569,27 @@ def load_config(path: Path) -> dict[str, Any]:
 
 def save_config(path: Path, cfg: dict[str, Any]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(".json.tmp")
-    tmp.write_text(json.dumps(cfg, indent=2) + "\n", encoding="utf-8")
-    tmp.replace(path)
+    payload = json.dumps(cfg, indent=2) + "\n"
+    tmp = path.with_name(f".{path.name}.{os.getpid()}.{threading.get_ident()}.tmp")
+    try:
+        tmp.write_text(payload, encoding="utf-8")
+        last_err: Optional[OSError] = None
+        for attempt in range(6):
+            try:
+                tmp.replace(path)
+                last_err = None
+                break
+            except PermissionError as exc:
+                last_err = exc
+                time.sleep(0.03 * (attempt + 1))
+        if last_err is not None:
+            raise last_err
+    finally:
+        try:
+            if tmp.exists():
+                tmp.unlink()
+        except OSError:
+            pass
 
 
 # ---------------------------------------------------------------------------
@@ -6235,7 +6253,13 @@ def _normalize_discord_image_url(url: str) -> str:
     return u
 
 
-def _save_custom_image_slot(config_path: Path, cfg: dict[str, Any], slot: str, url: str) -> dict[str, str]:
+def _save_custom_image_slot(
+    config_path: Path,
+    cfg: dict[str, Any],
+    slot: str,
+    url: str,
+    vise_overrides: Optional[dict[str, Any]] = None,
+) -> dict[str, str]:
     """Persist one custom image slot into cfg and config.json, activating Custom mode when set."""
     c_imgs = cfg.setdefault("custom_images", dict(DEFAULT_CONFIG["custom_images"]))
     for s in CUSTOM_IMAGE_SLOTS:
@@ -6243,13 +6267,22 @@ def _save_custom_image_slot(config_path: Path, cfg: dict[str, Any], slot: str, u
     cleaned = url.strip()
     c_imgs[slot] = cleaned
     if cleaned:
+        disp = cfg.setdefault("display", dict(DEFAULT_CONFIG["display"]))
+        web_ov = cfg.setdefault("web_overrides", {})
+        if not isinstance(web_ov, dict):
+            web_ov = {}
+            cfg["web_overrides"] = web_ov
+        vo = vise_overrides if isinstance(vise_overrides, dict) else {}
         if slot == "large":
-            cfg.setdefault("display", {})["icon_option"] = 6
+            disp["icon_option"] = 6
+            web_ov["icon_option"] = {"val": 6, "vise_base": vo["icon_option"] if "icon_option" in vo else _WEB_OVERRIDE_UNSET}
         else:
-            cfg.setdefault("display", {})["character_icon_style"] = 6
-            cfg.setdefault("display", {})["show_character_icon"] = True
+            disp["character_icon_style"] = 6
+            disp["show_character_icon"] = True
+            web_ov["character_icon_style"] = {"val": 6, "vise_base": vo["character_icon_style"] if "character_icon_style" in vo else _WEB_OVERRIDE_UNSET}
+            web_ov["show_character_icon"] = {"val": True, "vise_base": vo["show_character_icon"] if "show_character_icon" in vo else _WEB_OVERRIDE_UNSET}
         if cfg.get("active_preset", "default") == "default":
-            cfg["user_default_display"] = dict(cfg["display"])
+            cfg["user_default_display"] = dict(disp)
     save_config(config_path, cfg)
     return {s: str(c_imgs.get(s) or "") for s in CUSTOM_IMAGE_SLOTS}
 
@@ -6673,6 +6706,94 @@ def parse_playground_preset_code(raw: str) -> dict[str, Any]:
     return out
 
 
+_WEB_OVERRIDE_UNSET = "__UNSET__"
+_WEB_PREFS_KEYS: frozenset[str] = frozenset({"show_phone_app", "phone_icon_match"})
+
+
+def _resolve_effective_display(
+    cfg: dict[str, Any],
+    vise_overrides: Optional[dict[str, Any]] = None,
+    *,
+    mutate_cfg: bool = False,
+) -> tuple[dict[str, Any], bool]:
+    """Compute effective display settings, honoring both in-game toggles and newer Web Dashboard overrides."""
+    eff = dict(DEFAULT_CONFIG["display"])
+    cfg_disp = cfg.get("display")
+    if isinstance(cfg_disp, dict):
+        eff.update(cfg_disp)
+    vo = vise_overrides if isinstance(vise_overrides, dict) else {}
+    mutated = False
+
+    if cfg.get("prefer_ingame_menu_toggles", True) and vo:
+        vise_wpr = int(vo.get("web_prefs_rev", 0) or 0)
+        local_wpr = int(cfg.get("web_prefs_rev", 0) or 0)
+        for k, v in vo.items():
+            if k in _WEB_PREFS_KEYS:
+                if vise_wpr >= local_wpr and isinstance(v, bool):
+                    eff[k] = v
+            elif k in _DASHBOARD_BOOL_KEYS or k in _DASHBOARD_INT_RANGES:
+                eff[k] = v
+
+    raw_web_ov = cfg.get("web_overrides")
+    if isinstance(raw_web_ov, dict) and raw_web_ov:
+        target_web_ov = raw_web_ov if mutate_cfg else {k: (dict(v) if isinstance(v, dict) else v) for k, v in raw_web_ov.items()}
+        for k in list(target_web_ov.keys()):
+            if k in _WEB_PREFS_KEYS or (k not in _DASHBOARD_BOOL_KEYS and k not in _DASHBOARD_INT_RANGES):
+                if mutate_cfg:
+                    target_web_ov.pop(k, None)
+                    mutated = True
+                continue
+            entry = target_web_ov.get(k)
+            if not isinstance(entry, dict) or "val" not in entry:
+                if mutate_cfg:
+                    target_web_ov.pop(k, None)
+                    mutated = True
+                continue
+            ov_val = entry["val"]
+            ov_base = entry.get("vise_base", _WEB_OVERRIDE_UNSET)
+            if k in vo:
+                cur_vi = vo[k]
+                if ov_base == _WEB_OVERRIDE_UNSET:
+                    # First sighting of VISE's baseline after a pre-launch Web edit: latch it so Web choice survives launch
+                    if mutate_cfg:
+                        entry["vise_base"] = cur_vi
+                        mutated = True
+                    eff[k] = ov_val
+                elif cur_vi != ov_base:
+                    # Player explicitly changed this toggle in-game (3D Phone App / F4 menu) — let in-game win
+                    if mutate_cfg:
+                        target_web_ov.pop(k, None)
+                        mutated = True
+                else:
+                    eff[k] = ov_val
+            else:
+                eff[k] = ov_val
+    return eff, mutated
+
+
+def _record_web_overrides(
+    cfg: dict[str, Any],
+    applied: dict[str, Any],
+    vise_overrides: Optional[dict[str, Any]] = None,
+) -> None:
+    """Persist per-key Web Dashboard overrides with their VISE baseline so standalone --dashboard edits stick."""
+    if not applied:
+        return
+    web_ov = cfg.get("web_overrides")
+    if not isinstance(web_ov, dict):
+        web_ov = {}
+        cfg["web_overrides"] = web_ov
+    vo = vise_overrides if isinstance(vise_overrides, dict) else {}
+    for k, v in applied.items():
+        if k in _WEB_PREFS_KEYS:
+            continue
+        if k in _DASHBOARD_BOOL_KEYS or k in _DASHBOARD_INT_RANGES:
+            web_ov[k] = {
+                "val": v,
+                "vise_base": vo[k] if k in vo else _WEB_OVERRIDE_UNSET,
+            }
+
+
 def _apply_dashboard_display_updates(
     config_path: Path,
     cfg: dict[str, Any],
@@ -6682,6 +6803,7 @@ def _apply_dashboard_display_updates(
     reset: bool = False,
     button_2: Optional[dict[str, str]] = None,
     reset_button_2: bool = False,
+    vise_overrides: Optional[dict[str, Any]] = None,
 ) -> tuple[dict[str, Any], dict[str, Any]]:
     """Validate and apply Web Dashboard display & Button 2 updates to config.json."""
     disp = cfg.setdefault("display", dict(DEFAULT_CONFIG["display"]))
@@ -6706,8 +6828,10 @@ def _apply_dashboard_display_updates(
         disp.update(fresh)
         cfg["active_preset"] = "default"
         cfg["user_default_display"] = dict(disp)
+        _record_web_overrides(cfg, fresh, vise_overrides=vise_overrides)
         save_config(config_path, cfg)
-        return dict(disp), dict(fresh)
+        eff_disp, _ = _resolve_effective_display(cfg, vise_overrides, mutate_cfg=False)
+        return eff_disp, dict(fresh)
 
     if preset_mode is not None:
         pm = str(preset_mode).strip().lower()
@@ -6754,8 +6878,10 @@ def _apply_dashboard_display_updates(
 
     if cfg.get("active_preset", "default") == "default":
         cfg["user_default_display"] = dict(disp)
+    _record_web_overrides(cfg, applied, vise_overrides=vise_overrides)
     save_config(config_path, cfg)
-    return dict(disp), applied
+    eff_disp, _ = _resolve_effective_display(cfg, vise_overrides, mutate_cfg=False)
+    return eff_disp, applied
 
 
 def _sync_web_prefs_to_vise(
@@ -6828,7 +6954,7 @@ def _build_dashboard_hints(
             "body": "Turn off Coroq's built-in Discord status in Coroq Settings and load VISE via VISE-Hook (vise_kelvaroq_hook.dll).",
         })
     if vise_path is not None:
-        for tip in _diagnose_vise_setup(vise_path):
+        for tip in _inspect_vise_install_health(vise_path):
             hints.append({"severity": "warn", "title": "VISE setup check", "body": tip})
     elif not vise_installed:
         hints.append({
@@ -7214,6 +7340,50 @@ def _install_mod_to_runner_scripts_dir(
     return True, f"Copied mod files to {lbl} (make sure VISE v1.2.0+ is extracted into {scripts_dir.parent}).", new_vise_json
 
 
+_STANDALONE_STATIC_DATA: Optional[tuple[Any, Any, Any, Any]] = None
+_STANDALONE_STATIC_LOCK = threading.Lock()
+
+
+def _get_standalone_static_data() -> tuple[Any, Any, Any, Any]:
+    global _STANDALONE_STATIC_DATA
+    if _STANDALONE_STATIC_DATA is not None:
+        return _STANDALONE_STATIC_DATA
+    with _STANDALONE_STATIC_LOCK:
+        if _STANDALONE_STATIC_DATA is None:
+            _STANDALONE_STATIC_DATA = (
+                load_places(SCRIPT_DIR / "places.json"),
+                load_radio_tracks(SCRIPT_DIR / "radio_tracks.json"),
+                load_vehicles(SCRIPT_DIR / "vehicles.json"),
+                load_map_regions(SCRIPT_DIR / "map_regions.json"),
+            )
+        return _STANDALONE_STATIC_DATA
+
+
+def _probe_discord_ipc_once(cfg: dict[str, Any], display_cfg: Optional[dict[str, Any]] = None) -> tuple[bool, str, Optional[dict[str, str]]]:
+    disp = display_cfg if isinstance(display_cfg, dict) else (cfg.get("display") or {})
+    app_id = OFFICIAL_GTA6_APP_ID if disp.get("use_official_app_id") else str(cfg.get("application_id", "")).strip()
+    if not app_id:
+        return False, "", None
+    try:
+        probe_ipc = DiscordIPC(app_id, cfg.get("paths", {}).get("ipc_socket", "auto"))
+        if probe_ipc.connect():
+            ipc_path = str(probe_ipc.connected_path or "")
+            ipc_user = probe_ipc.user
+            probe_ipc.close()
+            return True, ipc_path, ipc_user
+    except Exception:
+        pass
+    return False, "", None
+
+
+def _safe_stderr_log(msg: str) -> None:
+    try:
+        if sys.stderr is not None:
+            print(msg, file=sys.stderr)
+    except Exception:
+        pass
+
+
 def collect_dashboard_status(
     config_path: Path,
     cfg: dict[str, Any],
@@ -7271,7 +7441,7 @@ def collect_dashboard_status(
                 tequila_conflict=teq_c,
                 coroq_conflict=cor_c,
                 vise_path=vp_obj,
-                check_discord=bool(live_ctx.get("game_running")),
+                check_discord=bool(live_ctx.get("game_running")) or bool(live_ctx.get("discord_probed")),
             ),
         }
 
@@ -7286,28 +7456,16 @@ def collect_dashboard_status(
     if not det_runner:
         det_runner = infer_runner_id(set(), runner_dirs, vise_path) or ""
     r_meta = runners_cfg.get(det_runner) if isinstance(runners_cfg.get(det_runner), dict) else {}
-    vise_live, _ = read_vise_state(vise_path) if (vise_path and vise_path.is_file()) else (None, {})
+    vise_live, vise_overrides = read_vise_state(vise_path) if (vise_path and vise_path.is_file()) else (None, {})
+    eff_disp, _ = _resolve_effective_display(cfg, vise_overrides, mutate_cfg=False)
     vise_ver = read_vise_bundle_version(vise_path) or (str(vise_live.get("vise_luau_version") or "") if isinstance(vise_live, dict) else "")
     _, _, coroq_on = _read_script_hook_host_settings(runner_dirs=runner_dirs)
     _, _, teq_on = _read_vodka_family_launcher_configs()
     rcl_on = bool(detect_real_car_logos_mod(runner_dirs, vise_path))
-    cr_on = bool(detect_custom_radio_dir(runner_dirs, vise_path))
+    cr_dir = detect_custom_radio_dir(runner_dirs, vise_path)
+    cr_on = bool(cr_dir)
 
-    # Fast IPC probe (only connect/close cleanly)
-    app_id = OFFICIAL_GTA6_APP_ID if cfg.get("display", {}).get("use_official_app_id") else str(cfg.get("application_id", "")).strip()
-    ipc_ok = False
-    ipc_path = ""
-    ipc_user: Optional[dict[str, str]] = None
-    if app_id:
-        try:
-            probe_ipc = DiscordIPC(app_id, cfg.get("paths", {}).get("ipc_socket", "auto"))
-            if probe_ipc.connect():
-                ipc_ok = True
-                ipc_path = str(probe_ipc.connected_path or "")
-                ipc_user = probe_ipc.user
-                probe_ipc.close()
-        except Exception:
-            pass
+    ipc_ok, ipc_path, ipc_user = _probe_discord_ipc_once(cfg, eff_disp)
 
     vl = vise_live if isinstance(vise_live, dict) else {}
     sp_str = ""
@@ -7315,6 +7473,49 @@ def collect_dashboard_status(
         cap_i = int(vl.get("script_sprites_cap") or 400)
         cur_i = int(vl.get("script_sprites") or 0)
         sp_str = f"{cur_i}/{cap_i} (peak {int(vl['script_sprites_peak'])})"
+
+    rpc_mode = "Playing"
+    rpc_title = "Grand Theft Auto VI"
+    rpc_l1 = ""
+    rpc_l2 = ""
+    if game_up:
+        try:
+            places_s, radio_s, vehicles_s, regions_s = _get_standalone_static_data()
+            save_dirs_s = detect_larp_data_dirs(cfg.get("paths", {}).get("larp_data_dir", "auto"), vise_path, runner_dirs)
+            save_info_s = read_latest_save_info(save_dirs_s)
+            cr_comp = CustomRadioCompanion(enable_os_media=False)
+            cr_comp.set_radio_dir(cr_dir)
+            act_s = build_activity(
+                eff_disp,
+                cfg.get("assets") or DEFAULT_CONFIG["assets"],
+                vise_live,
+                save_info_s,
+                None,
+                int(proc_start or time.time()),
+                places_s,
+                cfg.get("buttons"),
+                vise_installed=bool(vise_live) or is_vise_installed(vise_path),
+                session_age_s=max(0.0, time.time() - float(proc_start)) if proc_start else 999.0,
+                radio_tracks=radio_s,
+                vehicles=vehicles_s,
+                map_regions=regions_s,
+                detected_runner=det_runner or None,
+                runners_cfg=runners_cfg,
+                custom_images=cfg.get("custom_images"),
+                real_car_logos_installed=rcl_on,
+                custom_radio=cr_comp,
+            )
+            if isinstance(act_s, dict):
+                rpc_mode = "Listening" if act_s.get("type") == 2 else "Playing"
+                rpc_title = str(act_s.get("name") or "Grand Theft Auto VI")
+                rpc_l1 = str(act_s.get("details") or "")
+                rpc_l2 = str(act_s.get("state") or "")
+        except Exception:
+            pass
+
+    elapsed_s = max(0, int(time.time() - proc_start)) if proc_start else (
+        int(vl.get("uptime_s") or 0) if (game_up and isinstance(vl.get("uptime_s"), (int, float)) and vl["uptime_s"] > 0) else 0
+    )
 
     return {
         "app_version": APP_VERSION,
@@ -7333,10 +7534,10 @@ def collect_dashboard_status(
         "custom_radio": cr_on,
         "tequila_conflict": teq_on is True,
         "coroq_conflict": coroq_on is True,
-        "rpc_mode": "Playing",
-        "rpc_title": "Grand Theft Auto VI",
-        "rpc_line1": "",
-        "rpc_line2": "",
+        "rpc_mode": rpc_mode,
+        "rpc_title": rpc_title,
+        "rpc_line1": rpc_l1,
+        "rpc_line2": rpc_l2,
         "protagonist": str(vl.get("protagonist") or "Jason"),
         "together": bool(vl.get("together")),
         "region": str(vl.get("region") or ""),
@@ -7344,7 +7545,7 @@ def collect_dashboard_status(
         "vehicle": str(vl.get("vehicle_name") or ""),
         "radio_station": str(vl.get("radio_station_name") or ""),
         "radio_song": str(vl.get("radio_song_title") or ""),
-        "elapsed_s": max(0, int(time.time() - proc_start)) if proc_start else 0,
+        "elapsed_s": elapsed_s,
         "hotfix_rev": int(cached_hf.get("revision", 0)) if cached_hf else 0,
         "update_available": bool(cached_upd and cached_upd.get("update_available")),
         "update_latest": str((cached_upd or {}).get("latest") or APP_VERSION),
@@ -7410,7 +7611,7 @@ def _send_dashboard_feedback(cfg: dict[str, Any], payload: dict[str, Any]) -> tu
 class CustomImageStudioServer:
     """Ephemeral 127.0.0.1 HTTP server serving the browser Custom Image Studio & Web Dashboard."""
 
-    IDLE_TIMEOUT_SEC = 900.0
+    IDLE_TIMEOUT_SEC = 3600.0
 
     def __init__(
         self,
@@ -7558,7 +7759,7 @@ class CustomImageStudioServer:
 
                 def _check_host(self) -> bool:
                     host = str(self.headers.get("Host") or "").strip().lower()
-                    allowed_hosts = {f"127.0.0.1:{parent.port}", f"localhost:{parent.port}"}
+                    allowed_hosts = {f"127.0.0.1:{parent.port}", f"localhost:{parent.port}", f"[::1]:{parent.port}"}
                     if host not in allowed_hosts:
                         self._send_json(403, {"ok": False, "error": "Invalid Host header."})
                         return False
@@ -7567,11 +7768,40 @@ class CustomImageStudioServer:
                 def _check_origin(self) -> bool:
                     origin = str(self.headers.get("Origin") or "").strip().lower()
                     if origin:
-                        allowed_origins = {f"http://127.0.0.1:{parent.port}", f"http://localhost:{parent.port}"}
+                        allowed_origins = {
+                            f"http://127.0.0.1:{parent.port}",
+                            f"http://localhost:{parent.port}",
+                            f"http://[::1]:{parent.port}",
+                        }
                         if origin not in allowed_origins:
                             self._send_json(403, {"ok": False, "error": "Cross-origin requests are not allowed."})
                             return False
                     return True
+
+                def _safe_get_status(self, *, force: bool = False) -> dict[str, Any]:
+                    if parent.status_getter is None:
+                        return {}
+                    try:
+                        if force:
+                            try:
+                                res = parent.status_getter(force=True)
+                            except TypeError:
+                                res = parent.status_getter()
+                        else:
+                            res = parent.status_getter()
+                        return res if isinstance(res, dict) else {}
+                    except Exception as exc:
+                        _safe_stderr_log(f"[dashboard] status_getter failed: {type(exc).__name__}: {exc}")
+                        return {}
+
+                def _get_vise_overrides(self, cur_cfg: dict[str, Any]) -> tuple[Optional[Path], dict[str, Any]]:
+                    active_vp = parent.vise_path_getter() if parent.vise_path_getter is not None else None
+                    if active_vp is None:
+                        active_vp = detect_vise_json(cur_cfg.get("paths", {}).get("vise_json", "auto"))
+                    if active_vp is not None and active_vp.is_file():
+                        _, v_ov = read_vise_state(active_vp)
+                        return active_vp, v_ov if isinstance(v_ov, dict) else {}
+                    return active_vp, {}
 
                 def _send_json(self, code: int, obj: dict[str, Any]) -> None:
                     raw = json.dumps(obj).encode("utf-8")
@@ -7653,10 +7883,19 @@ class CustomImageStudioServer:
                     if parsed.path == "/api/state":
                         if not self._check_token():
                             return
-                        cur_cfg = parent.cfg_getter()
-                        c_imgs = cur_cfg.get("custom_images") or {}
+                        qs_st = urllib.parse.parse_qs(parsed.query)
+                        force_ref = str((qs_st.get("refresh") or [""])[0]).strip().lower() in ("1", "true", "yes")
+                        with parent._lock:
+                            cur_cfg = parent.cfg_getter()
+                            c_imgs = dict(cur_cfg.get("custom_images") or {})
+                            active_vp, v_ov = self._get_vise_overrides(cur_cfg)
+                            disp_out, _ = _resolve_effective_display(cur_cfg, v_ov, mutate_cfg=False)
+                            act_preset = str(cur_cfg.get("active_preset", "default"))
+                            cur_btns = _normalize_config_buttons(cur_cfg)
+                            wp_ver = int(cur_cfg.get("custom_wallpaper_version", 0) or 0)
                         canon_wp, _ = _canonical_wallpaper_paths(parent.config_path)
-                        l1, l2 = ("Driving a Banshee in Vice City", "Chapter 1 • ★★ Wanted")
+                        st_obj = self._safe_get_status(force=force_ref)
+                        l1, l2 = ("", "")
                         if parent.preview_getter is not None:
                             try:
                                 pl1, pl2 = parent.preview_getter()
@@ -7666,33 +7905,20 @@ class CustomImageStudioServer:
                                     l2 = pl2
                             except Exception:
                                 pass
-                        st_obj: dict[str, Any] = {}
-                        if parent.status_getter is not None:
-                            try:
-                                st_obj = parent.status_getter() or {}
-                            except Exception:
-                                st_obj = {}
-                        disp_out = dict(cur_cfg.get("display") or DEFAULT_CONFIG["display"])
-                        active_vp = parent.vise_path_getter() if parent.vise_path_getter is not None else None
-                        if active_vp is not None and active_vp.is_file():
-                            _, v_ov = read_vise_state(active_vp)
-                            vise_wpr = int(v_ov.get("web_prefs_rev", 0) or 0)
-                            local_wpr = int(cur_cfg.get("web_prefs_rev", 0) or 0)
-                            if vise_wpr >= local_wpr:
-                                if isinstance(v_ov.get("show_phone_app"), bool):
-                                    disp_out["show_phone_app"] = v_ov["show_phone_app"]
-                                if isinstance(v_ov.get("phone_icon_match"), bool):
-                                    disp_out["phone_icon_match"] = v_ov["phone_icon_match"]
+                        if not l1 and st_obj.get("rpc_line1"):
+                            l1 = str(st_obj.get("rpc_line1") or "")
+                        if not l2 and st_obj.get("rpc_line2"):
+                            l2 = str(st_obj.get("rpc_line2") or "")
                         self._send_json(200, {
                             "ok": True,
                             "app_version": APP_VERSION,
                             "website_url": WEBSITE_URL,
-                            "active_preset": str(cur_cfg.get("active_preset", "default")),
+                            "active_preset": act_preset,
                             "display": disp_out,
-                            "buttons": _normalize_config_buttons(cur_cfg),
+                            "buttons": cur_btns,
                             "custom_images": {s: str(c_imgs.get(s) or "") for s in CUSTOM_IMAGE_SLOTS},
                             "has_custom_wallpaper": bool(canon_wp.is_file() and not canon_wp.is_symlink()),
-                            "wallpaper_version": int(cur_cfg.get("custom_wallpaper_version", 0) or 0),
+                            "wallpaper_version": wp_ver,
                             "rpc_line1": l1,
                             "rpc_line2": l2,
                             "status": st_obj,
@@ -7728,10 +7954,10 @@ class CustomImageStudioServer:
                         if url and not _is_valid_custom_image_url(url):
                             self._send_json(400, {"ok": False, "error": "URL must start with https:// and contain no spaces."})
                             return
-                        active_vp = parent.vise_path_getter() if parent.vise_path_getter is not None else None
                         with parent._lock:
                             cur_cfg = parent.cfg_getter()
-                            updated = _save_custom_image_slot(parent.config_path, cur_cfg, slot, url)
+                            active_vp, v_ov = self._get_vise_overrides(cur_cfg)
+                            updated = _save_custom_image_slot(parent.config_path, cur_cfg, slot, url, vise_overrides=v_ov)
                             ack_dirs = _collect_wallpaper_target_dirs(parent.config_path, cur_cfg, vise_path=active_vp)
                             if not url:
                                 _save_custom_slot_local_png(parent.config_path, cur_cfg, slot, None, vise_path=active_vp)
@@ -7790,22 +8016,29 @@ class CustomImageStudioServer:
                             if btn2_err:
                                 self._send_json(400, {"ok": False, "error": btn2_err})
                                 return
-                        with parent._lock:
-                            cur_cfg = parent.cfg_getter()
-                            new_disp, applied = _apply_dashboard_display_updates(
-                                parent.config_path,
-                                cur_cfg,
-                                updates,
-                                preset_mode=str(preset_mode) if preset_mode is not None else None,
-                                reset=reset_flag,
-                                button_2=sanitized_btn2,
-                                reset_button_2=reset_btn2,
-                            )
-                            act_preset = str(cur_cfg.get("active_preset", "default"))
-                            cur_btns = _normalize_config_buttons(cur_cfg)
-                            if reset_flag or "show_phone_app" in applied or "phone_icon_match" in applied:
-                                active_vp = parent.vise_path_getter() if parent.vise_path_getter is not None else None
-                                _sync_web_prefs_to_vise(parent.config_path, cur_cfg, vise_path=active_vp)
+                        try:
+                            with parent._lock:
+                                cur_cfg = parent.cfg_getter()
+                                active_vp, v_ov = self._get_vise_overrides(cur_cfg)
+                                new_disp, applied = _apply_dashboard_display_updates(
+                                    parent.config_path,
+                                    cur_cfg,
+                                    updates,
+                                    preset_mode=str(preset_mode) if preset_mode is not None else None,
+                                    reset=reset_flag,
+                                    button_2=sanitized_btn2,
+                                    reset_button_2=reset_btn2,
+                                    vise_overrides=v_ov,
+                                )
+                                act_preset = str(cur_cfg.get("active_preset", "default"))
+                                cur_btns = _normalize_config_buttons(cur_cfg)
+                                if reset_flag or "show_phone_app" in applied or "phone_icon_match" in applied:
+                                    _sync_web_prefs_to_vise(parent.config_path, cur_cfg, vise_path=active_vp)
+                                    new_disp, _ = _resolve_effective_display(cur_cfg, v_ov, mutate_cfg=False)
+                        except OSError as exc:
+                            _safe_stderr_log(f"[dashboard] Failed to save config.json: {exc}")
+                            self._send_json(500, {"ok": False, "error": "Could not save config.json (check file permissions)."})
+                            return
                         if parent.on_display_changed is not None and applied:
                             parent.on_display_changed(applied)
                         self._send_json(200, {
@@ -7847,7 +8080,12 @@ class CustomImageStudioServer:
                             })
                             return
                         if act == "debug_snapshot":
-                            st_snap = parent.status_getter() if parent.status_getter is not None else collect_dashboard_status(parent.config_path, cur_cfg)
+                            st_snap = self._safe_get_status(force=False)
+                            if not st_snap and parent.status_getter is None:
+                                try:
+                                    st_snap = collect_dashboard_status(parent.config_path, cur_cfg)
+                                except Exception:
+                                    st_snap = {}
                             snap_payload = {
                                 "category": "copy_debug",
                                 "mod_version": APP_VERSION,
@@ -7865,7 +8103,7 @@ class CustomImageStudioServer:
                             self._send_json(200, {"ok": True, "text": format_debug_snapshot_text(snap_payload)})
                             return
                         if act == "send_feedback":
-                            st_snap = parent.status_getter() if parent.status_getter is not None else {}
+                            st_snap = self._safe_get_status(force=False)
                             merged_fb = {
                                 "category": body.get("category", "bug_report"),
                                 "vise_version": st_snap.get("vise_version", ""),
@@ -7883,7 +8121,7 @@ class CustomImageStudioServer:
                             self._send_json(200 if ok_fb else 400, {"ok": ok_fb, "message": msg_fb})
                             return
                         if act == "send_test_rpc":
-                            live_st = parent.status_getter() if parent.status_getter is not None else None
+                            live_st = self._safe_get_status(force=False)
                             if isinstance(live_st, dict) and live_st.get("game_running") and live_st.get("discord_connected"):
                                 self._send_json(200, {
                                     "ok": True,
@@ -7928,10 +8166,10 @@ class CustomImageStudioServer:
                         if not url:
                             self._send_json(502, {"ok": False, "error": err})
                             return
-                        active_vp = parent.vise_path_getter() if parent.vise_path_getter is not None else None
                         with parent._lock:
                             cur_cfg = parent.cfg_getter()
-                            updated = _save_custom_image_slot(parent.config_path, cur_cfg, slot, url)
+                            active_vp, v_ov = self._get_vise_overrides(cur_cfg)
+                            updated = _save_custom_image_slot(parent.config_path, cur_cfg, slot, url, vise_overrides=v_ov)
                             _save_custom_slot_local_png(parent.config_path, cur_cfg, slot, raw, vise_path=active_vp)
                             ack_dirs = _collect_wallpaper_target_dirs(parent.config_path, cur_cfg, vise_path=active_vp)
                         parent._emit_wallpaper_ack(ack_dirs, slot=slot)
@@ -8039,11 +8277,60 @@ class CustomImageStudioServer:
 
 def run_custom_image_studio_cli(config_path: Path, default_tab: str = "images") -> int:
     """Open the local Web Dashboard / Custom Image Studio in the browser until closed or idle."""
-    cfg = load_config(config_path)
+    cfg_state: dict[str, Any] = {
+        "cfg": load_config(config_path),
+        "mtime": config_path.stat().st_mtime if config_path.exists() else 0.0,
+    }
+    status_cache_lock = threading.Lock()
+    status_cache: dict[str, Any] = {"at": 0.0, "val": None, "vise_path": None}
+    STATUS_CACHE_TTL_SEC = 6.0
+
+    def _get_cfg() -> dict[str, Any]:
+        try:
+            mt = config_path.stat().st_mtime
+            if mt != cfg_state["mtime"]:
+                cfg_state["cfg"] = load_config(config_path)
+                cfg_state["mtime"] = mt
+        except OSError:
+            pass
+        return cfg_state["cfg"]
+
+    def _get_vise_path() -> Optional[Path]:
+        c = _get_cfg()
+        vp = detect_vise_json(c.get("paths", {}).get("vise_json", "auto"))
+        if vp is not None:
+            status_cache["vise_path"] = vp
+            return vp
+        return status_cache.get("vise_path")
+
+    def _get_status(force: bool = False) -> dict[str, Any]:
+        now_m = time.monotonic()
+        with status_cache_lock:
+            if not force and status_cache["val"] is not None and (now_m - float(status_cache["at"])) < STATUS_CACHE_TTL_SEC:
+                return dict(status_cache["val"])
+            c_snap = json.loads(json.dumps(_get_cfg()))
+            fresh = collect_dashboard_status(config_path, c_snap)
+            status_cache["val"] = fresh
+            status_cache["at"] = time.monotonic()
+            return dict(fresh)
+
+    def _invalidate_status_cache(*_args: Any, **_kwargs: Any) -> None:
+        with status_cache_lock:
+            status_cache["at"] = 0.0
+
+    def _on_action(act_name: str, payload: dict[str, Any]) -> None:
+        if act_name == "runner_switched" and isinstance(payload.get("vise_path"), Path):
+            status_cache["vise_path"] = payload["vise_path"]
+        _invalidate_status_cache()
+
     studio = CustomImageStudioServer(
         config_path,
-        lambda: cfg,
-        status_getter=lambda: collect_dashboard_status(config_path, cfg),
+        _get_cfg,
+        on_applied=_invalidate_status_cache,
+        status_getter=_get_status,
+        on_display_changed=_invalidate_status_cache,
+        action_handler=_on_action,
+        vise_path_getter=_get_vise_path,
     )
     url = studio.open_in_browser(tab=default_tab)
     title = "Web Dashboard" if default_tab == "settings" else "Custom Image Studio"
@@ -9685,7 +9972,10 @@ def main() -> int:
             cached_vise_existed = bool(cached_vise_path.is_file())
             cached_vise_at = time.monotonic()
 
-    def _get_live_dashboard_status() -> dict[str, Any]:
+    idle_ipc_probe_lock = threading.Lock()
+    idle_ipc_probe_cache: dict[str, Any] = {"at": 0.0, "ok": False, "path": "", "user": None}
+
+    def _get_live_dashboard_status(force: bool = False) -> dict[str, Any]:
         with studio_override_lock:
             ctx_copy = dict(studio_override_state["live_ctx"])
         if cached_vise_path is not None:
@@ -9694,6 +9984,19 @@ def main() -> int:
                 ctx_copy["vise_installed"] = is_vise_installed(cached_vise_path)
                 if not ctx_copy.get("vise_version"):
                     ctx_copy["vise_version"] = read_vise_bundle_version(cached_vise_path) or ""
+        if not ctx_copy.get("game_running") and not ctx_copy.get("discord_connected"):
+            now_m = time.monotonic()
+            with idle_ipc_probe_lock:
+                if force or (now_m - float(idle_ipc_probe_cache["at"])) >= 8.0:
+                    ok_p, path_p, user_p = _probe_discord_ipc_once(cfg)
+                    idle_ipc_probe_cache["at"] = time.monotonic()
+                    idle_ipc_probe_cache["ok"] = ok_p
+                    idle_ipc_probe_cache["path"] = path_p
+                    idle_ipc_probe_cache["user"] = user_p
+                ctx_copy["discord_connected"] = bool(idle_ipc_probe_cache["ok"])
+                ctx_copy["discord_path"] = str(idle_ipc_probe_cache["path"] or "")
+                ctx_copy["discord_user"] = idle_ipc_probe_cache["user"]
+                ctx_copy["discord_probed"] = True
         return collect_dashboard_status(args.config_file, cfg, live_ctx=ctx_copy)
 
     studio_server = CustomImageStudioServer(
@@ -9752,37 +10055,41 @@ def main() -> int:
                 except OSError:
                     pass
                 break
-            # Hot-reload config.json if edited externally
+            # Hot-reload config.json if edited externally (e.g. standalone --dashboard or --config)
             try:
                 mt = args.config_file.stat().st_mtime
                 if mt != config_mtime:
-                    config_mtime = mt
-                    cfg = load_config(args.config_file)
-                    if ps5_cli_override:
-                        cfg["ps5"] = deep_merge(cfg.get("ps5", DEFAULT_CONFIG["ps5"]), ps5_cli_override)
-                    new_ps5_cfg = cfg.get("ps5") or {}
-                    want_ps5 = bool(new_ps5_cfg.get("enabled") and str(new_ps5_cfg.get("ip") or "").strip())
-                    if want_ps5:
-                        probe_sig = PS5Bridge(new_ps5_cfg).config_signature()
-                        if ps5_bridge is None or ps5_bridge.config_signature() != probe_sig:
-                            if ps5_bridge is not None:
+                    with studio_server._lock:
+                        mt = args.config_file.stat().st_mtime
+                        if mt != config_mtime:
+                            config_mtime = mt
+                            cfg = load_config(args.config_file)
+                            if ps5_cli_override:
+                                cfg["ps5"] = deep_merge(cfg.get("ps5", DEFAULT_CONFIG["ps5"]), ps5_cli_override)
+                            new_ps5_cfg = cfg.get("ps5") or {}
+                            want_ps5 = bool(new_ps5_cfg.get("enabled") and str(new_ps5_cfg.get("ip") or "").strip())
+                            if want_ps5:
+                                probe_sig = PS5Bridge(new_ps5_cfg).config_signature()
+                                if ps5_bridge is None or ps5_bridge.config_signature() != probe_sig:
+                                    if ps5_bridge is not None:
+                                        ps5_bridge.stop()
+                                    ps5_bridge = _make_ps5_bridge(cfg)
+                            elif ps5_bridge is not None:
                                 ps5_bridge.stop()
-                            ps5_bridge = _make_ps5_bridge(cfg)
-                    elif ps5_bridge is not None:
-                        ps5_bridge.stop()
-                        ps5_bridge = None
-                    new_id = OFFICIAL_GTA6_APP_ID if cfg["display"].get("use_official_app_id") else str(cfg.get("application_id", "")).strip()
-                    if new_id and new_id != ipc.client_id:
-                        if ipc.connected:
-                            ipc.set_activity(None)
-                        ipc.close()
-                        ipc.client_id = new_id
-                    last_payload_json = None
-                    cached_vise_at = 0.0
-                    if cfg.get("auto_hotfixes", True):
-                        apply_data_hotfix(read_cached_hotfix(), cfg, places, vehicles, radio_tracks)
-                    if args.verbose:
-                        print("[info] Reloaded config.json")
+                                ps5_bridge = None
+                            new_id = OFFICIAL_GTA6_APP_ID if cfg["display"].get("use_official_app_id") else str(cfg.get("application_id", "")).strip()
+                            if new_id and new_id != ipc.client_id:
+                                if ipc.connected:
+                                    ipc.set_activity(None)
+                                ipc.close()
+                                ipc.client_id = new_id
+                            last_payload_json = None
+                            cooldown_until = 0.0
+                            cached_vise_at = 0.0
+                            if cfg.get("auto_hotfixes", True):
+                                apply_data_hotfix(read_cached_hotfix(), cfg, places, vehicles, radio_tracks)
+                            if args.verbose:
+                                print("[info] Reloaded config.json")
             except OSError:
                 pass
 
@@ -9921,9 +10228,14 @@ def main() -> int:
                     elif cur_ucreq < last_update_check_req:
                         last_update_check_req = cur_ucreq
 
-            display_cfg = dict(cfg["display"])
-            if cfg.get("prefer_ingame_menu_toggles", True) and vise_overrides:
-                display_cfg.update(vise_overrides)
+            with studio_server._lock:
+                display_cfg, web_ov_mutated = _resolve_effective_display(cfg, vise_overrides, mutate_cfg=True)
+                if web_ov_mutated:
+                    try:
+                        save_config(args.config_file, cfg)
+                        config_mtime = args.config_file.stat().st_mtime
+                    except OSError:
+                        pass
             with studio_override_lock:
                 cur_vi_icon = vise_overrides.get("icon_option") if vise_overrides else None
                 cur_vi_cstyle = vise_overrides.get("character_icon_style") if vise_overrides else None
@@ -10010,43 +10322,43 @@ def main() -> int:
                 real_car_logos_installed=rcl_installed,
                 custom_radio=custom_radio_companion,
             )
-            if isinstance(activity, dict):
-                with studio_override_lock:
+            with studio_override_lock:
+                if isinstance(activity, dict):
                     if activity.get("details"):
                         studio_override_state["last_l1"] = str(activity["details"])
                     if activity.get("state"):
                         studio_override_state["last_l2"] = str(activity["state"])
-                    vl_s = vise_live if isinstance(vise_live, dict) else {}
-                    sp_s = ""
-                    if isinstance(vl_s.get("script_sprites_peak"), (int, float)) and vl_s["script_sprites_peak"] >= 0:
-                        sp_s = f"{int(vl_s.get('script_sprites') or 0)}/{int(vl_s.get('script_sprites_cap') or 400)} (peak {int(vl_s['script_sprites_peak'])})"
-                    studio_override_state["live_ctx"] = {
-                        "discord_connected": bool(ipc.connected),
-                        "discord_path": str(ipc.connected_path or ""),
-                        "discord_user": ipc.user,
-                        "game_running": True,
-                        "detected_runner": str(detected_runner or ""),
-                        "vise_installed": False if using_ps5 else (bool(vise_live) or is_vise_installed(vise_path)),
-                        "vise_version": "" if using_ps5 else (read_vise_bundle_version(vise_path) or str(vl_s.get("vise_luau_version") or "")),
-                        "vise_online": bool(vl_s.get("online")),
-                        "sprite_budget": sp_s,
-                        "real_car_logos": bool(rcl_installed),
-                        "custom_radio": bool(custom_radio_companion.radio_dir),
-                        "tequila_conflict": "tequila" in warned_runner_rpc_conflict,
-                        "coroq_conflict": "coroq" in warned_runner_rpc_conflict,
-                        "rpc_mode": "Listening" if activity.get("type") == 2 else "Playing",
-                        "rpc_title": str(activity.get("name") or "Grand Theft Auto VI"),
-                        "rpc_line1": str(activity.get("details") or ""),
-                        "rpc_line2": str(activity.get("state") or ""),
-                        "protagonist": str(vl_s.get("protagonist") or "Jason"),
-                        "together": bool(vl_s.get("together")),
-                        "region": str(vl_s.get("region") or ""),
-                        "place": str(vl_s.get("place") or ""),
-                        "vehicle": str(vl_s.get("vehicle_name") or ""),
-                        "radio_station": str(vl_s.get("radio_station_name") or ""),
-                        "radio_song": str(vl_s.get("radio_song_title") or ""),
-                        "elapsed_s": max(0, int(time.time() - session_start)) if session_start else 0,
-                    }
+                vl_s = vise_live if isinstance(vise_live, dict) else {}
+                sp_s = ""
+                if isinstance(vl_s.get("script_sprites_peak"), (int, float)) and vl_s["script_sprites_peak"] >= 0:
+                    sp_s = f"{int(vl_s.get('script_sprites') or 0)}/{int(vl_s.get('script_sprites_cap') or 400)} (peak {int(vl_s['script_sprites_peak'])})"
+                studio_override_state["live_ctx"] = {
+                    "discord_connected": bool(ipc.connected),
+                    "discord_path": str(ipc.connected_path or ""),
+                    "discord_user": ipc.user,
+                    "game_running": True,
+                    "detected_runner": str(detected_runner or ""),
+                    "vise_installed": False if using_ps5 else (bool(vise_live) or is_vise_installed(vise_path)),
+                    "vise_version": "" if using_ps5 else (read_vise_bundle_version(vise_path) or str(vl_s.get("vise_luau_version") or "")),
+                    "vise_online": bool(vl_s.get("online")),
+                    "sprite_budget": sp_s,
+                    "real_car_logos": bool(rcl_installed),
+                    "custom_radio": bool(custom_radio_companion.radio_dir),
+                    "tequila_conflict": "tequila" in warned_runner_rpc_conflict,
+                    "coroq_conflict": "coroq" in warned_runner_rpc_conflict,
+                    "rpc_mode": ("Listening" if activity.get("type") == 2 else "Playing") if isinstance(activity, dict) else "Playing",
+                    "rpc_title": str(activity.get("name") or "Grand Theft Auto VI") if isinstance(activity, dict) else "Grand Theft Auto VI",
+                    "rpc_line1": str(activity.get("details") or "") if isinstance(activity, dict) else "",
+                    "rpc_line2": str(activity.get("state") or "") if isinstance(activity, dict) else "",
+                    "protagonist": str(vl_s.get("protagonist") or "Jason"),
+                    "together": bool(vl_s.get("together")),
+                    "region": str(vl_s.get("region") or ""),
+                    "place": str(vl_s.get("place") or ""),
+                    "vehicle": str(vl_s.get("vehicle_name") or ""),
+                    "radio_station": str(vl_s.get("radio_station_name") or ""),
+                    "radio_song": str(vl_s.get("radio_song_title") or ""),
+                    "elapsed_s": max(0, int(time.time() - session_start)) if session_start else 0,
+                }
 
             if not using_ps5 and vise_live and isinstance(vise_live.get("custom_img_req"), (int, float)):
                 cur_cireq = int(vise_live["custom_img_req"])

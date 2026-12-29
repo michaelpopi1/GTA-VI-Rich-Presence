@@ -1962,8 +1962,48 @@
       .nav-dl-btn { display: none; }
       .status-pill { padding: 0 9px; font-size: 0.74rem; }
     }
+    .studio-toast {
+      position: fixed;
+      right: 20px;
+      bottom: 20px;
+      z-index: 80;
+      max-width: min(380px, calc(100vw - 32px));
+      padding: 11px 15px;
+      border-radius: 13px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 0.83rem;
+      font-weight: 620;
+      line-height: 1.38;
+      box-shadow: var(--shadow-md);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      opacity: 0;
+      transform: translateY(10px) scale(0.98);
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .studio-toast.show { opacity: 1; transform: translateY(0) scale(1); }
+    .studio-toast-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      background: var(--accent-1);
+    }
+    .studio-toast.ok { border-color: rgba(52, 211, 153, 0.42); }
+    .studio-toast.ok .studio-toast-dot { background: var(--green); }
+    .studio-toast.warn { border-color: rgba(251, 191, 36, 0.45); }
+    .studio-toast.warn .studio-toast-dot { background: var(--amber); }
+    .studio-toast.err { border-color: rgba(248, 113, 113, 0.5); }
+    .studio-toast.err .studio-toast-dot { background: var(--danger); }
     @media (prefers-reduced-motion: reduce) {
       .tab-pane, .status-pill.connected .status-dot, .theme-btn svg, .dc-mode-btn svg, .theme-ripple, .dc-wave, .discord-card.dc-morph { animation: none !important; }
+      .studio-toast { transition: none !important; }
     }
   </style>
 </head>
@@ -2324,6 +2364,12 @@
     </div>
   </footer>
 
+  <!-- Floating Toast Feedback -->
+  <div id="studioToast" class="studio-toast" role="status" aria-live="polite">
+    <span class="studio-toast-dot" aria-hidden="true"></span>
+    <span id="studioToastText"></span>
+  </div>
+
   <!-- Interactive Square Cropper Modal -->
   <div id="cropModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="cropTitle">
     <div class="modal">
@@ -2350,7 +2396,7 @@
       const SITE_BASE = "https://michaelpopi1.github.io/GTA-VI-Rich-Presence/";
       const FEEDBACK_RELAY_URL = "https://gta6-rpc-feedback.michaelpopi1.workers.dev/report";
       const params = new URLSearchParams(window.location.search);
-      const isLoopbackHost = (location.hostname === "127.0.0.1" || location.hostname === "localhost");
+      const isLoopbackHost = (location.hostname === "127.0.0.1" || location.hostname === "localhost" || location.hostname === "[::1]");
       const tokenStorageKey = "gta6_rpc_studio_token_" + (location.port || "0");
       let token = params.get("token") || "";
       if (isLoopbackHost) {
@@ -2369,6 +2415,19 @@
         }
       }
       const isLocalConnected = Boolean(token) && isLoopbackHost;
+
+      const studioToastEl = document.getElementById("studioToast");
+      const studioToastText = document.getElementById("studioToastText");
+      let studioToastTimer = null;
+      function showStudioToast(text, kind) {
+        if (!studioToastEl || !studioToastText || !text) return;
+        studioToastText.textContent = text;
+        studioToastEl.className = "studio-toast show" + (kind ? " " + kind : "");
+        clearTimeout(studioToastTimer);
+        studioToastTimer = setTimeout(function () {
+          studioToastEl.classList.remove("show");
+        }, kind === "err" ? 4800 : 2400);
+      }
 
       function makePlaceholderSvg(label, c1, c2) {
         const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128">'
@@ -2693,6 +2752,13 @@
         });
       } else {
         standaloneBar.classList.add("show");
+        if (isLoopbackHost) {
+          connText.textContent = "Session expired — reopen Dashboard";
+          const sbSub = standaloneBar.querySelector(".standalone-bar-sub");
+          if (sbSub) {
+            sbSub.innerHTML = 'This local tab lost its session token (for example, after restoring browser tabs or restarting the mod). Reopen <strong>GTA VI RPC Dashboard</strong> from your Start Menu or in-game Phone App for live sync.';
+          }
+        }
       }
 
       // ======================================================
@@ -2742,19 +2808,27 @@
           document.getElementById("prevL1").textContent = st.rpc_line1;
           document.getElementById("prevL2").textContent = st.rpc_line2 || "";
           document.getElementById("prevClock").textContent = fmtElapsed(st.elapsed_s);
+        } else if (!d.enabled) {
+          document.getElementById("prevL1").textContent = "Discord Rich Presence Paused";
+          document.getElementById("prevL2").textContent = "Turn on 'Discord RPC On' to resume";
+          document.getElementById("prevClock").textContent = "14:28";
         } else {
           const car = d.real_car_names === 2 ? "Dodge Viper SRT" : "Banshee";
+          const locName = d.show_precise_location ? "Vice Beach" : "Vice City";
           const spd = d.show_speed ? (d.use_mph ? " (118 MPH)" : " (190 KM/H)") : "";
-          const l1 = d.show_vehicle
-            ? ("Driving a " + car + (d.show_location ? " in Vice City" : "") + spd)
-            : (d.show_location ? "Exploring Vice City" : "Playing Grand Theft Auto VI");
+          const l1 = d.show_vehicle && d.show_activity
+            ? ("Driving a " + car + (d.show_location ? " in " + locName : "") + spd)
+            : (d.show_vehicle
+              ? ("In a " + car + (d.show_location ? " · " + locName : "") + spd)
+              : (d.show_location ? ("Exploring " + locName) : "Playing Grand Theft Auto VI"));
           const bits = [];
           if (d.show_chapter) bits.push("Chapter 1");
           if (d.show_wanted) bits.push("★★ Wanted");
           if (d.show_weather) bits.push("Sunny");
+          if (d.show_clock) bits.push("6:45 PM");
           if (d.show_money) bits.push("$42,850");
-          document.getElementById("prevL1").textContent = isLocalConnected && state.previewL1 ? state.previewL1 : l1;
-          document.getElementById("prevL2").textContent = isLocalConnected && state.previewL2 ? state.previewL2 : (bits.join(" • ") || "Free Roam • Leonida");
+          document.getElementById("prevL1").textContent = l1;
+          document.getElementById("prevL2").textContent = bits.join(" • ") || "Free Roam • Leonida";
           document.getElementById("prevClock").textContent = "14:28";
         }
         document.getElementById("prevTimeRow").style.display = d.show_elapsed ? "inline-flex" : "none";
@@ -3590,55 +3664,113 @@
         show_elapsed: true, show_button_1: true, show_button_2: false, show_phone_app: true, phone_icon_match: false,
       };
 
-      async function pushDisplayChange(payload, okText) {
-        if (!isLocalConnected) {
-          if (payload.reset) {
-            state.active_preset = "default";
-            state.display = Object.assign({}, DEFAULT_DISPLAY);
-          } else {
-            if (payload.preset_mode) {
-              state.active_preset = payload.preset_mode;
-              state.display = Object.assign({}, DEFAULT_DISPLAY);
-              if (payload.preset_mode === "minimal") Object.assign(state.display, { show_chapter: false, show_wanted: false, show_money: false, show_speed: false, show_weather: false, show_clock: false, show_character_icon: false, show_button_1: false, show_button_2: false });
-              if (payload.preset_mode === "max") Object.assign(state.display, { show_chapter: true, show_wanted: true, show_money: true, show_speed: true, show_weather: true, show_clock: true, show_character_icon: true, icon_option: 5, show_song_cover_art: true, show_song_button: true });
-              if (payload.preset_mode === "streamer") Object.assign(state.display, { show_location: true, show_precise_location: false, show_money: false, show_speed: false, show_wanted: false, show_chapter: false, show_button_1: true });
-            }
-            if (payload.updates) Object.assign(state.display, payload.updates);
-            if (payload.reset_button_2) {
-              state.buttons[1] = Object.assign({}, DEFAULT_BUTTONS[1]);
-            } else if (payload.button_2) {
-              state.buttons[1] = { label: String(payload.button_2.label || "").trim().slice(0, 32), url: String(payload.button_2.url || "").trim().slice(0, 512) };
-              state.display.button_2_use_runner = false;
-            }
-          }
-          syncSettingsUI();
-          updatePreview();
-          setSettingsMsg(okText || "Preview updated — click Copy Config below to export.", "ok");
+      let displayWriteSeq = 0;
+      let inFlightDisplayWrites = 0;
+      let pollInFlight = false;
+
+      function applyLocalDisplayPayload(payload) {
+        if (payload.reset) {
+          state.active_preset = "default";
+          state.display = Object.assign({}, DEFAULT_DISPLAY);
           return;
         }
+        if (payload.preset_mode) {
+          state.active_preset = payload.preset_mode;
+          state.display = Object.assign({}, DEFAULT_DISPLAY);
+          if (payload.preset_mode === "minimal") Object.assign(state.display, { show_chapter: false, show_wanted: false, show_money: false, show_speed: false, show_weather: false, show_clock: false, show_character_icon: false, show_button_1: false, show_button_2: false });
+          if (payload.preset_mode === "max") Object.assign(state.display, { show_chapter: true, show_wanted: true, show_money: true, show_speed: true, show_weather: true, show_clock: true, show_character_icon: true, icon_option: 5, show_song_cover_art: true, show_song_button: true });
+          if (payload.preset_mode === "streamer") Object.assign(state.display, { show_location: true, show_precise_location: false, show_money: false, show_speed: false, show_wanted: false, show_chapter: false, show_button_1: true });
+        }
+        if (payload.preset_code) {
+          const dec = decodePresetCode(payload.preset_code);
+          if (dec) Object.assign(state.display, dec);
+        }
+        if (payload.updates) {
+          const uKeys = Object.keys(payload.updates);
+          if (uKeys.length && state.active_preset !== "default") {
+            const globalKeys = { enabled: 1, use_official_app_id: 1, character_icon_style: 1, real_car_names: 1, show_phone_app: 1, phone_icon_match: 1 };
+            const onlyGlobal = uKeys.every(function (k) { return Boolean(globalKeys[k]); });
+            if (!onlyGlobal) state.active_preset = "default";
+          }
+          Object.assign(state.display, payload.updates);
+        }
+        if (payload.reset_button_2) {
+          state.buttons[1] = Object.assign({}, DEFAULT_BUTTONS[1]);
+        } else if (payload.button_2) {
+          state.buttons[1] = { label: String(payload.button_2.label || "").trim().slice(0, 32), url: String(payload.button_2.url || "").trim().slice(0, 512) };
+          state.display.button_2_use_runner = false;
+        }
+      }
+
+      async function pushDisplayChange(payload, okText) {
+        const prevSnap = {
+          active_preset: state.active_preset,
+          display: Object.assign({}, state.display),
+          buttons: state.buttons.map(function (b) { return Object.assign({}, b); }),
+        };
+        const mySeq = ++displayWriteSeq;
+        applyLocalDisplayPayload(payload);
+        syncSettingsUI();
+        updatePreview();
+        SLOTS.forEach(function (s) { refreshSlotCard(s.id); });
+
+        if (!isLocalConnected) {
+          const pMsg = okText || "Preview updated — click Copy Config below to export.";
+          setSettingsMsg(pMsg, "ok");
+          showStudioToast(pMsg, "ok");
+          return;
+        }
+        inFlightDisplayWrites++;
         try {
           const resp = await fetch("/api/display", {
             method: "POST",
             headers: { "Content-Type": "application/json", "X-Studio-Token": token },
             body: JSON.stringify(payload),
           });
-          const data = await resp.json();
+          const data = await resp.json().catch(function () { return {}; });
           if (!resp.ok || !data.ok) {
-            const errTxt = data.error || "Failed to update settings.";
+            if (mySeq === displayWriteSeq) {
+              state.active_preset = prevSnap.active_preset;
+              state.display = prevSnap.display;
+              state.buttons = prevSnap.buttons;
+              syncSettingsUI();
+              updatePreview();
+              SLOTS.forEach(function (s) { refreshSlotCard(s.id); });
+            }
+            const errTxt = data.error || ("Failed to update settings (HTTP " + resp.status + ").");
             setSettingsMsg(errTxt, "err");
+            showStudioToast(errTxt, "err");
             if (payload.button_2 || payload.reset_button_2) setBtn2Msg(errTxt, "err");
             return;
           }
-          if (data.display) state.display = Object.assign({}, state.display, data.display);
-          if (Array.isArray(data.buttons) && data.buttons.length >= 2) state.buttons = data.buttons;
-          if (data.active_preset) state.active_preset = data.active_preset;
-          syncSettingsUI();
-          updatePreview();
-          SLOTS.forEach(function (s) { refreshSlotCard(s.id); });
-          setSettingsMsg(okText || "Applied live to GTA VI RPC!", "ok");
+          if (mySeq === displayWriteSeq) {
+            if (data.display) state.display = Object.assign({}, state.display, data.display);
+            if (Array.isArray(data.buttons) && data.buttons.length >= 2) state.buttons = data.buttons;
+            if (data.active_preset) state.active_preset = data.active_preset;
+            syncSettingsUI();
+            updatePreview();
+            SLOTS.forEach(function (s) { refreshSlotCard(s.id); });
+          }
+          const doneMsg = okText || "Applied live to GTA VI RPC!";
+          setSettingsMsg(doneMsg, "ok");
+          showStudioToast(doneMsg, "ok");
           if (payload.button_2 || payload.reset_button_2) setBtn2Msg(okText || "Second button saved live!", "ok");
         } catch (_) {
-          setSettingsMsg("Lost connection to gta6_rpc.py.", "err");
+          if (mySeq === displayWriteSeq) {
+            state.active_preset = prevSnap.active_preset;
+            state.display = prevSnap.display;
+            state.buttons = prevSnap.buttons;
+            syncSettingsUI();
+            updatePreview();
+            SLOTS.forEach(function (s) { refreshSlotCard(s.id); });
+          }
+          connPill.classList.remove("connected");
+          connText.textContent = "Disconnected — reopen Dashboard";
+          const lostMsg = "Lost connection to GTA VI RPC — reopen Dashboard from Start Menu or Phone App.";
+          setSettingsMsg(lostMsg, "err");
+          showStudioToast(lostMsg, "err");
+        } finally {
+          inFlightDisplayWrites = Math.max(0, inFlightDisplayWrites - 1);
         }
       }
 
@@ -3919,6 +4051,8 @@
 
       function renderHealthGrid() {
         const st = state.status;
+        const hasStatus = Boolean(st && typeof st.discord_connected === "boolean");
+        const verStr = (st && st.app_version) ? st.app_version : state.app_version;
         const cards = !isLocalConnected ? [
           { lbl: "Discord App", val: "Connect Locally", badge: "Preview", kind: "", sub: "Works with Discord, Equibop, and Vesktop when opened from the mod." },
           { lbl: "GTA VI & Runner", val: "Website Preview", badge: "Preview", kind: "", sub: "Open the local Dashboard to see your active game and runner." },
@@ -3926,14 +4060,21 @@
           { lbl: "Real Car Logos", val: "Auto-Detected", badge: "Supported", kind: "ok", sub: "Shows real car brands automatically if you have the mod installed." },
           { lbl: "GTA6 Custom Radio", val: "Auto-Detected", badge: "Supported", kind: "ok", sub: "Shows custom radio stations, live song progress, and album art." },
           { lbl: "Updates & Conflicts", val: "Auto-Checked", badge: "Active", kind: "ok", sub: "Checks for updates and warns if Tequila or Coroq's built-in RPC conflicts." },
+        ] : (!hasStatus ? [
+          { lbl: "Discord App", val: "Checking...", badge: "Syncing", kind: "", sub: "Checking Discord, Equibop, and Vesktop connection..." },
+          { lbl: "GTA VI & Runner", val: "Checking...", badge: "Syncing", kind: "", sub: "Scanning for running GTA VI and PC runners..." },
+          { lbl: "VISE & Phone App", val: "Checking...", badge: "Syncing", kind: "", sub: "Checking VISE installation and 3D Phone App status..." },
+          { lbl: "Real Car Logos", val: "Checking...", badge: "Syncing", kind: "", sub: "Checking active runner folder for Real Car Logos..." },
+          { lbl: "GTA6 Custom Radio", val: "Checking...", badge: "Syncing", kind: "", sub: "Checking active runner folder for Custom Radio..." },
+          { lbl: "Updates & Conflicts", val: "v" + verStr, badge: "Syncing", kind: "", sub: "Checking updates and launcher RPC conflicts..." },
         ] : [
-          { lbl: "Discord App", val: st && st.discord_connected ? "Connected" : "Waiting for Discord", badge: st && st.discord_connected ? "Online" : "Waiting", kind: st && st.discord_connected ? "ok" : "warn", sub: (st && st.discord_path) ? st.discord_path : "Open Discord, Equibop, or Vesktop so your status can update." },
-          { lbl: "GTA VI & Runner", val: st && st.game_running ? (st.runner_name || "GTA VI Running") : "Waiting for Game", badge: st && st.game_running ? "Running" : "Idle", kind: st && st.game_running ? "ok" : "", sub: st && st.game_running ? ("Playing for " + fmtElapsed(st.elapsed_s) + (st.region ? " · " + st.region : "")) : "Launch GTA VI with any supported PC runner." },
-          { lbl: "VISE & Phone App", val: st && st.vise_installed ? ("VISE " + (st.vise_version || "Installed")) : "Basic Mode", badge: st && st.vise_online ? "Live" : (st && st.vise_installed ? "Ready" : "Fallback"), kind: st && st.vise_online ? "ok" : (st && st.vise_installed ? "" : "warn"), sub: st && st.vise_online ? "Live in-game tracking & 3D Phone App active." : "Install VISE v1.2.0+ for live location, radio & the 3D Phone App." },
-          { lbl: "Real Car Logos", val: st && st.real_car_logos ? "Detected" : "Not Installed", badge: st && st.real_car_logos ? "Active" : "Optional", kind: st && st.real_car_logos ? "ok" : "", sub: "Real car names: " + ({1:"Auto",2:"Always On",3:"Off"}[state.display.real_car_names] || "Auto") },
-          { lbl: "GTA6 Custom Radio", val: st && st.custom_radio ? "Detected" : "Not Installed", badge: st && st.custom_radio ? "Active" : "Optional", kind: st && st.custom_radio ? "ok" : "", sub: (st && st.radio_station) ? (st.radio_station + (st.radio_song ? " · " + st.radio_song : "")) : "Automatically shows custom stations & songs when installed." },
-          { lbl: "Updates & Conflicts", val: (st && (st.tequila_conflict || st.coroq_conflict)) ? "RPC Conflict Found" : (st && st.update_available ? ("Update v" + st.update_latest + " Ready") : ("All Good (v" + (st ? st.app_version : state.app_version) + ")")), badge: (st && (st.tequila_conflict || st.coroq_conflict)) ? "Action" : (st && st.update_available ? "Update" : "OK"), kind: (st && (st.tequila_conflict || st.coroq_conflict)) ? "warn" : (st && st.update_available ? "warn" : "ok"), sub: (st && st.tequila_conflict) ? "Turn off Discord RPC in Tequila → Settings → Game & Paths." : ((st && st.coroq_conflict) ? "Turn off Coroq's built-in Discord status in Coroq Settings." : "Up to date with zero launcher conflicts.") },
-        ];
+          { lbl: "Discord App", val: st.discord_connected ? "Connected" : "Waiting for Discord", badge: st.discord_connected ? "Online" : "Waiting", kind: st.discord_connected ? "ok" : "warn", sub: st.discord_path ? st.discord_path : "Open Discord, Equibop, or Vesktop so your status can update." },
+          { lbl: "GTA VI & Runner", val: st.game_running ? (st.runner_name || "GTA VI Running") : "Waiting for Game", badge: st.game_running ? "Running" : "Idle", kind: st.game_running ? "ok" : "", sub: st.game_running ? ("Playing for " + fmtElapsed(st.elapsed_s) + (st.region ? " · " + st.region : "")) : "Launch GTA VI with any supported PC runner." },
+          { lbl: "VISE & Phone App", val: st.vise_installed ? ("VISE " + (st.vise_version || "Installed")) : "Basic Mode", badge: st.vise_online ? "Live" : (st.vise_installed ? "Ready" : "Fallback"), kind: st.vise_online ? "ok" : (st.vise_installed ? "" : "warn"), sub: st.vise_online ? "Live in-game tracking & 3D Phone App active." : "Install VISE v1.2.0+ for live location, radio & the 3D Phone App." },
+          { lbl: "Real Car Logos", val: st.real_car_logos ? "Detected" : "Not Installed", badge: st.real_car_logos ? "Active" : "Optional", kind: st.real_car_logos ? "ok" : "", sub: "Real car names: " + ({1:"Auto",2:"Always On",3:"Off"}[state.display.real_car_names] || "Auto") },
+          { lbl: "GTA6 Custom Radio", val: st.custom_radio ? "Detected" : "Not Installed", badge: st.custom_radio ? "Active" : "Optional", kind: st.custom_radio ? "ok" : "", sub: st.radio_station ? (st.radio_station + (st.radio_song ? " · " + st.radio_song : "")) : "Automatically shows custom stations & songs when installed." },
+          { lbl: "Updates & Conflicts", val: (st.tequila_conflict || st.coroq_conflict) ? "RPC Conflict Found" : (st.update_available ? ("Update v" + st.update_latest + " Ready") : ("All Good (v" + verStr + ")")), badge: (st.tequila_conflict || st.coroq_conflict) ? "Action" : (st.update_available ? "Update" : "OK"), kind: (st.tequila_conflict || st.coroq_conflict) ? "warn" : (st.update_available ? "warn" : "ok"), sub: st.tequila_conflict ? "Turn off Discord RPC in Tequila → Settings → Game & Paths." : (st.coroq_conflict ? "Turn off Coroq's built-in Discord status in Coroq Settings." : "Up to date with zero launcher conflicts.") },
+        ]);
         healthGrid.innerHTML = "";
         cards.forEach(function (c) {
           const el = document.createElement("article");
@@ -4149,7 +4290,8 @@
           setStatusActionMsg("Open GTA VI RPC Dashboard locally (Start Menu or Phone App) to see live status.", "warn");
           return;
         }
-        pollLocalState(true);
+        setStatusActionMsg("Refreshing status...", "");
+        pollLocalState(true, true);
       });
 
       document.getElementById("checkUpdateBtn").addEventListener("click", async function () {
@@ -4314,32 +4456,56 @@
       });
 
       // Poll live state when connected to local gta6_rpc.py server
-      async function pollLocalState(showToast) {
+      async function pollLocalState(showToast, forceRefresh) {
         if (!isLocalConnected) return;
+        if (pollInFlight && !forceRefresh) return;
+        pollInFlight = true;
+        const seqAtStart = displayWriteSeq;
         try {
-          const r = await fetch("/api/state", { headers: { "X-Studio-Token": token } });
-          const data = await r.json();
-          if (!data || !data.ok) return;
+          const r = await fetch(forceRefresh ? "/api/state?refresh=1" : "/api/state", {
+            headers: { "X-Studio-Token": token },
+          });
+          const data = await r.json().catch(function () { return {}; });
+          if (!r.ok || !data || !data.ok) {
+            if (r.status === 403) {
+              connPill.classList.remove("connected");
+              connText.textContent = "Session expired — reopen Dashboard";
+              if (showToast) showStudioToast("Session expired — reopen Dashboard from Start Menu or Phone App.", "err");
+            }
+            return;
+          }
           if (data.app_version) state.app_version = data.app_version;
-          if (data.active_preset) state.active_preset = data.active_preset;
           if (data.custom_images) state.custom_images = data.custom_images;
-          if (Array.isArray(data.buttons) && data.buttons.length >= 2) state.buttons = data.buttons;
           if (typeof data.has_custom_wallpaper === "boolean") state.has_custom_wallpaper = data.has_custom_wallpaper;
           if (typeof data.wallpaper_version === "number") state.wallpaper_version = data.wallpaper_version;
-          if (data.display) state.display = Object.assign({}, state.display, data.display);
-          if (data.status) state.status = data.status;
-          if (data.rpc_line1) state.previewL1 = data.rpc_line1;
-          if (data.rpc_line2) state.previewL2 = data.rpc_line2;
+          // Never let an in-flight poll clobber a switch/preset the user just toggled
+          if (inFlightDisplayWrites === 0 && displayWriteSeq === seqAtStart) {
+            if (data.active_preset) state.active_preset = data.active_preset;
+            if (Array.isArray(data.buttons) && data.buttons.length >= 2) state.buttons = data.buttons;
+            if (data.display) state.display = Object.assign({}, state.display, data.display);
+          }
+          if (data.status && typeof data.status === "object") state.status = data.status;
+          state.previewL1 = typeof data.rpc_line1 === "string" ? data.rpc_line1 : "";
+          state.previewL2 = typeof data.rpc_line2 === "string" ? data.rpc_line2 : "";
           connPill.classList.add("connected");
           connText.textContent = (state.status && state.status.game_running) ? "Connected • GTA VI Live" : "Connected to GTA VI RPC";
           syncSettingsUI();
           renderHealthGrid();
           refreshWallpaperCard();
           SLOTS.forEach(function (s) { refreshSlotCard(s.id); });
-          if (showToast) setStatusActionMsg("Status refreshed.", "ok");
+          if (showToast) {
+            setStatusActionMsg("Status refreshed.", "ok");
+            showStudioToast("Status refreshed.", "ok");
+          }
         } catch (_) {
           connPill.classList.remove("connected");
           connText.textContent = "Disconnected — reopen Dashboard";
+          if (showToast) {
+            setStatusActionMsg("Lost connection to gta6_rpc.py — reopen Dashboard.", "err");
+            showStudioToast("Lost connection to GTA VI RPC — reopen Dashboard.", "err");
+          }
+        } finally {
+          pollInFlight = false;
         }
       }
 
@@ -4364,10 +4530,13 @@
       }
 
       if (isLocalConnected) {
-        pollLocalState(false);
+        pollLocalState(false, false);
         setInterval(function () {
-          if (!document.hidden) pollLocalState(false);
+          if (!document.hidden) pollLocalState(false, false);
         }, 3000);
+        document.addEventListener("visibilitychange", function () {
+          if (!document.hidden) pollLocalState(false, false);
+        });
       }
     })();
   </script>

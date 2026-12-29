@@ -2254,6 +2254,137 @@ class TestRunnerAndLuauChecks(unittest.TestCase):
             finally:
                 studio.stop()
 
+    def test_web_dashboard_live_status_and_vise_override_sync(self) -> None:
+        import urllib.request
+
+        with tempfile.TemporaryDirectory() as td:
+            root = pathlib.Path(td)
+            cfg_path = root / "config.json"
+            runner_bin = root / "runner" / "bin"
+            scripts_dir = runner_bin / "scripts"
+            vise_json = scripts_dir / ".data" / "discord_rpc.json"
+            vise_json.parent.mkdir(parents=True)
+            # Create vise_core.dll without vise-luau.asi so _inspect_vise_install_health produces a real hint
+            (runner_bin / "vise_core.dll").write_bytes(b"MZ")
+            vise_json.write_text(
+                json.dumps({
+                    "live": {"online": True, "protagonist": "Lucia", "region": "Vice City", "vise_luau_version": "1.2.0"},
+                    "cfg": {"show_money": False, "show_wanted": True, "show_weather": False, "icon_option": 1},
+                }),
+                encoding="utf-8",
+            )
+
+            cfg = json.loads(json.dumps(rpc.DEFAULT_CONFIG))
+            cfg["paths"]["vise_json"] = str(vise_json)
+            rpc.save_config(cfg_path, cfg)
+
+            # 1. _build_dashboard_hints & collect_dashboard_status with a real vise_path must NEVER raise NameError
+            hints = rpc._build_dashboard_hints(
+                discord_connected=True,
+                vise_installed=True,
+                tequila_conflict=False,
+                coroq_conflict=False,
+                vise_path=vise_json,
+                check_discord=True,
+            )
+            self.assertTrue(any("vise-luau.asi" in h["body"] for h in hints))
+
+            live_st = rpc.collect_dashboard_status(
+                cfg_path,
+                cfg,
+                live_ctx={
+                    "discord_connected": True,
+                    "game_running": True,
+                    "vise_installed": True,
+                    "vise_online": True,
+                    "vise_version": "1.2.0",
+                    "vise_path": str(vise_json),
+                    "rpc_line1": "Exploring Vice Beach",
+                    "rpc_line2": "Chapter 1",
+                },
+            )
+            self.assertEqual(live_st["app_version"], rpc.APP_VERSION)
+            self.assertTrue(live_st["discord_connected"])
+            self.assertTrue(live_st["game_running"])
+            self.assertTrue(live_st["vise_online"])
+            self.assertTrue(any("vise-luau.asi" in h["body"] for h in live_st["hints"]))
+
+            # 2. Standalone dashboard toggle overrides discord_rpc.json & survives config.json reload
+            studio = rpc.CustomImageStudioServer(
+                cfg_path,
+                lambda: cfg,
+                status_getter=lambda force=False: rpc.collect_dashboard_status(
+                    cfg_path,
+                    cfg,
+                    live_ctx={
+                        "discord_connected": True,
+                        "game_running": False,
+                        "vise_installed": True,
+                        "vise_version": "1.2.0",
+                        "vise_path": str(vise_json),
+                    },
+                ),
+                vise_path_getter=lambda: vise_json,
+            )
+            try:
+                studio.ensure_started(tab="settings")
+                headers = {"Content-Type": "application/json", "X-Studio-Token": studio.token}
+
+                # GET /api/state returns populated status (never {}) and effective display
+                st_req = urllib.request.Request(
+                    f"http://127.0.0.1:{studio.port}/api/state?refresh=1",
+                    headers={"X-Studio-Token": studio.token},
+                )
+                with urllib.request.urlopen(st_req, timeout=3) as resp:
+                    st_data = json.loads(resp.read().decode("utf-8"))
+                self.assertEqual(st_data["status"]["app_version"], rpc.APP_VERSION)
+                self.assertTrue(st_data["status"]["discord_connected"])
+                self.assertFalse(st_data["display"]["show_money"])
+                self.assertTrue(st_data["display"]["show_wanted"])
+
+                # Toggle show_money=True and show_wanted=False in Web Dashboard
+                upd_req = urllib.request.Request(
+                    f"http://127.0.0.1:{studio.port}/api/display",
+                    data=json.dumps({"updates": {"show_money": True, "show_wanted": False}}).encode("utf-8"),
+                    headers=headers,
+                    method="POST",
+                )
+                with urllib.request.urlopen(upd_req, timeout=3) as resp:
+                    upd_res = json.loads(resp.read().decode("utf-8"))
+                self.assertTrue(upd_res["ok"])
+                self.assertTrue(upd_res["display"]["show_money"])
+                self.assertFalse(upd_res["display"]["show_wanted"])
+
+                # Background daemon reloads config.json and resolves effective display against unchanged discord_rpc.json
+                reloaded_cfg = rpc.load_config(cfg_path)
+                _, vise_ov = rpc.read_vise_state(vise_json)
+                eff, mutated = rpc._resolve_effective_display(reloaded_cfg, vise_ov, mutate_cfg=True)
+                self.assertFalse(mutated)
+                self.assertTrue(eff["show_money"])
+                self.assertFalse(eff["show_wanted"])
+
+                # If user later toggles show_wanted in-game (discord_rpc.json changes True -> False -> ...), in-game wins
+                vise_ov_changed = dict(vise_ov, show_wanted=False, show_money=True)
+                eff2, mutated2 = rpc._resolve_effective_display(reloaded_cfg, vise_ov_changed, mutate_cfg=True)
+                self.assertTrue(mutated2)
+                self.assertFalse(eff2["show_wanted"])
+                self.assertTrue(eff2["show_money"])
+                self.assertNotIn("show_wanted", reloaded_cfg.get("web_overrides", {}))
+
+                # debug_snapshot action works cleanly with vise_path set
+                dbg_req = urllib.request.Request(
+                    f"http://127.0.0.1:{studio.port}/api/action",
+                    data=json.dumps({"action": "debug_snapshot"}).encode("utf-8"),
+                    headers=headers,
+                    method="POST",
+                )
+                with urllib.request.urlopen(dbg_req, timeout=3) as resp:
+                    dbg = json.loads(resp.read().decode("utf-8"))
+                self.assertTrue(dbg["ok"])
+                self.assertIn(rpc.APP_VERSION, dbg["text"])
+            finally:
+                studio.stop()
+
 
 if __name__ == "__main__":
     unittest.main()
