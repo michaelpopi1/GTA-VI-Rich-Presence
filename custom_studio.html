@@ -1875,6 +1875,67 @@
     .fb-track-reply { font-size: 0.82rem; color: var(--text); padding: 6px 10px; border-radius: 8px; background: var(--accent-soft); border-left: 2px solid var(--accent-1); }
     .fb-track-dismiss { background: none; border: none; color: var(--muted); cursor: pointer; font-size: 0.9rem; padding: 2px 6px; border-radius: 6px; }
     .fb-track-dismiss:hover { color: var(--text); background: var(--surface); }
+    .fb-selfcheck {
+      display: none;
+      padding: 11px 13px;
+      border-radius: 12px;
+      background: rgba(251,191,36,0.11);
+      border: 1px solid rgba(251,191,36,0.38);
+      gap: 10px;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      font-size: 0.83rem;
+    }
+    .fb-selfcheck.show { display: flex; }
+    .fb-selfcheck-txt { display: flex; flex-direction: column; gap: 2px; min-width: 200px; flex: 1; }
+    .fb-selfcheck-txt strong { color: var(--amber); font-size: 0.84rem; }
+    .fb-selfcheck-txt span { color: var(--text); font-size: 0.8rem; }
+    .fb-diag-bar {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      font-size: 0.8rem;
+    }
+    .fb-diag-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .fb-diag-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-weight: 650;
+      color: var(--text);
+      cursor: pointer;
+    }
+    .fb-diag-preview {
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      font-size: 0.74rem;
+      color: var(--muted);
+      word-break: break-word;
+      line-height: 1.4;
+    }
+    .tab-badge-dot {
+      display: none;
+      align-items: center;
+      padding: 1px 6px;
+      border-radius: 999px;
+      font-size: 0.66rem;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+      background: rgba(52,211,153,0.22);
+      color: var(--green);
+      border: 1px solid rgba(52,211,153,0.5);
+    }
+    .tab-badge-dot.show { display: inline-flex; }
 
     /* Standalone export bar */
     .standalone-bar {
@@ -2193,6 +2254,7 @@
       <button type="button" class="studio-tab" role="tab" id="tabBtn-status" aria-selected="false" aria-controls="pane-status" data-tab="status">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
         <span>Status &amp; Diagnostics</span>
+        <span id="tabStatusBadge" class="tab-badge-dot">Updated</span>
       </button>
     </div>
 
@@ -2340,11 +2402,20 @@
             <p class="settings-card-desc">Spot a missing place, wrong car name, or bug? Send a quick note straight to the developer — no account or personal info needed.</p>
           </div>
         </div>
+        <div id="fbSelfCheck" class="fb-selfcheck" role="status">
+          <div class="fb-selfcheck-txt">
+            <strong id="fbSelfCheckTitle">Quick fix detected</strong>
+            <span id="fbSelfCheckBody"></span>
+          </div>
+          <button type="button" class="btn btn-sm" id="fbSelfCheckBtn">Try Quick Fix</button>
+        </div>
         <div class="fb-grid">
           <div class="fb-field">
             <div class="fb-field-top"><label for="fbCategory">What's this about?</label></div>
             <select id="fbCategory" class="setting-select" aria-label="Report category">
-              <option value="wrong_location">Wrong / Missing Location</option>
+              <option value="rpc_not_showing">RPC Not Showing on Discord</option>
+              <option value="wrong_location" selected>Wrong / Missing Location</option>
+              <option value="wrong_mission">Wrong Mission / Save Progress</option>
               <option value="missing_vehicle">Missing / Wrong Vehicle</option>
               <option value="missing_song">Missing / Wrong Radio Song</option>
               <option value="wrong_activity">Wrong / Stuck Activity</option>
@@ -2363,6 +2434,15 @@
             <span id="fbCharCount" class="btn2-count">0/280</span>
           </div>
           <textarea id="fbNote" class="text-area" placeholder="Tell me what happened or what's missing (no links or personal info)..." maxlength="280"></textarea>
+        </div>
+        <div id="fbDiagBar" class="fb-diag-bar" hidden>
+          <div class="fb-diag-top">
+            <label class="fb-diag-toggle">
+              <input id="fbIncludeDiag" type="checkbox" checked />
+              <span>Attach anonymous game diagnostics (no personal info, usernames, or file paths)</span>
+            </label>
+          </div>
+          <div id="fbDiagPreview" class="fb-diag-preview"></div>
         </div>
         <div class="fb-foot">
           <div class="fb-foot-left">
@@ -4404,7 +4484,9 @@
       const fbNoteEl = document.getElementById("fbNote");
       const fbCharCount = document.getElementById("fbCharCount");
       const FB_HINTS = {
+        rpc_not_showing: ["Runner or Discord client (optional)", "e.g. Suspect, Discord, Equibop, Vesktop..."],
         wrong_location: ["Place or street (optional)", "e.g. Vice Beach, Bayside, club name..."],
+        wrong_mission: ["Actual mission & % (optional)", "e.g. Company Cars 69%..."],
         missing_vehicle: ["Vehicle name (optional)", "e.g. Banshee, Buffalo, add-on car..."],
         missing_song: ["Station or song (optional)", "e.g. Flash FM, song title..."],
         wrong_activity: ["What you were doing (optional)", "e.g. Racing, JoySystem, swimming..."],
@@ -4433,7 +4515,9 @@
       const FB_STORAGE_KEY = "gta6_rpc_my_reports_v1";
       const FB_ID_RE = /^RPC-[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{4,8}$/;
       const FB_CAT_NAMES = {
+        rpc_not_showing: "RPC Not Showing",
         wrong_location: "Location",
+        wrong_mission: "Mission / Save",
         missing_vehicle: "Vehicle",
         missing_song: "Radio Track",
         wrong_activity: "Activity",
@@ -4448,8 +4532,86 @@
         wontfix: "Closed",
       };
       const fbRemoteStatuses = {};
+      const fbSelfCheckEl = document.getElementById("fbSelfCheck");
+      const fbSelfCheckTitle = document.getElementById("fbSelfCheckTitle");
+      const fbSelfCheckBody = document.getElementById("fbSelfCheckBody");
+      const fbSelfCheckBtn = document.getElementById("fbSelfCheckBtn");
+      const fbDiagBar = document.getElementById("fbDiagBar");
+      const fbIncludeDiag = document.getElementById("fbIncludeDiag");
+      const fbDiagPreview = document.getElementById("fbDiagPreview");
+      const tabStatusBadge = document.getElementById("tabStatusBadge");
       let fbBridgeReports = [];
       let fbLastStatusFetchAt = 0;
+      let fbSelfCheckAction = "";
+
+      function updateFeedbackHelpers() {
+        const st = state.status || {};
+        if (fbDiagBar && fbDiagPreview) {
+          if (isLocalConnected) {
+            fbDiagBar.hidden = false;
+            const inc = !fbIncludeDiag || fbIncludeDiag.checked;
+            if (!inc) {
+              fbDiagPreview.textContent = "Diagnostics OFF — only your category, mod version, and note will be sent.";
+            } else {
+              const summary = st.diag_summary || [
+                "Mod v" + state.app_version,
+                st.vise_version ? "VISE " + st.vise_version : "",
+                st.runner_name || st.detected_runner || "",
+                st.discord_connected ? "Discord: OK" : "Discord: Disconnected",
+                st.region || "",
+              ].filter(Boolean).join(" • ");
+              fbDiagPreview.textContent = "Will attach: " + summary;
+            }
+          } else {
+            fbDiagBar.hidden = true;
+          }
+        }
+        if (fbSelfCheckEl && fbSelfCheckTitle && fbSelfCheckBody && fbSelfCheckBtn) {
+          fbSelfCheckAction = "";
+          if (!isLocalConnected) {
+            fbSelfCheckEl.classList.remove("show");
+            return;
+          }
+          if (state.display && state.display.enabled === false) {
+            fbSelfCheckTitle.textContent = "Heads up: Discord RPC is currently paused";
+            fbSelfCheckBody.textContent = "Your Live Settings currently have Discord RPC switched OFF — turn it back on to show your status.";
+            fbSelfCheckBtn.textContent = "Enable RPC";
+            fbSelfCheckAction = "enable_rpc";
+            fbSelfCheckEl.classList.add("show");
+          } else if (st.tequila_conflict || st.coroq_conflict) {
+            fbSelfCheckTitle.textContent = "Built-in runner RPC conflict detected";
+            fbSelfCheckBody.textContent = "Your runner's built-in Discord presence is enabled and may override this mod. Turn it off in your runner settings.";
+            fbSelfCheckBtn.textContent = "Test Presence";
+            fbSelfCheckAction = "test_rpc";
+            fbSelfCheckEl.classList.add("show");
+          } else if (st.discord_connected === false) {
+            fbSelfCheckTitle.textContent = "Discord isn't connected right now";
+            fbSelfCheckBody.textContent = "Make sure Discord's 'Share your detected activity' is ON (or arRPC on Equibop/Vesktop), and restart Discord non-admin on Windows.";
+            fbSelfCheckBtn.textContent = "Test Presence";
+            fbSelfCheckAction = "test_rpc";
+            fbSelfCheckEl.classList.add("show");
+          } else {
+            fbSelfCheckEl.classList.remove("show");
+          }
+        }
+      }
+      if (fbIncludeDiag) {
+        fbIncludeDiag.addEventListener("change", updateFeedbackHelpers);
+      }
+      if (fbSelfCheckBtn) {
+        fbSelfCheckBtn.addEventListener("click", function () {
+          if (fbSelfCheckAction === "enable_rpc") {
+            state.display.enabled = true;
+            syncSettingsUI();
+            saveDisplayPatch({ enabled: true });
+            updateFeedbackHelpers();
+            showStudioToast("Discord RPC enabled!", "ok");
+          } else if (fbSelfCheckAction === "test_rpc") {
+            const tb = document.getElementById("testRpcBtn");
+            if (tb) tb.click();
+          }
+        });
+      }
 
       function setFbMsg(t, k) {
         fbMsg.textContent = t || "";
@@ -4515,6 +4677,22 @@
           idEl.textContent = item.id;
           meta.appendChild(idEl);
 
+          const cpBtn = document.createElement("button");
+          cpBtn.type = "button";
+          cpBtn.className = "fb-track-dismiss";
+          cpBtn.style.fontSize = "0.72rem";
+          cpBtn.title = "Copy tracking ID";
+          cpBtn.textContent = "Copy";
+          cpBtn.addEventListener("click", function () {
+            if (navigator.clipboard) {
+              navigator.clipboard.writeText(item.id).then(function () {
+                cpBtn.textContent = "Copied!";
+                setTimeout(function () { cpBtn.textContent = "Copy"; }, 1400);
+              }).catch(function () {});
+            }
+          });
+          meta.appendChild(cpBtn);
+
           const stKey = FB_ST_LABELS[st.status] ? st.status : "open";
           const pill = document.createElement("span");
           pill.className = "fb-st-pill fb-st-" + stKey;
@@ -4566,7 +4744,18 @@
           });
           const d = await r.json().catch(function () { return {}; });
           if (d && d.ok && d.reports && typeof d.reports === "object") {
-            Object.keys(d.reports).forEach(function (k) { fbRemoteStatuses[k] = d.reports[k]; });
+            let hasUpdated = false;
+            Object.keys(d.reports).forEach(function (k) {
+              fbRemoteStatuses[k] = d.reports[k];
+              if (d.reports[k] && (d.reports[k].status !== "open" || d.reports[k].reply)) {
+                hasUpdated = true;
+              }
+            });
+            if (tabStatusBadge) {
+              tabStatusBadge.classList.toggle("show", hasUpdated);
+              const hasFixed = Object.keys(fbRemoteStatuses).some(function (k) { return fbRemoteStatuses[k] && fbRemoteStatuses[k].status === "fixed"; });
+              tabStatusBadge.textContent = hasFixed ? "Fixed!" : "Updated";
+            }
             renderFbTracker();
           }
         } catch (_) {}
@@ -4605,10 +4794,11 @@
 
         if (isLocalConnected) {
           try {
+            const incDiag = !fbIncludeDiag || fbIncludeDiag.checked;
             const resp = await fetch("/api/action", {
               method: "POST",
               headers: { "Content-Type": "application/json", "X-Studio-Token": token },
-              body: JSON.stringify(Object.assign({ action: "send_feedback", category: category, note: noteVal }, extra)),
+              body: JSON.stringify(Object.assign({ action: "send_feedback", category: category, note: noteVal, include_diag: incDiag }, extra)),
             });
             const data = await resp.json();
             if (data && data.ok) {
@@ -4722,6 +4912,7 @@
           connText.textContent = (state.status && state.status.game_running) ? "Connected • GTA VI Live" : "Connected to GTA VI RPC";
           syncSettingsUI();
           renderHealthGrid();
+          updateFeedbackHelpers();
           refreshWallpaperCard();
           SLOTS.forEach(function (s) { refreshSlotCard(s.id); });
           if (showToast) {
