@@ -2666,6 +2666,44 @@ class TestRunnerAndLuauChecks(unittest.TestCase):
         ):
             self.assertIn(tok, luau_src, f"Missing Luau native check: {tok}")
 
+    def test_report_inbox_worker_contract_and_local_receipt_tracking(self) -> None:
+        # 1. Worker source & wrangler.toml expose ReportInbox SQLite DO, constant-time admin auth, and /report-status
+        w_src = (REPO_ROOT / "worker/feedback-worker.js").read_text(encoding="utf-8")
+        w_toml = (REPO_ROOT / "worker/wrangler.toml").read_text(encoding="utf-8")
+        self.assertIn("export class ReportInbox extends DurableObject", w_src)
+        self.assertIn("crypto.subtle.timingSafeEqual", w_src)
+        self.assertIn("crypto.getRandomValues", w_src)
+        self.assertNotIn("Math.random()", w_src)
+        self.assertIn('"/admin/reports"', w_src)
+        self.assertIn('"/report-status"', w_src)
+        self.assertIn('name = "REPORT_INBOX"', w_toml)
+        self.assertIn('new_sqlite_classes = ["ReportInbox"]', w_toml)
+
+        # 2. Local anonymous receipt tracking persists valid RPC-XXXXX IDs and exposes them via /api/state
+        with tempfile.TemporaryDirectory() as td:
+            cfg_path = pathlib.Path(td) / "config.json"
+            local_cfg = rpc.load_config(cfg_path)
+            self.assertFalse(rpc._record_submitted_report(cfg_path, "invalid-id", "bug_report"))
+            self.assertTrue(rpc._record_submitted_report(cfg_path, "rpc-7k3m9", "wrong_location"))
+            self.assertTrue(rpc._record_submitted_report(cfg_path, "RPC-4P2QW", "bug_report"))
+            recs = rpc._load_submitted_reports(cfg_path)
+            self.assertEqual([r["id"] for r in recs], ["RPC-4P2QW", "RPC-7K3M9"])
+
+            import urllib.request
+            studio = rpc.CustomImageStudioServer(cfg_path, lambda: local_cfg)
+            try:
+                studio.ensure_started()
+                req = urllib.request.Request(
+                    f"http://127.0.0.1:{studio.port}/api/state",
+                    headers={"X-Studio-Token": studio.token},
+                )
+                with urllib.request.urlopen(req, timeout=3) as resp:
+                    st = json.loads(resp.read().decode("utf-8"))
+                self.assertTrue(st["ok"])
+                self.assertEqual([r["id"] for r in st["submitted_reports"]], ["RPC-4P2QW", "RPC-7K3M9"])
+            finally:
+                studio.stop()
+
 
 if __name__ == "__main__":
     unittest.main()

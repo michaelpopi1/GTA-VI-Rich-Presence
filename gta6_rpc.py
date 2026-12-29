@@ -7640,7 +7640,64 @@ def collect_dashboard_status(
     }
 
 
-def _send_dashboard_feedback(cfg: dict[str, Any], payload: dict[str, Any]) -> tuple[bool, str]:
+_SUBMITTED_REPORT_ID_RE = re.compile(r"^RPC-[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{4,8}$")
+SUBMITTED_REPORTS_FILENAME = ".submitted_reports.json"
+
+
+def _load_submitted_reports(config_path: Path) -> list[dict[str, Any]]:
+    """Read local anonymous RPC-XXXXX tracking IDs submitted from this device (Phone App or Dashboard)."""
+    p = config_path.parent / SUBMITTED_REPORTS_FILENAME
+    try:
+        if not p.is_file() or p.is_symlink():
+            return []
+        raw = json.loads(p.read_text(encoding="utf-8"))
+        if not isinstance(raw, list):
+            return []
+        out: list[dict[str, Any]] = []
+        seen: set[str] = set()
+        for it in raw:
+            if not isinstance(it, dict):
+                continue
+            rid = str(it.get("id") or "").strip().upper()
+            if not _SUBMITTED_REPORT_ID_RE.match(rid) or rid in seen:
+                continue
+            seen.add(rid)
+            out.append({
+                "id": rid,
+                "category": str(it.get("category") or "").strip()[:32],
+                "created_at": int(it.get("created_at") or 0),
+            })
+            if len(out) >= 20:
+                break
+        return out
+    except Exception:
+        return []
+
+
+def _record_submitted_report(config_path: Path, report_id: str, category: str = "") -> bool:
+    """Persist an anonymous RPC-XXXXX report tracking ID locally so the Web Dashboard shows live fix status."""
+    rid = str(report_id or "").strip().upper()
+    if not _SUBMITTED_REPORT_ID_RE.match(rid):
+        return False
+    p = config_path.parent / SUBMITTED_REPORTS_FILENAME
+    try:
+        if p.is_symlink():
+            return False
+        cur = [it for it in _load_submitted_reports(config_path) if it["id"] != rid]
+        cur.insert(0, {"id": rid, "category": str(category or "").strip()[:32], "created_at": int(time.time() * 1000)})
+        raw = json.dumps(cur[:20], separators=(",", ":")).encode("utf-8")
+        return _atomic_write_bytes_safe(p, raw)
+    except Exception:
+        return False
+
+
+def _send_dashboard_feedback(
+    cfg: dict[str, Any],
+    payload: dict[str, Any],
+    *,
+    config_path: Optional[Path] = None,
+    out_meta: Optional[dict[str, str]] = None,
+) -> tuple[bool, str]:
     """Post a structured feedback report from the local Web Dashboard to the Cloudflare Worker."""
     cat = str(payload.get("category") or "").strip().lower()
     if cat not in _DASHBOARD_FEEDBACK_CATEGORIES:
@@ -7679,6 +7736,21 @@ def _send_dashboard_feedback(cfg: dict[str, Any], payload: dict[str, Any]) -> tu
     try:
         with urllib.request.urlopen(req, timeout=10.0) as resp:
             if 200 <= resp.status < 300:
+                rid = ""
+                try:
+                    rdata = json.loads(resp.read(4096).decode("utf-8", errors="replace"))
+                    if isinstance(rdata, dict) and isinstance(rdata.get("id"), str):
+                        cand = rdata["id"].strip().upper()
+                        if _SUBMITTED_REPORT_ID_RE.match(cand):
+                            rid = cand
+                except Exception:
+                    rid = ""
+                if rid:
+                    if out_meta is not None:
+                        out_meta["id"] = rid
+                    if config_path is not None:
+                        _record_submitted_report(config_path, rid, cat)
+                    return True, f"Report sent (ID: {rid}) — check back below for live fix status!"
                 return True, "Report sent — thank you!"
             return False, f"Feedback server returned HTTP {resp.status}."
     except urllib.error.HTTPError as exc:
@@ -8160,6 +8232,7 @@ class CustomImageStudioServer:
                             "rpc_line1": l1,
                             "rpc_line2": l2,
                             "status": st_obj,
+                            "submitted_reports": _load_submitted_reports(parent.config_path),
                         })
                         return
                     self.send_error(404)
@@ -8355,8 +8428,17 @@ class CustomImageStudioServer:
                                 "rpc_line1": st_snap.get("rpc_line1", ""),
                                 "rpc_line2": st_snap.get("rpc_line2", ""),
                             }
-                            ok_fb, msg_fb = _send_dashboard_feedback(cur_cfg, merged_fb)
-                            self._send_json(200 if ok_fb else 400, {"ok": ok_fb, "message": msg_fb})
+                            fb_meta: dict[str, str] = {}
+                            ok_fb, msg_fb = _send_dashboard_feedback(
+                                cur_cfg,
+                                merged_fb,
+                                config_path=parent.config_path,
+                                out_meta=fb_meta,
+                            )
+                            self._send_json(
+                                200 if ok_fb else 400,
+                                {"ok": ok_fb, "message": msg_fb, "id": fb_meta.get("id", "")},
+                            )
                             return
                         if act == "send_test_rpc":
                             live_st = self._safe_get_status(force=False)
@@ -8924,8 +9006,22 @@ def start_feedback_action(
         try:
             with urllib.request.urlopen(req, timeout=10.0) as resp:
                 if 200 <= resp.status < 300:
-                    print(f"[feedback] Sent {category} report successfully.")
-                    _send_desktop_notice("GTA VI Rich Presence", "Report sent — thank you!")
+                    rid = ""
+                    try:
+                        rdata = json.loads(resp.read(4096).decode("utf-8", errors="replace"))
+                        if isinstance(rdata, dict) and isinstance(rdata.get("id"), str):
+                            cand = rdata["id"].strip().upper()
+                            if _SUBMITTED_REPORT_ID_RE.match(cand):
+                                rid = cand
+                    except Exception:
+                        rid = ""
+                    if rid:
+                        _record_submitted_report(save_path.parent / "config.json", rid, category)
+                        print(f"[feedback] Sent {category} report successfully (ID: {rid}).")
+                        _send_desktop_notice("GTA VI Rich Presence", f"Report sent (ID: {rid}) — check Web Dashboard for status!")
+                    else:
+                        print(f"[feedback] Sent {category} report successfully.")
+                        _send_desktop_notice("GTA VI Rich Presence", "Report sent — thank you!")
                     return
                 print(f"[feedback] Unexpected HTTP {resp.status} from feedback server.")
         except urllib.error.HTTPError as exc:
