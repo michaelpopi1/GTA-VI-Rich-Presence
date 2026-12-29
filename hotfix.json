@@ -1,9 +1,16 @@
 {
   "schema": 1,
-  "revision": 14,
+  "revision": 15,
   "updated_at": "2026-12-28",
   "feedback_url": "https://gta6-rpc-feedback.michaelpopi1.workers.dev/report",
   "changelog": [
+    {
+      "revision": 15,
+      "date": "2026-12-28",
+      "changes": [
+        "Fixed aircraft & watercraft activity verbs: P-996 LAZER, Airmule, Annihilator, and Hydra now show as Flying (and Jetmax, Voyager, and Crake as Boating; DZY 80/200 as Driving)."
+      ]
+    },
     {
       "revision": 14,
       "date": "2026-12-28",
@@ -361,6 +368,16 @@
   ],
   "place_aliases": {},
   "places_add": [],
-  "vehicles_patch": {},
+  "vehicles_patch": {
+    "0x6C0088BE0B1440A1": ["P-996 LAZER", "Flying"],
+    "0x36D5B35F2DB4DECF": ["Airmule", "Flying"],
+    "0x1D2791CEE56C976B": ["Annihilator", "Flying"],
+    "0xE056CAF6ED883052": ["Hydra", "Flying"],
+    "0x71C465A140565342": ["Jetmax", "Boating"],
+    "0x2D3AD15FD56BCBC0": ["Voyager", "Boating"],
+    "0x785D0AEFE4DFABBB": ["Crake", "Boating"],
+    "0x82626DC593D0A997": ["DZY 80", "Driving"],
+    "0xA63BAA8E11CBBCFF": ["DZY 200", "Driving"]
+  },
   "radio_tracks_patch": {}
 }
