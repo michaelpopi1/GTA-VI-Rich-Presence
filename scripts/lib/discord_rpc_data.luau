@@ -812,6 +812,14 @@ Data.SCENARIO_ACTIVITY_BY_HASH = {
     [0x988BA86E] = "Watching TV",
 } :: { [number]: string }
 
+Data.WATCHTV_SCENARIO_HASHES = {
+    0x40AE8C07, 0x3265F0F6, 0xC5F1A2A9, 0xA16BAC02, 0x2ED39A75, 0x5932996B, 0x988BA86E,
+}
+
+Data.SOFA_SCENARIO_HASHES = {
+    0xC130D174, 0xADAF4F1A, 0x2D54E64B, 0x0735256D, 0x33E40AC8, 0x1E350B55, 0xEB007357,
+}
+
 type AnimDictEntry = { dict: number, clips: { number } }
 type LabeledAnimEntry = { label: string, dict: number, clips: { number } }
 
@@ -927,6 +935,8 @@ do
         { "At the Stash", { 0x472C6BC8 }, { 0x74764DAE, 0xAEF7F14F, 0x1D9C0FE8, 0x9E31E3BF, 0x192B5F36, 0xBABEF8A5, 0x1F247C43, 0x1867F35D, 0x363E27CC, 0x8221108B, 0xD93E51B4, 0x8296CC1A, 0x0C0D3F8D, 0xDAB73ADA, 0x10E863D2, 0x459DE027, 0x27E016B1 } },
         { "At the Stash", { 0xC4732101 }, { 0xF8F01152, 0x74764DAE, 0x9E31E3BF, 0xEA9E8C6C, 0xC4B16A48, 0x536E29F7, 0x8221108B, 0xD93E51B4, 0xDAB73ADA, 0x10E863D2, 0x282AA2B5, 0xA8A782A2, 0x4D7DA0B8, 0x8E188FB0, 0xF3193B4E } },
         { "At the Stash", { 0x3D7E7D76 }, { 0xA1C2482C, 0x92C879A3, 0x6440B8D6, 0xAB77B1E4, 0x9E31E3BF, 0x94CAFCAE, 0xAF34CEFF, 0x8221108B, 0xD93E51B4, 0x084495DF, 0x7790031B, 0xDAB73ADA, 0x459DE027, 0x27E016B1 } },
+        { "Watching TV", { 0xDF6616BB, 0xD266842A, 0x02DCA299, 0x29D8E6EC, 0x9860ADD1, 0xACF2A862, 0x59CED529, 0x05BAB141, 0x9C645AA1, 0xEE8EAB89, 0xD9F2AD71, 0xA99D4ED3, 0x0B0CF314, 0xC22C1C12, 0x31FFCFD3, 0xE36456F0, 0x2FF80041, 0x16762753 }, { 0x2C6C0FF5, 0x64878D8A, 0x8E7742EE, 0x4297EC12 } },
+        { "Watching TV", { 0xCF871ED7, 0xAA8DF9E7, 0x012385CD, 0x6939FFCF, 0x718372A7, 0xF6099DC2, 0xD6DEA33F, 0x57DEE40D, 0x6F113162, 0xFBB8898B, 0x50E09892, 0x3A7CB4E7, 0x55E53271, 0xAACFC6EC, 0xBC404D6E, 0x2FCC7145, 0xF97FAC3F, 0xA8AF4A70, 0x04BE1511, 0xBA0FECA3, 0x995453F3, 0xB679A4ED, 0x50F5A3ED, 0x6C61A51C }, { 0x44E21C90, 0xDCAF52CF, 0xCE6CB64A, 0xE58BA1FC, 0x9A9D0C20, 0x095B699B, 0x483BE753, 0x369043FC, 0xEB9FAE18 } },
     }
     for _, grp in ipairs(raw_interactions) do
         local lbl = grp[1] :: string
@@ -1630,7 +1640,7 @@ Data.MENU_TOGGLES = {
         { "show_elapsed", "Show Elapsed Timer", "Show live session elapsed time on Discord." },
         { "show_clock", "Show In-Game Clock", "Show current Leonida in-game time." },
         { "use_12h_clock", "Clock Format: 12h (off = 24h)", "Switch displayed in-game clock between 12-hour (6:45 PM) and 24-hour (18:45)." },
-        { "show_weather", "Show Leonida Weather", "Show current in-game weather (e.g. Clear, Rain, Thunderstorm)." },
+        { "show_weather", "Show Leonida Weather", "Show current in-game weather (e.g. Clear Skies, Rain, Thunderstorm)." },
         { "show_money", "Show Cash / Money", "Show your current cash balance (wallet + bank) on Discord (default off)." },
         { "show_speed", "Show Vehicle Speed", "Show live speed while in a vehicle." },
         { "use_mph", "Speed Units: MPH (off = KM/H)", "Switch displayed vehicle speed between MPH and KM/H." },
@@ -1646,6 +1656,7 @@ Data.CARRIED_SPORT_MODELS = {
     { "prop_am_volleyball_01a", "Playing Volleyball" },
     { "w_sports_football_02", "Playing Football" },
     { "prop_am_flying_disc_01a", "Playing Frisbee" },
+    { "prop_am_tv_remote_01a", "Watching TV" },
 }
 
 Data.PRT_TOGGLE_ROWS = {
@@ -1690,5 +1701,274 @@ Data.PRT_REPORT_ROWS = {
     { "missing_song", "Missing / Wrong Song", "Send Radio Report?", "Report a missing or mismatched radio station or track hash" },
     { "wrong_activity", "Wrong / Stuck Activity", "Send Activity Report?", "Report an incorrect or stuck Discord activity status" },
 }
+
+local PREVIEW_SQ_RING_UV = { 324 / 640, 562 / 800, 400 / 640, 638 / 800 }
+local PREVIEW_TH_RING_UV = { 408 / 640, 562 / 800, 506 / 640, 638 / 800 }
+local PREVIEW_CIRC_RING_UV = { 516 / 640, 562 / 800, 592 / 640, 638 / 800 }
+
+function Data.prt_preview_slots(cfg: { [string]: any }, v: { [string]: any }, demo_icon_override: number?): (number, number?, string)
+    local eff_icon = if v.demo == true and demo_icon_override ~= nil then demo_icon_override else cfg.icon_option
+    local eff_radio_icon = (cfg.show_radio and cfg.radio_listening_mode and cfg.radio_station_icon) or (v.demo_radio_station_icon == true)
+    local eff_runner = cfg.show_runner_logo or (v.demo_show_runner_logo == true)
+    local large = 0
+    if cfg.use_official_app_id then
+        return 7, nil, ""
+    end
+    local mg = string.lower(tostring(v.minigame or ""))
+    if cfg.show_activity and string.find(mg, "tenebrae lux", 1, true) ~= nil then
+        large = 18
+    elseif cfg.show_activity and string.find(mg, "street trash", 1, true) ~= nil then
+        large = 19
+    elseif cfg.show_activity and string.find(mg, "time jackers", 1, true) ~= nil then
+        large = 20
+    elseif eff_radio_icon and type(v.radio_station) == "string" and v.radio_station ~= "" then
+        local rs = Data.PREVIEW_RADIO_SLOT[string.lower(v.radio_station)]
+        if rs ~= nil then
+            large = rs
+        end
+    end
+    if large == 0 then
+        if eff_runner then
+            large = 14
+        elseif eff_icon == 5 then
+            local rg = string.lower(tostring(v.region or ""))
+            if string.find(rg, "key", 1, true) ~= nil then
+                large = 9
+            elseif string.find(rg, "grass", 1, true) ~= nil or string.find(rg, "swamp", 1, true) ~= nil then
+                large = 10
+            elseif string.find(rg, "gellhorn", 1, true) ~= nil or string.find(rg, "port", 1, true) ~= nil then
+                large = 11
+            elseif string.find(rg, "ambrosia", 1, true) ~= nil then
+                large = 12
+            elseif string.find(rg, "kalaga", 1, true) ~= nil or string.find(rg, "north", 1, true) ~= nil then
+                large = 13
+            else
+                large = 8
+            end
+        else
+            large = math.clamp(eff_icon, 1, 4) - 1
+        end
+    end
+    local small: number? = nil
+    local small_slot = ""
+    if cfg.show_character_icon and v.online and not v.initial_loading and not v.loading then
+        local cset = Data.PREVIEW_CHAR_SLOTS[math.clamp(cfg.character_icon_style, 1, #Data.PREVIEW_CHAR_SLOTS)] or Data.PREVIEW_CHAR_SLOTS[1]
+        if v.together and not cfg.solo_character_icon then
+            small = cset[3]
+            small_slot = "together"
+        elseif v.protagonist == "Jason" then
+            small = cset[1]
+            small_slot = "jason"
+        elseif v.protagonist == "Lucia" then
+            small = cset[2]
+            small_slot = "lucia"
+        end
+    end
+    return large, small, small_slot
+end
+
+function Data.prt_draw_footer_card(D: any, T: { [string]: any }, blur_key: string?, p_key: string?, sw: number, cur_row: any, ctx: any)
+    local desc = cur_row.desc or ""
+    if desc == "" then
+        return
+    end
+    local cfg = ctx.cfg
+    local pv = cur_row.preview
+    local title_col = if cur_row.kind == "danger" then T.danger else T.accent
+    local prt_text = ctx.text
+    local prt_text_wrap = ctx.text_wrap
+    local prt_text_center = ctx.text_center
+    local prt_draw_card_box = ctx.draw_card_box
+    local prt_draw_preview_tile = ctx.draw_preview_tile
+    local prt_tex = ctx.tex
+    local PRT_UI = Data.PRT_UI
+    local PHONE_THEMES = Data.PHONE_THEMES
+    local PHONE_THEME_NAMES = Data.PHONE_THEME_NAMES
+    local PREVIEW_CHAR_SLOTS = Data.PREVIEW_CHAR_SLOTS
+
+    if pv == "test_presence" and ctx.demo_preset_index > 0 and p_key ~= nil then
+        local prev_l1, prev_l2, prev_large, prev_small, prev_listening = ctx.get_preview()
+        local box_h = 132
+        local box_y = 1030 - box_h
+        prt_draw_card_box(D, T, blur_key, p_key, sw, 32, box_y, 554, box_h, 13, T.panel, false)
+        prt_text(D, if prev_listening then "Listening" else "Playing", 48, box_y + 12, 15, T.muted, 240, false, false)
+        if cur_row.value_text ~= nil and cur_row.value_text ~= "" then
+            prt_text(D, cur_row.value_text, 566, box_y + 12, 15, T.coral, 200, true, true)
+        end
+        prt_draw_preview_tile(D, p_key, prev_large, 48, box_y + 36, 80, T.white)
+        if prev_small ~= nil then
+            D.shape("circle", 101, box_y + 87, 34, 34, T.panel)
+            prt_draw_preview_tile(D, p_key, prev_small, 103, box_y + 89, 30, T.white)
+        end
+        prt_text(D, "Grand Theft Auto VI", 146, box_y + 36, 19, T.ink, 420, false, true)
+        prt_text(D, prev_l1, 146, box_y + 62, 17, T.ink, 420, false, false)
+        prt_text(D, prev_l2, 146, box_y + 86, 16, T.muted, 420, false, false)
+        return
+    end
+
+    local has_strip = (pv == "phone_theme")
+        or (p_key ~= nil and (
+            pv == "char_portrait"
+            or pv == "solo_portrait"
+            or pv == "portrait_badge"
+            or pv == "gtavi_icon"
+            or pv == "runner_logo"
+            or pv == "radio_logos"
+        ))
+    if not has_strip then
+        local _, desc_h = prt_text_wrap(D, desc, 54, 0, 20, T.muted, 510, 3, false, true)
+        local box_h = math.max(98, math.ceil(54 + desc_h + 16))
+        local box_y = 1030 - box_h
+        prt_draw_card_box(D, T, blur_key, p_key, sw, 32, box_y, 554, box_h, 13, T.panel, false)
+        prt_text(D, cur_row.label, 54, box_y + 20, 20, title_col, 510, false, true)
+        prt_text_wrap(D, desc, 54, box_y + 54, 20, T.muted, 510, 3, false, false)
+        return
+    end
+
+    local strip_h = if pv == "radio_logos" then 78
+        elseif pv == "phone_theme" then 96
+        elseif pv == "gtavi_icon" or pv == "runner_logo" then 106
+        else 114
+    local _, desc_h = prt_text_wrap(D, desc, 54, 0, 19, T.muted, 510, 2, false, true)
+    local box_h = math.ceil(54 + strip_h + 12 + desc_h + 16)
+    local box_y = 1030 - box_h
+    prt_draw_card_box(D, T, blur_key, p_key, sw, 32, box_y, 554, box_h, 13, T.panel, false)
+    prt_text(D, cur_row.label, 54, box_y + 20, 20, title_col, 340, false, true)
+    if cur_row.value_text ~= nil and cur_row.value_text ~= "" then
+        prt_text(D, cur_row.value_text, 564, box_y + 20, 18, T.ink, 190, true, true)
+    end
+
+    local sy = box_y + 56
+    if pv == "char_portrait" or pv == "solo_portrait" or pv == "portrait_badge" then
+        local cset = PREVIEW_CHAR_SLOTS[math.clamp(cfg.character_icon_style, 1, #PREVIEW_CHAR_SLOTS)] or PREVIEW_CHAR_SLOTS[1]
+        local sz, gap = 84, 56
+        local sx = 54 + (510 - (3 * sz + 2 * gap)) / 2
+        local p_labels = PRT_UI.char_labels
+        local c_slot_names = { "jason", "lucia", "together" }
+        local solo_on = cfg.solo_character_icon
+        local badge_on = cfg.show_character_icon
+        for i = 1, 3 do
+            local tx = sx + (i - 1) * (sz + gap)
+            local is_dim = (pv == "portrait_badge" and not badge_on) or (i == 3 and solo_on)
+            local is_hi = (pv == "solo_portrait") and ((solo_on and i <= 2) or (not solo_on and i == 3))
+            if is_hi then
+                D.image(prt_tex("preview", p_key :: string, "gta6_discord_rpc_preview"), tx - 6, sy - 6, sz + 12, sz + 12, T.border, PREVIEW_CIRC_RING_UV)
+            end
+            local ck: string?, ctn = nil, ""
+            if cfg.character_icon_style == 6 then
+                ck, ctn = ctx.ensure_custom_slot_key(c_slot_names[i], false)
+            end
+            if ck ~= nil then
+                D.image(prt_tex("c_" .. c_slot_names[i], ck, ctn), tx, sy, sz, sz, if is_dim then PRT_UI.dim_28 else T.white)
+            else
+                prt_draw_preview_tile(D, p_key :: string, cset[i], tx, sy, sz, if is_dim then PRT_UI.dim_28 else T.white)
+            end
+            local lbl = if i == 3 and solo_on and pv == "solo_portrait" then "Hidden"
+                elseif i == 3 and solo_on then "Solo On"
+                else p_labels[i]
+            prt_text_center(D, lbl, tx + sz / 2, sy + sz + 12, 17, if is_hi then T.ink elseif is_dim then T.muted else T.ink, is_hi)
+        end
+    elseif pv == "gtavi_icon" then
+        if cfg.icon_option == 6 then
+            local cl_k, cl_tn = ctx.ensure_custom_slot_key("large", false)
+            local sz = 78
+            local sx = 54 + (510 - sz) / 2
+            D.image(prt_tex("preview", p_key :: string, "gta6_discord_rpc_preview"), sx - 6, sy - 6, sz + 12, sz + 12, T.border, PREVIEW_SQ_RING_UV)
+            if cl_k ~= nil then
+                D.image(prt_tex("c_large", cl_k, cl_tn), sx, sy, sz, sz, T.white)
+                prt_text_center(D, "Custom Art", sx + sz / 2, sy + sz + 12, 17, T.ink, true)
+            else
+                prt_draw_preview_tile(D, p_key :: string, 0, sx, sy, sz, PRT_UI.dim_48)
+                prt_text_center(D, "Not Uploaded", sx + sz / 2, sy + sz + 12, 17, T.muted, false)
+            end
+        elseif cfg.icon_option == 5 then
+            local r_slots = PRT_UI.region_slots
+            local r_labels = PRT_UI.region_labels
+            local sz, gap = 74, 12
+            local sx = 54 + (510 - (6 * sz + 5 * gap)) / 2
+            for i = 1, 6 do
+                local tx = sx + (i - 1) * (sz + gap)
+                prt_draw_preview_tile(D, p_key :: string, r_slots[i], tx, sy, sz, T.white)
+                prt_text_center(D, r_labels[i], tx + sz / 2, sy + sz + 12, 16, T.ink, false)
+            end
+        else
+            local i_slots = PRT_UI.icon_slots
+            local i_labels = PRT_UI.icon_labels
+            local sz, gap = 76, 26
+            local sx = 54 + (510 - (5 * sz + 4 * gap)) / 2
+            local is_light = (T == PHONE_THEMES[3])
+            for i = 1, 5 do
+                local tx = sx + (i - 1) * (sz + gap)
+                local is_sel = (i == cfg.icon_option)
+                if is_sel then
+                    D.image(prt_tex("preview", p_key :: string, "gta6_discord_rpc_preview"), tx - 6, sy - 6, sz + 12, sz + 12, T.border, PREVIEW_SQ_RING_UV)
+                end
+                local tile_tint = if i == 4 and is_light
+                    then (if is_sel then T.ink else PRT_UI.light_dim_48)
+                    elseif is_sel then T.white
+                    else PRT_UI.dim_48
+                prt_draw_preview_tile(D, p_key :: string, i_slots[i], tx, sy, sz, tile_tint)
+                prt_text_center(D, i_labels[i], tx + sz / 2, sy + sz + 12, 17, if is_sel then T.ink else T.muted, is_sel)
+            end
+        end
+    elseif pv == "runner_logo" then
+        local r_slots = PRT_UI.runner_slots
+        local r_labels = PRT_UI.runner_labels
+        local sz, gap = 76, 38
+        local sx = 54 + (510 - (4 * sz + 3 * gap)) / 2
+        local on = cfg.show_runner_logo
+        local tint = if on then T.white else PRT_UI.dim_34
+        local lcol = if on then T.ink else T.muted
+        for i = 1, 4 do
+            local tx = sx + (i - 1) * (sz + gap)
+            prt_draw_preview_tile(D, p_key :: string, r_slots[i], tx, sy, sz, tint)
+            prt_text_center(D, r_labels[i], tx + sz / 2, sy + sz + 12, 17, lcol, false)
+        end
+    elseif pv == "radio_logos" then
+        local st_slots = PRT_UI.radio_slots
+        local sz, gap = 74, 12
+        local sx = 54 + (510 - (6 * sz + 5 * gap)) / 2
+        local on = cfg.radio_station_icon
+        local tint = if on then T.white else PRT_UI.dim_32
+        for i = 1, 6 do
+            local tx = sx + (i - 1) * (sz + gap)
+            prt_draw_preview_tile(D, p_key :: string, st_slots[i], tx, sy, sz, tint)
+        end
+    elseif pv == "phone_theme" then
+        local cur_theme = math.clamp(math.floor(tonumber(cfg.phone_theme) or 1), 1, #PHONE_THEMES)
+        local t_labels = PRT_UI.theme_labels
+        local n_th = #PHONE_THEMES
+        local tw, th, gap = if n_th >= 6 then 74 else 88, if n_th >= 6 then 58 else 66, if n_th >= 6 then 12 else 15
+        local sx = 54 + (510 - (n_th * tw + (n_th - 1) * gap)) / 2
+        local rain_thumb, _ = ctx.ensure_rain_bg_keys()
+        local wp_thumb, wp_tname = ctx.ensure_custom_wp_keys(false)
+        for i = 1, n_th do
+            local tx = sx + (i - 1) * (tw + gap)
+            local is_sel = (i == cur_theme)
+            local th_t = if i == 6 and is_sel then T else PHONE_THEMES[i]
+            if is_sel then
+                if p_key ~= nil then
+                    D.image(prt_tex("preview", p_key, "gta6_discord_rpc_preview"), tx - 6, sy - 6, tw + 12, th + 12, T.border, PREVIEW_TH_RING_UV)
+                else
+                    D.round_rect(tx - 5, sy - 5, tw + 10, th + 10, 8, T.border)
+                end
+            end
+            if i == 1 and rain_thumb ~= nil then
+                D.image(prt_tex("rain", rain_thumb, "gta6_discord_rpc_rain"), tx, sy, tw, th, T.white, PRT_UI.rain_thumb_uv)
+            elseif i == 6 and wp_thumb ~= nil then
+                D.image(prt_tex("wp", wp_thumb, wp_tname), tx, sy, tw, th, T.white, PRT_UI.wp_thumb_uv)
+            else
+                D.rect(tx, sy, tw, th, th_t.bg)
+                D.rect(tx, sy, tw, 16, th_t.top_fade)
+            end
+            D.rect(tx + 7, sy + 8, math.floor(tw * 0.42), 4, th_t.accent)
+            D.rect(tx + 7, sy + 19, tw - 14, 13, th_t.card_sel)
+            D.rect(tx + 7, sy + 36, tw - 14, 13, th_t.card)
+            prt_text_center(D, t_labels[i] or PHONE_THEME_NAMES[i], tx + tw / 2, sy + th + 12, 15, if is_sel then T.ink else T.muted, is_sel)
+        end
+    end
+
+    prt_text_wrap(D, desc, 54, sy + strip_h + 12, 19, T.muted, 510, 2, false, false)
+end
 
 return Data

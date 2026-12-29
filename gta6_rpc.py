@@ -47,7 +47,7 @@ import webbrowser
 from pathlib import Path
 from typing import Any, Optional
 
-APP_VERSION = "2.0.1"
+APP_VERSION = "2.0.2"
 OFFICIAL_GTA6_APP_ID = "1445160676522856458"
 GITHUB_REPO = "michaelpopi1/GTA-VI-Rich-Presence"
 WEBSITE_URL = "https://michaelpopi1.github.io/GTA-VI-Rich-Presence/"
@@ -4559,12 +4559,12 @@ def get_song_cover_url(song_title: str, song_artist: str, *, allow_fetch: bool =
 
 
 WEATHER_GROUPS: dict[str, tuple[int, ...]] = {
-    "Clear": (0x03B6A39B, 0x194E77F6, 0x1FEF95B5, 0x2ADBAD80, 0x3A274B89, 0x4965BB04, 0x4C4EFB9C, 0x510B3E60, 0x552C0D4B, 0x5FC97822, 0x6014DE95, 0x628E100A, 0x631A746F, 0x666C0C6D, 0x66A5C215, 0x7CB2C46A, 0x8063D721, 0x8547D6E5, 0x8AE060C5, 0x8F5BD925, 0x93874CE2, 0x99B2C992, 0xA0730CC0, 0xB5DE659A, 0xB6D609DB, 0xBDE8630A, 0xC08AA363, 0xCF3A0F21, 0xE7392360, 0xF1444588, 0xF5A87B65),
-    "Cloudy": (0x30FDAF5C, 0x744768B7, 0x8C065E51, 0xA12D089E, 0xA981634B),
+    "Clear": (0x03B6A39B, 0x194E77F6, 0x1FEF95B5, 0x2ADBAD80, 0x36A83D84, 0x3A274B89, 0x4965BB04, 0x4C4EFB9C, 0x510B3E60, 0x552C0D4B, 0x5FC97822, 0x6014DE95, 0x628E100A, 0x631A746F, 0x666C0C6D, 0x66A5C215, 0x7CB2C46A, 0x8063D721, 0x8547D6E5, 0x8AE060C5, 0x8F5BD925, 0x93874CE2, 0x99B2C992, 0xA0730CC0, 0xB5DE659A, 0xB6D609DB, 0xBDE8630A, 0xC08AA363, 0xCF3A0F21, 0xE7392360, 0xF1444588, 0xF5A87B65),
+    "Cloudy": (0x30FDAF5C, 0x744768B7, 0x8C065E51, 0xA12D089E, 0xA981634B, 0xED00A767),
     "Drizzle": (0x1A537E25, 0x42E1B4E4, 0x67523C6F, 0x748A55E2, 0x7FD1ED76, 0x995C7F44),
-    "Foggy": (0x03F7CF58, 0x5F2A5843, 0x6563BA05, 0x675355EA, 0x8B0F7305, 0x9033FF87, 0x9837EAC2, 0xAEB5CE91, 0xB2AF5041, 0xC8702166, 0xD61BDE01, 0xE20F6B29, 0xE6BD6234),
+    "Foggy": (0x03F7CF58, 0x5F2A5843, 0x6563BA05, 0x675355EA, 0x8B0F7305, 0x9033FF87, 0x9837EAC2, 0xAE737644, 0xAEB5CE91, 0xB2AF5041, 0xC8702166, 0xD61BDE01, 0xE20F6B29, 0xE6BD6234),
     "Hail": (0x75A9E268,),
-    "Hazy": (0x1FE6D881, 0x379A9462, 0x39B6473A, 0x5299CDA2, 0x825BB78A, 0xCFC8C858, 0xF9355365),
+    "Hazy": (0x10DCF4B5, 0x1FE6D881, 0x379A9462, 0x39B6473A, 0x5299CDA2, 0x825BB78A, 0xCFC8C858, 0xF9355365),
     "Heavy Rain": (0x2CEDDAA8, 0x3FD1FE72, 0x4C70F697, 0x504870D9, 0x58882776, 0x5F161BE1, 0x638B5A04, 0x69826357, 0xC989B7CA, 0xF5D36C70),
     "Hurricane": (0x03653F47, 0x2392C7AC, 0x320D0951),
     "Misty": (0x098EF45B, 0x536616C0, 0x5974E8E5, 0x600EB461, 0x649B7554, 0x75565573, 0x839EF13C, 0x9B48E592, 0xA8ABA221),
@@ -4573,19 +4573,70 @@ WEATHER_GROUPS: dict[str, tuple[int, ...]] = {
     "Rain": (0x2F55E2BE, 0x2FA24E77, 0x53C9E2F1, 0x54A69840, 0xB277204A),
     "Sandstorm": (0xB17F6111,),
     "Showers": (0x01596B6E, 0x09A18F8E, 0x15E652CD, 0x28591695, 0x29FEDF36, 0x33001E02, 0x36B0AE4D, 0x4049FA3A, 0x414EA9A1, 0x45FE30AC, 0x4686F736, 0x8A190DDB, 0x8A3BC54C, 0x92B2C984, 0xABF218CE, 0xC804E97E, 0xC9FDCC1F, 0xD7247F6A, 0xE72679D5, 0xFB24BC2D, 0xFFD5D8B7),
-    "Sunny": (0x065B91AE, 0x57F53C65, 0x5C46EF51, 0x614A1F91, 0x73E28C8A, 0x939FDE02),
+    "Snowy": (0xEFB6EFF6,),
+    "Sunny": (0x065B91AE, 0x47AE791A, 0x57F53C65, 0x5C46EF51, 0x614A1F91, 0x73E28C8A, 0x939FDE02, 0x97AA0A79),
     "Thunderstorm": (0x12704DF4, 0x437DDD7D, 0x5B0FC684, 0x65579A43, 0x770D508E, 0x7C1C4A13, 0x84FD42DC, 0xB677829F, 0xCAE7FD46, 0xCE56F454, 0xCF40F840, 0xD3219601, 0xFA4D667F),
     "Tropical Storm": (0x06695AA4, 0x0B40AF36, 0x48277893),
+    "Windy": (0x35369828,),
 }
 WEATHER_BY_HASH: dict[int, str] = {h: lbl for lbl, hs in WEATHER_GROUPS.items() for h in hs}
+_RAIN_ONLY_WEATHERS: frozenset[str] = frozenset({"Heavy Rain", "Rain", "Showers", "Drizzle"})
+_WET_WEATHERS: frozenset[str] = _RAIN_ONLY_WEATHERS | frozenset({"Thunderstorm", "Tropical Storm", "Hurricane", "Hail"})
 
 
-def lookup_weather(weather_hash: Any) -> str:
+def lookup_weather(
+    weather_hash: Any,
+    next_hash: Any = 0,
+    rain_level: Any = -1.0,
+    weather_blend: Any = -1.0,
+    clock_h: Any = None,
+) -> str:
     try:
-        h = int(weather_hash or 0) & 0xFFFFFFFF
+        ph = int(weather_hash or 0) & 0xFFFFFFFF
     except (TypeError, ValueError):
-        return ""
-    return WEATHER_BY_HASH.get(h, "") if h else ""
+        ph = 0
+    try:
+        nh = int(next_hash or 0) & 0xFFFFFFFF
+    except (TypeError, ValueError):
+        nh = 0
+    try:
+        rl = float(rain_level) if rain_level is not None else -1.0
+    except (TypeError, ValueError):
+        rl = -1.0
+    try:
+        bl = float(weather_blend) if weather_blend is not None else -1.0
+    except (TypeError, ValueError):
+        bl = -1.0
+
+    prev_lbl = WEATHER_BY_HASH.get(ph, "") if ph else ""
+    next_lbl = WEATHER_BY_HASH.get(nh, "") if nh else ""
+    lbl = next_lbl if (0.50 <= bl <= 1.0 and next_lbl) else (prev_lbl or next_lbl)
+
+    # React immediately when driving out of or into rain before RAGE finishes blending PREV -> NEXT
+    if 0.0 <= rl <= 1.0:
+        if lbl in _RAIN_ONLY_WEATHERS and rl < 0.05:
+            if next_lbl and next_lbl not in _RAIN_ONLY_WEATHERS:
+                lbl = next_lbl
+            elif prev_lbl and prev_lbl not in _RAIN_ONLY_WEATHERS:
+                lbl = prev_lbl
+            else:
+                lbl = "Partly Cloudy" if lbl == "Showers" else "Overcast"
+        elif lbl == "Heavy Rain" and rl < 0.35:
+            lbl = next_lbl if next_lbl in ("Rain", "Showers", "Drizzle") else "Rain"
+        elif lbl not in _WET_WEATHERS and rl >= 0.12:
+            if next_lbl in _WET_WEATHERS:
+                lbl = next_lbl
+            elif prev_lbl in _WET_WEATHERS:
+                lbl = prev_lbl
+            else:
+                lbl = "Heavy Rain" if rl >= 0.55 else "Rain"
+
+    if lbl == "Clear":
+        if isinstance(clock_h, (int, float)) and not isinstance(clock_h, bool):
+            h24 = int(clock_h) % 24
+            return "Clear Skies" if 6 <= h24 < 19 else "Clear Night"
+        return "Clear Skies"
+    return lbl
 
 
 def load_radio_tracks(path: Path) -> tuple[list[tuple[str, str, float]], dict[int, int]]:
@@ -4726,7 +4777,17 @@ def build_activity(
     mod_song_url = raw_mod_url if (raw_mod_url.startswith("https://") and not any(c.isspace() for c in raw_mod_url)) else ""
     if minigame == "Watching TV" and in_mission:
         minigame = "On the JoySystem"
-    weather_label = lookup_weather(vise_live.get("weather_hash", 0)) if (online and vise_live and show_weather) else ""
+    weather_label = (
+        lookup_weather(
+            vise_live.get("weather_hash", 0),
+            next_hash=vise_live.get("weather_next_hash", 0),
+            rain_level=vise_live.get("rain_level", -1.0),
+            weather_blend=vise_live.get("weather_blend", -1.0),
+            clock_h=vise_live.get("clock_h"),
+        )
+        if (online and vise_live and show_weather)
+        else ""
+    )
     radio_station = str(vise_live.get("radio_station", "")).strip() if online and vise_live else ""
     radio_is_custom = bool(vise_live and vise_live.get("radio_is_custom")) if (online and vise_live and not is_demo) else False
     try:
@@ -5361,8 +5422,8 @@ def build_activity(
         char_style = 1
     if char_style not in (1, 2, 3, 4, 5, 6):
         char_style = 1
-    # Preset 1 (Default) maps to *_alt artwork; Preset 2 (Alternate) maps to the base jason/lucia/together artwork.
-    char_style_suffix = {1: "_alt", 2: "", 3: "_cutesie", 4: "_mog", 5: "_aesthetic", 6: "_alt"}[char_style]
+    # Preset 1 (Default) requests jason/lucia/together; Preset 2 (Alternate) requests *_alt artwork.
+    char_style_suffix = {1: "", 2: "_alt", 3: "_cutesie", 4: "_mog", 5: "_aesthetic", 6: ""}[char_style]
     small_img = ""
     small_txt = ""
     if show_character_icon and protagonist.lower() in ("jason", "lucia"):

@@ -3,6 +3,24 @@
 All notable changes to **GTA VI Rich Presence** are documented here.
 GitHub Releases automatically publish the matching version section below as the release description.
 
+## v2.0.2
+
+### Fixed
+- **Web Dashboard Switches & Live Status:**
+  - Fixed a `NameError` crash in `/api/status` that broke the **Status & Diagnostics** Live Status tab and caused live status polling to fail.
+  - Fixed Web Dashboard toggle switches snapping back when VISE is installed by persisting explicit dashboard overrides (`web_overrides`) that smoothly yield whenever you later toggle a setting in-game, plus optimistic toggle updates, polling race guards, and clear error toasts.
+  - Updated standalone `--dashboard` mode to report live Discord preview lines, detected runner/VISE/Discord/game status, and a 60-minute idle timeout, and made `save_config()` resilient against Windows file locks.
+- **Faster Live Weather Updates & Clearer Labels:**
+  - Sampled `GET_NEXT_WEATHER_TYPE_HASH_NAME`, `GET_CURR_WEATHER_STATE` blend progress, and live `GET_RAIN_LEVEL` alongside `GET_PREV_WEATHER_TYPE_HASH_NAME` so driving out of Heavy Rain or across weather fronts updates immediately instead of staying stuck on the old weather.
+  - Replaced ambiguous `"Clear"` weather labels with **`"Clear Skies"`** (daytime) and **`"Clear Night"`** (nighttime), and added full hash coverage for VISE World Director weather presets (`Clear`, `Extra Sunny`, `Cloudy`, `Windy`, `Snowy`, etc.).
+- **"Watching TV" Activity Detection:**
+  - Fixed broken scenario hash resolution (replaced `TASK::_GET_SCENARIO_TYPE_OF_POINT_PED_IS_USING`, which returns an integer index rather than a hash, with `TASK::_GET_SCENARIO_POINT_PED_IS_USING` + `TASK::_GET_SCENARIO_TYPE_OF_POINT` / `_GET_SCENARIO_OVERRIDE_HASH` and `PED::IS_PED_USING_SCENARIO_HASH` probing — fixing Watching TV as well as Yoga, Meditating, Fishing, Golf, and Workout scenarios).
+  - Added TV remote prop detection (`prop_am_tv_remote_01a`), all 18 `tv_remote` interaction animation dicts, player `watchtv` scenario animation dicts, safehouse couch TV-camera detection, and sticky seated-TV tracking that clears immediately when standing up or walking away.
+- **Default & Alternate Portrait Alignment:**
+  - Aligned Default (Preset 1) to request `jason`, `lucia`, and `together` and Alternate (Preset 2) to request `jason_alt`, `lucia_alt`, and `together_alt` to match the updated Discord assets.
+
+---
+
 ## v2.0.1
 
 ### Fixed

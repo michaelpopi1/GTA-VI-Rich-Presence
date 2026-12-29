@@ -477,7 +477,7 @@ class TestRunnerAndLuauChecks(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as td:
             out_zip = pathlib.Path(td) / "gta-vi-rich-presence-rpc.zip"
-            entries = mod.build_vise_package_zip(REPO_ROOT, out_zip, "v2.0.1")
+            entries = mod.build_vise_package_zip(REPO_ROOT, out_zip, "v2.0.2")
             self.assertIn("vise.mod.json", entries)
             self.assertIn("scripts/discord_rpc.luau", entries)
             self.assertIn("scripts/lib/discord_rpc_data.luau", entries)
@@ -486,11 +486,11 @@ class TestRunnerAndLuauChecks(unittest.TestCase):
                 self.assertFalse(name.lower().endswith(mod.FORBIDDEN_EXTS), f"Forbidden file in VISE zip: {name}")
             with zipfile.ZipFile(out_zip) as zf:
                 meta = json.loads(zf.read("vise.mod.json").decode("utf-8"))
-                self.assertEqual(meta["version"], "2.0.1")
+                self.assertEqual(meta["version"], "2.0.2")
                 self.assertEqual(meta["id"], "gta6-discord-rpc")
-        cl = mod.extract_vise_changelog(REPO_ROOT / "CHANGELOG.md", "v2.0.1")
-        self.assertIn("GTA VI Rich Presence v2.0.1", cl)
-        self.assertIn("3D Phone App Opening Reliability", cl)
+        cl = mod.extract_vise_changelog(REPO_ROOT / "CHANGELOG.md", "v2.0.2")
+        self.assertIn("GTA VI Rich Presence v2.0.2", cl)
+        self.assertIn("Web Dashboard Switches", cl)
 
     def test_feedback_payload_and_local_copy_debug(self) -> None:
         live = {
@@ -784,8 +784,8 @@ class TestRunnerAndLuauChecks(unittest.TestCase):
         base_disp["show_character_icon"] = True
         assets = json.loads(json.dumps(rpc.DEFAULT_CONFIG["assets"]))
         for style, j_key, l_key, t_key in (
-            (1, "jason_alt", "lucia_alt", "together_alt"),
-            (2, "jason", "lucia", "together"),
+            (1, "jason", "lucia", "together"),
+            (2, "jason_alt", "lucia_alt", "together_alt"),
             (3, "jason_cutesie", "lucia_cutesie", "together_cutesie"),
             (4, "jason_mog", "lucia_mog", "together_mog"),
             (5, "jason_aesthetic", "lucia_aesthetic", "together_aesthetic"),
@@ -1301,7 +1301,7 @@ class TestRunnerAndLuauChecks(unittest.TestCase):
         live_lucia = {"online": True, "protagonist": "Lucia", "together": False, "activity": "On Foot", "region": "Vice City"}
         act_l = rpc.build_activity(display, cfg["assets"], live_lucia, {}, None, 1798400000, custom_images=custom_imgs)
         assert act_l is not None
-        self.assertEqual(act_l["assets"]["small_image"], "lucia_alt")
+        self.assertEqual(act_l["assets"]["small_image"], "lucia")
 
         # Custom HTTPS images also work under Official GTA VI App ID
         display_off = dict(display)
@@ -2384,6 +2384,102 @@ class TestRunnerAndLuauChecks(unittest.TestCase):
                 self.assertIn(rpc.APP_VERSION, dbg["text"])
             finally:
                 studio.stop()
+
+    def test_weather_transitions_and_clear_labels(self) -> None:
+        h_heavy = 0xC989B7CA   # AM_HeavyRain
+        h_clear = 0x03B6A39B   # Clear
+        h_cloudy = 0x30FDAF5C  # Cloudy
+        h_thunder = 0xB677829F # THUNDER (rain=0 in XML)
+        h_showers = 0x01596B6E # Showers
+
+        # Clear Skies (day / unknown clock) vs Clear Night (night)
+        self.assertEqual(rpc.lookup_weather(h_clear, clock_h=14), "Clear Skies")
+        self.assertEqual(rpc.lookup_weather(h_clear, clock_h=6), "Clear Skies")
+        self.assertEqual(rpc.lookup_weather(h_clear, clock_h=19), "Clear Night")
+        self.assertEqual(rpc.lookup_weather(h_clear, clock_h=2), "Clear Night")
+        self.assertEqual(rpc.lookup_weather(h_clear), "Clear Skies")
+
+        # Driving out of Heavy Rain: rain_level drops to 0.0 -> immediately switches to dry next weather
+        self.assertEqual(
+            rpc.lookup_weather(h_heavy, next_hash=h_clear, rain_level=0.0, clock_h=15),
+            "Clear Skies",
+        )
+        self.assertEqual(
+            rpc.lookup_weather(h_heavy, next_hash=h_cloudy, rain_level=0.0, clock_h=22),
+            "Cloudy",
+        )
+        # Driving out of localized heavy rain pocket when next is still heavy rain -> Overcast (not stuck on Heavy Rain)
+        self.assertEqual(rpc.lookup_weather(h_heavy, next_hash=h_heavy, rain_level=0.0), "Overcast")
+        self.assertEqual(rpc.lookup_weather(h_showers, next_hash=h_showers, rain_level=0.0), "Partly Cloudy")
+        # Heavy Rain tapering off (rain_level = 0.20) -> Rain
+        self.assertEqual(rpc.lookup_weather(h_heavy, next_hash=h_clear, rain_level=0.20), "Rain")
+        # Still actively pouring (rain_level = 0.75) -> stays Heavy Rain
+        self.assertEqual(rpc.lookup_weather(h_heavy, next_hash=h_clear, rain_level=0.75), "Heavy Rain")
+        # Driving into rain while prev is still Clear -> immediately switches to Heavy Rain / Rain
+        self.assertEqual(rpc.lookup_weather(h_clear, next_hash=h_heavy, rain_level=0.45), "Heavy Rain")
+        self.assertEqual(rpc.lookup_weather(h_clear, next_hash=0, rain_level=0.60), "Heavy Rain")
+        self.assertEqual(rpc.lookup_weather(h_clear, next_hash=0, rain_level=0.25), "Rain")
+        # Dry thunderstorm (THUNDER has rain=0.0 in GTA VI) must NOT be downgraded on rain_level=0.0
+        self.assertEqual(rpc.lookup_weather(h_thunder, next_hash=h_thunder, rain_level=0.0), "Thunderstorm")
+        # Mid-transition dry->dry blend >= 0.50 switches cleanly to next weather
+        self.assertEqual(rpc.lookup_weather(h_cloudy, next_hash=h_clear, rain_level=0.0, weather_blend=0.65, clock_h=23), "Clear Night")
+
+        # build_activity wires next_hash, rain_level, weather_blend & clock_h into Discord state line
+        disp = dict(rpc.DEFAULT_CONFIG["display"])
+        disp["show_weather"] = True
+        disp["show_chapter"] = False
+        disp["show_mission"] = False
+        act = rpc.build_activity(
+            disp,
+            rpc.DEFAULT_CONFIG["assets"],
+            {
+                "online": True,
+                "protagonist": "Jason",
+                "region": "Vice City",
+                "weather_hash": h_heavy,
+                "weather_next_hash": h_clear,
+                "rain_level": 0.0,
+                "weather_blend": 0.2,
+                "clock_h": 14,
+            },
+            {}, None, 1000, [], None, vise_installed=True, session_age_s=60.0,
+        )
+        assert act is not None
+        self.assertIn("Clear Skies", act.get("state", ""))
+        self.assertNotIn("Heavy Rain", act.get("state", ""))
+
+    def test_watching_tv_and_weather_luau_guards(self) -> None:
+        luau_path = REPO_ROOT / "scripts/discord_rpc.luau"
+        data_path = REPO_ROOT / "scripts/lib/discord_rpc_data.luau"
+        src = luau_path.read_text(encoding="utf-8")
+        data_src = data_path.read_text(encoding="utf-8")
+
+        # Must stay under VISE 250 KB cap
+        self.assertLess(len(luau_path.read_bytes()), 250_000)
+        self.assertLess(len(data_path.read_bytes()), 250_000)
+
+        # Broken scenario-index native must never return
+        self.assertNotIn("_GET_SCENARIO_TYPE_OF_POINT_PED_IS_USING", src)
+        for token in (
+            "TASK::_GET_SCENARIO_POINT_PED_IS_USING",
+            "TASK::_GET_SCENARIO_TYPE_OF_POINT",
+            "TASK::_GET_SCENARIO_OVERRIDE_HASH",
+            "PED::IS_PED_USING_SCENARIO_HASH",
+            "CAMERA::IS_GAMEPLAY_CAM_RENDERING",
+            "MISC::GET_NEXT_WEATHER_TYPE_HASH_NAME",
+            "MISC::GET_RAIN_LEVEL",
+            "MISC::GET_CURR_WEATHER_STATE",
+            "0xE5B42696",
+        ):
+            self.assertIn(token, src, f"Missing expected Luau token: {token}")
+        for dtok in (
+            "Data.WATCHTV_SCENARIO_HASHES",
+            "Data.SOFA_SCENARIO_HASHES",
+            "prop_am_tv_remote_01a",
+            "0xDF6616BB",
+            "0xCF871ED7",
+        ):
+            self.assertIn(dtok, data_src, f"Missing expected Luau data token: {dtok}")
 
 
 if __name__ == "__main__":

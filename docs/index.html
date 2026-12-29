@@ -62,7 +62,7 @@
         "description": "Live, spoiler-free, zero-dependency Discord Rich Presence mod for Grand Theft Auto VI (1.0.2.1) on PC and VISE. Features a 3D in-game smartphone app, Discord Listening radio mode with 25 station logos, GTA6 Custom Radio & Real Car Logos support, Custom Image Studio, 160 Leonida map regions, 2,051 precise places, 323 vehicles, 5 character portrait sets, and 60+ PC runners.",
         "url": "https://michaelpopi1.github.io/GTA-VI-Rich-Presence/",
         "downloadUrl": "https://github.com/michaelpopi1/GTA-VI-Rich-Presence/releases/latest",
-        "softwareVersion": "2.0.1",
+        "softwareVersion": "2.0.2",
         "applicationCategory": "GameApplication",
         "operatingSystem": "Windows 10, Windows 11, Linux, SteamOS",
         "license": "https://www.gnu.org/licenses/gpl-3.0.html",
@@ -3095,7 +3095,7 @@
       <div class="container">
         <a class="eyebrow" href="#changelog">
           <span class="dot" aria-hidden="true"></span>
-          <span id="live-release-badge">Latest Release: v2.0.1 • Open-Source (GPL-3.0)</span>
+          <span id="live-release-badge">Latest Release: v2.0.2 • Open-Source (GPL-3.0)</span>
         </a>
 
         <h1>GTA VI Discord Rich Presence</h1>
@@ -3107,7 +3107,7 @@
         <div class="cta-row">
           <a class="btn btn-primary" id="hero-dl-btn" href="#install">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-            <span id="hero-dl-label">Download v2.0.1</span>
+            <span id="hero-dl-label">Download v2.0.2</span>
           </a>
           <a class="btn" href="custom.html"><span>Open Web Studio</span></a>
           <a class="btn" href="https://vise.website/mod/gta-vi-rich-presence-rpc"><span>VISE Mod Hub</span></a>
@@ -3775,19 +3775,19 @@
               <div class="rel-head">
                 <div class="rel-title-row">
                   <span class="rel-latest-pill">Latest</span>
-                  <a class="rel-tag" href="https://github.com/michaelpopi1/GTA-VI-Rich-Presence/releases/tag/v2.0.1" target="_blank" rel="noopener noreferrer">v2.0.1</a>
+                  <a class="rel-tag" href="https://github.com/michaelpopi1/GTA-VI-Rich-Presence/releases/tag/v2.0.2" target="_blank" rel="noopener noreferrer">v2.0.2</a>
                 </div>
                 <span class="rel-meta">GitHub Release</span>
               </div>
-              <h3 class="rel-name">3D Phone App Opening Reliability Hotfix</h3>
+              <h3 class="rel-name">Web Dashboard, Live Weather, Watching TV &amp; Portrait Fixes</h3>
               <ul class="rel-notes">
-                <li>Fixed 3D Phone App reopening clicks getting dropped during render-target cleanup, plus self-healing overlay &amp; control release.</li>
-                <li>Fixed tile icon swaps leaving orphaned tiles, VISE GameUI host resets, and registering the phone app even when Discord RPC is paused.</li>
-                <li>Includes all v2.0.0 features: Web Dashboard &amp; Custom Studio, Live Wallpapers with auto accent matching, Custom Radio &amp; Real Car Logos.</li>
+                <li>Fixed Web Dashboard Live Status crash, toggle switches reverting under VISE, live Discord preview updates, and polling races.</li>
+                <li>Faster live weather transitions using next-weather, blend &amp; rain-level telemetry (no longer stuck on Heavy Rain after driving out) and clearer "Clear Skies" / "Clear Night" labels.</li>
+                <li>Fixed "Watching TV" detection (repaired scenario hash lookups, added TV remote prop &amp; remote/couch animations) and aligned Default &amp; Alternate character portraits.</li>
               </ul>
               <div class="rel-actions">
-                <a class="btn btn-primary btn-sm" href="https://github.com/michaelpopi1/GTA-VI-Rich-Presence/releases/latest" target="_blank" rel="noopener noreferrer">Download v2.0.1</a>
-                <a class="btn btn-sm" href="https://github.com/michaelpopi1/GTA-VI-Rich-Presence/releases/tag/v2.0.1" target="_blank" rel="noopener noreferrer">Release Notes ↗</a>
+                <a class="btn btn-primary btn-sm" href="https://github.com/michaelpopi1/GTA-VI-Rich-Presence/releases/latest" target="_blank" rel="noopener noreferrer">Download v2.0.2</a>
+                <a class="btn btn-sm" href="https://github.com/michaelpopi1/GTA-VI-Rich-Presence/releases/tag/v2.0.2" target="_blank" rel="noopener noreferrer">Release Notes ↗</a>
               </div>
             </div>
           </article>
@@ -5012,7 +5012,7 @@
           var payload = {
             source: 'website',
             category: cat,
-            mod_version: (document.getElementById('live-release-badge') ? (document.getElementById('live-release-badge').textContent.match(/\d+\.\d+\.\d+/) || ['2.0.1'])[0] : '2.0.1'),
+            mod_version: (document.getElementById('live-release-badge') ? (document.getElementById('live-release-badge').textContent.match(/\d+\.\d+\.\d+/) || ['2.0.2'])[0] : '2.0.2'),
             note: note
           };
           if (cat === 'wrong_location') payload.place = ctx;

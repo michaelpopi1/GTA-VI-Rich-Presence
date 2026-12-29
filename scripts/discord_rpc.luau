@@ -472,6 +472,9 @@ local live = {
     mod_song_duration = 0.0,
     mod_song_url = "",
     weather_hash = 0,
+    weather_next_hash = 0,
+    weather_blend = -1.0,
+    rain_level = -1.0,
     radio_station = "",
     radio_is_custom = false,
     radio_hash = 0,
@@ -513,6 +516,7 @@ local interaction_timer_s = 0.0
 local last_interaction_label = ""
 local last_interaction_x = 0.0
 local last_interaction_y = 0.0
+local tv_watch = { t = 0.0, x = 0.0, y = 0.0 }
 local call_state_stale = false
 local cached_ped: any = nil
 local uptime_s = 0.0
@@ -1226,6 +1230,9 @@ local function current_view()
             mod_song_duration = 0.0,
             mod_song_url = "",
             weather_hash = d.weather_hash or 0,
+            weather_next_hash = 0,
+            weather_blend = -1.0,
+            rain_level = -1.0,
             radio_station = d.radio_station or "",
             radio_is_custom = false,
             radio_hash = 0,
@@ -1400,6 +1407,9 @@ local function write_live_snapshot()
         script_sprites_peak = sprite_peak,
         script_sprites_cap = sprite_cap,
         weather_hash = v.weather_hash,
+        weather_next_hash = v.weather_next_hash,
+        weather_blend = v.weather_blend,
+        rain_level = v.rain_level,
         radio_station = v.radio_station,
         radio_is_custom = (v :: any).radio_is_custom == true,
         radio_hash = v.radio_hash,
@@ -1623,6 +1633,7 @@ bridge:sync(true)
 -- ---------------------------------------------------------------------------
 
 local TEXT_LABEL_BUF = buffer.create(256)
+local WEATHER_BUFS = { buffer.create(16), buffer.create(16), buffer.create(16) }
 local CUSTOM_RADIO_HASH = 0xF60CF1EA
 local RADIO_OFF_HASH = 0x077E9145
 local veh_label_cache: { [string]: { name: string, make: string, tries: number } } = {}
@@ -1687,6 +1698,7 @@ local function reset_offline_live(clear_radio: boolean)
     workout_timer_s = 0.0
     interaction_timer_s = 0.0
     last_interaction_label = ""
+    tv_watch.t = 0.0
     call_state_stale = false
     reset_story_flow_tracking(true)
     live.interior_id = 0
@@ -1878,8 +1890,8 @@ local function sample_state()
         live.wanted_level = 0
     end
 
-    -- In-game clock (only query when enabled)
-    if cfg.show_clock then
+    -- In-game clock (always sampled so Web Dashboard toggles & Clear Skies/Night stay accurate)
+    do
         local ok_clk, ch, cm = ViseHelpers.get_clock()
         if ok_clk then
             live.clock_h = ch
@@ -1920,12 +1932,29 @@ local function sample_state()
         live.money = -1
     end
 
-    -- Live weather hash (only query when enabled; off by default)
-    if cfg.show_weather then
+    -- Live weather telemetry (prev, next, blend & rain level; always sampled for fast zone transitions)
+    do
         local ok_wh, w_hash = pcall(vise.native.call, "MISC::GET_PREV_WEATHER_TYPE_HASH_NAME", "->u32")
+        local ok_wn, wn_hash = pcall(vise.native.call, "MISC::GET_NEXT_WEATHER_TYPE_HASH_NAME", "->u32")
+        local ok_rl, rl_val = pcall(vise.native.call, "MISC::GET_RAIN_LEVEL", "->f32")
         live.weather_hash = if ok_wh and type(w_hash) == "number" then w_hash else 0
-    else
-        live.weather_hash = 0
+        live.weather_next_hash = if ok_wn and type(wn_hash) == "number" then wn_hash else 0
+        live.rain_level = if ok_rl and type(rl_val) == "number" and rl_val == rl_val then math.floor(math.clamp(rl_val, 0.0, 1.0) * 100.0 + 0.5) / 100.0 else -1.0
+        live.weather_blend = -1.0
+        buffer.writeu32(WEATHER_BUFS[1], 0, 0)
+        buffer.writeu32(WEATHER_BUFS[2], 0, 0)
+        buffer.writef32(WEATHER_BUFS[3], 0, -1.0)
+        local ok_ws = pcall(vise.native.call, "MISC::GET_CURR_WEATHER_STATE", "buf,buf,buf->", WEATHER_BUFS[1], WEATHER_BUFS[2], WEATHER_BUFS[3])
+        if ok_ws then
+            local bp = buffer.readu32(WEATHER_BUFS[1], 0)
+            local bn = buffer.readu32(WEATHER_BUFS[2], 0)
+            local bl = buffer.readf32(WEATHER_BUFS[3], 0)
+            if bp ~= 0 and bl == bl and bl >= 0.0 and bl <= 1.0 then
+                live.weather_blend = math.floor(bl * 100.0 + 0.5) / 100.0
+                if live.weather_hash == 0 then live.weather_hash = bp end
+                if live.weather_next_hash == 0 and bn ~= 0 then live.weather_next_hash = bn end
+            end
+        end
     end
 
     -- Live mission status: prefer VISE 0.6.0+ verified story-flow check (`vise.story.is_mission_active()`),
@@ -2370,9 +2399,10 @@ local function sample_state()
                 end
             end
         end
-        if live.minigame == "" and veh == nil then
+        local in_sc = false
+        if veh == nil then
             local ok_sc, using_sc = pcall(vise.native.call, "PED::IS_PED_USING_ANY_SCENARIO", "h,b->b", ped, false)
-            local in_sc = ok_sc and using_sc == true
+            in_sc = ok_sc and using_sc == true
             if not in_sc then
                 local ok_as, act_sc = pcall(vise.native.call, "TASK::IS_PED_ACTIVE_IN_SCENARIO", "h,b->b", ped, false)
                 in_sc = ok_as and act_sc == true
@@ -2381,25 +2411,66 @@ local function sample_state()
                 local ok_ts, has_sc = pcall(vise.native.call, "TASK::PED_HAS_USE_SCENARIO_TASK", "h->b", ped)
                 in_sc = ok_ts and has_sc == true
             end
-            if in_sc then
-                local ok_st, sc_hash = pcall(vise.native.call, "TASK::_GET_SCENARIO_TYPE_OF_POINT_PED_IS_USING", "h->u32", ped)
-                if ok_st and type(sc_hash) == "number" then
-                    local sc_lbl = SCENARIO_ACTIVITY_BY_HASH[sc_hash]
-                    if sc_lbl ~= nil then
-                        live.minigame = sc_lbl
+            if in_sc and live.minigame == "" then
+                local ok_pt, sc_pt = pcall(vise.native.call, "TASK::_GET_SCENARIO_POINT_PED_IS_USING", "h,b->h", ped, false)
+                if ok_pt and sc_pt ~= nil and sc_pt ~= 0 then
+                    local ok_th, th = pcall(vise.native.call, "TASK::_GET_SCENARIO_TYPE_OF_POINT", "h,i32->u32", sc_pt, 0)
+                    if ok_th and type(th) == "number" and SCENARIO_ACTIVITY_BY_HASH[th] ~= nil then
+                        live.minigame = SCENARIO_ACTIVITY_BY_HASH[th]
+                    else
+                        local ok_ov, oh = pcall(vise.native.call, "TASK::_GET_SCENARIO_OVERRIDE_HASH", "h->u32", sc_pt)
+                        if ok_ov and type(oh) == "number" and SCENARIO_ACTIVITY_BY_HASH[oh] ~= nil then
+                            live.minigame = SCENARIO_ACTIVITY_BY_HASH[oh]
+                        end
+                    end
+                end
+                if live.minigame == "" then
+                    for sc_h, sc_lbl in pairs(SCENARIO_ACTIVITY_BY_HASH) do
+                        local ok_uh, uh = pcall(vise.native.call, "PED::IS_PED_USING_SCENARIO_HASH", "h,u32->b", ped, sc_h)
+                        if ok_uh and uh == true then
+                            live.minigame = sc_lbl
+                            break
+                        end
                     end
                 end
             end
         end
-        local ped_moving_fast = false
-        if live.minigame == "" and veh == nil and live.activity == "On Foot" and not live.phone_open and not live.on_call then
-            local ok_spd, ped_spd = pcall(vise.native.call, "ENTITY::GET_ENTITY_SPEED", "h->f32", ped)
-            ped_moving_fast = ok_spd and type(ped_spd) == "number" and ped_spd > 1.8
-            if not ped_moving_fast then
-                -- Playable gym, home workout & punching bag animations (skipped while moving fast or on phone)
-                if is_playing_anim_group(ped, GYM_WORKOUT_ANIMS) or is_playing_anim_group(ped, PUNCHING_BAG_ANIMS) then
-                    live.minigame = "Working Out"
+        local ped_spd = 0.0
+        if veh == nil then
+            local ok_spd, raw_spd = pcall(vise.native.call, "ENTITY::GET_ENTITY_SPEED", "h->f32", ped)
+            if ok_spd and type(raw_spd) == "number" then ped_spd = raw_spd end
+        end
+        local ped_moving_fast = ped_spd > 1.8
+        local ped_walking = ped_spd > 0.6
+        if live.minigame == "" and veh == nil and live.interior_id > 0 and not ped_walking and not live.in_cutscene and not live.phone_open and not live.on_call then
+            local wt_list = if PreviewData ~= nil and type(PreviewData.WATCHTV_SCENARIO_HASHES) == "table" then PreviewData.WATCHTV_SCENARIO_HASHES else {}
+            for _, wt_h in ipairs(wt_list) do
+                local ok_wt, is_wt = pcall(vise.native.call, "PED::IS_PED_USING_SCENARIO_HASH", "h,u32->b", ped, wt_h)
+                if ok_wt and is_wt == true then
+                    live.minigame = "Watching TV"
+                    break
                 end
+            end
+            if live.minigame == "" then
+                local ok_gc, gc_ren = pcall(vise.native.call, "CAMERA::IS_GAMEPLAY_CAM_RENDERING", "->b")
+                if ok_gc and gc_ren == false then
+                    local ok_cl, cl_on = pcall(vise.native.call, "SCRIPT::HAS_SCRIPT_WITH_NAME_HASH_LOADED", "u32->b", 0xE5B42696)
+                    if ok_cl and cl_on == true then
+                        local sf_list = if PreviewData ~= nil and type(PreviewData.SOFA_SCENARIO_HASHES) == "table" then PreviewData.SOFA_SCENARIO_HASHES else {}
+                        for _, sf_h in ipairs(sf_list) do
+                            local ok_sf, is_sf = pcall(vise.native.call, "PED::IS_PED_USING_SCENARIO_HASH", "h,u32->b", ped, sf_h)
+                            if ok_sf and is_sf == true then
+                                live.minigame = "Watching TV"
+                                break
+                            end
+                        end
+                    end
+                end
+            end
+        end
+        if live.minigame == "" and veh == nil and live.activity == "On Foot" and not ped_moving_fast and not live.phone_open and not live.on_call then
+            if is_playing_anim_group(ped, GYM_WORKOUT_ANIMS) or is_playing_anim_group(ped, PUNCHING_BAG_ANIMS) then
+                live.minigame = "Working Out"
             end
         end
         local matched_interaction: string? = nil
@@ -2413,10 +2484,20 @@ local function sample_state()
             basketball_timer_s = 15.0
             workout_timer_s = 0.0
             interaction_timer_s = 0.0
+            tv_watch.t = 0.0
         elseif live.minigame == "Working Out" then
             workout_timer_s = 20.0
             basketball_timer_s = 0.0
             interaction_timer_s = 0.0
+            tv_watch.t = 0.0
+        elseif live.minigame == "Watching TV" then
+            tv_watch.t = 12.0
+            tv_watch.x = live.x
+            tv_watch.y = live.y
+            basketball_timer_s = 0.0
+            workout_timer_s = 0.0
+            interaction_timer_s = 0.0
+            last_interaction_label = ""
         elseif matched_interaction ~= nil then
             last_interaction_label = matched_interaction
             interaction_timer_s = 4.0
@@ -2424,15 +2505,29 @@ local function sample_state()
             last_interaction_y = live.y
             basketball_timer_s = 0.0
             workout_timer_s = 0.0
-        elseif live.minigame ~= "" or veh ~= nil or live.phone_open or live.on_call or shootout_timer_s > 0.0 then
+            tv_watch.t = 0.0
+        elseif live.minigame ~= "" or veh ~= nil or live.phone_open or live.on_call or shootout_timer_s > 0.0 or live.in_melee or live.in_cutscene then
             basketball_timer_s = 0.0
             workout_timer_s = 0.0
             interaction_timer_s = 0.0
             last_interaction_label = ""
+            tv_watch.t = 0.0
         elseif basketball_timer_s > 0.0 then
             live.minigame = "Playing Basketball"
         elseif workout_timer_s > 0.0 then
             live.minigame = "Working Out"
+        elseif tv_watch.t > 0.0 then
+            local dx_t = live.x - tv_watch.x
+            local dy_t = live.y - tv_watch.y
+            if not ped_walking and (dx_t * dx_t + dy_t * dy_t) <= 4.0 then
+                live.minigame = "Watching TV"
+                local ok_gc, gc_ren = pcall(vise.native.call, "CAMERA::IS_GAMEPLAY_CAM_RENDERING", "->b")
+                if in_sc or (ok_gc and gc_ren == false) then
+                    tv_watch.t = 12.0
+                end
+            else
+                tv_watch.t = 0.0
+            end
         elseif interaction_timer_s > 0.0 and last_interaction_label ~= "" then
             local dx_i = live.x - last_interaction_x
             local dy_i = live.y - last_interaction_y
@@ -2449,6 +2544,7 @@ local function sample_state()
         workout_timer_s = 0.0
         interaction_timer_s = 0.0
         last_interaction_label = ""
+        tv_watch.t = 0.0
     end
 
     -- Combat / Shootout / Melee detection (lightweight 0.25s shooting timer + 2s melee check)
@@ -2695,7 +2791,7 @@ vise.on_tick(function(dt: number)
         end
         if pending_test_update_popup then
             pending_test_update_popup = false
-            local demo_ver = if pending_update_ver ~= "" then pending_update_ver else "2.0.1"
+            local demo_ver = if pending_update_ver ~= "" then pending_update_ver else "2.0.2"
             show_update_notice(demo_ver)
         end
         if pending_feedback_cat ~= "" then
@@ -2746,6 +2842,9 @@ vise.on_tick(function(dt: number)
         end
         if interaction_timer_s > 0.0 then
             interaction_timer_s = math.max(0.0, interaction_timer_s - safe_dt)
+        end
+        if tv_watch.t > 0.0 then
+            tv_watch.t = math.max(0.0, tv_watch.t - safe_dt)
         end
     end
     if reset_confirm_s > 0.0 then
@@ -2835,8 +2934,10 @@ vise.on_tick(function(dt: number)
             pos_x = math.floor(live.x / pos_step)
             pos_y = math.floor(live.y / pos_step)
         end
+        local rain_b = if live.rain_level < 0.0 then -1 elseif live.rain_level < 0.05 then 0 elseif live.rain_level < 0.35 then 1 elseif live.rain_level < 0.55 then 2 else 3
+        local w_sig = string.format("%u:%u:%d:%d", live.weather_hash, live.weather_next_hash, if live.weather_blend >= 0.5 then 1 else 0, rain_b)
         local sig = string.format(
-            "%s|%s|%s|%s|%s|%s|%d|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%u|%s|%s|%s|%s|%s|%u|%u|%s|%s|%s|%s|%d|%d|%d|%d|%d|%d|%d|%d",
+            "%s|%s|%s|%s|%s|%s|%d|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%u|%u|%s|%s|%s|%s|%d|%d|%d|%d|%d|%d|%d|%d",
             tostring(live.online),
             live.protagonist,
             tostring(live.together),
@@ -2869,7 +2970,7 @@ vise.on_tick(function(dt: number)
             live.mod_song,
             live.mod_artist,
             live.mod_station,
-            if cfg.show_weather then live.weather_hash else 0,
+            w_sig,
             if cfg.show_vehicle then live.vehicle_model else "",
             if cfg.show_vehicle then live.vehicle_addon_name else "",
             if cfg.show_vehicle then live.vehicle_game_name else "",
@@ -4662,9 +4763,6 @@ end
 -- Cuts per-row card + focus ring cost from 21 sprites down to 2 sprites and lets wallpaper show through the focus gap.
 local PREVIEW_CARD_UV = { 43 / 640, 644 / 800, 597 / 640, 712 / 800 }
 local PREVIEW_RING_UV = { 37 / 640, 716 / 800, 603 / 640, 796 / 800 }
-local PREVIEW_SQ_RING_UV = { 324 / 640, 562 / 800, 400 / 640, 638 / 800 }
-local PREVIEW_TH_RING_UV = { 408 / 640, 562 / 800, 506 / 640, 638 / 800 }
-local PREVIEW_CIRC_RING_UV = { 516 / 640, 562 / 800, 592 / 640, 638 / 800 }
 
 local PRT_TEX: { [string]: { key: string, name: string } } = {}
 local function prt_tex(slot: string, key: string, name: string): { key: string, name: string }
@@ -4704,69 +4802,11 @@ local function prt_draw_card_box(D: any, T: { [string]: any }, blur_key: string?
     end
 end
 
-local PREVIEW_RADIO_SLOT: { [string]: number } = if PreviewData ~= nil and type(PreviewData.PREVIEW_RADIO_SLOT) == "table" then PreviewData.PREVIEW_RADIO_SLOT else {}
-local PREVIEW_CHAR_SLOTS: { { number } } = if PreviewData ~= nil and type(PreviewData.PREVIEW_CHAR_SLOTS) == "table" then PreviewData.PREVIEW_CHAR_SLOTS else { { 4, 5, 6 } }
-
 local function prt_preview_slots(): (number, number?, string)
-    local v = current_view()
-    local eff_icon = if (v :: any).demo == true and demo_icon_override ~= nil then demo_icon_override else cfg.icon_option
-    local eff_radio_icon = (cfg.show_radio and cfg.radio_listening_mode and cfg.radio_station_icon) or ((v :: any).demo_radio_station_icon == true)
-    local eff_runner = cfg.show_runner_logo or ((v :: any).demo_show_runner_logo == true)
-    local large = 0
-    if cfg.use_official_app_id then
-        return 7, nil, ""
+    if PreviewData ~= nil and type(PreviewData.prt_preview_slots) == "function" then
+        return PreviewData.prt_preview_slots(cfg, current_view(), demo_icon_override)
     end
-    local mg = string.lower(tostring(v.minigame or ""))
-    if cfg.show_activity and string.find(mg, "tenebrae lux", 1, true) ~= nil then
-        large = 18
-    elseif cfg.show_activity and string.find(mg, "street trash", 1, true) ~= nil then
-        large = 19
-    elseif cfg.show_activity and string.find(mg, "time jackers", 1, true) ~= nil then
-        large = 20
-    elseif eff_radio_icon and type(v.radio_station) == "string" and v.radio_station ~= "" then
-        local rs = PREVIEW_RADIO_SLOT[string.lower(v.radio_station)]
-        if rs ~= nil then
-            large = rs
-        end
-    end
-    if large == 0 then
-        if eff_runner then
-            large = 14 -- LarpCity runner badge
-        elseif eff_icon == 5 then
-            local rg = string.lower(tostring(v.region or ""))
-            if string.find(rg, "key", 1, true) ~= nil then
-                large = 9
-            elseif string.find(rg, "grass", 1, true) ~= nil or string.find(rg, "swamp", 1, true) ~= nil then
-                large = 10
-            elseif string.find(rg, "gellhorn", 1, true) ~= nil or string.find(rg, "port", 1, true) ~= nil then
-                large = 11
-            elseif string.find(rg, "ambrosia", 1, true) ~= nil then
-                large = 12
-            elseif string.find(rg, "kalaga", 1, true) ~= nil or string.find(rg, "north", 1, true) ~= nil then
-                large = 13
-            else
-                large = 8 -- Vice City postcard
-            end
-        else
-            large = math.clamp(eff_icon, 1, 4) - 1
-        end
-    end
-    local small: number? = nil
-    local small_slot = ""
-    if cfg.show_character_icon and v.online and not v.initial_loading and not v.loading then
-        local cset = PREVIEW_CHAR_SLOTS[math.clamp(cfg.character_icon_style, 1, #PREVIEW_CHAR_SLOTS)] or PREVIEW_CHAR_SLOTS[1]
-        if v.together and not cfg.solo_character_icon then
-            small = cset[3]
-            small_slot = "together"
-        elseif v.protagonist == "Jason" then
-            small = cset[1]
-            small_slot = "jason"
-        elseif v.protagonist == "Lucia" then
-            small = cset[2]
-            small_slot = "lucia"
-        end
-    end
-    return large, small, small_slot
+    return 0, nil, ""
 end
 
 local function prt_ensure_preview_cache()
@@ -4863,198 +4903,29 @@ local function draw_phone_rt_row(D: any, T: { [string]: any }, blur_key: string?
     end
 end
 
-local function prt_draw_footer_card(D: any, T: { [string]: any }, blur_key: string?, p_key: string?, sw: number, cur_row: PhoneRtRow)
-    local desc = cur_row.desc or ""
-    if desc == "" then
-        return
-    end
-    local pv = cur_row.preview
-    local title_col = if cur_row.kind == "danger" then T.danger else T.accent
-
-    -- Compact Discord-accurate live demo card preview on System -> Test Presence
-    if pv == "test_presence" and demo_preset_index > 0 and p_key ~= nil then
+local prt_footer_ctx = {
+    cfg = cfg,
+    demo_preset_index = 0,
+    text = prt_text,
+    text_wrap = prt_text_wrap,
+    text_center = prt_text_center,
+    draw_card_box = prt_draw_card_box,
+    draw_preview_tile = prt_draw_preview_tile,
+    tex = prt_tex,
+    ensure_custom_slot_key = ensure_custom_slot_key,
+    ensure_rain_bg_keys = ensure_rain_bg_keys,
+    ensure_custom_wp_keys = ensure_custom_wp_keys,
+    get_preview = function(): (string, string, number, number?, boolean)
         prt_ensure_preview_cache()
-        local box_h = 132
-        local box_y = 1030 - box_h
-        prt_draw_card_box(D, T, blur_key, p_key, sw, 32, box_y, 554, box_h, 13, T.panel, false)
-        prt_text(D, if prt_prev_listening then "Listening" else "Playing", 48, box_y + 12, 15, T.muted, 240, false, false)
-        if cur_row.value_text ~= nil and cur_row.value_text ~= "" then
-            prt_text(D, cur_row.value_text, 566, box_y + 12, 15, T.coral, 200, true, true)
-        end
-        prt_draw_preview_tile(D, p_key, prt_prev_large, 48, box_y + 36, 80, T.white)
-        if prt_prev_small ~= nil then
-            D.shape("circle", 101, box_y + 87, 34, 34, T.panel)
-            prt_draw_preview_tile(D, p_key, prt_prev_small, 103, box_y + 89, 30, T.white)
-        end
-        prt_text(D, "Grand Theft Auto VI", 146, box_y + 36, 19, T.ink, 420, false, true)
-        prt_text(D, prt_prev_l1, 146, box_y + 62, 17, T.ink, 420, false, false)
-        prt_text(D, prt_prev_l2, 146, box_y + 86, 16, T.muted, 420, false, false)
-        return
-    end
+        return prt_prev_l1, prt_prev_l2, prt_prev_large, prt_prev_small, prt_prev_listening
+    end,
+}
 
-    local has_strip = (pv == "phone_theme")
-        or (p_key ~= nil and (
-            pv == "char_portrait"
-            or pv == "solo_portrait"
-            or pv == "portrait_badge"
-            or pv == "gtavi_icon"
-            or pv == "runner_logo"
-            or pv == "radio_logos"
-        ))
-    if not has_strip then
-        local _, desc_h = prt_text_wrap(D, desc, 54, 0, 20, T.muted, 510, 3, false, true)
-        local box_h = math.max(98, math.ceil(54 + desc_h + 16))
-        local box_y = 1030 - box_h
-        prt_draw_card_box(D, T, blur_key, p_key, sw, 32, box_y, 554, box_h, 13, T.panel, false)
-        prt_text(D, cur_row.label, 54, box_y + 20, 20, title_col, 510, false, true)
-        prt_text_wrap(D, desc, 54, box_y + 54, 20, T.muted, 510, 3, false, false)
-        return
+local function prt_draw_footer_card(D: any, T: { [string]: any }, blur_key: string?, p_key: string?, sw: number, cur_row: PhoneRtRow)
+    if PreviewData ~= nil and type(PreviewData.prt_draw_footer_card) == "function" then
+        prt_footer_ctx.demo_preset_index = demo_preset_index
+        PreviewData.prt_draw_footer_card(D, T, blur_key, p_key, sw, cur_row, prt_footer_ctx)
     end
-
-    local strip_h = if pv == "radio_logos" then 78
-        elseif pv == "phone_theme" then 96
-        elseif pv == "gtavi_icon" or pv == "runner_logo" then 106
-        else 114
-    local _, desc_h = prt_text_wrap(D, desc, 54, 0, 19, T.muted, 510, 2, false, true)
-    local box_h = math.ceil(54 + strip_h + 12 + desc_h + 16)
-    local box_y = 1030 - box_h
-    prt_draw_card_box(D, T, blur_key, p_key, sw, 32, box_y, 554, box_h, 13, T.panel, false)
-    prt_text(D, cur_row.label, 54, box_y + 20, 20, title_col, 340, false, true)
-    if cur_row.value_text ~= nil and cur_row.value_text ~= "" then
-        prt_text(D, cur_row.value_text, 564, box_y + 20, 18, T.ink, 190, true, true)
-    end
-
-    local sy = box_y + 56
-    if pv == "char_portrait" or pv == "solo_portrait" or pv == "portrait_badge" then
-        local cset = PREVIEW_CHAR_SLOTS[math.clamp(cfg.character_icon_style, 1, #PREVIEW_CHAR_SLOTS)] or PREVIEW_CHAR_SLOTS[1]
-        local sz, gap = 84, 56
-        local sx = 54 + (510 - (3 * sz + 2 * gap)) / 2
-        local p_labels = PRT_UI.char_labels
-        local c_slot_names = { "jason", "lucia", "together" }
-        local solo_on = cfg.solo_character_icon
-        local badge_on = cfg.show_character_icon
-        for i = 1, 3 do
-            local tx = sx + (i - 1) * (sz + gap)
-            local is_dim = (pv == "portrait_badge" and not badge_on) or (i == 3 and solo_on)
-            local is_hi = (pv == "solo_portrait") and ((solo_on and i <= 2) or (not solo_on and i == 3))
-            if is_hi then
-                D.image(prt_tex("preview", p_key :: string, "gta6_discord_rpc_preview"), tx - 6, sy - 6, sz + 12, sz + 12, T.border, PREVIEW_CIRC_RING_UV)
-            end
-            local ck: string?, ctn = nil, ""
-            if cfg.character_icon_style == 6 then
-                ck, ctn = ensure_custom_slot_key(c_slot_names[i], false)
-            end
-            if ck ~= nil then
-                D.image(prt_tex("c_" .. c_slot_names[i], ck, ctn), tx, sy, sz, sz, if is_dim then PRT_UI.dim_28 else T.white)
-            else
-                prt_draw_preview_tile(D, p_key :: string, cset[i], tx, sy, sz, if is_dim then PRT_UI.dim_28 else T.white)
-            end
-            local lbl = if i == 3 and solo_on and pv == "solo_portrait" then "Hidden"
-                elseif i == 3 and solo_on then "Solo On"
-                else p_labels[i]
-            prt_text_center(D, lbl, tx + sz / 2, sy + sz + 12, 17, if is_hi then T.ink elseif is_dim then T.muted else T.ink, is_hi)
-        end
-    elseif pv == "gtavi_icon" then
-        if cfg.icon_option == 6 then
-            local cl_k, cl_tn = ensure_custom_slot_key("large", false)
-            local sz = 78
-            local sx = 54 + (510 - sz) / 2
-            D.image(prt_tex("preview", p_key :: string, "gta6_discord_rpc_preview"), sx - 6, sy - 6, sz + 12, sz + 12, T.border, PREVIEW_SQ_RING_UV)
-            if cl_k ~= nil then
-                D.image(prt_tex("c_large", cl_k, cl_tn), sx, sy, sz, sz, T.white)
-                prt_text_center(D, "Custom Art", sx + sz / 2, sy + sz + 12, 17, T.ink, true)
-            else
-                prt_draw_preview_tile(D, p_key :: string, 0, sx, sy, sz, PRT_UI.dim_48)
-                prt_text_center(D, "Not Uploaded", sx + sz / 2, sy + sz + 12, 17, T.muted, false)
-            end
-        elseif cfg.icon_option == 5 then
-            local r_slots = PRT_UI.region_slots
-            local r_labels = PRT_UI.region_labels
-            local sz, gap = 74, 12
-            local sx = 54 + (510 - (6 * sz + 5 * gap)) / 2
-            for i = 1, 6 do
-                local tx = sx + (i - 1) * (sz + gap)
-                prt_draw_preview_tile(D, p_key :: string, r_slots[i], tx, sy, sz, T.white)
-                prt_text_center(D, r_labels[i], tx + sz / 2, sy + sz + 12, 16, T.ink, false)
-            end
-        else
-            local i_slots = PRT_UI.icon_slots
-            local i_labels = PRT_UI.icon_labels
-            local sz, gap = 76, 26
-            local sx = 54 + (510 - (5 * sz + 4 * gap)) / 2
-            local is_light = (T == PHONE_THEMES[3])
-            for i = 1, 5 do
-                local tx = sx + (i - 1) * (sz + gap)
-                local is_sel = (i == cfg.icon_option)
-                if is_sel then
-                    D.image(prt_tex("preview", p_key :: string, "gta6_discord_rpc_preview"), tx - 6, sy - 6, sz + 12, sz + 12, T.border, PREVIEW_SQ_RING_UV)
-                end
-                local tile_tint = if i == 4 and is_light
-                    then (if is_sel then T.ink else PRT_UI.light_dim_48)
-                    elseif is_sel then T.white
-                    else PRT_UI.dim_48
-                prt_draw_preview_tile(D, p_key :: string, i_slots[i], tx, sy, sz, tile_tint)
-                prt_text_center(D, i_labels[i], tx + sz / 2, sy + sz + 12, 17, if is_sel then T.ink else T.muted, is_sel)
-            end
-        end
-    elseif pv == "runner_logo" then
-        local r_slots = PRT_UI.runner_slots
-        local r_labels = PRT_UI.runner_labels
-        local sz, gap = 76, 38
-        local sx = 54 + (510 - (4 * sz + 3 * gap)) / 2
-        local on = cfg.show_runner_logo
-        local tint = if on then T.white else PRT_UI.dim_34
-        local lcol = if on then T.ink else T.muted
-        for i = 1, 4 do
-            local tx = sx + (i - 1) * (sz + gap)
-            prt_draw_preview_tile(D, p_key :: string, r_slots[i], tx, sy, sz, tint)
-            prt_text_center(D, r_labels[i], tx + sz / 2, sy + sz + 12, 17, lcol, false)
-        end
-    elseif pv == "radio_logos" then
-        local st_slots = PRT_UI.radio_slots
-        local sz, gap = 74, 12
-        local sx = 54 + (510 - (6 * sz + 5 * gap)) / 2
-        local on = cfg.radio_station_icon
-        local tint = if on then T.white else PRT_UI.dim_32
-        for i = 1, 6 do
-            local tx = sx + (i - 1) * (sz + gap)
-            prt_draw_preview_tile(D, p_key :: string, st_slots[i], tx, sy, sz, tint)
-        end
-    elseif pv == "phone_theme" then
-        local cur_theme = math.clamp(math.floor(tonumber(cfg.phone_theme) or 1), 1, #PHONE_THEMES)
-        local t_labels = PRT_UI.theme_labels
-        local n_th = #PHONE_THEMES
-        local tw, th, gap = if n_th >= 6 then 74 else 88, if n_th >= 6 then 58 else 66, if n_th >= 6 then 12 else 15
-        local sx = 54 + (510 - (n_th * tw + (n_th - 1) * gap)) / 2
-        local rain_thumb, _ = ensure_rain_bg_keys()
-        local wp_thumb, wp_tname = ensure_custom_wp_keys(false)
-        for i = 1, n_th do
-            local tx = sx + (i - 1) * (tw + gap)
-            local is_sel = (i == cur_theme)
-            local th_t = if i == 6 and is_sel then T else PHONE_THEMES[i]
-            if is_sel then
-                if p_key ~= nil then
-                    D.image(prt_tex("preview", p_key, "gta6_discord_rpc_preview"), tx - 6, sy - 6, tw + 12, th + 12, T.border, PREVIEW_TH_RING_UV)
-                else
-                    D.round_rect(tx - 5, sy - 5, tw + 10, th + 10, 8, T.border)
-                end
-            end
-            if i == 1 and rain_thumb ~= nil then
-                D.image(prt_tex("rain", rain_thumb, "gta6_discord_rpc_rain"), tx, sy, tw, th, T.white, PRT_UI.rain_thumb_uv)
-            elseif i == 6 and wp_thumb ~= nil then
-                D.image(prt_tex("wp", wp_thumb, wp_tname), tx, sy, tw, th, T.white, PRT_UI.wp_thumb_uv)
-            else
-                D.rect(tx, sy, tw, th, th_t.bg)
-                D.rect(tx, sy, tw, 16, th_t.top_fade)
-            end
-            D.rect(tx + 7, sy + 8, math.floor(tw * 0.42), 4, th_t.accent)
-            D.rect(tx + 7, sy + 19, tw - 14, 13, th_t.card_sel)
-            D.rect(tx + 7, sy + 36, tw - 14, 13, th_t.card)
-            prt_text_center(D, t_labels[i] or PHONE_THEME_NAMES[i], tx + tw / 2, sy + th + 12, 15, if is_sel then T.ink else T.muted, is_sel)
-        end
-    end
-
-    prt_text_wrap(D, desc, 54, sy + strip_h + 12, 19, T.muted, 510, 2, false, false)
 end
 
 local function draw_phone_rt_page(D: any, dt: number)
