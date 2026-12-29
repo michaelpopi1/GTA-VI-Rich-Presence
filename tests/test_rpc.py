@@ -2790,6 +2790,29 @@ class TestRunnerAndLuauChecks(unittest.TestCase):
         luau_src = luau_path.read_text(encoding="utf-8")
         self.assertLess(len(luau_path.read_bytes()), 250_000)
         self.assertIn("pre_phone_activity", luau_src)
+        self.assertIn("feedback_nonce", luau_src)
+        self.assertIn("discord_rpc_fb_ack_", luau_src)
+
+        # 5. Screenshot support in Worker + Studio UI + in-game feedback ack
+        for tok in ("parseValidatedScreenshot", "MAX_SCREENSHOT_BYTES", "getScreenshot", "img-src 'self' blob:", "new FormData()"):
+            self.assertIn(tok, w_src, f"Missing worker screenshot token: {tok}")
+        studio_src = (REPO_ROOT / "custom_studio.html").read_text(encoding="utf-8")
+        for tok in ("fbDiagList", "fbShotInput", "compressReportScreenshot", "height: 34px;"):
+            self.assertIn(tok, studio_src, f"Missing studio UI token: {tok}")
+        with tempfile.TemporaryDirectory() as td:
+            td_p = pathlib.Path(td)
+            cfg_p = td_p / "config.json"
+            s_dir = td_p / "runner" / "scripts"
+            v_data = s_dir / ".data"
+            v_data.mkdir(parents=True)
+            v_json = v_data / "discord_rpc.json"
+            v_json.write_text("{}", encoding="utf-8")
+            written = rpc._emit_feedback_ack(cfg_p, rpc.load_config(cfg_p), "778899", "ok", vise_path=v_json, cleanup_delay_sec=0.15)
+            expected = s_dir.resolve() / "discord_rpc_fb_ack_778899_ok.png"
+            self.assertIn(expected, written)
+            self.assertTrue(expected.is_file())
+            time.sleep(0.35)
+            self.assertFalse(expected.exists())
 
 
 if __name__ == "__main__":

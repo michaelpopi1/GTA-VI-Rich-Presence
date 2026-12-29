@@ -504,6 +504,7 @@ local live = {
     update_check_nonce = "",
     feedback_req = 0,
     feedback_cat = "",
+    feedback_nonce = "",
     custom_img_req = 0,
     custom_img_action = "",
 }
@@ -538,6 +539,7 @@ local update_toast_checked = false
 local pending_test_update_popup = false
 local pending_manual_update_check = false
 local upd_ack = { nonce = "", until_s = 0.0, next_s = 0.0 }
+local fb_ack = { nonce = "", until_s = 0.0, next_s = 0.0 }
 local pending_feedback_cat = ""
 local pending_custom_img_action = ""
 
@@ -1442,6 +1444,7 @@ local function write_live_snapshot()
         update_check_nonce = live.update_check_nonce,
         feedback_req = live.feedback_req,
         feedback_cat = live.feedback_cat,
+        feedback_nonce = live.feedback_nonce,
         custom_img_req = live.custom_img_req,
         custom_img_action = live.custom_img_action,
         heartbeat_s = HEARTBEAT_INTERVAL_S,
@@ -2885,12 +2888,49 @@ vise.on_tick(function(dt: number)
             pending_feedback_cat = ""
             live.feedback_req += 1
             live.feedback_cat = cat
+            if cat ~= "copy_debug" then
+                local f_nonce = tostring(math.floor(uptime_s * 1000.0) % 899999 + 100000)
+                live.feedback_nonce = f_nonce
+                fb_ack.nonce = f_nonce
+                fb_ack.until_s = uptime_s + 14.0
+                fb_ack.next_s = uptime_s + 0.5
+            else
+                live.feedback_nonce = ""
+            end
             write_live_snapshot()
             heartbeat_accum_s = 0.0
             if cat == "copy_debug" then
                 show_card_notice("Debug snapshot copied & saved locally!", 5.0)
             else
-                show_card_notice("Sending report...", 5.0)
+                show_card_notice("Sending report...", 4.5)
+            end
+        end
+        if fb_ack.nonce ~= "" then
+            if uptime_s > fb_ack.until_s then
+                fb_ack.nonce = ""
+            elseif uptime_s >= fb_ack.next_s then
+                fb_ack.next_s = uptime_s + 0.45
+                local fgui = vise.gameui
+                if type(fgui) == "table" and type(fgui.picture_load) == "function" then
+                    local f_base = "discord_rpc_fb_ack_" .. fb_ack.nonce .. "_"
+                    for _, f_tag in ipairs({ "ok", "rl", "err" }) do
+                        local ok_f, fk = pcall(fgui.picture_load, f_base .. f_tag .. ".png", "gta6_discord_rpc_fb_ack")
+                        if ok_f and type(fk) == "string" and fk ~= "" then
+                            if type(fgui.picture_release) == "function" then
+                                pcall(fgui.picture_release, fk)
+                            end
+                            fb_ack.nonce = ""
+                            if f_tag == "ok" then
+                                show_card_notice("Report sent! Track live fix status in Web Dashboard.", 6.0)
+                            elseif f_tag == "rl" then
+                                show_card_notice("Rate limit reached — wait a minute before sending another.", 5.5)
+                            else
+                                show_card_notice("Couldn't reach server — saved to last_debug_report.txt.", 5.5)
+                            end
+                            break
+                        end
+                    end
+                end
             end
         end
         if pending_custom_img_action ~= "" then

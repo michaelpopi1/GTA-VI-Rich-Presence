@@ -7900,6 +7900,11 @@ def _send_dashboard_feedback(
     }
     if isinstance(payload.get("coords"), list) and len(payload["coords"]) == 3:
         clean_payload["coords"] = payload["coords"]
+    raw_shot = payload.get("screenshot_b64")
+    if isinstance(raw_shot, str):
+        s_clean = raw_shot.strip()
+        if 16 <= len(s_clean) <= 480_000:
+            clean_payload["screenshot_b64"] = s_clean
     req = urllib.request.Request(
         url,
         data=json.dumps(clean_payload).encode("utf-8"),
@@ -8057,6 +8062,41 @@ def _probe_live_dashboard_session(
             except Exception:
                 pass
     return None
+
+
+def _emit_feedback_ack(
+    config_path: Path,
+    cfg: dict[str, Any],
+    nonce: str,
+    tag: str,
+    vise_path: Optional[Path] = None,
+    cleanup_delay_sec: float = 15.0,
+) -> list[Path]:
+    """Write a tiny 1x1 PNG ack file so discord_rpc.luau confirms report delivery natively in-game."""
+    cleaned = str(nonce or "").strip()
+    if not (cleaned.isdigit() and 4 <= len(cleaned) <= 12):
+        return []
+    if tag not in ("ok", "rl", "err"):
+        return []
+    target_dirs = _collect_wallpaper_target_dirs(config_path, cfg, vise_path=vise_path)
+    fname = f"discord_rpc_fb_ack_{cleaned}_{tag}.png"
+    written: list[Path] = []
+    for tdir in target_dirs:
+        dst = tdir / fname
+        if _atomic_write_bytes_safe(dst, _TINY_ACK_PNG_BYTES):
+            written.append(dst)
+    if written and cleanup_delay_sec >= 0.0:
+        def _cleanup() -> None:
+            if cleanup_delay_sec > 0.0:
+                time.sleep(cleanup_delay_sec)
+            for p in written:
+                try:
+                    if p.is_file() and not p.is_symlink():
+                        p.unlink()
+                except OSError:
+                    pass
+        threading.Thread(target=_cleanup, name="gta6-rpc-fb-ack-clean", daemon=True).start()
+    return written
 
 
 def _emit_update_check_ack(
@@ -8538,7 +8578,7 @@ class CustomImageStudioServer:
                         })
                         return
                     if parsed.path == "/api/action":
-                        if clen <= 0 or clen > 8192:
+                        if clen <= 0 or clen > 560_000:
                             self._send_json(400, {"ok": False, "error": "Invalid payload size."})
                             return
                         try:
@@ -8547,6 +8587,9 @@ class CustomImageStudioServer:
                             self._send_json(400, {"ok": False, "error": "Malformed JSON."})
                             return
                         act = str(body.get("action") or "").strip().lower()
+                        if act != "send_feedback" and clen > 8192:
+                            self._send_json(400, {"ok": False, "error": "Invalid payload size."})
+                            return
                         cur_cfg = parent.cfg_getter()
                         if act == "check_update":
                             info = check_for_updates(timeout=6.0)
@@ -8611,6 +8654,7 @@ class CustomImageStudioServer:
                                     "rpc_line1": st_snap.get("rpc_line1", ""),
                                     "rpc_line2": st_snap.get("rpc_line2", ""),
                                     "diag": st_snap.get("diag_summary", ""),
+                                    "screenshot_b64": body.get("screenshot_b64", ""),
                                 }
                             else:
                                 merged_fb = {
@@ -8620,6 +8664,7 @@ class CustomImageStudioServer:
                                     "radio_song": body.get("radio_song", ""),
                                     "activity": body.get("activity", ""),
                                     "note": body.get("note", ""),
+                                    "screenshot_b64": body.get("screenshot_b64", ""),
                                 }
                             fb_meta: dict[str, str] = {}
                             ok_fb, msg_fb = _send_dashboard_feedback(
@@ -9150,6 +9195,7 @@ def start_feedback_action(
     *,
     diag: str = "",
     pre_phone_card: Optional[tuple[str, str]] = None,
+    nonce: str = "",
 ) -> None:
     """Handle an explicit player-triggered Report Issue or Copy Debug Info action from the 3D Phone App."""
     payload = build_feedback_payload(
@@ -9237,17 +9283,23 @@ def start_feedback_action(
                     else:
                         print(f"[feedback] Sent {category} report successfully.")
                         _send_desktop_notice("GTA VI Rich Presence", "Report sent — thank you!")
+                    if nonce:
+                        _emit_feedback_ack(save_path.parent / "config.json", cfg, nonce, "ok", vise_path=vise_path)
                     return
                 print(f"[feedback] Unexpected HTTP {resp.status} from feedback server.")
         except urllib.error.HTTPError as exc:
             if exc.code == 429:
                 msg = "Report rate limit reached — please wait a bit before sending another."
                 print(f"[feedback] {msg}")
+                if nonce:
+                    _emit_feedback_ack(save_path.parent / "config.json", cfg, nonce, "rl", vise_path=vise_path)
                 _send_desktop_notice("GTA VI Rich Presence", msg)
                 return
             print(f"[feedback] HTTP {exc.code} sending {category} report.")
         except Exception as exc:
             print(f"[feedback] Failed to send {category} report: {exc}")
+        if nonce:
+            _emit_feedback_ack(save_path.parent / "config.json", cfg, nonce, "err", vise_path=vise_path)
         _copy_text_to_clipboard(debug_text)
         _send_desktop_notice(
             "GTA VI Rich Presence",
@@ -11043,6 +11095,7 @@ def main() -> int:
                             out_dir=args.config_file.parent,
                             diag=live_diag_str,
                             pre_phone_card=last_non_phone_card,
+                            nonce=str(vise_live.get("feedback_nonce") or "").strip(),
                         )
                 elif cur_fbreq < last_feedback_req:
                     last_feedback_req = cur_fbreq
